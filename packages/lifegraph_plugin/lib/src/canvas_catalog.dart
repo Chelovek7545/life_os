@@ -48,7 +48,7 @@ class CanvasSummary {
                     ? CanvasCards.fromDocument(document).snapshots[id]?.title
                     : null) ??
                 'Канвас',
-      cardCount: document.nodes.length,
+      cardCount: document.nodes.where((node) => node['type'] != 'group').length,
       updatedAt: date is String ? DateTime.tryParse(date) : null,
       preview: document,
       sourceId: sourceId is String ? sourceId : (legacy ? id : null),

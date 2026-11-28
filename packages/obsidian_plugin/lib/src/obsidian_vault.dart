@@ -950,6 +950,7 @@ class _VaultCanvasBoard implements CanvasBoardSession {
   String get path =>
       p.join(vault._folderPath(root, vault.folders.boards), '$sphereId.canvas');
   final String sphereId;
+  String get _deletedPath => '$path.deleted';
 
   Future<String> _backupPath(String kind) async {
     final directory = vault._folderPath(root, vault.folders.backups);
@@ -997,6 +998,73 @@ class _VaultCanvasBoard implements CanvasBoardSession {
   }
 
   @override
+  Future<bool> isDeleted() {
+    vault._checkActive();
+    return vault._enqueue(() async {
+      _checkSelection();
+      final files = vault._files;
+      return await files.type(_deletedPath, followLinks: false) ==
+              FileSystemEntityType.file &&
+          await files.type(path, followLinks: false) ==
+              FileSystemEntityType.notFound;
+    });
+  }
+
+  @override
+  Future<void> delete({required String? expected}) {
+    vault._checkActive();
+    final originalPath = path;
+    return vault._enqueue(() async {
+      _checkSelection();
+      if (!p.equals(originalPath, path)) {
+        throw StateError('Папка канвасов изменена. Обновите список.');
+      }
+      final files = vault._files;
+      final type = await files.type(path, followLinks: false);
+      if (type != FileSystemEntityType.file &&
+          type != FileSystemEntityType.notFound) {
+        throw FileSystemException('Путь канваса занят', path);
+      }
+      final previous = type == FileSystemEntityType.file ? await _read() : null;
+      void changed() =>
+          throw FileSystemException('Канвас изменился во время удаления', path);
+      if (previous != expected) changed();
+
+      final boards = p.dirname(path);
+      await files.createDirectory(boards);
+      final resolvedRoot = await files.canonicalPath(root);
+      final resolvedBoards = await files.canonicalPath(boards);
+      if (!p.equals(resolvedRoot, resolvedBoards) &&
+          !p.isWithin(resolvedRoot, resolvedBoards)) {
+        throw FileSystemException(
+          'Папка канвасов находится за пределами хранилища',
+          boards,
+        );
+      }
+      final markerType = await files.type(_deletedPath, followLinks: false);
+      if (markerType != FileSystemEntityType.file &&
+          markerType != FileSystemEntityType.notFound) {
+        throw FileSystemException('Путь отметки удаления занят', _deletedPath);
+      }
+      if (previous != null) {
+        final backup = await _backupPath('deleted');
+        await files.writeNew(backup, previous);
+      }
+      if (markerType == FileSystemEntityType.notFound) {
+        await files.writeNew(_deletedPath, '');
+      }
+      if (previous != null) {
+        if (await files.type(path, followLinks: false) !=
+                FileSystemEntityType.file ||
+            await _read() != previous) {
+          changed();
+        }
+        await files.delete(path);
+      }
+    });
+  }
+
+  @override
   Future<void> write(
     String content, {
     required String? expected,
@@ -1034,6 +1102,11 @@ class _VaultCanvasBoard implements CanvasBoardSession {
       final recovery = await _backupPath('conflict');
       await files.writeNew(recovery, content);
       throw CanvasBoardConflict(recovery);
+    }
+    if (expected == null &&
+        await files.type(_deletedPath, followLinks: false) ==
+            FileSystemEntityType.file) {
+      await files.delete(_deletedPath);
     }
   }
 }

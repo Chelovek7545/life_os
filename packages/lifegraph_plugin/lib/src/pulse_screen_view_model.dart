@@ -120,6 +120,57 @@ class PulseScreenViewModel {
         await spheresRepository.addSphere(sphere);
       });
 
+  Future<void> deleteSphere(Sphere sphere) => _enqueue(() async {
+    if (_graphs.any((graph) => graph.currentGraphId == sphere.id)) {
+      throw StateError('Сначала закройте граф сферы.');
+    }
+    await _preserveLegacyCanvas(sphere);
+    await commands.delete(
+      GraphDeleteRequest(
+        scope: GraphScope(rootId: sphere.id, rootKind: 'sphere'),
+        node: GraphNodeData(
+          id: sphere.id,
+          kind: 'sphere',
+          title: sphere.name,
+          color: sphere.color,
+        ),
+        keepChildren: true,
+      ),
+    );
+  });
+
+  Future<void> _preserveLegacyCanvas(Sphere sphere) async {
+    final store = canvasStore;
+    if (store == null || !canvases.any((canvas) => canvas.id == sphere.id)) {
+      return;
+    }
+    final session = await store.openCatalogCanvas(sphere.id);
+    final raw = await session.read();
+    if (raw == null) return;
+    CanvasSummary? legacy;
+    try {
+      if (CanvasSummary.read(sphere.id, raw) != null) return;
+      legacy = CanvasSummary.read(sphere.id, raw, legacyTitle: sphere.name);
+    } on FormatException {
+      return;
+    }
+    if (legacy == null) return;
+    final data = legacy.preview.data;
+    final metadata = data['pulse'];
+    final content = const JsonEncoder.withIndent('  ').convert({
+      ...data,
+      'pulse': {
+        if (metadata is Map) ...metadata,
+        'version': 1,
+        'canvasId': sphere.id,
+        'sourceId': sphere.id,
+        'sourceKind': 'sphere',
+        'title': legacy.title,
+      },
+    });
+    await session.write(content, expected: raw, backupPrevious: true);
+  }
+
   LifeGraphViewModel _newGraph() {
     late final LifeGraphViewModel model;
     model = LifeGraphViewModel(
@@ -288,6 +339,30 @@ class PulseScreenViewModel {
         }
       });
 
+  Future<void> deleteCanvas(CanvasSummary canvas) => _enqueue(() async {
+    final store = canvasStore ?? (throw StateError('Канвасы недоступны.'));
+    if (_graphs.any((graph) => graph.currentGraphId == canvas.id)) {
+      throw StateError('Сначала закройте канвас.');
+    }
+    final session = await store.openCatalogCanvas(canvas.id);
+    final raw = await session.read();
+    if (raw != null) {
+      final legacyTitle =
+          canvas.sourceKind == 'sphere' && canvas.sourceId == canvas.id
+          ? canvas.title
+          : null;
+      if (CanvasSummary.read(canvas.id, raw, legacyTitle: legacyTitle) ==
+          null) {
+        throw StateError('Файл больше не принадлежит этому канвасу.');
+      }
+      await session.delete(expected: raw);
+    }
+    await notesRepository.deleteNotes(canvas.id);
+    _canvases.add(
+      List.unmodifiable(canvases.where((entry) => entry.id != canvas.id)),
+    );
+  });
+
   Future<LifeGraphViewModel> openGraph(String sphereId) => _enqueue(() async {
     final model = _newGraph();
     _graphs.add(model);
@@ -306,13 +381,16 @@ class PulseScreenViewModel {
       Future.wait([for (final graph in _graphs.toList()) graph.dispose()]);
 
   Future<void> flushGraphs() => _enqueue(() async {
-    await Future.wait([for (final graph in _graphs.toList()) graph.flush()]);
+    await Future.wait([
+      for (final graph in _graphs.toList())
+        if (!graph.isClosing) graph.flush(),
+    ]);
   });
 
   Future<void> refreshSyncedCanvas(Set<String> sphereIds) => _enqueue(() async {
     await Future.wait([
       for (final graph in _graphs.toList())
-        graph.refreshSyncedCanvas(sphereIds),
+        if (!graph.isClosing) graph.refreshSyncedCanvas(sphereIds),
     ]);
     await _loadCanvases();
   });

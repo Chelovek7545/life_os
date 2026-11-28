@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:graph_canvas/graph_canvas.dart' show GraphSelection;
 import 'package:goals_api/goals_api.dart';
+import 'package:graph_api/graph_api.dart' show GraphPoint;
+import 'package:life_os/features/lifegraph/presentation/pulse_screen.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvases_panel.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:spheres_api/spheres_api.dart';
@@ -10,6 +13,75 @@ import '../../support/test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'frames survive reopening as native groups and dissolve safely',
+    () async {
+      final app = await createTestApp(enableObsidian: false);
+      addTearDown(app.dispose);
+      final pulse = app.pulseScreenViewModel;
+      final task = Task.blank().copyWith(title: 'Задача в группе');
+      await app.tasksRepository.addTask(task);
+      final board = await pulse.createCanvas(title: 'Рамки');
+      final model = await pulse.openCanvas(board);
+      await model.addCanvasEntity(task.id, const Offset(-200, 30));
+      await model.createNote(position: const Offset(60, 130));
+      final note = model.notes.single.id;
+
+      // An empty frame inside the new group moves with its parent.
+      await model.createCanvasFrame(const Offset(-210, -20));
+      final inner = model.canvasFrames.value.single;
+      await model.groupCanvasSelection(
+        GraphSelection(nodeIds: [task.id], noteIds: [note]),
+      );
+      final frame = model.canvasFrames.value.first;
+      await model.renameCanvasFrame(frame.id, 'План');
+      final drag = model.startCanvasFrameDrag(frame.id)!;
+      const delta = Offset(-80, 24);
+      drag.move(delta);
+      drag.end();
+      final resize = model.startCanvasFrameDrag(
+        frame.id,
+        resizeEdge: Alignment.topLeft,
+      )!;
+      const resizeDelta = Offset(-36, -18);
+      resize.move(resizeDelta);
+      resize.end();
+      final snapshot = await model.snapshotCanvas();
+      final nodes = snapshot['nodes'] as List;
+      expect(nodes.first, containsPair('type', 'group'));
+      expect(nodes.first, containsPair('label', 'План'));
+      await model.dispose();
+      await pulse.reloadCanvases();
+      expect(pulse.canvases.single.cardCount, 2);
+
+      final reopened = await pulse.openCanvas(board);
+      expect(reopened.canvasFrames.value.first.label, 'План');
+      expect(
+        reopened.canvasFrames.value.first.bounds,
+        Rect.fromPoints(
+          frame.bounds.topLeft + delta + resizeDelta,
+          frame.bounds.bottomRight + delta,
+        ),
+      );
+      expect(
+        reopened.canvasFrames.value.last.bounds,
+        inner.bounds.shift(delta),
+      );
+      expect(reopened.graph.single.position, const Offset(-280, 54));
+      expect(reopened.notes.single.position, const Offset(-20, 154));
+      await reopened.removeCanvasFrame(frame.id);
+      final dissolved = await reopened.snapshotCanvas();
+      expect((dissolved['nodes'] as List).map((node) => node['id']), [
+        inner.id,
+        'pulse:${task.id}',
+        'note:$note',
+      ]);
+      expect(reopened.graph.single.id, task.id);
+      expect(reopened.notes.single.id, note);
+      await reopened.dispose();
+    },
+  );
 
   test(
     'canvases keep explicit membership, local links and live task data',
@@ -114,6 +186,170 @@ void main() {
     await reopened.dispose();
     await pulse.reloadCanvases();
     expect(pulse.canvases.single.cardCount, 0);
+  });
+
+  test('deleted legacy board is not recreated from its saved layout', () async {
+    final app = await createTestApp(enableObsidian: false);
+    addTearDown(app.dispose);
+    final pulse = app.pulseScreenViewModel;
+    final sphere = Sphere.create(name: 'Прежняя сфера');
+    await app.spheresRepository.addSphere(sphere);
+    await app.graphPositionsRepository.savePositions(sphere.id, {
+      sphere.id: const GraphPoint(300, 400),
+    });
+    await pulse.retryCanvasCatalog();
+    final board = pulse.canvases.single;
+    expect(board.id, sphere.id);
+
+    final open = await pulse.openCanvas(board);
+    await expectLater(pulse.deleteCanvas(board), throwsStateError);
+    await open.dispose();
+    await pulse.deleteCanvas(board);
+
+    await pulse.retryCanvasCatalog();
+    expect(pulse.canvases, isEmpty);
+    expect(await app.spheresRepository.getSphere(sphere.id), isNotNull);
+    await expectLater(pulse.openCanvas(board), throwsStateError);
+  });
+
+  test(
+    'an open board stops accepting writes after synchronized deletion',
+    () async {
+      final app = await createTestApp(enableObsidian: false);
+      addTearDown(app.dispose);
+      final pulse = app.pulseScreenViewModel;
+      final board = await pulse.createCanvas(
+        title: 'Канвас на двух устройствах',
+      );
+      final open = await pulse.openCanvas(board);
+      final session = await app.graphStorageRepository.openCatalogCanvas(
+        board.id,
+      );
+      await session.delete(expected: await session.read());
+
+      await pulse.refreshSyncedCanvas({board.id});
+      expect(open.canvasDeleted.value, isTrue);
+      expect(pulse.canvases, isEmpty);
+      await expectLater(open.createNote(), throwsStateError);
+      await pulse.flushGraphs();
+      await open.dispose();
+      expect(await session.read(), isNull);
+    },
+  );
+
+  test('sphere deletion detaches goals and preserves a legacy board', () async {
+    final app = await createTestApp(enableObsidian: false);
+    addTearDown(app.dispose);
+    final pulse = app.pulseScreenViewModel;
+    final sphere = Sphere.create(name: 'Прежняя сфера');
+    final goal = Goal.create(name: 'Сохранённая цель', sphereId: sphere.id);
+    final project = Project.create(name: 'Сохранённый проект', goalId: goal.id);
+    final task = Task.blank().copyWith(projectId: Wrapped(project.id));
+    await app.spheresRepository.addSphere(sphere);
+    await app.goalsRepository.addGoal(goal);
+    await app.projectsRepository.addProject(project);
+    await app.tasksRepository.addTask(task);
+    final session = await app.graphStorageRepository.openCatalogCanvas(
+      sphere.id,
+    );
+    await session.write('{"nodes": [], "edges": []}', expected: null);
+    await pulse.spheresStream.firstWhere((items) => items.isNotEmpty);
+    await pulse.reloadCanvases();
+
+    await pulse.deleteSphere(sphere);
+    await pulse.reloadCanvases();
+    expect(await app.spheresRepository.getSphere(sphere.id), isNull);
+    expect((await app.goalsRepository.getGoal(goal.id))?.sphereId, isEmpty);
+    expect(
+      (await app.projectsRepository.getAllProjects()).single.goalId,
+      goal.id,
+    );
+    expect((await app.tasksRepository.getById(task.id))?.projectId, project.id);
+    expect(pulse.canvases.single.title, sphere.name);
+  });
+
+  testWidgets('Pulse confirms deletion of a board and a sphere separately', (
+    tester,
+  ) async {
+    final sphere = Sphere.create(name: 'Сфера для удаления');
+    final app = (await tester.runAsync(() async {
+      final container = await createTestApp(enableObsidian: false);
+      final pulse = container.pulseScreenViewModel;
+      await container.spheresRepository.addSphere(sphere);
+      await pulse.createCanvas(title: 'Доска для удаления');
+      await pulse.createCanvas(
+        title: 'Сохранённый канвас',
+        sourceId: sphere.id,
+        selectedIds: {sphere.id},
+      );
+      await pulse.spheresStream.firstWhere((items) => items.isNotEmpty);
+      return container;
+    }))!;
+    final pulse = app.pulseScreenViewModel;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              Expanded(child: CanvasesPanel(model: pulse)),
+              Expanded(
+                child: SpheresPanel(
+                  viewModel: pulse,
+                  onCreate: () {},
+                  onOpenSphere: (_) {},
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> openDeletion(Finder tile, String tooltip, String name) async {
+      await tester.tap(
+        find.descendant(of: tile, matching: find.byTooltip(tooltip)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> confirmDeletion(Finder tile) async {
+      await tester.tap(find.text('Удалить'));
+      await tester.pumpAndSettle();
+      for (
+        var attempt = 0;
+        attempt < 30 && tile.evaluate().isNotEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(tile, findsNothing);
+    }
+
+    final target = pulse.canvases.singleWhere(
+      (board) => board.sourceId == null,
+    );
+    final tile = find.byKey(ValueKey('canvas:${target.id}'));
+    final sphereTile = find.byKey(ValueKey(sphere.id));
+    await openDeletion(tile, 'Действия канваса', 'Удалить канвас');
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(tile, findsOneWidget);
+
+    await openDeletion(tile, 'Действия канваса', 'Удалить канвас');
+    await confirmDeletion(tile);
+    expect(sphereTile, findsOneWidget);
+
+    await openDeletion(sphereTile, 'Действия сферы', 'Удалить сферу');
+    await confirmDeletion(sphereTile);
+    expect(find.text('Сохранённый канвас'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await disposeTestApp(tester, app);
   });
 
   test(

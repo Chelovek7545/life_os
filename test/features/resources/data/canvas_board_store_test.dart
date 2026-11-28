@@ -67,6 +67,31 @@ void main() {
       expect(await board.read(), isNull);
     },
   );
+  test('explicit deletion checks the file and saves a backup', () async {
+    final board = await vault.openCanvasBoard('sphere');
+    await board.write('original', expected: null);
+    await expectLater(
+      board.delete(expected: 'stale'),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await board.read(), 'original');
+    expect(await board.isDeleted(), isFalse);
+
+    await board.delete(expected: 'original');
+    expect(await board.read(), isNull);
+    expect(await board.isDeleted(), isTrue);
+    expect(await vault.listCanvasBoardIds(), isEmpty);
+    final backups = await Directory(p.join(directory.path, 'Pulse', 'Backups'))
+        .list()
+        .where((file) => file.path.contains('.deleted-'))
+        .cast<File>()
+        .toList();
+    expect(await backups.single.readAsString(), 'original');
+
+    await board.write('restored', expected: null);
+    expect(await board.read(), 'restored');
+    expect(await board.isDeleted(), isFalse);
+  });
   test(
     'session stays bound to the original vault and rejects restart callbacks',
     () async {

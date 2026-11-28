@@ -81,7 +81,9 @@ class CanvasBoardDocument {
         if (key == 'nodes') {
           final pulse = item['pulse'];
           final id = item['id'] as String;
-          final entity = pulse is Map && pulse['entityId'] is String
+          final entity = item['type'] == 'group'
+              ? null
+              : pulse is Map && pulse['entityId'] is String
               ? pulse['entityId'] as String
               : id.startsWith('pulse:')
               ? id.substring(6)
@@ -106,6 +108,7 @@ class CanvasBoardDocument {
   }
 
   String? entityId(Map<String, dynamic> node) {
+    if (node['type'] == 'group') return null;
     final pulse = node['pulse'];
     if (pulse is Map && pulse['entityId'] is String) {
       return pulse['entityId'] as String;
@@ -113,6 +116,9 @@ class CanvasBoardDocument {
     final id = node['id'] as String;
     return id.startsWith('pulse:') ? id.substring(6) : null;
   }
+
+  Iterable<Map<String, dynamic>> get groupNodes =>
+      nodes.where((node) => node['type'] == 'group');
 
   Set<String> get standaloneEntityIds => {
     for (final node in nodes)
@@ -325,7 +331,10 @@ class CanvasBoardDocument {
     };
   }
 
-  Map<String, Object?> merge(Map<String, Object?> generated) {
+  Map<String, Object?> merge(
+    Map<String, Object?> generated, {
+    List<Map<String, Object?>>? groups,
+  }) {
     final generatedMetadata = generated['pulse'] as Map?;
     final generatedNodes = (generated['nodes'] as List)
         .cast<Map<String, Object?>>();
@@ -379,7 +388,18 @@ class CanvasBoardDocument {
     }
     final mergedNodes = <Map<String, Object?>>[];
     final removed = <String>{};
+    if (groups != null) {
+      final oldGroups = {
+        for (final group in groupNodes) group['id'] as String: group,
+      };
+      final groupIds = groups.map((group) => group['id']).toSet();
+      removed.addAll(oldGroups.keys.where((id) => !groupIds.contains(id)));
+      for (final group in groups) {
+        mergedNodes.add({...?oldGroups[group['id']], ...group});
+      }
+    }
     for (final old in nodes) {
+      if (groups != null && old['type'] == 'group') continue;
       final id = old['id'] as String;
       final replacement = replacements.remove(id);
       if (replacement != null) {

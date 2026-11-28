@@ -1013,7 +1013,8 @@ void main() {
         options: options(certB),
         reconcileNotes: () => reconcile(tablet.sync),
         applyNotes: () async {
-          if (await tablet.session.read() == null) {
+          if (await tablet.session.read() == null &&
+              !await tablet.session.isDeleted()) {
             await tablet.session.write(
               jsonEncode(
                 document([
@@ -1157,6 +1158,44 @@ void main() {
       expect((await board(pc.session)).edges, isEmpty);
       expect(await File(tabletMd).readAsString(), '# Markdown уже есть');
       expect(await b.conflicts(), isEmpty);
+
+      await tablet.session.delete(expected: await tablet.session.read());
+      await move(pc.session, -250, 'Правка одновременно с удалением');
+      await b.synchronize(peer);
+      final deleteConflict = (await b.conflicts()).values.single;
+      expect(
+        deleteConflict.map((version) => version.deleted),
+        unorderedEquals([true, false]),
+      );
+      await b.resolve(
+        deleteConflict.singleWhere((version) => !version.deleted),
+        deleteConflict.map((version) => version.id).toSet(),
+      );
+      await b.synchronize(peer);
+      expect((await board(pc.session)).nodes.first['x'], -250);
+      expect((await board(tablet.session)).nodes.first['x'], -250);
+      expect(await b.conflicts(), isEmpty);
+
+      await tablet.session.delete(expected: await tablet.session.read());
+      await b.synchronize(peer);
+      await b.synchronize(peer);
+      for (final session in [pc.session, tablet.session]) {
+        expect(await session.read(), isNull);
+        expect(await session.isDeleted(), isTrue);
+      }
+      for (final store in [aData, bData]) {
+        final feed = await store.readFeed();
+        expect(
+          feed.entries.where(
+            (entry) =>
+                entry.revision.entityType == 'canvasBoard' &&
+                entry.revision.deleted,
+          ),
+          hasLength(2),
+        );
+        expect(await store.readConflicts(), isEmpty);
+      }
+      expect(await File(tabletMd).readAsString(), '# Markdown уже есть');
     },
   );
 

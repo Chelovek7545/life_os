@@ -5,7 +5,10 @@ import 'package:life_os/core/utils/date_format.dart';
 
 import '../life_graph_screen.dart';
 import 'canvas_visuals.dart';
+import 'confirm_graph_deletion.dart';
 import 'create_canvas_dialog.dart';
+
+enum _CanvasAction { open, delete }
 
 enum _CanvasFilter {
   all('Все канвасы'),
@@ -148,6 +151,16 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                       canvas: boards[i],
                       onOpen: () =>
                           openCanvasBoard(context, widget.model, boards[i]),
+                      onDelete: () => confirmGraphDeletion(
+                        this.context,
+                        title: 'Удалить канвас «${boards[i].title}»?',
+                        description:
+                            'Будет удалена доска с её раскладкой и '
+                            'стикерами. Задачи, проекты, цели, сферы и файлы '
+                            'Markdown сохранятся.',
+                        failureMessage: 'Не удалось удалить канвас.',
+                        delete: () => widget.model.deleteCanvas(boards[i]),
+                      ),
                     ),
                   ),
                 ),
@@ -243,9 +256,15 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
 }
 
 class _CanvasTile extends StatelessWidget {
-  const _CanvasTile({super.key, required this.canvas, required this.onOpen});
+  const _CanvasTile({
+    super.key,
+    required this.canvas,
+    required this.onOpen,
+    required this.onDelete,
+  });
   final CanvasSummary canvas;
   final VoidCallback onOpen;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -318,16 +337,26 @@ class _CanvasTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  PopupMenuButton<int>(
+                  PopupMenuButton<_CanvasAction>(
                     tooltip: 'Действия канваса',
                     icon: const Icon(
                       Icons.more_horiz,
                       size: 19,
                       color: canvasMuted,
                     ),
-                    onSelected: (_) => onOpen(),
+                    onSelected: (action) => switch (action) {
+                      _CanvasAction.open => onOpen(),
+                      _CanvasAction.delete => onDelete(),
+                    },
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 0, child: Text('Открыть канвас')),
+                      PopupMenuItem(
+                        value: _CanvasAction.open,
+                        child: Text('Открыть канвас'),
+                      ),
+                      PopupMenuItem(
+                        value: _CanvasAction.delete,
+                        child: Text('Удалить канвас'),
+                      ),
                     ],
                   ),
                 ],

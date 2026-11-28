@@ -76,6 +76,8 @@ abstract interface class CanvasBoardSession {
   String notePath(String absolutePath);
   String resolveNote(String relativePath);
   Future<String?> read();
+  Future<bool> isDeleted();
+  Future<void> delete({required String? expected});
   Future<void> write(
     String content, {
     required String? expected,

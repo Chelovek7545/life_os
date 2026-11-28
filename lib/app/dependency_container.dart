@@ -231,7 +231,7 @@ class DependencyContainer {
       await pulse.reloadCanvases();
       final known = {
         ...pulse.canvases.map((canvas) => canvas.id),
-        if (afterReceive && graphStorageRepository.state.vaultPath.isNotEmpty)
+        if (graphStorageRepository.state.vaultPath.isNotEmpty)
           ...await taskSyncStore.knownCanvasBoardIds(),
       };
       await SyncCanvasBoards(

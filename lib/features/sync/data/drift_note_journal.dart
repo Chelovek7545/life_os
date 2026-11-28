@@ -52,6 +52,13 @@ extension DriftNoteJournal on DriftSyncStore {
         final matching = heads.where(
           (head) => _matchesNote(type, current, head.payload),
         );
+        final changed = current != null
+            ? !_matchesNote(type, current, baseline?.payload)
+            : snapshot.captureDeletes &&
+                  (baseline?.payload != null ||
+                      (type == 'canvasBoard' &&
+                          baseline == null &&
+                          heads.isNotEmpty));
         if (matching.isNotEmpty) {
           if (baseline == null || !matching.contains(baseline)) {
             if (type == 'canvasBoard') {
@@ -62,11 +69,10 @@ extension DriftNoteJournal on DriftSyncStore {
               await checkpointNote(snapshot.scope, matching.first);
             }
           }
-        } else if (!(baseline == null &&
+        } else if (changed &&
+            !(baseline == null &&
                 heads.isNotEmpty &&
-                adoptUntrackedBoards.contains(snapshot.scope)) &&
-            (current != null || snapshot.captureDeletes && baseline != null) &&
-            !_matchesNote(type, current, baseline?.payload)) {
+                adoptUntrackedBoards.contains(snapshot.scope))) {
           final revision = SyncRevision(
             id: const Uuid().v4(),
             deviceId: local.deviceId,

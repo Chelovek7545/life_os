@@ -139,7 +139,7 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
         );
 
   static int _version(String type, String? payload, {bool grouped = false}) {
-    if (type == 'canvasBoard') return 9;
+    if (type == 'canvasBoard') return payload == null ? 11 : 9;
     if (type == 'canvasNode') return 8;
     if (type == 'sticker') {
       return payload != null && SyncSticker.decode(payload).markdownPath != null
@@ -352,16 +352,12 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
     final boards = {
       for (final key in graph.heads.keys)
         if (SyncPayload.typeOf(key) == 'canvasBoard')
-          canvasScopePrefix(
-            SyncCanvasBoard.decode(graph.winner(key)!.payload!).sphereId,
-          ),
+          _canvasPrefix(SyncPayload.idOf(key)),
     };
     bool superseded(SyncRevision revision) =>
         (revision.entityType == 'sticker' ||
             revision.entityType == 'canvasNode') &&
-        boards.contains(
-          revision.entityId.substring(0, revision.entityId.indexOf('/') + 1),
-        );
+        boards.contains(_canvasPrefix(revision.entityId));
     return Map.unmodifiable({
       for (final entry in graph.heads.entries)
         if (entry.value.length > 1 &&
@@ -372,6 +368,9 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
           entry.key: List<SyncRevision>.unmodifiable(entry.value),
     });
   }
+
+  static String _canvasPrefix(String id) =>
+      id.substring(0, id.indexOf('/') + 1);
 
   Future<List<SyncRevision>> readPending() async {
     final revisions = await _revisions();

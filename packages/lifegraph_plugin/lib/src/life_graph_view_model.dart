@@ -10,6 +10,7 @@ import 'package:plugin_runtime/owned_streams.dart';
 import 'package:graph_api/graph_api.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:spheres_api/spheres_api.dart';
 import 'package:tasks_api/tasks_api.dart' show TaskStatus;
@@ -81,6 +82,8 @@ class LifeGraphViewModel {
   _CanvasBoardState? _board;
   CanvasSummary? _canvas;
   CanvasCards? _canvasCards;
+  final _frames = ValueNotifier<List<gv.GraphFrame>>(const []);
+  ValueListenable<List<gv.GraphFrame>> get canvasFrames => _frames;
   Map<String, GraphNodeData> _liveCanvasEntities = const {};
   String? get canvasTitle => _canvas?.title;
   bool get isIndependentCanvas => _canvas != null;
@@ -171,6 +174,21 @@ class LifeGraphViewModel {
       ),
   ];
 
+  List<Map<String, Object?>>? _canvasGroupNodes() => isIndependentCanvas
+      ? [
+          for (final frame in _frames.value)
+            {
+              'id': frame.id,
+              'type': 'group',
+              'label': frame.label,
+              'x': frame.bounds.left.round(),
+              'y': frame.bounds.top.round(),
+              'width': math.max(1, frame.bounds.width.round()),
+              'height': math.max(1, frame.bounds.height.round()),
+            },
+        ]
+      : null;
+
   void _scheduleBoard() {
     final board = _board;
     final sphereId = _graphId;
@@ -188,6 +206,7 @@ class LifeGraphViewModel {
         _canvasSnapshot(board.session.notePath),
         _canvasNotes(),
         Map.of(_externalWrites),
+        _canvasGroupNodes(),
       ),
     );
     _boardBuildFailure = null;
@@ -195,7 +214,10 @@ class LifeGraphViewModel {
 
   Future<void> _persistBoard(_CanvasBoardWrite snapshot) async {
     if (_discardBoardWrite) return;
-    final document = snapshot.board.document.merge(snapshot.generated);
+    final document = snapshot.board.document.merge(
+      snapshot.generated,
+      groups: snapshot.groups,
+    );
     final content = const JsonEncoder.withIndent('  ').convert(document);
     await snapshot.board.session.write(content, expected: snapshot.board.raw);
     snapshot.board.raw = content;
@@ -229,6 +251,7 @@ class LifeGraphViewModel {
     );
     final raw = await session.read();
     if (onlyIfMissing && raw != null) return;
+    if (raw == null && await session.isDeleted()) return;
     final document = CanvasBoardDocument(raw ?? '{"nodes":[],"edges":[]}');
     document.validateScope(sphereId);
     _board = _CanvasBoardState(session, raw, document);
@@ -331,6 +354,19 @@ class LifeGraphViewModel {
           CanvasSummary.read(sphereId, raw, legacyTitle: canvasTitle) ??
           _canvas;
       _canvasCards = CanvasCards.fromDocument(document);
+      _frames.value = [
+        for (final node in document.groupNodes)
+          gv.GraphFrame(
+            id: node['id'] as String,
+            label: node['label'] is String ? node['label'] as String : '',
+            bounds: Rect.fromLTWH(
+              (node['x'] as num).toDouble(),
+              (node['y'] as num).toDouble(),
+              (node['width'] as num).toDouble(),
+              (node['height'] as num).toDouble(),
+            ),
+          ),
+      ];
       _removedTaskIds.clear();
     }
     await _loadNotes(sphereId);
@@ -346,6 +382,20 @@ class LifeGraphViewModel {
     final sphereId = _graphId;
     final board = _board;
     if (sphereId == null || !sphereIds.contains(sphereId) || board == null) {
+      return;
+    }
+    if (await board.session.isDeleted()) {
+      try {
+        await _flush();
+      } on CanvasBoardConflict {
+        // The failed write saved the pending layout as a recovery copy.
+        _discardBoardWrite = true;
+        await _boardWriter.flush();
+      }
+      _discardBoardWrite = true;
+      _scopeGeneration++;
+      stopAccepting();
+      canvasDeleted.value = true;
       return;
     }
     await _flush();
@@ -365,7 +415,7 @@ class LifeGraphViewModel {
     if (session == null) {
       await _openBoard(sphereId, onlyIfMissing: true);
     } else {
-      if (await session.read() != null) return;
+      if (await session.read() != null || await session.isDeleted()) return;
       _board = _CanvasBoardState(session, null, CanvasBoardDocument('{}'));
     }
     if (_board == null) return;
@@ -471,6 +521,150 @@ class LifeGraphViewModel {
     _scheduleBoard();
   }, isAvailable: isAvailable);
 
+  Future<void> createCanvasFrame(Offset point, {bool centered = false}) =>
+      _enqueue(() async {
+        const size = Size(440, 280);
+        final origin = centered ? point - size.center(Offset.zero) : point;
+        _addCanvasFrame(origin & size);
+      });
+
+  Future<void> groupCanvasSelection(
+    gv.GraphSelection selection, {
+    double nodeScale = 1,
+  }) => _enqueue(() async {
+    final scale = math.max(1.0, nodeScale);
+    final cards = [
+      for (final node in graph)
+        if (selection.nodeIds.contains(node.id))
+          (_positions[node.id] ?? node.position) & (node.size * scale),
+      for (final note in notes)
+        if (selection.noteIds.contains(note.id)) note.position & note.size,
+    ];
+    if (cards.length < 2) return;
+    final bounds = cards.reduce((a, b) => a.expandToInclude(b));
+    _addCanvasFrame(
+      Rect.fromLTRB(
+        bounds.left - 24,
+        bounds.top - 56,
+        bounds.right + 24,
+        bounds.bottom + 24,
+      ),
+    );
+  });
+
+  void _addCanvasFrame(Rect bounds) {
+    if (!isIndependentCanvas) throw StateError('Откройте канвас.');
+    if (!bounds.isFinite || bounds.isEmpty) {
+      throw ArgumentError.value(bounds, 'bounds', 'Invalid frame bounds');
+    }
+    _frames.value = [
+      gv.GraphFrame(
+        id: 'frame:${const Uuid().v4()}',
+        bounds: bounds,
+        label: 'Группа',
+      ),
+      ..._frames.value,
+    ];
+    _scheduleBoard();
+  }
+
+  Future<void> renameCanvasFrame(String id, String label) => _enqueue(() async {
+    final title = label.trim();
+    if (title.isEmpty || !_frames.value.any((frame) => frame.id == id)) return;
+    _frames.value = [
+      for (final frame in _frames.value)
+        if (frame.id == id) frame.copyWith(label: title) else frame,
+    ];
+    _scheduleBoard();
+  });
+
+  Future<void> removeCanvasFrame(String id) => _enqueue(() async {
+    if (!_frames.value.any((frame) => frame.id == id)) return;
+    _frames.value = _frames.value.where((frame) => frame.id != id).toList();
+    _scheduleBoard();
+  });
+
+  gv.GraphFrameDrag? startCanvasFrameDrag(String id, {Alignment? resizeEdge}) {
+    final frame = _frames.value.where((frame) => frame.id == id).firstOrNull;
+    if (!_accepting || !isIndependentCanvas || frame == null) return null;
+    final board = _board;
+    final bounds = frame.bounds;
+    final moving = resizeEdge == null;
+    // JSON Canvas groups are visual containers. Freeze their contents for
+    // this drag so passing over other cards does not pick them up.
+    bool contains(Rect card) =>
+        card.left >= bounds.left &&
+        card.top >= bounds.top &&
+        card.right <= bounds.right &&
+        card.bottom <= bounds.bottom;
+
+    final frames = {
+      frame.id: bounds,
+      if (moving)
+        for (final inner in _frames.value)
+          if (inner.bounds != bounds && contains(inner.bounds))
+            inner.id: inner.bounds,
+    };
+    final nodes = {
+      if (moving)
+        for (final node in graph)
+          if (contains((_positions[node.id] ?? node.position) & node.size))
+            node.id: _positions[node.id] ?? node.position,
+    };
+    final stickers = {
+      if (moving)
+        for (final note in notes)
+          if (contains(note.position & note.size)) note.id: note.position,
+    };
+    var active = true;
+    var lastDelta = Offset.zero;
+    bool available() =>
+        active &&
+        _accepting &&
+        identical(_board, board) &&
+        _frames.value.any((frame) => frame.id == id);
+
+    return (
+      move: (delta) {
+        if (!delta.isFinite || delta == lastDelta || !available()) return;
+        final resized = resizeEdge == null
+            ? null
+            : frame.resizedBounds(resizeEdge, delta);
+        if (resized != null && !resized.isFinite) return;
+        lastDelta = delta;
+        _frames.value = [
+          for (final frame in _frames.value)
+            if (frames[frame.id] case final start?)
+              frame.copyWith(bounds: resized ?? start.shift(delta))
+            else
+              frame,
+        ];
+        if (nodes.isNotEmpty) {
+          _graphSubject.add([
+            for (final node in graph)
+              if (nodes[node.id] case final start?)
+                node.clone()..position = _positions[node.id] = start + delta
+              else
+                node,
+          ]);
+        }
+        if (stickers.isNotEmpty) {
+          _notesSubject.add([
+            for (final note in notes)
+              if (stickers[note.id] case final start?)
+                note.clone()..position = start + delta
+              else
+                note,
+          ]);
+        }
+      },
+      end: () {
+        if (lastDelta != Offset.zero && available()) _scheduleBoard();
+        active = false;
+      },
+    );
+  }
+
   List<VaultNote> get vaultNotes => obsidianRepository?.state.notes ?? const [];
   List<VaultNote> get markdownLibraryNotes {
     final files = obsidianRepository;
@@ -531,6 +725,7 @@ class LifeGraphViewModel {
       obsidianRepository!.state.vaultPath.isNotEmpty;
   bool get canSaveMarkdownCopy => obsidianRepository is MarkdownNoteSaveApi;
   bool get isClosing => !_accepting;
+  final canvasDeleted = ValueNotifier(false);
   Future<String> saveNoteMarkdownCopy(
     String id, {
     required String directory,
@@ -601,7 +796,10 @@ class LifeGraphViewModel {
     if (!isIndependentCanvas) throw StateError('Откройте канвас.');
     await _flush();
     final board = _board!;
-    return board.document.merge(_canvasSnapshot(board.session.notePath));
+    return board.document.merge(
+      _canvasSnapshot(board.session.notePath),
+      groups: _canvasGroupNodes(),
+    );
   });
 
   Future<String> exportCanvas() => _enqueue(() async {
@@ -616,7 +814,9 @@ class LifeGraphViewModel {
     }
     await _flush();
     final generated = _canvasSnapshot(canvas.canvasNotePath);
-    final document = _board?.document.merge(generated) ?? generated;
+    final document =
+        _board?.document.merge(generated, groups: _canvasGroupNodes()) ??
+        generated;
     return canvas.createCanvas(scope.rootId, document);
   });
 
@@ -1559,6 +1759,8 @@ class LifeGraphViewModel {
     await release(_noteWriter.close);
     await release(_boardWriter.close);
     await release(saveStatus.dispose);
+    await release(canvasDeleted.dispose);
+    await release(_frames.dispose);
     await release(_graphSubject.close);
     await release(_standalonePositions.close);
     await release(_notesSubject.close);
@@ -1890,10 +2092,12 @@ class _CanvasBoardWrite {
     this.generated,
     this.notes,
     this.externalWrites,
+    this.groups,
   );
   final _CanvasBoardState board;
   final String sphereId;
   final Map<String, Object?> generated;
   final List<CanvasNote> notes;
   final Map<String, String> externalWrites;
+  final List<Map<String, Object?>>? groups;
 }

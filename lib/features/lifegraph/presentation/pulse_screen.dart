@@ -16,6 +16,7 @@ import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:goals_api/goals_api.dart' show Goal;
 import 'widgets/canvases_panel.dart';
+import 'widgets/confirm_graph_deletion.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/create_sphere_dialog.dart';
 import 'package:spheres_api/spheres_api.dart' show Sphere;
 import 'package:tasks_api/tasks_api.dart' show Task, TaskStatus;
@@ -307,6 +308,7 @@ class SpheresPanel extends StatelessWidget {
               for (var i = 0; i < spheres.length; i++) ...[
                 if (i > 0) const SizedBox(height: 10),
                 _SphereTile(
+                  key: ValueKey(spheres[i].id),
                   sphere: spheres[i],
                   viewModel: viewModel,
                   onTap: () => onOpenSphere(spheres[i]),
@@ -1090,6 +1092,7 @@ class _SphereTile extends StatelessWidget {
   final VoidCallback onTap;
 
   const _SphereTile({
+    super.key,
     required this.sphere,
     required this.viewModel,
     required this.onTap,
@@ -1151,10 +1154,21 @@ class _SphereTile extends StatelessWidget {
               const SizedBox(width: 12),
               _SphereNodeCount(viewModel: viewModel, sphereId: sphere.id),
               const SizedBox(width: 6),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: Colors.white38,
-                size: 22,
+              PopupMenuButton<String>(
+                tooltip: 'Действия сферы',
+                icon: const Icon(Icons.more_horiz, size: 20),
+                onSelected: (_) => confirmGraphDeletion(
+                  context,
+                  title: 'Удалить сферу «${sphere.name}»?',
+                  description:
+                      'Цели будут отвязаны от сферы. Цели, проекты, '
+                      'задачи и канвасы сохранятся.',
+                  failureMessage: 'Не удалось удалить сферу.',
+                  delete: () => viewModel.deleteSphere(sphere),
+                ),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'delete', child: Text('Удалить сферу')),
+                ],
               ),
             ],
           ),

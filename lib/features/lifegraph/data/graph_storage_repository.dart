@@ -606,7 +606,11 @@ class GraphStorageRepository
     final local = await PreferencesCanvasSession.open(id);
     if (_active == null || state.vaultPath.isEmpty) return local;
     final file = await openCanvasBoard(id);
-    if (await local.read() != null && await file.read() == null) return local;
+    if (await local.read() != null &&
+        await file.read() == null &&
+        !await file.isDeleted()) {
+      return local;
+    }
     return file;
   }
 
@@ -719,6 +723,18 @@ class _GraphBoardSession implements CanvasBoardSession {
   Future<String?> read() {
     ensureActive();
     return inner.read();
+  }
+
+  @override
+  Future<bool> isDeleted() {
+    ensureActive();
+    return inner.isDeleted();
+  }
+
+  @override
+  Future<void> delete({required String? expected}) {
+    ensureActive();
+    return inner.delete(expected: expected);
   }
 
   @override

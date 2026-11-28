@@ -31,7 +31,15 @@ class SyncCanvasBoards {
         for (final sphereId in sphereIds) {
           final session = await storage.openCanvasBoard(sphereId);
           final raw = await session.read();
-          final file = _BoardFile(sphereId, session, raw, paths);
+          final deleted = raw == null && await session.isDeleted();
+          if (!afterReceive && raw == null && !deleted) continue;
+          final file = _BoardFile(
+            sphereId,
+            session,
+            raw,
+            paths,
+            deleted: deleted,
+          );
           boards[file.scope] = file;
         }
         final snapshots = boards.map(
@@ -48,25 +56,33 @@ class SyncCanvasBoards {
         );
         for (final plan in plans) {
           final local = boards[plan.scope]!;
-          final incoming = SyncCanvasBoard.decode(plan.target.payload!);
-          final unchanged =
-              snapshots[local.scope]!.payloads[incoming.id] ==
-              plan.target.payload;
-          final content = unchanged
-              ? local.raw!
-              : await local.localize(incoming);
-          if (!unchanged) {
-            await local.session.write(
-              content,
-              expected: local.raw,
-              backupPrevious: true,
+          final payload = plan.target.payload;
+          if (payload == null) {
+            if (!local.deleted) {
+              await local.session.delete(expected: local.raw);
+            }
+            changed.add(local.sphereId);
+            await catalog.deleteNotes(local.sphereId);
+          } else {
+            final unchanged =
+                snapshots[local.scope]!.payloads[plan.target.entityId] ==
+                payload;
+            final content = unchanged
+                ? local.raw!
+                : await local.localize(SyncCanvasBoard.decode(payload));
+            if (!unchanged) {
+              await local.session.write(
+                content,
+                expected: local.raw,
+                backupPrevious: true,
+              );
+            }
+            changed.add(local.sphereId);
+            await catalog.saveNotes(
+              local.sphereId,
+              CanvasBoardDocument(content).notes(local.session.resolveNote),
             );
           }
-          changed.add(local.sphereId);
-          await catalog.saveNotes(
-            local.sphereId,
-            CanvasBoardDocument(content).notes(local.session.resolveNote),
-          );
           await store.checkpointNote(plan.scope, plan.target);
         }
       });
@@ -81,10 +97,15 @@ class SyncCanvasBoards {
 }
 
 class _BoardFile {
-  _BoardFile(this.sphereId, this.session, this.raw, this.paths)
-    : _local = raw == null
-          ? null
-          : (CanvasBoardDocument(raw)..validateScope(sphereId));
+  _BoardFile(
+    this.sphereId,
+    this.session,
+    this.raw,
+    this.paths, {
+    required this.deleted,
+  }) : _local = raw == null
+           ? null
+           : (CanvasBoardDocument(raw)..validateScope(sphereId));
 
   static const _notesPath = 'syncNotesFile';
   static const _localPath = 'syncLocalFile';
@@ -94,6 +115,7 @@ class _BoardFile {
   final CanvasBoardSession session;
   final String? raw;
   final _CanvasFilePaths paths;
+  final bool deleted;
   final CanvasBoardDocument? _local;
 
   String get scope => 'canvas:${p.canonicalize(session.path)}';
@@ -119,7 +141,7 @@ class _BoardFile {
         scope: scope,
         idPrefix: id,
         payloads: const {},
-        captureDeletes: false,
+        captureDeletes: deleted,
       );
     }
     final wire = SyncCanvasBoard(sphereId, {

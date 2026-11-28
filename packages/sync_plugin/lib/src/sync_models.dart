@@ -7,7 +7,7 @@ import 'sync_payload.dart';
 import 'sticker_sync_codec.dart';
 
 class SyncRevision {
-  static const supportedSchema = 10;
+  static const supportedSchema = 11;
   static const maxPayloadBytes = 1024 * 1024;
 
   SyncRevision({
@@ -48,7 +48,7 @@ class SyncRevision {
         (entityType == 'canvasNode' &&
             (schemaVersion < 8 || payload == null)) ||
         (entityType == 'canvasBoard' &&
-            (schemaVersion < 9 || payload == null)) ||
+            (schemaVersion < 9 || (payload == null && schemaVersion < 11))) ||
         (schemaVersion == 1 &&
             (entityType != 'task' ||
                 groupId != null ||
@@ -81,6 +81,11 @@ class SyncRevision {
         (utf8.encode(payload!).length > maxPayloadBytes ||
             SyncPayload.payloadId(entityType, payload!) != entityId)) {
       throw const FormatException('Invalid revision payload.');
+    }
+    if (entityType == 'canvasBoard' &&
+        payload == null &&
+        !RegExp(r'^[a-f0-9]{32}/[a-f0-9]{64}$').hasMatch(entityId)) {
+      throw const FormatException('Invalid Canvas board ID.');
     }
     if (entityType == 'task' && payload != null) {
       final task = TaskSyncCodec.decode(payload!);
@@ -166,7 +171,8 @@ class SyncGraph {
         if (parent != null &&
             parent.deleted &&
             !r.deleted &&
-            !SyncPayload.externalNotes.contains(r.entityType)) {
+            !SyncPayload.externalNotes.contains(r.entityType) &&
+            r.entityType != 'canvasBoard') {
           throw const FormatException('Deleted IDs cannot be restored.');
         }
       }

@@ -204,6 +204,43 @@ class GraphSelection {
   int get length => nodeIds.length + noteIds.length;
 }
 
+class GraphFrame {
+  const GraphFrame({required this.id, required this.bounds, this.label = ''});
+
+  final String id;
+  final Rect bounds;
+  final String label;
+
+  GraphFrame copyWith({Rect? bounds, String? label}) => GraphFrame(
+    id: id,
+    bounds: bounds ?? this.bounds,
+    label: label ?? this.label,
+  );
+
+  Rect resizedBounds(Alignment edge, Offset delta) {
+    final (left, right) = _resizeRange(
+      bounds.left,
+      bounds.right,
+      edge.x,
+      delta.dx,
+      96,
+      double.infinity,
+    );
+    final (top, bottom) = _resizeRange(
+      bounds.top,
+      bounds.bottom,
+      edge.y,
+      delta.dy,
+      64,
+      double.infinity,
+    );
+    return Rect.fromLTRB(left, top, right, bottom);
+  }
+}
+
+/// Reports the total displacement from the drag start in canvas coordinates.
+typedef GraphFrameDrag = ({ValueChanged<Offset> move, VoidCallback end});
+
 /// Everything the user can ask the host to do. Sealed, so the host handler
 /// is an exhaustive `switch`. The widget fires these; it never applies them.
 sealed class GraphAction {
@@ -489,6 +526,7 @@ abstract class _CameraDelegate {
   void fitView({required bool animate});
   void zoomBy(double factor);
   void revealNodeById(String id);
+  void editFrameLabel(String id);
   void focusCard(String id, {required bool note});
   Rect? screenBoundsOfNode(String id);
   Offset? get viewportCenter;
@@ -513,6 +551,7 @@ class GraphViewCamera {
 
   /// Pans (animated) so the node is inside the viewport.
   void revealNode(String id) => _delegate?.revealNodeById(id);
+  void editFrameLabel(String id) => _delegate?.editFrameLabel(id);
 
   /// Unfolds ancestor branches and centers the card in the viewport.
   void focusCard(String id, {bool note = false}) =>
@@ -541,6 +580,12 @@ class GraphView extends StatefulWidget {
   /// Опциональный поток заметок — тот же контракт, что у [nodes].
   final Stream<List<GraphNote>>? notes;
   final NoteWidgetBuilder? noteBuilder;
+  final ValueListenable<List<GraphFrame>>? frames;
+  final GraphFrameDrag? Function(String id)? startFrameDrag;
+  final GraphFrameDrag? Function(String id, Alignment edge)? startFrameResize;
+  final void Function(GraphFrame frame, Offset globalPosition)?
+  onFrameContextMenu;
+  final void Function(String id, String label)? onFrameLabelSubmitted;
 
   /// User intent. Wire it to your store/bloc/repository.
   final ValueChanged<GraphAction>? onAction;
@@ -612,6 +657,11 @@ class GraphView extends StatefulWidget {
     this.ghostTimeout = const Duration(milliseconds: 2500),
     this.notes,
     this.noteBuilder,
+    this.frames,
+    this.startFrameDrag,
+    this.startFrameResize,
+    this.onFrameContextMenu,
+    this.onFrameLabelSubmitted,
   });
 
   @override
@@ -665,6 +715,11 @@ class _GraphViewState extends State<GraphView>
   Set<String> _frameNodes = {};
   Set<String> _frameNotes = {};
   Offset _groupStart = Offset.zero;
+  ({String id, Offset start, GraphFrameDrag drag})? _frameDrag;
+  List<GraphFrame> get _frames => widget.frames?.value ?? const [];
+  final _frameLabelController = TextEditingController();
+  final _frameLabelFocus = FocusNode();
+  String? _editingFrameId;
 
   StreamSubscription<List<GraphNode>>? _sub;
 
@@ -707,6 +762,9 @@ class _GraphViewState extends State<GraphView>
   void initState() {
     super.initState();
     widget.camera?._delegate = this;
+    _frameLabelFocus.addListener(() {
+      if (!_frameLabelFocus.hasFocus) _finishFrameLabel();
+    });
 
     _collapsed.addAll(widget.initiallyCollapsed);
 
@@ -813,6 +871,9 @@ class _GraphViewState extends State<GraphView>
   @override
   void dispose() {
     widget.camera?._delegate = null;
+    _editingFrameId = null;
+    _frameLabelFocus.dispose();
+    _frameLabelController.dispose();
     _selectionFocus.dispose();
     _sub?.cancel();
     _revealCtrl.dispose();
@@ -1301,14 +1362,45 @@ class _GraphViewState extends State<GraphView>
     }
   }
 
-  void _contextBackground(TapUpDetails details) {
+  void _contextBackground(Offset globalPosition) {
+    final point = _sceneFromGlobal(globalPosition);
+    if (widget.frames != null && _selectionBounds()?.contains(point) == true) {
+      _contextSelection(globalPosition);
+      return;
+    }
+    if (_openFrameAt(point, globalPosition)) return;
     final menu = widget.onBackgroundContextMenu;
     if (menu == null) {
-      _contextSelection(details.globalPosition);
+      _contextSelection(globalPosition);
       return;
     }
     _commitNoteEdit();
-    menu(details.globalPosition, _sceneFromGlobal(details.globalPosition));
+    menu(globalPosition, point);
+  }
+
+  bool _openFrameAt(Offset point, Offset globalPosition) {
+    final menu = widget.onFrameContextMenu;
+    if (menu == null) return false;
+    for (final frame in _frames.reversed) {
+      if (!frame.bounds.contains(point)) continue;
+      menu(frame, globalPosition);
+      return true;
+    }
+    return false;
+  }
+
+  Rect? _selectionBounds() {
+    if (_selectedNodes.length + _selectedNotes.length < 2) return null;
+    Rect? bounds;
+    for (final rect in [
+      for (final id in _selectedNodes)
+        if (_nodes[id] case final node?) _visualOf(node).rect,
+      for (final id in _selectedNotes)
+        if (_notes[id] case final note?) note.position & note.size,
+    ]) {
+      bounds = bounds?.expandToInclude(rect) ?? rect;
+    }
+    return bounds;
   }
 
   bool _canStartConnection(String id) =>
@@ -1414,6 +1506,65 @@ class _GraphViewState extends State<GraphView>
     _selectionAnchor = null;
     _selectionPoint = null;
     setState(() {});
+  }
+
+  void _startFrameDrag(
+    String id,
+    DragStartDetails details, {
+    Alignment? resizeEdge,
+  }) {
+    if (_frameDrag != null) return;
+    final drag = resizeEdge == null
+        ? widget.startFrameDrag?.call(id)
+        : widget.startFrameResize?.call(id, resizeEdge);
+    if (drag == null) return;
+    _commitNoteEdit();
+    _selectionFocus.requestFocus();
+    _frameDrag = (
+      id: id,
+      start: _sceneFromGlobal(details.globalPosition),
+      drag: drag,
+    );
+  }
+
+  void _updateFrameDrag(DragUpdateDetails details) {
+    final active = _frameDrag;
+    if (active == null) return;
+    active.drag.move(_sceneFromGlobal(details.globalPosition) - active.start);
+  }
+
+  void _endFrameDrag() {
+    final active = _frameDrag;
+    _frameDrag = null;
+    active?.drag.end();
+  }
+
+  @override
+  void editFrameLabel(String id) {
+    if (widget.onFrameLabelSubmitted == null) return;
+    final frame = _frames.where((frame) => frame.id == id).firstOrNull;
+    if (frame == null) return;
+    _commitNoteEdit();
+    _finishFrameLabel();
+    final label = frame.label.isEmpty ? 'Группа' : frame.label;
+    _frameLabelController.value = TextEditingValue(
+      text: label,
+      selection: TextSelection(baseOffset: 0, extentOffset: label.length),
+    );
+    _ensureVisible(frame.bounds.topLeft + const Offset(24, 20));
+    setState(() => _editingFrameId = id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _editingFrameId == id) _frameLabelFocus.requestFocus();
+    });
+  }
+
+  void _finishFrameLabel({bool save = true}) {
+    final id = _editingFrameId;
+    if (!mounted || id == null) return;
+    final label = _frameLabelController.text.trim();
+    setState(() => _editingFrameId = null);
+    _frameLabelFocus.unfocus();
+    if (save && label.isNotEmpty) widget.onFrameLabelSubmitted?.call(id, label);
   }
 
   void _startGroup(String id, DragStartDetails details, {bool note = false}) {
@@ -1619,7 +1770,7 @@ class _GraphViewState extends State<GraphView>
     if (box == null ||
         !box.hasSize ||
         box.size.isEmpty ||
-        (_nodes.isEmpty && _notes.isEmpty)) {
+        (_nodes.isEmpty && _notes.isEmpty && _frames.isEmpty)) {
       return;
     }
 
@@ -1631,6 +1782,9 @@ class _GraphViewState extends State<GraphView>
     for (final n in _notes.values) {
       final r = n.position & n.size;
       rect = rect == null ? r : rect.expandToInclude(r);
+    }
+    for (final frame in _frames) {
+      rect = rect == null ? frame.bounds : rect.expandToInclude(frame.bounds);
     }
     rect = rect!.inflate(150);
 
@@ -1914,6 +2068,13 @@ class _GraphViewState extends State<GraphView>
     final theme = widget.theme;
     final ns = widget.layout.nodeSize;
     final origin = window?.topLeft ?? Offset.zero;
+    final frames = _frames.where(
+      (frame) =>
+          frame.id == _frameDrag?.id ||
+          frame.id == _editingFrameId ||
+          window == null ||
+          window.overlaps(frame.bounds),
+    );
 
     // Слой нод с учётом сворачивания: лерп позиции к центру свёрнутой ноды,
     // масштаб и прозрачность по прогрессу.
@@ -1954,6 +2115,12 @@ class _GraphViewState extends State<GraphView>
                           ? null
                           : (d) =>
                                 _contextSelection(d.globalPosition, node: n.id),
+                      onLongPressStart:
+                          widget.frames != null &&
+                              _selectedNodes.contains(n.id) &&
+                              _selectedNodes.length + _selectedNotes.length > 1
+                          ? (d) => _contextSelection(d.globalPosition, node: n.id)
+                          : null,
                       child: (widget.nodeBuilder ?? _defaultBuilder)(
                         context,
                         NodeState(
@@ -2000,7 +2167,14 @@ class _GraphViewState extends State<GraphView>
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapDown: (_) => _selectionFocus.requestFocus(),
-              onTap: () {
+              onTapUp: (details) {
+                final globalPosition = details.globalPosition;
+                if (_openFrameAt(
+                  _sceneFromGlobal(globalPosition),
+                  globalPosition,
+                )) {
+                  return;
+                }
                 _commitNoteEdit();
                 if (!_additive) _clearSelection();
                 setState(() {});
@@ -2012,9 +2186,13 @@ class _GraphViewState extends State<GraphView>
               onPanCancel: frameEnabled ? _frameEnd : null,
               onSecondaryTapUp:
                   widget.onBackgroundContextMenu == null &&
-                      widget.onSelectionContextMenu == null
+                      widget.onSelectionContextMenu == null &&
+                      widget.onFrameContextMenu == null
                   ? null
-                  : _contextBackground,
+                  : (details) => _contextBackground(details.globalPosition),
+              onLongPressStart: widget.frames == null
+                  ? null
+                  : (details) => _contextBackground(details.globalPosition),
               onDoubleTapDown: widget.doubleTapCreatesRoot
                   ? (d) => _requestRoot(_sceneFromGlobal(d.globalPosition))
                   : null,
@@ -2029,6 +2207,22 @@ class _GraphViewState extends State<GraphView>
                   : null,
             ),
           ),
+          for (final frame in frames)
+            Positioned.fromRect(
+              rect: frame.bounds.shift(-origin),
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.accentFor(0).withValues(alpha: .06),
+                    border: Border.all(
+                      color: theme.accentFor(0).withValues(alpha: .48),
+                      width: 1.5,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+            ),
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
@@ -2044,6 +2238,11 @@ class _GraphViewState extends State<GraphView>
               ),
             ),
           ),
+          for (final frame in frames)
+            if (!frameEnabled || frame.id == _frameDrag?.id)
+              ..._buildFrameResizeHandles(frame, origin, scale),
+          for (final frame in frames)
+            _buildFrameHeader(frame, origin, frameEnabled),
           // Ghosts sit under real nodes.
           for (final g in _ghosts)
             Positioned(
@@ -2157,6 +2356,140 @@ class _GraphViewState extends State<GraphView>
     );
   }
 
+  Iterable<Widget> _buildFrameResizeHandles(
+    GraphFrame frame,
+    Offset origin,
+    double scale,
+  ) sync* {
+    if (widget.startFrameResize == null) return;
+    final rect = frame.bounds.shift(-origin);
+    final extent = math.min(6 / scale, rect.shortestSide / 4);
+    final outer = rect.inflate(extent / 2);
+    final xs = [outer.left, rect.left + extent, rect.right - extent, outer.right];
+    final ys = [outer.top, rect.top + extent, rect.bottom - extent, outer.bottom];
+    final menu = widget.onFrameContextMenu;
+    for (var row = 0; row < 3; row++) {
+      for (var col = 0; col < 3; col++) {
+        if (row == 1 && col == 1) continue;
+        final edge = Alignment((col - 1).toDouble(), (row - 1).toDouble());
+        yield Positioned.fromRect(
+          key: ValueKey((frame.id, edge)),
+          rect: Rect.fromLTRB(xs[col], ys[row], xs[col + 1], ys[row + 1]),
+          child: MouseRegion(
+            cursor: _resizeCursor(edge),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              dragStartBehavior: DragStartBehavior.down,
+              onPanStart: (details) =>
+                  _startFrameDrag(frame.id, details, resizeEdge: edge),
+              onPanUpdate: _updateFrameDrag,
+              onPanEnd: (_) => _endFrameDrag(),
+              onPanCancel: _endFrameDrag,
+              onTapUp: menu == null
+                  ? null
+                  : (details) => menu(frame, details.globalPosition),
+              onSecondaryTapUp: menu == null
+                  ? null
+                  : (details) => menu(frame, details.globalPosition),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  Widget _buildFrameHeader(GraphFrame frame, Offset origin, bool selecting) {
+    final theme = widget.theme;
+    final accent = theme.accentFor(0);
+    final menu = widget.onFrameContextMenu;
+    final editing = frame.id == _editingFrameId;
+    final label = frame.label.isEmpty ? 'Группа' : frame.label;
+    final draggable = widget.startFrameDrag != null && !editing;
+    final style = TextStyle(
+      color: accent,
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+    );
+    return Positioned(
+      key: ValueKey('graph-frame:${frame.id}'),
+      left: frame.bounds.left - origin.dx + 8,
+      top: frame.bounds.top - origin.dy + 8,
+      child: IgnorePointer(
+        ignoring: selecting && !editing,
+        child: MouseRegion(
+          cursor: editing
+              ? SystemMouseCursors.text
+              : draggable
+              ? SystemMouseCursors.grab
+              : MouseCursor.defer,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            dragStartBehavior: DragStartBehavior.down,
+            onPanStart: draggable
+                ? (details) => _startFrameDrag(frame.id, details)
+                : null,
+            onPanUpdate: draggable ? _updateFrameDrag : null,
+            onPanEnd: draggable ? (_) => _endFrameDrag() : null,
+            onPanCancel: draggable ? _endFrameDrag : null,
+            onTapUp: menu == null || editing
+                ? null
+                : (details) => menu(frame, details.globalPosition),
+            onSecondaryTapUp: menu == null || editing
+                ? null
+                : (details) => menu(frame, details.globalPosition),
+            onLongPressStart: menu == null || editing
+                ? null
+                : (details) => menu(frame, details.globalPosition),
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: math.min(320, math.max(0, frame.bounds.width - 16)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: theme.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: accent.withValues(alpha: .32)),
+              ),
+              child: editing
+                  ? Focus(
+                      onKeyEvent: (_, event) {
+                        if (event is KeyDownEvent &&
+                            event.logicalKey == LogicalKeyboardKey.escape) {
+                          _finishFrameLabel(save: false);
+                          return KeyEventResult.handled;
+                        }
+                        return KeyEventResult.ignored;
+                      },
+                      child: TextField(
+                        key: ValueKey('frame-title-editor:${frame.id}'),
+                        controller: _frameLabelController,
+                        focusNode: _frameLabelFocus,
+                        maxLines: 1,
+                        style: style,
+                        textInputAction: TextInputAction.done,
+                        decoration: const InputDecoration(
+                          hintText: 'Название',
+                          isDense: true,
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        onSubmitted: (_) => _finishFrameLabel(),
+                        onTapOutside: (_) => _finishFrameLabel(),
+                      ),
+                    )
+                  : Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
@@ -2233,7 +2566,13 @@ class _GraphViewState extends State<GraphView>
                 ),
               ),
             ),
-            _buildViewer(context, frameEnabled),
+            if (widget.frames case final frames?)
+              ListenableBuilder(
+                listenable: frames,
+                builder: (context, _) => _buildViewer(context, frameEnabled),
+              )
+            else
+              _buildViewer(context, frameEnabled),
             if (widget.showControls)
               Positioned(
                 right: 16,
@@ -2633,18 +2972,6 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
     });
   }
 
-  MouseCursor get _cursor => switch (_hoveredEdge) {
-    Alignment.topLeft || Alignment.bottomRight =>
-      SystemMouseCursors.resizeUpLeftDownRight,
-    Alignment.topRight || Alignment.bottomLeft =>
-      SystemMouseCursors.resizeUpRightDownLeft,
-    Alignment.topCenter || Alignment.bottomCenter =>
-      SystemMouseCursors.resizeUpDown,
-    Alignment.centerLeft || Alignment.centerRight =>
-      SystemMouseCursors.resizeLeftRight,
-    _ => SystemMouseCursors.grab,
-  };
-
   void _dragStart(DragStartDetails details) {
     final edge = _edgeAt(details.localPosition);
     if (edge == null) {
@@ -2690,7 +3017,9 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
     final tilt = ((s.note.index % 5) - 2) * 0.008; // лёгкий наклон «от руки»
 
     return MouseRegion(
-      cursor: (s.editing || _titleEditing) ? SystemMouseCursors.text : _cursor,
+      cursor: (s.editing || _titleEditing)
+          ? SystemMouseCursors.text
+          : _resizeCursor(_hoveredEdge),
       onEnter: (event) => _hover(event.localPosition),
       onHover: (event) => _hover(event.localPosition),
       onExit: (_) => setState(() {
@@ -3160,6 +3489,35 @@ class _GridPainter extends CustomPainter {
       old.theme != theme || old.origin != origin || old.scale != scale;
 }
 
+MouseCursor _resizeCursor(Alignment? edge) => switch (edge) {
+  Alignment.topLeft || Alignment.bottomRight =>
+    SystemMouseCursors.resizeUpLeftDownRight,
+  Alignment.topRight || Alignment.bottomLeft =>
+    SystemMouseCursors.resizeUpRightDownLeft,
+  Alignment.topCenter || Alignment.bottomCenter =>
+    SystemMouseCursors.resizeUpDown,
+  Alignment.centerLeft || Alignment.centerRight =>
+    SystemMouseCursors.resizeLeftRight,
+  _ => SystemMouseCursors.grab,
+};
+
+(double, double) _resizeRange(
+  double low,
+  double high,
+  double direction,
+  double delta,
+  double minSize,
+  double maxSize,
+) {
+  if (direction == 0) return (low, high);
+  final initialSize = high - low;
+  final size = (initialSize + direction * delta).clamp(
+    math.min(minSize, initialSize),
+    maxSize,
+  );
+  return direction < 0 ? (high - size, high) : (low, low + size);
+}
+
 class _NoteResizeDrag extends Drag {
   _NoteResizeDrag(this.view, this.id, this.edge, this.initial, this.start);
 
@@ -3207,20 +3565,14 @@ class _NoteResizeDrag extends Drag {
     double minSize,
     double worldExtent,
   ) {
-    if (direction == 0) return (low, high);
-    final initialSize = high - low;
-    var maxSize = math.max(800.0, initialSize);
+    var maxSize = math.max(800.0, high - low);
     if (!view.widget.unbounded) {
       final available = direction < 0
           ? high - math.min(low, 24.0)
           : math.max(high, worldExtent - 24) - low;
       maxSize = math.min(maxSize, available);
     }
-    final size = (initialSize + direction * delta).clamp(
-      math.min(minSize, initialSize),
-      maxSize,
-    );
-    return direction < 0 ? (high - size, high) : (low, low + size);
+    return _resizeRange(low, high, direction, delta, minSize, maxSize);
   }
 
   @override

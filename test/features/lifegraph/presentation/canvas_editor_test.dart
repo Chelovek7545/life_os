@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:goals_api/goals_api.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
@@ -832,6 +833,182 @@ void main() {
     expect(created.position.dx, closeTo(expected.dx, 1));
     expect(created.position.dy, closeTo(expected.dy, 1));
     expect(tester.takeException(), isNull);
+    await disposeTestApp(tester, app);
+  });
+
+  testWidgets('groups the rectangle selection and drags its contents', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 780);
+    addTearDown(tester.view.reset);
+    final task = Task.blank().copyWith(title: 'Задача в рамке');
+    final outside = Task.blank().copyWith(title: 'Задача снаружи');
+    final (app, editor) = (await tester.runAsync(() async {
+      final app = await createTestApp(enableObsidian: false);
+      await app.tasksRepository.addTask(task);
+      await app.tasksRepository.addTask(outside);
+      final pulse = app.pulseScreenViewModel;
+      final model = await pulse.openCanvas(
+        await pulse.createCanvas(title: 'Группировка'),
+      );
+      await model.addCanvasEntity(task.id, const Offset(-240, -120));
+      await model.addCanvasEntity(outside.id, const Offset(530, 180));
+      await model.createNote(position: const Offset(35, 25));
+      await model.flush();
+      return (app, model);
+    }))!;
+    await tester.pumpWidget(
+      MaterialApp(home: LifeGraphScreen(viewModel: editor)),
+    );
+    await tester.pumpAndSettle();
+    final view = tester.widget<graph.GraphView>(find.byType(graph.GraphView));
+    final camera = view.camera!;
+    final taskBounds = camera.screenBoundsOfNode(task.id)!;
+    final noteBounds = tester.getRect(find.byType(graph.DefaultNoteCard));
+    final selection = taskBounds.expandToInclude(noteBounds).inflate(16);
+    await tester.tap(find.byTooltip('Выделение рамкой'));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(
+      selection.topLeft,
+      selection.bottomRight - selection.topLeft,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    // The gap between the selected objects also opens their context menu.
+    await tester.tapAt(
+      (taskBounds.bottomRight + noteBounds.topLeft) / 2,
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Объединить в рамку'));
+    final header = find.text('Группа');
+    await _until(tester, header);
+    await tester.pumpAndSettle();
+    final frame = editor.canvasFrames.value.single;
+    final delta = const Offset(70, 45) / camera.scale.value;
+    await tester.dragFrom(
+      tester.getCenter(header),
+      const Offset(70, 45),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      (editor.canvasFrames.value.single.bounds.topLeft -
+              frame.bounds.topLeft -
+              delta)
+          .distance,
+      lessThan(.01),
+    );
+    expect(
+      (editor.graph.firstWhere((node) => node.id == task.id).position -
+              const Offset(-240, -120) -
+              delta)
+          .distance,
+      lessThan(.01),
+    );
+    expect(
+      (editor.notes.single.position - const Offset(35, 25) - delta).distance,
+      lessThan(.01),
+    );
+    expect(
+      editor.graph.firstWhere((node) => node.id == outside.id).position,
+      const Offset(530, 180),
+    );
+
+    Rect frameOnScreen() {
+      final viewer = find.byType(InteractiveViewer);
+      final transform = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      return MatrixUtils.transformRect(
+        transform.value,
+        editor.canvasFrames.value.single.bounds,
+      ).shift(tester.getTopLeft(viewer));
+    }
+
+    final movedFrame = editor.canvasFrames.value.single.bounds;
+    final movedTask = editor.graph
+        .firstWhere((node) => node.id == task.id)
+        .position;
+    final movedNote = editor.notes.single.position;
+    await tester.dragFrom(
+      frameOnScreen().centerRight,
+      const Offset(54, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    final wider = editor.canvasFrames.value.single.bounds;
+    expect(wider.topLeft, movedFrame.topLeft);
+    expect(
+      wider.width,
+      closeTo(movedFrame.width + 54 / camera.scale.value, .01),
+    );
+    expect(wider.height, movedFrame.height);
+
+    await tester.dragFrom(
+      frameOnScreen().topLeft + const Offset(1, 1),
+      const Offset(-38, -30),
+    );
+    await tester.pumpAndSettle();
+    final resized = editor.canvasFrames.value.single.bounds;
+    expect((resized.bottomRight - wider.bottomRight).distance, lessThan(.01));
+    expect(resized.left, closeTo(wider.left - 38 / camera.scale.value, .01));
+    expect(resized.top, closeTo(wider.top - 30 / camera.scale.value, .01));
+    expect(
+      editor.graph.firstWhere((node) => node.id == task.id).position,
+      movedTask,
+    );
+    expect(editor.notes.single.position, movedNote);
+
+    Future<void> openFrameMenu({bool secondary = false}) async {
+      await tester.tapAt(
+        frameOnScreen().bottomCenter - const Offset(0, 11),
+        kind: secondary ? PointerDeviceKind.mouse : PointerDeviceKind.touch,
+        buttons: secondary ? kSecondaryMouseButton : kPrimaryButton,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await openFrameMenu();
+    await tester.tap(find.text('Переименовать рамку'));
+    await tester.pumpAndSettle();
+    final titleField = find.byKey(ValueKey('frame-title-editor:${frame.id}'));
+    expect(titleField, findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(frameOnScreen().contains(tester.getTopLeft(titleField)), isTrue);
+    await tester.enterText(titleField, 'Рабочая группа');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    final renamed = find.text('Рабочая группа');
+    await _until(tester, renamed);
+    await tester.pumpAndSettle();
+    expect(editor.canvasFrames.value.single.label, 'Рабочая группа');
+
+    await openFrameMenu();
+    await tester.tap(find.text('Переименовать рамку'));
+    await tester.pumpAndSettle();
+    await tester.enterText(titleField, 'Отменённое название');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(titleField, findsNothing);
+    expect(editor.canvasFrames.value.single.label, 'Рабочая группа');
+
+    await openFrameMenu(secondary: true);
+    await tester.tap(find.text('Удалить рамку'));
+    await _until(tester, renamed, exists: false);
+    expect(editor.canvasFrames.value, isEmpty);
+    expect(editor.graph, hasLength(2));
+    expect(editor.notes, hasLength(1));
+
+    await tester.tap(find.byTooltip('Добавить карточку'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Создать рамку'));
+    await _until(tester, header);
+    expect(
+      editor.canvasFrames.value.single.bounds.center,
+      camera.viewportCenter,
+    );
     await disposeTestApp(tester, app);
   });
 

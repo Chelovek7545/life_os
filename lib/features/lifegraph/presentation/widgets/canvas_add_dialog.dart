@@ -6,7 +6,7 @@ import 'package:life_os/core/theme/app_text_styles.dart';
 
 import 'canvas_visuals.dart';
 
-enum CanvasAddAction { existingObject, note }
+enum CanvasAddAction { existingObject, note, frame }
 
 Future<Object?> showCanvasAddDialog(
   BuildContext context, {
@@ -50,6 +50,11 @@ class _CanvasAddDialog extends StatelessWidget {
         icon: Icons.note_add_outlined,
         title: 'Добавить заметку',
         detail: 'Стикер или Markdown',
+      ),
+      const _CanvasAddOption(
+        value: CanvasAddAction.frame,
+        icon: Icons.crop_square_rounded,
+        title: 'Создать рамку',
       ),
     ];
     return Dialog(

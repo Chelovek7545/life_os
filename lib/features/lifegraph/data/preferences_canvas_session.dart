@@ -9,6 +9,7 @@ class PreferencesCanvasSession implements CanvasBoardSession {
   final SharedPreferences _preferences;
   final String _id;
   String get _key => '$_prefix$_id';
+  String get _deletedKey => 'lifegraph.canvas.deleted.$_id';
 
   static Future<List<String>> listIds() async {
     final preferences = await SharedPreferences.getInstance();
@@ -43,6 +44,29 @@ class PreferencesCanvasSession implements CanvasBoardSession {
   Future<String?> read() async => _preferences.getString(_key);
 
   @override
+  Future<bool> isDeleted() async =>
+      _preferences.getString(_key) == null &&
+      _preferences.getBool(_deletedKey) == true;
+
+  @override
+  Future<void> delete({required String? expected}) async {
+    final previous = _preferences.getString(_key);
+    if (previous != expected) {
+      throw StateError('Канвас изменился. Обновите список канвасов.');
+    }
+    if (previous != null) {
+      final backup = 'lifegraph.canvas.recovery.${const Uuid().v4()}';
+      if (!await _preferences.setString(backup, previous)) {
+        throw StateError('Не удалось сохранить резервную копию канваса.');
+      }
+    }
+    if (!await _preferences.setBool(_deletedKey, true) ||
+        (previous != null && !await _preferences.remove(_key))) {
+      throw StateError('Не удалось удалить канвас.');
+    }
+  }
+
+  @override
   Future<void> write(
     String content, {
     required String? expected,
@@ -56,6 +80,9 @@ class PreferencesCanvasSession implements CanvasBoardSession {
     }
     if (content != previous && !await _preferences.setString(_key, content)) {
       throw StateError('Не удалось сохранить канвас.');
+    }
+    if (_preferences.containsKey(_deletedKey)) {
+      await _preferences.remove(_deletedKey);
     }
   }
 }

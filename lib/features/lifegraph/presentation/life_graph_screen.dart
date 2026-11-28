@@ -60,9 +60,11 @@ class LifeGraphScreen extends StatefulWidget {
   State<LifeGraphScreen> createState() => _LifeGraphScreenState();
 }
 
-enum _SelectionMenuAction { disconnect, delete }
+enum _SelectionMenuAction { group, disconnect, delete }
 
-enum _BackgroundMenuAction { placeTask, placeEntity }
+enum _BackgroundMenuAction { placeTask, placeEntity, createFrame }
+
+enum _FrameMenuAction { rename, remove }
 
 enum _CanvasMoreAction { focus, branch, disconnect, copyTitle }
 
@@ -255,11 +257,12 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       canPop: _allowPop,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop || _closing) return;
-        if (result == null && _canvasSwitchMenu.isOpen) {
+        final deleted = widget.viewModel.canvasDeleted.value;
+        if (!deleted && result == null && _canvasSwitchMenu.isOpen) {
           _canvasSwitchMenu.close();
           return;
         }
-        if (result == null && _entityEditor != null) {
+        if (!deleted && result == null && _entityEditor != null) {
           setState(() => _entityEditor = null);
           return;
         }
@@ -303,7 +306,26 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                   child: Listener(
                     onPointerSignal: (_) => _closeCanvasSwitchMenu(),
                     onPointerPanZoomStart: (_) => _closeCanvasSwitchMenu(),
-                    child: _buildContent(context),
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: widget.viewModel.canvasDeleted,
+                      builder: (context, deleted, _) => deleted
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text(
+                                    'Канвас удалён при синхронизации.',
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.maybePop(context),
+                                    child: const Text('Вернуться'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : _buildContent(context),
+                    ),
                   ),
                 ),
                 if (!widget.viewModel.isIndependentCanvas)
@@ -351,6 +373,24 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                 key: ValueKey(sphereId),
                 onSelectionContextMenu: _showSelectionMenu,
                 onBackgroundContextMenu: ready ? _showCreationMenu : null,
+                frames: independent ? widget.viewModel.canvasFrames : null,
+                startFrameDrag: independent
+                    ? widget.viewModel.startCanvasFrameDrag
+                    : null,
+                startFrameResize: independent
+                    ? (id, edge) => widget.viewModel.startCanvasFrameDrag(
+                        id,
+                        resizeEdge: edge,
+                      )
+                    : null,
+                onFrameContextMenu: independent ? _showFrameMenu : null,
+                onFrameLabelSubmitted: independent
+                    ? (id, label) => unawaited(
+                        _changeBoardPlacement(
+                          () => widget.viewModel.renameCanvasFrame(id, label),
+                        ),
+                      )
+                    : null,
                 canStartConnection: _canStartConnection,
                 canConnect: _canConnect,
                 onConnect: _connectNodes,
@@ -812,6 +852,10 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       await _showCreateNoteOptions(context);
     } else if (action == CanvasAddAction.existingObject) {
       await _pickCanvasEntity(point);
+    } else if (action == CanvasAddAction.frame) {
+      await _changeBoardPlacement(
+        () => model.createCanvasFrame(point, centered: true),
+      );
     } else if (action is GraphNodeEditor) {
       await _showStandaloneCanvasForm(dialogs, action, point);
     }
@@ -1262,6 +1306,12 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             'Добавить существующий объект',
             Icons.dashboard_customize_outlined,
           ),
+        if (independent)
+          const CanvasContextOption(
+            _BackgroundMenuAction.createFrame,
+            'Создать рамку',
+            Icons.crop_square_rounded,
+          ),
         if (canPlace)
           const CanvasContextOption(
             _BackgroundMenuAction.placeTask,
@@ -1275,6 +1325,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       await _showTaskPlacement(place);
     } else if (action == _BackgroundMenuAction.placeEntity) {
       await _pickCanvasEntity(canvasPoint);
+    } else if (action == _BackgroundMenuAction.createFrame) {
+      await _changeBoardPlacement(() => model.createCanvasFrame(canvasPoint));
     } else if (action is GraphNodeEditor) {
       if (create == null) {
         await _showStandaloneCanvasForm(dialogs, action, canvasPoint);
@@ -1325,6 +1377,13 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           ? 'Действия с карточкой'
           : 'Выбрано ${canvasCardCount(selection.length)}',
       actions: [
+        if (independent && selection.length > 1)
+          const CanvasContextOption(
+            _SelectionMenuAction.group,
+            'Объединить в рамку',
+            Icons.crop_square_rounded,
+            accented: true,
+          ),
         if (disconnections.isNotEmpty)
           const CanvasContextOption(
             _SelectionMenuAction.disconnect,
@@ -1347,6 +1406,18 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       ],
     );
     if (!mounted || widget.viewModel != model) return;
+    if (action == _SelectionMenuAction.group) {
+      await _changeBoardPlacement(() async {
+        await model.groupCanvasSelection(
+          selection,
+          nodeScale: _nodeScale.value,
+        );
+        if (mounted && _canvasTool == _CanvasTool.frame) {
+          _toggleCanvasTool(_CanvasTool.frame);
+        }
+      });
+      return;
+    }
     if (action == _SelectionMenuAction.disconnect) {
       await _chooseDisconnection(disconnections);
       return;
@@ -1362,6 +1433,35 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       delete: canDelete ? delete : null,
       removeFromGraph: removeFromBoard,
     );
+  }
+
+  Future<void> _showFrameMenu(graph.GraphFrame frame, Offset position) async {
+    final model = widget.viewModel;
+    final title = frame.label.isEmpty ? 'Группа' : frame.label;
+    final action = await showCanvasContextMenu<_FrameMenuAction>(
+      context,
+      position & Size.zero,
+      title: title,
+      actions: const [
+        CanvasContextOption(
+          _FrameMenuAction.rename,
+          'Переименовать рамку',
+          Icons.edit_outlined,
+        ),
+        CanvasContextOption(
+          _FrameMenuAction.remove,
+          'Удалить рамку',
+          Icons.delete_outline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (!mounted || widget.viewModel != model || model.isClosing) return;
+    if (action == _FrameMenuAction.remove) {
+      await _changeBoardPlacement(() => model.removeCanvasFrame(frame.id));
+    } else if (action == _FrameMenuAction.rename) {
+      _camera.editFrameLabel(frame.id);
+    }
   }
 
   Future<void> _openEntityEditor(String id) async {
@@ -1571,9 +1671,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Не удалось изменить размещение задачи: $error'),
-        ),
+        SnackBar(content: Text('Не удалось изменить размещение: $error')),
       );
     }
   }

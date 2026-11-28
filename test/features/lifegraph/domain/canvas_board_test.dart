@@ -121,6 +121,50 @@ void main() {
     expect((result['nodes'] as List).single['id'], 'group');
     expect((result['edges'] as List).single['id'], 'kept');
   });
+
+  test(
+    'managed groups retain Obsidian fields and only lose their own links',
+    () {
+      final document = board(
+        [
+          card('sticker'),
+          {
+            ...card('pulse:frame', type: 'group'),
+            'label': 'План',
+            'color': '2',
+            'background': 'image.png',
+          },
+        ],
+        [
+          {'id': 'frame-link', 'fromNode': 'sticker', 'toNode': 'pulse:frame'},
+        ],
+      );
+      final generated = {
+        'nodes': [card('note:sticker')],
+        'edges': [],
+      };
+      final updated = document.merge(
+        generated,
+        groups: [
+          {
+            ...card('pulse:frame', type: 'group'),
+            'x': 20,
+            'label': 'Обновлённый план',
+          },
+        ],
+      );
+      expect(
+        (updated['nodes'] as List).first,
+        containsPair('background', 'image.png'),
+      );
+      expect((updated['nodes'] as List).first, containsPair('color', '2'));
+      expect((updated['nodes'] as List).first, containsPair('x', 20));
+      expect(updated['edges'], hasLength(1));
+      final removed = document.merge(generated, groups: []);
+      expect((removed['nodes'] as List).single['id'], 'sticker');
+      expect(removed['edges'], isEmpty);
+    },
+  );
   test(
     'external snapshots restore their link and can return to a file card',
     () {
