@@ -1306,12 +1306,42 @@ class _GraphViewState extends State<GraphView>
 
   GraphSelection get _selection =>
       GraphSelection(nodeIds: _selectedNodes, noteIds: _selectedNotes);
+  bool get _hasSelection =>
+      _selectedNodes.isNotEmpty || _selectedNotes.isNotEmpty;
   bool get _additive =>
       HardwareKeyboard.instance.isShiftPressed ||
       HardwareKeyboard.instance.isControlPressed ||
       HardwareKeyboard.instance.isMetaPressed;
 
   void _clearSelection() => _setSelection({}, {});
+
+  void _tapBackground(TapUpDetails details) {
+    final position = details.globalPosition;
+    if (!_hasSelection && _openFrameAt(_sceneFromGlobal(position), position)) {
+      return;
+    }
+    _clearBackgroundSelection();
+  }
+
+  void _tapHandBackground(TapUpDetails details) {
+    final point = _sceneFromGlobal(details.globalPosition);
+    if (_nodes.values.any((node) {
+          final visual = _visualOf(node);
+          return visual.vis >= 1 && visual.rect.contains(point);
+        }) ||
+        _notes.values.any(
+          (note) => (note.position & note.size).contains(point),
+        )) {
+      return;
+    }
+    _clearBackgroundSelection();
+  }
+
+  void _clearBackgroundSelection() {
+    _commitNoteEdit();
+    _clearSelection();
+    setState(() {});
+  }
 
   void _setSelection(Set<String> nodes, Set<String> notes) {
     _selectedNodes
@@ -1927,9 +1957,14 @@ class _GraphViewState extends State<GraphView>
         cursor: widget.panTool ? SystemMouseCursors.grab : MouseCursor.defer,
         child: ExcludeFocus(
           excluding: widget.panTool,
-          child: AbsorbPointer(
-            absorbing: widget.panTool,
-            child: SizedBox.fromSize(size: size, child: child),
+          child: GestureDetector(
+            onTapUp: widget.panTool && _hasSelection
+                ? _tapHandBackground
+                : null,
+            child: AbsorbPointer(
+              absorbing: widget.panTool,
+              child: SizedBox.fromSize(size: size, child: child),
+            ),
           ),
         ),
       );
@@ -2167,18 +2202,7 @@ class _GraphViewState extends State<GraphView>
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapDown: (_) => _selectionFocus.requestFocus(),
-              onTapUp: (details) {
-                final globalPosition = details.globalPosition;
-                if (_openFrameAt(
-                  _sceneFromGlobal(globalPosition),
-                  globalPosition,
-                )) {
-                  return;
-                }
-                _commitNoteEdit();
-                if (!_additive) _clearSelection();
-                setState(() {});
-              },
+              onTapUp: _tapBackground,
               dragStartBehavior: DragStartBehavior.down,
               onPanStart: frameEnabled ? _frameStart : null,
               onPanUpdate: frameEnabled ? _frameUpdate : null,

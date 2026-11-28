@@ -66,6 +66,10 @@ void main() {
     WidgetTester tester, {
     bool delayedTaps = false,
     bool unbounded = false,
+    bool panTool = false,
+    GraphViewCamera? camera,
+    ValueNotifier<List<GraphFrame>>? frames,
+    void Function(GraphFrame, Offset)? onFrameMenu,
   }) async {
     await tester.binding.setSurfaceSize(const Size(800, 600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -79,6 +83,10 @@ void main() {
             onSelectionContextMenu: (selection, _) => menu = selection,
             layout: const GraphLayout(worldSize: Size(2000, 2000)),
             unbounded: unbounded,
+            panTool: panTool,
+            camera: camera,
+            frames: frames,
+            onFrameContextMenu: onFrameMenu,
             nodeBuilder: (context, state) {
               nodeStates[state.node.id] = state;
               return GestureDetector(
@@ -241,6 +249,68 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
   }
+
+  testWidgets('a tap on empty space inside a frame clears selection first', (
+    tester,
+  ) async {
+    final frames = ValueNotifier([
+      const GraphFrame(
+        id: 'group',
+        label: 'Group',
+        bounds: Rect.fromLTWH(85, 85, 380, 275),
+      ),
+    ]);
+    addTearDown(frames.dispose);
+    GraphFrame? openedFrame;
+    await mount(
+      tester,
+      frames: frames,
+      onFrameMenu: (frame, _) => openedFrame = frame,
+    );
+    await selectMixed(tester);
+    expect(nodeStates['a']!.selected, isTrue);
+    expect(nodeStates['b']!.selected, isTrue);
+    expect(noteStates['a']!.selected, isTrue);
+
+    const empty = Offset(245, 185);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    await tester.tapAt(empty);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(nodeStates.values.any((state) => state.selected), isFalse);
+    expect(noteStates['a']!.selected, isFalse);
+    expect(openedFrame, isNull);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+
+    await tester.tapAt(empty);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(openedFrame?.id, 'group');
+  });
+
+  testWidgets(
+    'in hand mode empty space clears selection and cards stay inert',
+    (tester) async {
+      final camera = GraphViewCamera();
+      await mount(tester, panTool: true, camera: camera, unbounded: true);
+      camera.focusCard('a', note: false);
+      await tester.pumpAndSettle();
+      expect(nodeStates['a']!.selected, isTrue);
+
+      await tester.tapAt(camera.screenBoundsOfNode('a')!.center);
+      await tester.pumpAndSettle();
+      expect(nodeStates['a']!.selected, isTrue);
+
+      final beforePan = camera.screenBoundsOfNode('a')!.center;
+      await tester.dragFrom(const Offset(700, 550), const Offset(-60, -40));
+      await tester.pumpAndSettle();
+      expect(camera.screenBoundsOfNode('a')!.center, isNot(beforePan));
+      expect(nodeStates['a']!.selected, isTrue);
+
+      await tester.tapAt(const Offset(700, 550));
+      await tester.pumpAndSettle();
+      expect(nodeStates['a']!.selected, isFalse);
+    },
+  );
 
   testWidgets(
     'modifier selection survives delayed taps after Ctrl is released',

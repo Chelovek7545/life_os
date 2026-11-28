@@ -972,6 +972,8 @@ void main() {
     }
 
     await openFrameMenu();
+    expect(find.text('Переименовать рамку'), findsNothing);
+    await openFrameMenu();
     await tester.tap(find.text('Переименовать рамку'));
     await tester.pumpAndSettle();
     final titleField = find.byKey(ValueKey('frame-title-editor:${frame.id}'));
