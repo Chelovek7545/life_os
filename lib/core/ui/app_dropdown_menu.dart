@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 
 class AppDropdownMenu<T> extends StatelessWidget {
@@ -50,17 +51,6 @@ class AppDropdownMenu<T> extends StatelessWidget {
     ),
     inputDecorationTheme:
         inputDecorationTheme ?? AppButtonStyles.baseInputDecoration,
-    menuStyle:
-        menuStyle ??
-        MenuStyle(
-          backgroundColor: const WidgetStatePropertyAll(
-            AppColors.surfaceContainerLow,
-          ),
-          elevation: const WidgetStatePropertyAll(8),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          ),
-          padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
-        ),
+    menuStyle: AppMenuStyles.dropdown.merge(menuStyle),
   );
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:graph_components/graph_components.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'app_colors.dart';
@@ -516,6 +517,12 @@ class AppTheme {
           ),
         ),
       ),
+      popupMenuTheme: AppMenuStyles.popup,
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: AppMenuStyles.dropdown,
+      ),
+      menuTheme: MenuThemeData(style: AppMenuStyles.dropdown),
+      menuButtonTheme: AppMenuStyles.item,
 
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),

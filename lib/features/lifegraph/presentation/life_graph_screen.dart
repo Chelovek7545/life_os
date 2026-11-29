@@ -10,6 +10,7 @@ import 'package:rxdart/rxdart.dart';
 import 'package:path/path.dart' as p;
 import 'package:life_os/core/ui/hierarchy/build_note_hierarchy.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
@@ -1895,7 +1896,8 @@ class _SphereDropdown extends StatelessWidget {
           ),
           child: DropdownButton<String>(
             value: viewModel.currentSphereId,
-            dropdownColor: AppColors.surfaceContainerHigh,
+            dropdownColor: AppMenuStyles.surface,
+            borderRadius: AppMenuStyles.radius,
             style: AppTypography.codeLabel,
             underline: const SizedBox(),
             icon: const Icon(Icons.arrow_drop_down, color: Colors.white),

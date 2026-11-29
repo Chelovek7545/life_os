@@ -281,6 +281,7 @@ class _MarkdownNotesPanel extends StatelessWidget {
   Widget build(BuildContext context) => MarkdownNotesPanel(
     key: ValueKey(viewModel.graphMarkdownState.vaultPath),
     state: viewModel.graphMarkdownState,
+    onRename: viewModel.canRenameMarkdown ? viewModel.renameMarkdownNote : null,
     onDelete: viewModel.canDeleteMarkdown
         ? (note) => viewModel.deleteMarkdownNote(note.absolutePath)
         : null,
@@ -334,9 +335,10 @@ Future<void> _openFileNoteEditor(
       path: path,
       initialContent: content,
       startEditing: startEditing,
-      onSave: readOnly
+      onRename: readOnly || !viewModel.canRenameMarkdown
           ? null
-          : (text) => viewModel.updateNoteContent(path, text),
+          : viewModel.renameMarkdownNote,
+      onSave: readOnly ? null : viewModel.updateNoteContent,
     ),
   );
 }

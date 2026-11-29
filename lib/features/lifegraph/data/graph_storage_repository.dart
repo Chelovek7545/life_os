@@ -49,20 +49,27 @@ class GraphStorageRepository
   @override
   Future<String> renameMarkdownNote(String path, String title) {
     final owner = _reader(path);
-    final operation = owner.renameMarkdownNote(
-      path,
-      title,
-      updateReferences: (previous, next) async {
-        for (final files in {?_active, ?obsidian}) {
-          if (!identical(files, owner)) {
-            await files.remapNoteReferences(previous, next);
+    final root = owner.state.vaultPath;
+    // A rename can hold one vault's queue while updating the other.
+    final operation = _renames.then((_) {
+      if (owner.state.vaultPath != root) {
+        throw StateError('Хранилище заметок изменилось.');
+      }
+      return owner.renameMarkdownNote(
+        path,
+        title,
+        updateReferences: (previous, next) async {
+          for (final files in {?_active, ?obsidian}) {
+            if (!identical(files, owner)) {
+              await files.remapNoteReferences(previous, next);
+            }
           }
-        }
-        await onNoteRenamed?.call(previous, next);
-      },
-    );
+          await onNoteRenamed?.call(previous, next);
+        },
+      );
+    });
     _copies.add(operation);
-    operation.then<void>(
+    _renames = operation.then<void>(
       (_) => _copies.remove(operation),
       onError: (Object _, StackTrace _) {
         _copies.remove(operation);
@@ -74,6 +81,7 @@ class GraphStorageRepository
   Future<void>? _disposal;
   final _changes = StreamController<VaultState>.broadcast();
   final _copies = <Future<String>>{};
+  Future<void> _renames = Future.value();
   StreamSubscription<VaultState>? _sourceSubscription;
   StreamSubscription<VaultState>? _obsidianSubscription;
   ObsidianVault? _local;

@@ -308,12 +308,19 @@ void main() {
             first.obsidianLibraryNotes.map((note) => note.absolutePath),
             withObsidian ? contains(path) : isEmpty,
           );
+          final libraryPath = await app!.resourcesViewModel.renameMarkdownNote(
+            path,
+            'From library',
+          );
+          expect(p.basename(libraryPath), 'From library.md');
+          expect(await File(path).exists(), isFalse);
+          expect(await File(libraryPath).readAsString(), 'last accepted draft');
           await app!.pulseScreenViewModel.closeGraphs();
           final again = await app!.pulseScreenViewModel.openGraph(
             spheres[0].id,
           );
           await again.graphStream.firstWhere((nodes) => nodes.isNotEmpty);
-          expect(again.notes.single.source!.path, path);
+          expect(again.notes.single.source!.path, libraryPath);
         } finally {
           await app?.dispose();
           app = null;

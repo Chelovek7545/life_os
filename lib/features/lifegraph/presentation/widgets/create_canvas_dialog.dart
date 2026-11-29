@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:graph_api/graph_api.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 
 import 'canvas_visuals.dart';
 
@@ -319,6 +320,8 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: structure?.root?.id,
+              dropdownColor: AppMenuStyles.surface,
+              borderRadius: AppMenuStyles.radius,
               isExpanded: true,
               hint: const Text('Сфера, цель или проект'),
               onChanged: _saving

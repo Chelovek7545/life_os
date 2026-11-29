@@ -54,6 +54,27 @@ void main() {
   );
 
   test(
+    'concurrent renames in both roots complete and preserve both files',
+    () async {
+      final obsidian = await vault.createNote('Vault note', 'vault text');
+      await storage.selectTarget(local());
+      final markdown = await storage.createNote('Local note', 'local text');
+
+      final paths = await Future.wait([
+        storage.renameMarkdownNote(obsidian.absolutePath, 'New vault name'),
+        storage.renameMarkdownNote(markdown.absolutePath, 'New local name'),
+      ]).timeout(const Duration(seconds: 5));
+
+      expect(await File(obsidian.absolutePath).exists(), isFalse);
+      expect(await File(markdown.absolutePath).exists(), isFalse);
+      expect(await File(paths[0]).readAsString(), 'vault text');
+      expect(await File(paths[1]).readAsString(), 'local text');
+      expect(storage.obsidianState!.notes.single.absolutePath, paths[0]);
+      expect(storage.graphMarkdownState.notes.single.absolutePath, paths[1]);
+    },
+  );
+
+  test(
     'one local root controls boards, markdown, backups and exports',
     () async {
       await storage.selectTarget(local());

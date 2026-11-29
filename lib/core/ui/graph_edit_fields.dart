@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/utils/date_format.dart';
@@ -14,7 +15,8 @@ Widget graphEditSelect<T>({
   initialValue: value,
   decoration: InputDecoration(labelText: label),
   isExpanded: true,
-  dropdownColor: AppColors.surfaceContainerHigh,
+  dropdownColor: AppMenuStyles.surface,
+  borderRadius: AppMenuStyles.radius,
   items: [
     for (final entry in options.entries)
       DropdownMenuItem(

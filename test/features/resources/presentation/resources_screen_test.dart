@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/resources/presentation/resources_screen.dart';
+import 'package:life_os/features/resources/presentation/widgets/markdown_note_editor.dart';
 import 'package:notes_api/notes_api.dart';
+import 'package:path/path.dart' as p;
 import 'package:resources_plugin/resources_plugin.dart' show ResourcesViewModel;
 import '../../../support/memory_graph_sources.dart';
 
@@ -53,6 +55,41 @@ class _Library extends MemoryVault
   }
 }
 
+class _RenameLibrary extends _Library implements MarkdownNoteRenameApi {
+  @override
+  String resolveNotePath(String path) => path;
+
+  @override
+  Stream<NotePathChange> watchNoteRenames() => const Stream.empty();
+
+  @override
+  Future<String> renameMarkdownNote(String path, String title) async {
+    final next = p.posix.join(p.posix.dirname(path), '$title.md');
+    if (files.containsKey(next)) throw const MarkdownNoteNameConflict();
+    files[next] = files.remove(path)!;
+    VaultState renamed(VaultState state) => VaultState(
+      vaultPath: state.vaultPath,
+      notes: [
+        for (final note in state.notes)
+          if (note.absolutePath == path)
+            VaultNote(
+              absolutePath: next,
+              relativePath: p.posix.relative(next, from: state.vaultPath),
+              title: title,
+              modifiedAt: note.modifiedAt,
+              content: note.content,
+            )
+          else
+            note,
+      ],
+    );
+    graphMarkdownState = renamed(graphMarkdownState);
+    if (obsidianState case final state?) obsidianState = renamed(state);
+    source.emit(state);
+    return next;
+  }
+}
+
 VaultNote _note(String path, String title) => VaultNote(
   absolutePath: path,
   relativePath: '$title.md',
@@ -62,6 +99,179 @@ VaultNote _note(String path, String title) => VaultNote(
 );
 
 void main() {
+  testWidgets('split Markdown preview follows the draft and adapts on resize', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    final note = _note('/Pulse/Notes/Original.md', 'Original');
+    final files = _Library()
+      ..graphMarkdownState = VaultState(
+        vaultPath: '/Pulse/Notes',
+        notes: [note],
+      )
+      ..files[note.absolutePath] = '# Original text';
+    final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ResourcesScreen(viewModel: vm)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Действия заметки'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.content_copy_outlined), findsOneWidget);
+    expect(find.byType(PopupMenuDivider), findsOneWidget);
+    await tester.tap(find.text('Редактировать'));
+    await tester.pumpAndSettle();
+
+    final field = find.byKey(const ValueKey('resource-note-body'));
+    final preview = find.byType(Markdown);
+    expect(tester.getRect(field).right, lessThan(tester.getRect(preview).left));
+    expect(tester.widget<TextField>(field).style!.fontFamily, 'JetBrainsMono');
+    const draft = '# Edited live\n\n- [ ] A new item';
+    await tester.enterText(field, draft);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Markdown>(preview).data, draft);
+    expect(find.text('Изменения не сохранены'), findsOneWidget);
+    expect(files.files[note.absolutePath], '# Original text');
+
+    await tester.binding.setSurfaceSize(const Size(360, 680));
+    await tester.pumpAndSettle();
+    expect(find.text('Две панели'), findsNothing);
+    expect(preview, findsNothing);
+    expect(tester.widget<TextField>(field).controller!.text, draft);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 360);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    expect(tester.getSize(field).height, greaterThan(64));
+    expect(tester.takeException(), isNull);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Предпросмотр'));
+    await tester.pumpAndSettle();
+    expect(field, findsNothing);
+    expect(tester.widget<Markdown>(preview).data, draft);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle();
+    expect(files.files[note.absolutePath], draft);
+    await tester.pumpWidget(const SizedBox());
+    await vm.close();
+  });
+
+  testWidgets('renaming from the gallery can be cancelled or retried', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final note = _note('/Pulse/Notes/Ideas/Original.md', 'Original');
+    final files = _RenameLibrary()
+      ..graphMarkdownState = VaultState(
+        vaultPath: '/Pulse/Notes',
+        notes: [note],
+      )
+      ..files[note.absolutePath] = 'Original text'
+      ..files['/Pulse/Notes/Ideas/Occupied.md'] = 'Keep this';
+    final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ResourcesScreen(viewModel: vm)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final title = find.byKey(const ValueKey('markdown-rename-title'));
+    final submit = find.widgetWithText(FilledButton, 'Переименовать');
+    Future<void> openRename() async {
+      await tester.tap(find.byTooltip('Действия заметки'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Переименовать'));
+      await tester.pumpAndSettle();
+    }
+
+    await openRename();
+    expect(tester.widget<TextField>(title).controller!.text, 'Original');
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.enterText(title, 'Cancelled');
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(files.files[note.absolutePath], 'Original text');
+
+    await openRename();
+    await tester.enterText(title, '  ');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.enterText(title, 'Occupied');
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('уже есть заметка'), findsOneWidget);
+    expect(tester.widget<TextField>(title).controller!.text, 'Occupied');
+    expect(files.files['/Pulse/Notes/Ideas/Occupied.md'], 'Keep this');
+
+    await tester.enterText(title, '  Новое имя  ');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
+    expect(find.text('Новое имя'), findsOneWidget);
+    expect(find.text('Original'), findsNothing);
+    expect(files.files.containsKey(note.absolutePath), isFalse);
+    expect(files.files['/Pulse/Notes/Ideas/Новое имя.md'], 'Original text');
+    await tester.pumpWidget(const SizedBox());
+    await vm.close();
+  });
+
+  testWidgets('renaming an open Obsidian note keeps its unsaved draft', (
+    tester,
+  ) async {
+    final note = _note('/Vault/Vault note.md', 'Vault note');
+    final files = _RenameLibrary()
+      ..obsidianState = VaultState(vaultPath: '/Vault', notes: [note])
+      ..files[note.absolutePath] = 'Saved text';
+    final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ResourcesScreen(viewModel: vm)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vault note'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Редактирование'));
+    await tester.pumpAndSettle();
+    final body = find.byKey(const ValueKey('resource-note-body'));
+    await tester.enterText(body, 'Unsaved changes');
+    await tester.tap(find.byTooltip('Переименовать заметку'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('markdown-rename-title')),
+      'Renamed',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Переименовать'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(MarkdownNoteEditor),
+        matching: find.text('Renamed'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.widget<TextField>(body).controller!.text, 'Unsaved changes');
+    expect(files.files['/Vault/Renamed.md'], 'Saved text');
+
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle();
+    expect(files.files[note.absolutePath], isNull);
+    expect(files.files['/Vault/Renamed.md'], 'Unsaved changes');
+    expect(find.text('Renamed'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await vm.close();
+  });
+
   testWidgets(
     'deleting from the gallery requires confirmation and updates it',
     (tester) async {
@@ -358,7 +568,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(preview, findsOneWidget);
       expect(find.text('Vault body', findRichText: true), findsWidgets);
-      await tester.tap(find.text('Закрыть'));
+      await tester.tap(find.byTooltip('Закрыть'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

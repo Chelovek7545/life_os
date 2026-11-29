@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:path/path.dart' as p;
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
+import 'markdown_note_rename_dialog.dart';
 
 const _accent = AppColors.primaryContainer;
 const _ink = Color(0xFFF4F3F2);
@@ -18,11 +20,13 @@ class MarkdownNotesPanel extends StatefulWidget {
     required this.state,
     required this.onOpen,
     this.onCreate,
+    this.onRename,
     this.onDelete,
   });
   final VaultState state;
   final Future<void> Function(VaultNote, {required bool editing}) onOpen;
   final Future<VaultNote?> Function()? onCreate;
+  final Future<String> Function(String path, String title)? onRename;
   final Future<void> Function(VaultNote)? onDelete;
 
   @override
@@ -34,7 +38,24 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
   String? _selectedPath;
   bool _creating = false;
   bool _opening = false;
+  bool _renaming = false;
   bool _deleting = false;
+
+  Future<void> _rename(VaultNote note) async {
+    final rename = widget.onRename;
+    if (rename == null || _renaming) return;
+    _renaming = true;
+    try {
+      final path = await showMarkdownNoteRenameDialog(
+        context,
+        title: p.basenameWithoutExtension(note.absolutePath),
+        onRename: (title) => rename(note.absolutePath, title),
+      );
+      if (mounted && path != null) setState(() => _selectedPath = path);
+    } finally {
+      _renaming = false;
+    }
+  }
 
   Future<void> _delete(VaultNote note) async {
     final delete = widget.onDelete;
@@ -411,6 +432,9 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                             selected: notes[index].absolutePath == selected,
                             onOpen: ({required editing}) =>
                                 _open(notes[index], editing: editing),
+                            onRename: widget.onRename == null
+                                ? null
+                                : () => _rename(notes[index]),
                             onDelete: widget.onDelete == null || _deleting
                                 ? null
                                 : () => _delete(notes[index]),
@@ -469,12 +493,14 @@ class _MarkdownFileCard extends StatefulWidget {
     required this.root,
     required this.selected,
     required this.onOpen,
+    this.onRename,
     this.onDelete,
   });
   final VaultNote note;
   final String root;
   final bool selected;
   final void Function({required bool editing}) onOpen;
+  final VoidCallback? onRename;
   final VoidCallback? onDelete;
   @override
   State<_MarkdownFileCard> createState() => _MarkdownFileCardState();
@@ -604,59 +630,73 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                             ),
                           ),
                         ),
-                        PopupMenuButton<String>(
-                          tooltip: 'Действия заметки',
-                          icon: const Icon(
-                            Icons.more_horiz,
-                            color: _ink,
-                            size: 22,
-                          ),
-                          color: const Color(0xFF242122),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          onSelected: (action) async {
-                            if (action == 'open') {
-                              widget.onOpen(editing: true);
-                            } else if (action == 'delete') {
-                              widget.onDelete?.call();
-                            } else {
-                              await Clipboard.setData(
-                                ClipboardData(
-                                  text: AndroidGraphFiles.displayPath(
-                                    widget.note.absolutePath,
-                                  ),
-                                ),
-                              );
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Путь скопирован'),
+                        PopupMenuTheme(
+                          data: AppMenuStyles.popup,
+                          child: PopupMenuButton<String>(
+                            tooltip: 'Действия заметки',
+                            position: PopupMenuPosition.under,
+                            icon: const Icon(
+                              Icons.more_horiz,
+                              color: AppColors.onSurfaceVariant,
+                              size: 22,
+                            ),
+                            onSelected: (action) async {
+                              if (action == 'open') {
+                                widget.onOpen(editing: true);
+                              } else if (action == 'rename') {
+                                widget.onRename?.call();
+                              } else if (action == 'delete') {
+                                widget.onDelete?.call();
+                              } else {
+                                await Clipboard.setData(
+                                  ClipboardData(
+                                    text: AndroidGraphFiles.displayPath(
+                                      widget.note.absolutePath,
+                                    ),
                                   ),
                                 );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Путь скопирован'),
+                                    ),
+                                  );
+                                }
                               }
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            const PopupMenuItem(
-                              value: 'open',
-                              child: Text('Редактировать'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'path',
-                              child: Text('Скопировать путь'),
-                            ),
-                            if (widget.onDelete != null)
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text(
-                                  'Удалить заметку',
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                                ),
+                            },
+                            itemBuilder: (_) => [
+                              _noteMenuItem(
+                                'open',
+                                Icons.code,
+                                'Редактировать',
                               ),
-                          ],
+                              if (widget.onRename != null)
+                                _noteMenuItem(
+                                  'rename',
+                                  Icons.edit_outlined,
+                                  'Переименовать',
+                                ),
+                              _noteMenuItem(
+                                'path',
+                                Icons.content_copy_outlined,
+                                'Скопировать путь',
+                              ),
+                              if (widget.onDelete != null) ...[
+                                PopupMenuDivider(
+                                  height: 9,
+                                  indent: 12,
+                                  endIndent: 12,
+                                  color: AppColors.borderGlass,
+                                ),
+                                _noteMenuItem(
+                                  'delete',
+                                  Icons.delete_outline,
+                                  'Удалить заметку',
+                                  danger: true,
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -669,6 +709,31 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
       );
     },
   );
+
+  PopupMenuItem<String> _noteMenuItem(
+    String value,
+    IconData icon,
+    String title, {
+    bool danger = false,
+  }) {
+    final color = danger ? const Color(0xFFFFB4AB) : AppColors.onSurface;
+    return PopupMenuItem(
+      value: value,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: danger ? color : AppColors.primary),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              title,
+              style: AppTypography.bodySm.copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _FolderBadge extends StatelessWidget {

@@ -109,6 +109,18 @@ class ResourcesViewModel extends ChangeNotifier {
   Future<void> flush() => _enqueue(() async {});
   bool get canCreateMarkdown =>
       _vault != null && graphMarkdownState.vaultPath.isNotEmpty;
+  bool get canRenameMarkdown => _vault is MarkdownNoteRenameApi;
+  Future<String> renameMarkdownNote(String path, String title) => _enqueue(() {
+    final vault = _vault;
+    final isListed =
+        graphMarkdownState.notes.any((note) => note.absolutePath == path) ||
+        obsidianState?.notes.any((note) => note.absolutePath == path) == true;
+    if (vault is! MarkdownNoteRenameApi || !isListed) {
+      throw StateError('Заметка больше недоступна в библиотеке.');
+    }
+    return (vault as MarkdownNoteRenameApi).renameMarkdownNote(path, title);
+  });
+
   bool get canDeleteMarkdown => _vault is MarkdownNoteDeleteApi;
   Future<void> deleteMarkdownNote(String path) => _enqueue(() {
     final vault = _vault;

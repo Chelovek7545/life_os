@@ -104,16 +104,6 @@ class _MiniTaskFormState extends State<MiniTaskForm> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  menuStyle: MenuStyle(
-                    backgroundColor: WidgetStateProperty.all(
-                      AppColors.surfaceContainerLow,
-                    ),
-                    shape: WidgetStateProperty.all(
-                      RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                  ),
                   dropdownMenuEntries: [
                     const DropdownMenuEntry<String?>(
                       label: 'Без проекта',

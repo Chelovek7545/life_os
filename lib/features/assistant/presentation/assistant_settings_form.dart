@@ -1,5 +1,6 @@
 import 'package:agent_bridge/local_assistant.dart';
 import 'package:flutter/material.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 
 class AssistantSettingsForm extends StatefulWidget {
   const AssistantSettingsForm({
@@ -77,6 +78,8 @@ class _AssistantSettingsFormState extends State<AssistantSettingsForm> {
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           key: const ValueKey('assistant.device'),
+          dropdownColor: AppMenuStyles.surface,
+          borderRadius: AppMenuStyles.radius,
           isExpanded: true,
           initialValue: _device,
           decoration: const InputDecoration(

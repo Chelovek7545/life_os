@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:sync_plugin/sync_logic.dart';
 import 'package:tasks_api/tasks_api.dart' show Wrapped;
 import 'sync_address_field.dart';
@@ -250,6 +251,8 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                       if (revision.entityType == 'workLog')
                         DropdownButtonFormField<String>(
                           initialValue: taskId,
+                          dropdownColor: AppMenuStyles.surface,
+                          borderRadius: AppMenuStyles.radius,
                           isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Перенести запись времени в задачу',

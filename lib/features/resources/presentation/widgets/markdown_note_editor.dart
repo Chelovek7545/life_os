@@ -1,6 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/widget_previews.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:path/path.dart' as p;
+
+import 'markdown_note_rename_dialog.dart';
+import 'markdown_source_field.dart';
 
 class MarkdownNoteEditor extends StatefulWidget {
   const MarkdownNoteEditor({
@@ -9,6 +17,7 @@ class MarkdownNoteEditor extends StatefulWidget {
     required this.path,
     required this.initialContent,
     required this.startEditing,
+    this.onRename,
     this.onSave,
   });
 
@@ -16,26 +25,62 @@ class MarkdownNoteEditor extends StatefulWidget {
   final String path;
   final String initialContent;
   final bool startEditing;
-  final Future<void> Function(String text)? onSave;
+  final Future<String> Function(String path, String title)? onRename;
+  final Future<void> Function(String path, String text)? onSave;
 
   @override
   State<MarkdownNoteEditor> createState() => _MarkdownNoteEditorState();
 }
 
-enum _NoteMode { preview, edit }
+enum _NoteMode {
+  edit('Редактирование', Icons.code),
+  preview('Предпросмотр', Icons.visibility_outlined),
+  split('Две панели', Icons.vertical_split_outlined);
+
+  const _NoteMode(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
 
 class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
-  late final _controller = TextEditingController(text: widget.initialContent);
+  late final _controller = MarkdownSourceController(
+    text: widget.initialContent,
+  );
+  final _sourceFocus = FocusNode();
+  late String _path = widget.path;
+  late String _title = widget.title;
   late var _mode = widget.startEditing && widget.onSave != null
-      ? _NoteMode.edit
+      ? _NoteMode.split
       : _NoteMode.preview;
   bool _saving = false;
+  bool _renaming = false;
   String? _error;
 
   @override
   void dispose() {
     _controller.dispose();
+    _sourceFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _rename() async {
+    final rename = widget.onRename;
+    if (_saving || _renaming || rename == null) return;
+    _renaming = true;
+    try {
+      final path = await showMarkdownNoteRenameDialog(
+        context,
+        title: _title,
+        onRename: (title) => rename(_path, title),
+      );
+      if (!mounted || path == null) return;
+      setState(() {
+        _path = path;
+        _title = p.basenameWithoutExtension(path);
+      });
+    } finally {
+      _renaming = false;
+    }
   }
 
   Future<void> _save() async {
@@ -46,7 +91,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       _error = null;
     });
     try {
-      await save(_controller.text);
+      await save(_path, _controller.text);
       if (mounted) Navigator.pop(context);
     } catch (error) {
       if (!mounted) return;
@@ -58,113 +103,463 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: AppColors.borderGlass),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = math.min(1232.0, constraints.maxWidth);
+          final height = math.min(726.0, constraints.maxHeight);
+          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final roomy = width >= 1000 * textScale;
+          final canSplit = width >= 840 * textScale;
+          final minHeight = 420.0 * math.max(1.0, textScale);
+          return SingleChildScrollView(
+            physics: height < minHeight
+                ? null
+                : const NeverScrollableScrollPhysics(),
+            child: SizedBox(
+              width: width,
+              height: math.max(height, minHeight),
+              child: _layout(context, roomy: roomy, canSplit: canSplit),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+
+  Widget _layout(
+    BuildContext context, {
+    required bool roomy,
+    required bool canSplit,
+  }) {
     final canEdit = widget.onSave != null;
+    final mode = switch (_mode) {
+      _NoteMode.split when !canSplit => _NoteMode.edit,
+      _ => _mode,
+    };
+    final padding = roomy ? 24.0 : 12.0;
+    final dirty = _controller.text != widget.initialContent;
     final error = _error;
-    return PopScope(
-      canPop: !_saving,
-      child: AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-        titlePadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        actionsPadding: const EdgeInsets.all(12),
-        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        content: SizedBox(
-          width: 760,
-          height: 520,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final modes = _ModePicker(
+      mode: mode,
+      showSplit: canSplit,
+      onChanged: _saving
+          ? null
+          : (value) {
+              if (value == _NoteMode.preview) _sourceFocus.unfocus();
+              setState(() => _mode = value);
+            },
+    );
+    final close = IconButton(
+      tooltip: 'Закрыть',
+      onPressed: _saving ? null : () => Navigator.pop(context),
+      style: IconButton.styleFrom(
+        foregroundColor: AppColors.onSurfaceVariant,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: AppColors.borderGlass),
+        ),
+      ),
+      icon: const Icon(Icons.close, size: 19),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(padding, roomy ? 24 : 12, padding, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              if (canEdit)
-                SegmentedButton<_NoteMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _NoteMode.preview,
-                      label: Text(
-                        'Предпросмотр',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    ButtonSegment(
-                      value: _NoteMode.edit,
-                      label: Text(
-                        'Редактирование',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                  selected: {_mode},
-                  showSelectedIcon: false,
-                  onSelectionChanged: _saving
-                      ? null
-                      : (selection) {
-                          FocusScope.of(context).unfocus();
-                          setState(() => _mode = selection.single);
-                        },
-                )
-              else
-                Text(
-                  'Исходный файл недоступен. Показана сохранённая версия.',
-                  style: theme.textTheme.bodySmall,
-                ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: _mode == _NoteMode.edit
-                    ? TextField(
-                        key: const ValueKey('resource-note-body'),
-                        controller: _controller,
-                        enabled: !_saving,
-                        onChanged: (_) => setState(() {}),
-                        expands: true,
-                        maxLines: null,
-                        textAlignVertical: TextAlignVertical.top,
-                        style: const TextStyle(fontFamily: 'JetBrainsMono'),
-                        decoration: const InputDecoration(
-                          border: OutlineInputBorder(),
-                          hintText: 'Текст в формате Markdown',
-                        ),
-                      )
-                    : _controller.text.trim().isEmpty
-                    ? const Center(child: Text('Пустая заметка'))
-                    : Markdown(
-                        data: _controller.text,
-                        selectable: true,
-                        imageDirectory: Uri.directory(
-                          p.dirname(widget.path),
-                        ).toString(),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    error,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
-                ),
+              Expanded(child: _titleBar(roomy: roomy)),
+              if (roomy && canEdit) ...[const SizedBox(width: 16), modes],
+              const SizedBox(width: 8),
+              close,
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : () => Navigator.pop(context),
-            child: const Text('Закрыть'),
+          if (!roomy && canEdit) ...[
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.centerLeft, child: modes),
+          ],
+          if (!canEdit) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Исходный файл недоступен. Показана сохранённая версия.',
+              style: AppTypography.bodySm,
+            ),
+          ],
+          SizedBox(height: roomy ? 24 : 12),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (mode != _NoteMode.preview)
+                  Expanded(
+                    flex: 11,
+                    child: ListenableBuilder(
+                      listenable: _sourceFocus,
+                      builder: (_, child) => _NotePane(
+                        icon: Icons.code,
+                        label: roomy || mode == _NoteMode.split
+                            ? 'Markdown'
+                            : null,
+                        focused: _sourceFocus.hasFocus,
+                        child: child!,
+                      ),
+                      child: MarkdownSourceField(
+                        controller: _controller,
+                        focus: _sourceFocus,
+                        enabled: !_saving,
+                        onChanged: (_) => setState(() => _error = null),
+                      ),
+                    ),
+                  ),
+                if (mode == _NoteMode.split) const SizedBox(width: 16),
+                if (mode != _NoteMode.edit)
+                  Expanded(
+                    flex: 10,
+                    child: _NotePane(
+                      icon: Icons.visibility_outlined,
+                      label: mode == _NoteMode.split ? 'Предпросмотр' : null,
+                      child: _preview(context, roomy: roomy),
+                    ),
+                  ),
+              ],
+            ),
           ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                error,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodySm.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ),
           if (canEdit)
-            FilledButton(
-              onPressed: _saving || _controller.text == widget.initialContent
-                  ? null
-                  : _save,
-              child: const Text('Сохранить'),
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: dirty
+                        ? Row(
+                            children: [
+                              const Icon(
+                                Icons.circle,
+                                size: 7,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'Изменения не сохранены',
+                                  style: AppTypography.bodySm,
+                                ),
+                              ),
+                            ],
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: _saving || !dirty ? null : _save,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primaryContainer,
+                      foregroundColor: AppColors.surfaceDim,
+                      disabledBackgroundColor: AppColors.surfaceBright,
+                      disabledForegroundColor: AppColors.onSurfaceVariant
+                          .withValues(alpha: .52),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      minimumSize: const Size(0, 44),
+                      shape: const StadiumBorder(),
+                      textStyle: AppTypography.bodySm.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    icon: const Icon(Icons.save_outlined, size: 18),
+                    label: Text(_saving ? 'Сохранение…' : 'Сохранить'),
+                  ),
+                ],
+              ),
             ),
         ],
       ),
     );
   }
+
+  Widget _titleBar({required bool roomy}) {
+    final parent = p.basename(p.dirname(_path));
+    final location = parent.isEmpty
+        ? p.basename(_path)
+        : '$parent / ${p.basename(_path)}';
+    return Row(
+      children: [
+        if (roomy) ...[
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: AppColors.primaryContainer.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: .14),
+              ),
+            ),
+            child: const Icon(
+              Icons.description_outlined,
+              size: 24,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(width: 16),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      _title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.headlineLgMobile.copyWith(
+                        color: AppColors.onSurface,
+                        fontFamilyFallback: const ['Inter'],
+                        fontSize: roomy ? 24 : 20,
+                        letterSpacing: -.48,
+                      ),
+                    ),
+                  ),
+                  if (widget.onRename != null)
+                    IconButton(
+                      tooltip: 'Переименовать заметку',
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      color: AppColors.onSurfaceVariant,
+                      onPressed: _saving ? null : _rename,
+                    ),
+                ],
+              ),
+              Text(
+                location,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.codeLabel.copyWith(
+                  color: AppColors.onSurfaceVariant.withValues(alpha: .78),
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _preview(BuildContext context, {required bool roomy}) {
+    if (_controller.text.trim().isEmpty) {
+      return Center(child: Text('Пустая заметка', style: AppTypography.bodySm));
+    }
+    final body = AppTypography.bodyMd.copyWith(color: AppColors.onSurface);
+    final heading = AppTypography.headlineLgMobile.copyWith(
+      color: AppColors.onSurface,
+      fontFamilyFallback: const ['Inter'],
+    );
+    return Markdown(
+      data: _controller.text,
+      selectable: true,
+      imageDirectory: Uri.directory(p.dirname(_path)).toString(),
+      padding: EdgeInsets.all(roomy ? 32 : 16),
+      styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+        p: body,
+        h1: heading.copyWith(
+          fontSize: roomy ? 32 : 28,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: heading.copyWith(fontSize: 20),
+        h3: heading.copyWith(fontSize: 18),
+        a: body.copyWith(
+          color: AppColors.primary,
+          decoration: TextDecoration.underline,
+        ),
+        code: AppTypography.codeLabel.copyWith(
+          fontSize: 14,
+          color: AppColors.onSurface,
+          backgroundColor: AppColors.surfaceBright,
+        ),
+        checkbox: const TextStyle(color: AppColors.primary),
+        blockquote: body.copyWith(color: AppColors.onSurfaceVariant),
+        blockquotePadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 8,
+        ),
+        blockquoteDecoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: .05),
+          border: const Border(
+            left: BorderSide(color: AppColors.primary, width: 2),
+          ),
+        ),
+        blockSpacing: 14,
+      ),
+    );
+  }
 }
+
+class _NotePane extends StatelessWidget {
+  const _NotePane({
+    required this.icon,
+    required this.label,
+    required this.child,
+    this.focused = false,
+  });
+
+  final IconData icon;
+  final String? label;
+  final Widget child;
+  final bool focused;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.surfaceContainerLow,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(
+        color: focused ? AppColors.primaryContainer : AppColors.borderGlass,
+      ),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (label case final label?)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.surfaceBright,
+              border: Border(bottom: BorderSide(color: AppColors.borderGlass)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              child: Row(
+                children: [
+                  Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: AppTypography.bodySm.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        Expanded(child: child),
+      ],
+    ),
+  );
+}
+
+class _ModePicker extends StatelessWidget {
+  const _ModePicker({
+    required this.mode,
+    required this.showSplit,
+    required this.onChanged,
+  });
+
+  final _NoteMode mode;
+  final bool showSplit;
+  final ValueChanged<_NoteMode>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: ShapeDecoration(
+      color: AppColors.surfaceDim,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: AppColors.borderGlass),
+      ),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(4),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (final option in _NoteMode.values)
+            if (option != _NoteMode.split || showSplit)
+              Semantics(
+                selected: option == mode,
+                child: TextButton.icon(
+                  onPressed: onChanged == null
+                      ? null
+                      : () => onChanged!(option),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    minimumSize: const Size(0, 40),
+                    foregroundColor: option == mode
+                        ? AppColors.primary
+                        : AppColors.onSurfaceVariant,
+                    backgroundColor: option == mode
+                        ? AppColors.primaryContainer.withValues(alpha: .12)
+                        : Colors.transparent,
+                    overlayColor: AppColors.primary.withValues(alpha: .14),
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                      color: option == mode
+                          ? AppColors.primary.withValues(alpha: .22)
+                          : Colors.transparent,
+                    ),
+                    textStyle: AppTypography.bodySm.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  icon: Icon(option.icon, size: 17),
+                  label: Text(option.label),
+                ),
+              ),
+        ],
+      ),
+    ),
+  );
+}
+
+@Preview(name: 'Редактор Markdown', size: Size(1440, 900))
+Widget markdownNoteEditorPreview() => MarkdownNoteEditor(
+  title: 'План на неделю',
+  path: '/Notes/Планы/План на неделю.md',
+  initialContent: '''
+# План на неделю
+
+## Фокус
+Закончить черновик и оставить
+свободный вечер без встреч.
+
+## Задачи
+- [x] Собрать материалы
+- [ ] Обновить план проекта
+- [ ] Выбрать время для прогулки
+
+> В пятницу подвести итоги.
+''',
+  startEditing: true,
+  onRename: (path, _) async => path,
+  onSave: (_, _) async {},
+);

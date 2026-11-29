@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/features/projects/presentation/widgets/project_color_picker.dart';
@@ -251,8 +252,8 @@ class _EditProjectCardState extends State<EditProjectCard> {
       decoration: _input('Статус', icon: Icons.layers_outlined),
       isExpanded: true,
       icon: const Icon(Icons.expand_more, size: 20),
-      borderRadius: BorderRadius.circular(15),
-      dropdownColor: _controlFill,
+      borderRadius: AppMenuStyles.radius,
+      dropdownColor: AppMenuStyles.surface,
       items: [
         DropdownMenuItem(
           value: false,

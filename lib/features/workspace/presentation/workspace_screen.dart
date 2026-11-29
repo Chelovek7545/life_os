@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/ui/app_dropdown_menu.dart';
 import 'package:life_os/core/ui/glassPopUpMenuButton.dart';
@@ -53,6 +54,8 @@ class WorkspaceScreen extends StatelessWidget {
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
                       key: const ValueKey('workspace-area-selector'),
+                      dropdownColor: AppMenuStyles.surface,
+                      borderRadius: AppMenuStyles.radius,
                       value: controller.selectedId,
                       isExpanded: true,
                       items: [

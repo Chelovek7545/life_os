@@ -460,16 +460,6 @@ class TaskFormContentState extends State<TaskFormContent> {
                                   initialSelection: _selectedProjectId,
                                   hintText: "Choose project",
                                   width: 180,
-                                  menuStyle: MenuStyle(
-                                    backgroundColor: WidgetStateProperty.all(
-                                      AppColors.surfaceContainer,
-                                    ),
-                                    shape: WidgetStateProperty.all(
-                                      RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                    ),
-                                  ),
                                   dropdownMenuEntries: [
                                     DropdownMenuEntry<String?>(
                                       label: "No project",

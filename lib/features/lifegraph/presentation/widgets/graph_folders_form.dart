@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:lifegraph_plugin/graph_storage_settings.dart';
 
@@ -163,6 +164,8 @@ class _GraphFoldersFormState extends State<GraphFoldersForm> {
         if (widget.saveTarget != null) ...[
           DropdownButtonFormField<GraphStorageMode>(
             isExpanded: true,
+            dropdownColor: AppMenuStyles.surface,
+            borderRadius: AppMenuStyles.radius,
             key: const ValueKey('graph-storage-mode'),
             initialValue: _mode,
             decoration: const InputDecoration(labelText: 'Где хранить файлы'),
