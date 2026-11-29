@@ -29,6 +29,8 @@ class SyncEntityHeads extends Table {
   TextColumn get revisionId => text().nullable()();
   TextColumn get payload => text().nullable()();
   BoolColumn get blocked => boolean()();
+  BoolColumn get multipleHeads =>
+      boolean().withDefault(const Constant(false))();
   @override
   Set<Column> get primaryKey => {entityKey};
 }
@@ -41,4 +43,29 @@ class SyncNoteCheckpoints extends Table {
 
   @override
   Set<Column> get primaryKey => {scope, noteId};
+}
+
+class SyncConflictSettings extends Table {
+  IntColumn get singleton => integer().withDefault(const Constant(1))();
+  TextColumn get config => text().nullable()();
+  TextColumn get staged => text().nullable()();
+  TextColumn get notice => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {singleton};
+}
+
+// Older builds persisted coordinator proposals here. Keep the rows on upgrade.
+class SyncConflictRequests extends Table {
+  IntColumn get sequence => integer().autoIncrement()();
+  TextColumn get requestId => text().unique()();
+  TextColumn get epoch => text()();
+  TextColumn get deviceId => text()();
+  TextColumn get entityKey => text()();
+  TextColumn get chosenId => text()();
+  TextColumn get basis => text()();
+  TextColumn get mergedPayload => text().nullable()();
+  TextColumn get phase => text()();
+  TextColumn get confirmedBy => text().nullable()();
+  TextColumn get resolutionId => text().nullable()();
 }

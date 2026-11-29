@@ -35,6 +35,9 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
   bool _loading = true, _saving = false, _reloadRequired = false;
   bool _showAllFields = true;
   Map<SyncFieldDifference, int>? _mergeChoices;
+  StreamSubscription<LocalSyncState>? _sync;
+  late LocalSyncState _previousSync;
+  bool _refreshPending = false;
 
   List<SyncRevision> get _versions => _groups[_group] ?? const [];
   bool get _hasDeletion => _versions.any((revision) => revision.deleted);
@@ -42,13 +45,49 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
   @override
   void initState() {
     super.initState();
+    _previousSync = widget.control.state;
+    _sync = widget.control.states.listen(_onSyncState);
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    unawaited(_sync?.cancel());
+    super.dispose();
+  }
+
+  void _onSyncState(LocalSyncState state) {
+    if (!mounted || !widget.isCurrent()) return;
+    final previous = _previousSync;
+    _previousSync = state;
+    if (previous.canResolveConflicts && !state.canResolveConflicts) {
+      setState(() {
+        _selectedVersionId = null;
+        _mergeChoices = null;
+      });
+    }
+    if (previous.conflictCount != state.conflictCount ||
+        previous.lastSync != state.lastSync) {
+      _refreshPending = true;
+    }
+    _refreshWhenIdle();
+  }
+
+  void _refreshWhenIdle() {
+    if (mounted &&
+        _refreshPending &&
+        !_loading &&
+        !_saving &&
+        !widget.control.state.busy) {
+      unawaited(_load());
+    }
   }
 
   Future<void> _load() async {
     if (!mounted || !widget.isCurrent()) return;
     setState(() {
       _loading = true;
+      _refreshPending = false;
       _error = null;
     });
     final control = widget.control;
@@ -59,6 +98,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       ).wait;
       if (!mounted || !widget.isCurrent()) return;
       setState(() {
+        final previous = _versions;
         _names = names;
         final device = control.state.deviceId;
         _groups = {
@@ -73,9 +113,17 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
           (key, versions) => MapEntry(key, _groupTitle(versions)),
         );
         _reloadRequired = false;
-        _selectGroup(
-          _groups.containsKey(_group) ? _group : _groups.keys.firstOrNull,
-        );
+        final next = _groups.containsKey(_group)
+            ? _group
+            : _groups.keys.firstOrNull;
+        final current = _groups[next] ?? const <SyncRevision>[];
+        if (next != _group ||
+            previous.length != current.length ||
+            current.indexed.any(
+              (entry) => entry.$2.id != previous[entry.$1].id,
+            )) {
+          _selectGroup(next);
+        }
       });
     } catch (error) {
       if (!mounted || !widget.isCurrent()) return;
@@ -85,6 +133,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       });
     } finally {
       if (mounted) setState(() => _loading = false);
+      _refreshWhenIdle();
     }
   }
 
@@ -117,7 +166,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
   bool _canChoose(SyncRevision revision) =>
       !_hasDeletion ||
       revision.deleted ||
-      SyncPayload.externalNotes.contains(revision.entityType);
+      SyncPayload.canRestoreDeleted(revision.entityType);
 
   Future<void> _apply(SyncRevision version, {String? mergedPayload}) async {
     if (!mounted ||
@@ -126,6 +175,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
         _saving ||
         _reloadRequired ||
         widget.control.state.busy ||
+        !widget.control.state.canResolveConflicts ||
         !_versions.contains(version) ||
         !_canChoose(version)) {
       return;
@@ -155,6 +205,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       });
     } finally {
       if (mounted) setState(() => _saving = false);
+      _refreshWhenIdle();
     }
   }
 
@@ -210,7 +261,16 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       final selectedVersion = versions
           .where((version) => version.id == _selectedVersionId)
           .firstOrNull;
-      final locked = _loading || _saving || state.busy || _reloadRequired;
+      final locked =
+          _loading ||
+          _saving ||
+          state.busy ||
+          _reloadRequired ||
+          !state.canResolveConflicts;
+      final ownerName = state.peers
+          .where((peer) => peer.id == state.conflictOwnerId)
+          .firstOrNull
+          ?.name;
       final theme = Theme.of(context);
 
       return LayoutBuilder(
@@ -245,6 +305,16 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
           ];
           final comparison = [
             if (_loading || _saving) const LinearProgressIndicator(),
+            if (!state.canResolveConflicts && versions.isNotEmpty)
+              _ConflictSurface(
+                child: Text(
+                  ownerName == null
+                      ? 'Конфликты решает устройство, начавшее обмен.'
+                      : 'Конфликты решает «$ownerName».',
+                ),
+              ),
+            if (state.deliveringConflict)
+              const _ConflictSurface(child: Text('Решение ожидает передачи')),
             if (_error case final message?)
               _ConflictSurface(
                 child: Text(
@@ -751,7 +821,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
               ),
             ),
           if (_hasDeletion &&
-              !SyncPayload.externalNotes.contains(versions.first.entityType))
+              !SyncPayload.canRestoreDeleted(versions.first.entityType))
             Text(
               'Для этой записи доступно подтверждение удаления.',
               style: theme.textTheme.bodySmall,

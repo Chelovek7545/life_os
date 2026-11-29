@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:plugin_runtime/plugin_runtime.dart';
 import 'package:uuid/uuid.dart';
 import 'local_sync_contracts.dart';
+import 'conflict_session.dart';
 import 'sync_models.dart';
 import 'sync_payload.dart';
 
@@ -105,6 +106,18 @@ Uri _endpoint(String text) {
   return u.replace(path: '/');
 }
 
+String? _verifiedSourceEndpoint(Object? advertised, String? source) {
+  if (advertised is! String || source == null) return null;
+  try {
+    final endpoint = _endpoint(advertised);
+    return endpoint.host == source ? endpoint.toString() : null;
+  } on FormatException {
+    return null;
+  } on LocalSyncException {
+    return null;
+  }
+}
+
 String _pin(Object? value) {
   if (value is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(value)) {
     throw const FormatException('Invalid certificate fingerprint.');
@@ -164,8 +177,14 @@ class _Peer {
     );
   }
 
-  _Peer confirm([String? checkedName]) =>
-      _Peer(id, checkedName ?? name, endpoint, pin, token, verified: true);
+  _Peer confirm([String? checkedName, String? checkedEndpoint]) => _Peer(
+    id,
+    checkedName ?? name,
+    checkedEndpoint ?? endpoint,
+    pin,
+    token,
+    verified: true,
+  );
 }
 
 class _PeerNotAuthorized implements Exception {
@@ -176,11 +195,13 @@ class _SyncInUse implements Exception {
   const _SyncInUse();
 }
 
-class LanSyncService implements AppPlugin, LocalSyncControl {
+class LanSyncService
+    implements AppPlugin, LocalSyncControl, ConflictModeControl {
   LanSyncService({
     required this.data,
     required this.secrets,
     this.networkSettings,
+    this.conflictSessions,
     this.deviceName = 'Устройство',
     this.resolveDeviceName,
     this.options = const LanSyncOptions(),
@@ -192,6 +213,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
   final LocalSyncData data;
   final SyncSecretStore secrets;
   final SyncNetworkSettings? networkSettings;
+  final ConflictSessionStore? conflictSessions;
   final String deviceName;
   final Future<String?> Function()? resolveDeviceName;
   String? _advertisedName;
@@ -238,6 +260,18 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
   int _discoveryRevision = 0;
   final _nearby = <String, _NearbyDevice>{};
   int _conflictCount = 0, _pendingCount = 0;
+  ConflictSession _conflictSession = (
+    separate: false,
+    owner: null,
+    deliveryPeerId: null,
+  );
+  Timer? _conflictDelivery;
+  bool _sendingConflict = false;
+  int _conflictRetry = 2;
+  bool get _offerInitiator =>
+      conflictSessions != null &&
+      !_conflictSession.separate &&
+      _peers.values.where((peer) => peer.confirmed).length == 1;
   @override
   LocalSyncState get state => _state;
   @override
@@ -282,8 +316,12 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
           : const [],
       conflictCount: _conflictCount,
       pendingCount: _pendingCount,
+      separateConflicts: _conflictSession.separate,
+      conflictOwnerId: _conflictSession.owner?.deviceId,
+      deliveringConflict: _conflictSession.deliveryPeerId != null,
     );
     if (!_states.isClosed) _states.add(_state);
+    _scheduleConflictDelivery();
   }
 
   Future<String> _pairingName(int generation) async {
@@ -400,20 +438,24 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     _nearby.clear();
   }
 
-  Future<T> _accept<T>(Future<T> Function(int) action, {bool busy = true}) {
+  Future<T> _accept<T>(
+    Future<T> Function(int) action, {
+    bool busy = true,
+    bool reportError = true,
+  }) {
     final generation = _generation;
     _live(generation);
     if (_networkStartup case final startup?) {
       return startup.then((_) {
         _live(generation);
-        return _accept(action, busy: busy);
+        return _accept(action, busy: busy, reportError: reportError);
       });
     }
     if (busy && (_busy || _incoming != null)) {
       throw const LocalSyncException('Дождитесь завершения текущего обмена.');
     }
     if (busy) _busy = true;
-    _error = null;
+    if (reportError) _error = null;
     _emit();
     final f = Future<T>(() => action(generation));
     late Future<void> tracked;
@@ -423,7 +465,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     _inflight.add(tracked);
     return f
         .catchError((Object error, StackTrace stack) {
-          if (_active && generation == _generation) {
+          if (reportError && _active && generation == _generation) {
             _error = error is LocalSyncException
                 ? error.message
                 : 'Обмен не завершён. Проверьте адрес, соединение и доверие устройства.';
@@ -454,6 +496,8 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     _notesNeedFolder = false;
     if (_states.isClosed) _states = StreamController.broadcast();
     final generation = _generation;
+    _conflictSession = await conflictSessions?.read() ?? _conflictSession;
+    if (!_active || generation != _generation) return;
     await _refresh();
     if (!_active || generation != _generation) return;
     if (!deferNetworkStartup) {
@@ -1066,7 +1110,25 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     await _load(g);
     final peers = Map<String, _Peer>.of(_peers)..remove(id);
     await _save(peers, g);
+    await _forgetConflictPeer(id);
   });
+
+  Future<void> _forgetConflictPeer(String id) async {
+    if (_conflictSession.owner?.peerId == id ||
+        _conflictSession.deliveryPeerId == id) {
+      await _writeConflictSession((
+        separate: _conflictSession.separate,
+        owner: _conflictSession.owner?.peerId == id
+            ? null
+            : _conflictSession.owner,
+        deliveryPeerId: _conflictSession.deliveryPeerId == id
+            ? null
+            : _conflictSession.deliveryPeerId,
+      ));
+      _emit();
+    }
+  }
+
   void _trusted(_Peer peer, int generation) {
     _live(generation);
     final saved = _peers[peer.id];
@@ -1106,13 +1168,20 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
 
   Future<Never> _removeUntrustedPeer(String id, int generation) async {
     await _save(Map.of(_peers)..remove(id), generation);
+    await _forgetConflictPeer(id);
     throw const LocalSyncException(
       'Второе устройство не подтвердило доступ. Выполните сопряжение заново.',
     );
   }
 
   @override
-  Future<void> synchronize(String id) => _accept((g) async {
+  Future<void> synchronize(String id) => _accept((g) => _synchronize(id, g));
+
+  Future<void> _synchronize(
+    String id,
+    int g, {
+    bool preserveOwner = false,
+  }) async {
     await _load(g);
     final peer = _peers[id];
     if (peer == null || !peer.verified) {
@@ -1136,7 +1205,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     _notesNeedFolder = false;
     _emit();
     try {
-      await remote.hello();
+      await remote.hello(preserveConflictOwner: preserveOwner);
       _trusted(peer, g);
       await reconcileNotes?.call();
       _trusted(peer, g);
@@ -1155,7 +1224,15 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
           await (applyNotes ?? reconcileNotes)?.call() ?? true;
       final remoteNotesReady = await remote.finish(localNotesReady);
       _trusted(peer, g);
+      if (!preserveOwner) {
+        await _setConflictOwner(
+          remote.initiatorResolves
+              ? (peerId: peer.id, deviceId: identity.deviceId)
+              : null,
+        );
+      }
       _notesNeedFolder = !localNotesReady || !remoteNotesReady;
+      await _finishConflictDelivery(id);
       _lastSync = DateTime.now();
       await _refresh();
       update(LocalSyncPhase.complete);
@@ -1167,7 +1244,8 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
       await remote.abort();
       rethrow;
     }
-  });
+  }
+
   @override
   Future<Map<String, List<SyncRevision>>> conflicts() => data.conflicts();
   @override
@@ -1192,17 +1270,107 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     String? mergedPayload,
   }) => _accept((g) async {
     _live(g);
+    final owner = _conflictSession.owner;
+    if (owner != null && owner.deviceId != _material?.deviceId) {
+      throw const LocalSyncException(
+        'Этот конфликт решает устройство, начавшее обмен.',
+      );
+    }
     if (SyncPayload.externalEntities.contains(chosen.entityType)) {
       await reconcileNotes?.call();
       _live(g);
     }
-    await data.resolve(chosen, expected, mergedPayload: mergedPayload);
+    if (owner == null) {
+      await data.resolve(chosen, expected, mergedPayload: mergedPayload);
+    } else {
+      final session = (
+        separate: _conflictSession.separate,
+        owner: owner,
+        deliveryPeerId: owner.peerId,
+      );
+      await conflictSessions!.resolveAndQueueDelivery(
+        chosen,
+        expected,
+        session,
+        mergedPayload: mergedPayload,
+      );
+      _conflictSession = session;
+      _conflictRetry = 2;
+    }
     if (SyncPayload.externalEntities.contains(chosen.entityType)) {
       _live(g);
       await (applyNotes ?? reconcileNotes)?.call();
     }
     await _refresh();
   });
+
+  @override
+  Future<void> setSeparateConflicts(bool enabled) => _accept((_) async {
+    await _writeConflictSession((
+      separate: enabled,
+      owner: _conflictSession.owner,
+      deliveryPeerId: _conflictSession.deliveryPeerId,
+    ));
+    _emit();
+  });
+
+  Future<void> _writeConflictSession(ConflictSession value) async {
+    if (value == _conflictSession) return;
+    await conflictSessions?.write(value);
+    _conflictSession = value;
+  }
+
+  Future<void> _setConflictOwner(ConflictOwner? owner) =>
+      _writeConflictSession((
+        separate: _conflictSession.separate,
+        owner: owner,
+        deliveryPeerId: _conflictSession.deliveryPeerId,
+      ));
+
+  Future<void> _finishConflictDelivery(String peerId) async {
+    if (_conflictSession.deliveryPeerId == peerId) {
+      await _writeConflictSession((
+        separate: _conflictSession.separate,
+        owner: _conflictSession.owner,
+        deliveryPeerId: null,
+      ));
+    }
+  }
+
+  void _scheduleConflictDelivery() {
+    final peer = _conflictSession.deliveryPeerId;
+    if (!_active ||
+        _busy ||
+        _incoming != null ||
+        _sendingConflict ||
+        _conflictDelivery != null ||
+        peer == null ||
+        _peers[peer]?.verified != true) {
+      return;
+    }
+    _conflictDelivery = Timer(Duration(seconds: _conflictRetry), () async {
+      _conflictDelivery = null;
+      if (!_active ||
+          _busy ||
+          _incoming != null ||
+          _conflictSession.deliveryPeerId != peer) {
+        return;
+      }
+      _sendingConflict = true;
+      try {
+        await _accept(
+          (g) => _synchronize(peer, g, preserveOwner: true),
+          reportError: false,
+        );
+        _conflictRetry = 2;
+      } catch (_) {
+        _conflictRetry = min(_conflictRetry * 2, 60);
+      } finally {
+        _sendingConflict = false;
+        _scheduleConflictDelivery();
+      }
+    });
+  }
 
   Future<Map<String, dynamic>> _read(Stream<List<int>> stream) async {
     final bytes = <int>[];
@@ -1270,13 +1438,14 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
         return await _read(response);
       }()).timeout(timeout ?? options.timeout);
     } on SocketException {
-      throw const LocalSyncException(
-        'Устройство недоступно. Проверьте IP второго устройства, общую сеть '
-        'и включён ли приём в Pulse.',
+      throw LocalSyncException(
+        'Не удалось подключиться к ${uri.host}:${uri.port}. Проверьте адрес, '
+        'приём в Pulse и доступ к локальной сети в VPN.',
       );
     } on TimeoutException {
-      throw const LocalSyncException(
-        'Устройство не ответило вовремя. Проверьте его IP и подключение к сети.',
+      throw LocalSyncException(
+        'Устройство ${uri.host}:${uri.port} не ответило вовремя. Проверьте '
+        'приём в Pulse и доступ к локальной сети в VPN.',
       );
     } finally {
       _clients.remove(client);
@@ -1284,7 +1453,14 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     }
   }
 
-  Future<void> _beginIncoming(_Peer peer, String id, int generation) async {
+  Future<void> _beginIncoming(
+    _Peer peer,
+    String id,
+    int generation, {
+    required bool initiatorResolves,
+    required bool preserveOwner,
+    required String? endpoint,
+  }) async {
     if (_busy || _incoming != null) throw const _SyncInUse();
     _incoming = (id: id, peerId: peer.id);
     _run = LocalSyncRun(peer.id, LocalSyncPhase.connecting);
@@ -1292,9 +1468,18 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     _notesNeedFolder = false;
     _touchIncoming();
     try {
-      if (!peer.verified) {
-        await _save({..._peers, peer.id: peer.confirm()}, generation);
+      if (!peer.verified || (endpoint != null && endpoint != peer.endpoint)) {
+        await _save({
+          ..._peers,
+          peer.id: peer.confirm(null, endpoint),
+        }, generation);
       }
+      if (!preserveOwner) {
+        await _setConflictOwner(
+          initiatorResolves ? (peerId: peer.id, deviceId: peer.id) : null,
+        );
+      }
+      _trusted(peer, generation);
     } catch (_) {
       if (_incoming == (id: id, peerId: peer.id)) {
         _endIncoming(LocalSyncPhase.failed);
@@ -1460,9 +1645,21 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
             result = {};
           case '/v1/hello':
             final name = _advertisedName ?? await _pairingName(generation);
+            final initiatorResolves =
+                _offerInitiator && body['initiatorResolves'] == true;
             if (runId != null &&
                 body['schema'] == SyncRevision.supportedSchema) {
-              await _beginIncoming(peer, runId, generation);
+              await _beginIncoming(
+                peer,
+                runId,
+                generation,
+                initiatorResolves: initiatorResolves,
+                preserveOwner: body['preserveConflictOwner'] == true,
+                endpoint: _verifiedSourceEndpoint(
+                  body['receiveEndpoint'],
+                  request.connectionInfo?.remoteAddress.address,
+                ),
+              );
             }
             result = {
               'deviceId': identity.deviceId,
@@ -1470,6 +1667,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
               'schema': SyncRevision.supportedSchema,
               'name': name,
               'progress': true,
+              'initiatorResolves': initiatorResolves,
             };
           case '/v1/progress':
             if (!inSession) {
@@ -1528,6 +1726,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
             );
             if (!inSession || _incoming == (id: runId, peerId: peer.id)) {
               _notesNeedFolder = !ready || body['notesReady'] == false;
+              if (inSession) await _finishConflictDelivery(peer.id);
               _lastSync = DateTime.now();
               await _refresh();
               if (inSession && _incoming == (id: runId, peerId: peer.id)) {
@@ -1584,6 +1783,8 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     _active = false;
     _generation++;
     _busy = false;
+    _conflictDelivery?.cancel();
+    _conflictDelivery = null;
     _closeDiscovery();
     if (_pairDecision case final decision? when !decision.isCompleted) {
       decision.complete(false);
@@ -1609,6 +1810,8 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     _material = null;
     _loading = null;
     _peers = {};
+    _conflictSession = (separate: false, owner: null, deliveryPeerId: null);
+    _conflictRetry = 2;
     _error = null;
     _emit();
     await close('states', _states.close);
@@ -1713,6 +1916,7 @@ class _RemoteStore implements SyncStore {
   final SyncIdentity local;
   final String? runId;
   bool _mirrorsProgress = false;
+  bool initiatorResolves = false;
   Future<Map<String, dynamic>> _call(
     String path,
     Map<String, Object?> body, {
@@ -1736,9 +1940,14 @@ class _RemoteStore implements SyncStore {
     );
   }
 
-  Future<String?> hello() async {
+  Future<String?> hello({bool preserveConflictOwner = false}) async {
     final result = await _call('/v1/hello', {
       'schema': SyncRevision.supportedSchema,
+      if (runId != null) ...{
+        'initiatorResolves': service._offerInitiator,
+        'preserveConflictOwner': preserveConflictOwner,
+        if (service._advertised != null) 'receiveEndpoint': service._advertised,
+      },
     });
     if (result['deviceId'] != peer.id ||
         result['datasetId'] != local.datasetId ||
@@ -1748,6 +1957,8 @@ class _RemoteStore implements SyncStore {
       );
     }
     _mirrorsProgress = result['progress'] == true;
+    initiatorResolves =
+        service._offerInitiator && result['initiatorResolves'] == true;
     final name = result['name'];
     return name is String && name.trim().isNotEmpty && name.length <= 80
         ? name

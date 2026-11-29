@@ -8,6 +8,7 @@ import 'package:life_os/features/sync/data/sync_device_name.dart';
 import 'package:life_os/features/sync/data/sync_network_settings.dart';
 import 'plugins/sync_plugin_adapter.dart';
 import 'package:life_os/features/sync/data/drift_sync_store.dart';
+import 'package:life_os/features/sync/data/drift_conflict_sessions.dart';
 import 'package:life_os/features/sync/data/sync_markdown_files.dart';
 import 'package:life_os/features/sync/data/sync_canvas_boards.dart';
 import 'package:path/path.dart' as p;
@@ -255,6 +256,7 @@ class DependencyContainer {
             resolveDeviceName: readSyncDeviceName,
             networkSettings: const AppSyncNetworkSettings(),
             data: taskSyncStore,
+            conflictSessions: DriftConflictSessions(taskSyncStore),
             secrets: syncSecrets ?? SecureSyncSecrets(),
             options: syncOptions,
             deferNetworkStartup: true,

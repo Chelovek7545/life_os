@@ -41,6 +41,46 @@ void main() {
   });
 
   test(
+    'tasks with equal fields and different timestamps stay editable',
+    () async {
+      final original = Task.blank();
+      await a.saveTask(original, expectedHeads: {});
+      await engine.exchange(a, b);
+      final base = await versions(a, original.id);
+      await a.saveTask(
+        original.copyWith(
+          title: 'Одинаковая правка',
+          updatedAt: DateTime(2026, 11, 28),
+        ),
+        expectedHeads: base,
+      );
+      await b.saveTask(
+        original.copyWith(
+          title: 'Одинаковая правка',
+          updatedAt: DateTime(2026, 11, 29),
+        ),
+        expectedHeads: base,
+      );
+      await engine.exchange(a, b);
+      final basis = await versions(a, original.id);
+      expect(basis, hasLength(2));
+      expect(await a.readConflicts(), isEmpty);
+      expect(await b.issueCounts(), (conflicts: 0, pending: 0));
+      final dao = TasksDao(aDb, journal: a);
+      expect(
+        (await dao.getTaskWithTags(original.id))!.storageRevision,
+        isNotNull,
+      );
+      await dao.setTaskStatus(original.id, TaskStatus.done);
+      final joined = (await a.heads(original.id)).single;
+      expect(joined.parents.toSet(), basis);
+      await engine.exchange(a, b);
+      expect((await b.heads(original.id)).single.id, joined.id);
+      expect((await task(bDb, original.id))!.status, TaskStatus.done);
+    },
+  );
+
+  test(
     'a merged payload resolves the recorded heads and converges after exchange',
     () async {
       final original = Task.blank();

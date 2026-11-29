@@ -24,6 +24,8 @@ class SyncPayload {
   ];
   static const schema5Types = {'habit', 'habitEntry', 'note'};
   static const externalNotes = {'note', 'sticker'};
+  static bool canRestoreDeleted(String type) =>
+      externalNotes.contains(type) || type == 'canvasBoard';
   static const externalEntities = {
     ...externalNotes,
     'canvasNode',

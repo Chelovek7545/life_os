@@ -1,5 +1,6 @@
 import 'package:plugin_runtime/plugin_runtime.dart';
 import 'local_sync_contracts.dart';
+import 'conflict_session.dart';
 import 'sync_models.dart';
 
 String localSyncDeviceName() => 'Устройство';
@@ -7,7 +8,8 @@ String localSyncDeviceName() => 'Устройство';
 Future<SyncTlsMaterial> generateSyncTlsIdentity(String deviceId) =>
     Future.error(UnsupportedError('TLS identity is unavailable on web.'));
 
-class LanSyncService implements AppPlugin, LocalSyncControl {
+class LanSyncService
+    implements AppPlugin, LocalSyncControl, ConflictModeControl {
   @override
   int get generation => 0;
   @override
@@ -24,6 +26,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     required LocalSyncData data,
     required SyncSecretStore secrets,
     SyncNetworkSettings? networkSettings,
+    ConflictSessionStore? conflictSessions,
     String deviceName = 'Устройство',
     Future<String?> Function()? resolveDeviceName,
     LanSyncOptions options = const LanSyncOptions(),
@@ -74,6 +77,8 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
   Future<void> verifyPair(String id) async => _unsupported();
   @override
   Future<void> synchronize(String id) async => _unsupported();
+  @override
+  Future<void> setSeparateConflicts(bool enabled) async => _unsupported();
   @override
   Future<void> revoke(String id) async => _unsupported();
   @override

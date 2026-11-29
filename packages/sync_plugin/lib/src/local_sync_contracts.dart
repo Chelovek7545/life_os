@@ -132,6 +132,9 @@ class LocalSyncState {
     Iterable<LocalSyncPeer> nearby = const [],
     this.conflictCount = 0,
     this.pendingCount = 0,
+    this.separateConflicts = false,
+    this.conflictOwnerId,
+    this.deliveringConflict = false,
   }) : peers = List.unmodifiable(peers),
        unverifiedPeers = List.unmodifiable(unverifiedPeers),
        nearby = List.unmodifiable(nearby);
@@ -152,6 +155,10 @@ class LocalSyncState {
   final LocalSyncRun? run;
   final bool notesNeedFolder;
   final int conflictCount, pendingCount;
+  final bool separateConflicts, deliveringConflict;
+  final String? conflictOwnerId;
+  bool get canResolveConflicts =>
+      conflictOwnerId == null || conflictOwnerId == deviceId;
 }
 
 abstract interface class LocalSyncControl {

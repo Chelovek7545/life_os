@@ -11,6 +11,7 @@ import 'package:life_os/features/habits/data/habits_dao.dart';
 import 'package:life_os/features/lifegraph/data/graph_notes_repository.dart';
 import 'package:life_os/features/lifegraph/data/graph_storage_repository.dart';
 import 'package:life_os/features/sync/data/drift_sync_store.dart';
+import 'package:life_os/features/sync/data/drift_conflict_sessions.dart';
 import 'package:life_os/features/sync/data/sync_canvas_boards.dart';
 import 'package:life_os/features/sync/data/sync_markdown_files.dart';
 import 'package:life_os/features/tasks/data/tasks_dao.dart';
@@ -590,6 +591,92 @@ void main() {
       throwsA(anything),
     );
   });
+  test(
+    'a PC-initiated exchange owns the decision and automatically sends it',
+    () async {
+      await a.stop();
+      await b.stop();
+      a = LanSyncService(
+        data: aData,
+        secrets: aSecrets,
+        options: options(certA),
+        conflictSessions: DriftConflictSessions(aData),
+      );
+      b = LanSyncService(
+        data: bData,
+        secrets: bSecrets,
+        options: options(certB),
+        conflictSessions: DriftConflictSessions(bData),
+      );
+      await a.start();
+      await b.start();
+      await pair();
+      final pc = a.state.deviceId!;
+      final tablet = b.state.deviceId!;
+      final task = Task.blank();
+      await aData.saveTask(task, expectedHeads: {});
+      await a.synchronize(tablet);
+      final initial = (await aData.heads(task.id)).single.id;
+      await aData.saveTask(
+        task.copyWith(title: 'PC edit'),
+        expectedHeads: {initial},
+      );
+      await bData.saveTask(
+        task.copyWith(title: 'Tablet edit'),
+        expectedHeads: {initial},
+      );
+      await a.synchronize(tablet);
+      expect(a.state.conflictOwnerId, pc);
+      expect(b.state.conflictOwnerId, pc);
+      final versions = (await a.conflicts())[task.id]!;
+      final basis = versions.map((r) => r.id).toSet();
+      await expectLater(
+        b.resolve(versions.last, basis),
+        throwsA(isA<LocalSyncException>()),
+      );
+      final delivered = b.states.firstWhere(
+        (s) => s.conflictCount == 0 && !s.busy,
+      );
+      final sent = a.states.firstWhere((s) => !s.deliveringConflict && !s.busy);
+      await a.resolve(versions.first, basis);
+      await Future.wait([delivered, sent]).timeout(const Duration(seconds: 12));
+      expect(
+        (await aData.heads(task.id)).single.id,
+        (await bData.heads(task.id)).single.id,
+      );
+      expect(b.state.conflictOwnerId, pc);
+      await b.synchronize(pc);
+      expect(a.state.conflictOwnerId, tablet);
+      expect(b.state.conflictOwnerId, tablet);
+      await b.setSeparateConflicts(true);
+      await a.synchronize(tablet);
+      expect(a.state.conflictOwnerId, isNull);
+      expect(b.state.conflictOwnerId, isNull);
+    },
+  );
+
+  test(
+    'incoming exchange updates the authenticated peer port for later PC exchange',
+    () async {
+      await pair();
+      final tablet = b.state.deviceId!;
+      final original = a.state.peers.single.endpoint;
+      await b.stop();
+      final reservation = await ServerSocket.bind(
+        InternetAddress.loopbackIPv4,
+        Uri.parse(original).port,
+      );
+      addTearDown(reservation.close);
+      await b.start();
+      await b.listen('127.0.0.1');
+      expect(b.state.endpoint, isNot(original));
+      await b.synchronize(a.state.deviceId!);
+      expect(a.state.peers.single.endpoint, b.state.endpoint);
+      await a.synchronize(tablet);
+      expect(a.state.run?.phase, LocalSyncPhase.complete);
+    },
+  );
+
   test(
     'offline conflict remains visible until an explicit version is selected',
     () async {

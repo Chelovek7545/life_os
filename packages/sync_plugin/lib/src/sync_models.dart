@@ -171,8 +171,7 @@ class SyncGraph {
         if (parent != null &&
             parent.deleted &&
             !r.deleted &&
-            !SyncPayload.externalNotes.contains(r.entityType) &&
-            r.entityType != 'canvasBoard') {
+            !SyncPayload.canRestoreDeleted(r.entityType)) {
           throw const FormatException('Deleted IDs cannot be restored.');
         }
       }

@@ -5435,12 +5435,28 @@ class $SyncEntityHeadsTable extends SyncEntityHeads
       'CHECK ("blocked" IN (0, 1))',
     ),
   );
+  static const VerificationMeta _multipleHeadsMeta = const VerificationMeta(
+    'multipleHeads',
+  );
+  @override
+  late final GeneratedColumn<bool> multipleHeads = GeneratedColumn<bool>(
+    'multiple_heads',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("multiple_heads" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     entityKey,
     revisionId,
     payload,
     blocked,
+    multipleHeads,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5482,6 +5498,15 @@ class $SyncEntityHeadsTable extends SyncEntityHeads
     } else if (isInserting) {
       context.missing(_blockedMeta);
     }
+    if (data.containsKey('multiple_heads')) {
+      context.handle(
+        _multipleHeadsMeta,
+        multipleHeads.isAcceptableOrUnknown(
+          data['multiple_heads']!,
+          _multipleHeadsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5507,6 +5532,10 @@ class $SyncEntityHeadsTable extends SyncEntityHeads
         DriftSqlType.bool,
         data['${effectivePrefix}blocked'],
       )!,
+      multipleHeads: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}multiple_heads'],
+      )!,
     );
   }
 
@@ -5522,11 +5551,13 @@ class SyncEntityHeadRow extends DataClass
   final String? revisionId;
   final String? payload;
   final bool blocked;
+  final bool multipleHeads;
   const SyncEntityHeadRow({
     required this.entityKey,
     this.revisionId,
     this.payload,
     required this.blocked,
+    required this.multipleHeads,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5539,6 +5570,7 @@ class SyncEntityHeadRow extends DataClass
       map['payload'] = Variable<String>(payload);
     }
     map['blocked'] = Variable<bool>(blocked);
+    map['multiple_heads'] = Variable<bool>(multipleHeads);
     return map;
   }
 
@@ -5552,6 +5584,7 @@ class SyncEntityHeadRow extends DataClass
           ? const Value.absent()
           : Value(payload),
       blocked: Value(blocked),
+      multipleHeads: Value(multipleHeads),
     );
   }
 
@@ -5565,6 +5598,7 @@ class SyncEntityHeadRow extends DataClass
       revisionId: serializer.fromJson<String?>(json['revisionId']),
       payload: serializer.fromJson<String?>(json['payload']),
       blocked: serializer.fromJson<bool>(json['blocked']),
+      multipleHeads: serializer.fromJson<bool>(json['multipleHeads']),
     );
   }
   @override
@@ -5575,6 +5609,7 @@ class SyncEntityHeadRow extends DataClass
       'revisionId': serializer.toJson<String?>(revisionId),
       'payload': serializer.toJson<String?>(payload),
       'blocked': serializer.toJson<bool>(blocked),
+      'multipleHeads': serializer.toJson<bool>(multipleHeads),
     };
   }
 
@@ -5583,11 +5618,13 @@ class SyncEntityHeadRow extends DataClass
     Value<String?> revisionId = const Value.absent(),
     Value<String?> payload = const Value.absent(),
     bool? blocked,
+    bool? multipleHeads,
   }) => SyncEntityHeadRow(
     entityKey: entityKey ?? this.entityKey,
     revisionId: revisionId.present ? revisionId.value : this.revisionId,
     payload: payload.present ? payload.value : this.payload,
     blocked: blocked ?? this.blocked,
+    multipleHeads: multipleHeads ?? this.multipleHeads,
   );
   SyncEntityHeadRow copyWithCompanion(SyncEntityHeadsCompanion data) {
     return SyncEntityHeadRow(
@@ -5597,6 +5634,9 @@ class SyncEntityHeadRow extends DataClass
           : this.revisionId,
       payload: data.payload.present ? data.payload.value : this.payload,
       blocked: data.blocked.present ? data.blocked.value : this.blocked,
+      multipleHeads: data.multipleHeads.present
+          ? data.multipleHeads.value
+          : this.multipleHeads,
     );
   }
 
@@ -5606,13 +5646,15 @@ class SyncEntityHeadRow extends DataClass
           ..write('entityKey: $entityKey, ')
           ..write('revisionId: $revisionId, ')
           ..write('payload: $payload, ')
-          ..write('blocked: $blocked')
+          ..write('blocked: $blocked, ')
+          ..write('multipleHeads: $multipleHeads')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(entityKey, revisionId, payload, blocked);
+  int get hashCode =>
+      Object.hash(entityKey, revisionId, payload, blocked, multipleHeads);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5620,7 +5662,8 @@ class SyncEntityHeadRow extends DataClass
           other.entityKey == this.entityKey &&
           other.revisionId == this.revisionId &&
           other.payload == this.payload &&
-          other.blocked == this.blocked);
+          other.blocked == this.blocked &&
+          other.multipleHeads == this.multipleHeads);
 }
 
 class SyncEntityHeadsCompanion extends UpdateCompanion<SyncEntityHeadRow> {
@@ -5628,12 +5671,14 @@ class SyncEntityHeadsCompanion extends UpdateCompanion<SyncEntityHeadRow> {
   final Value<String?> revisionId;
   final Value<String?> payload;
   final Value<bool> blocked;
+  final Value<bool> multipleHeads;
   final Value<int> rowid;
   const SyncEntityHeadsCompanion({
     this.entityKey = const Value.absent(),
     this.revisionId = const Value.absent(),
     this.payload = const Value.absent(),
     this.blocked = const Value.absent(),
+    this.multipleHeads = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SyncEntityHeadsCompanion.insert({
@@ -5641,6 +5686,7 @@ class SyncEntityHeadsCompanion extends UpdateCompanion<SyncEntityHeadRow> {
     this.revisionId = const Value.absent(),
     this.payload = const Value.absent(),
     required bool blocked,
+    this.multipleHeads = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : entityKey = Value(entityKey),
        blocked = Value(blocked);
@@ -5649,6 +5695,7 @@ class SyncEntityHeadsCompanion extends UpdateCompanion<SyncEntityHeadRow> {
     Expression<String>? revisionId,
     Expression<String>? payload,
     Expression<bool>? blocked,
+    Expression<bool>? multipleHeads,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5656,6 +5703,7 @@ class SyncEntityHeadsCompanion extends UpdateCompanion<SyncEntityHeadRow> {
       if (revisionId != null) 'revision_id': revisionId,
       if (payload != null) 'payload': payload,
       if (blocked != null) 'blocked': blocked,
+      if (multipleHeads != null) 'multiple_heads': multipleHeads,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5665,6 +5713,7 @@ class SyncEntityHeadsCompanion extends UpdateCompanion<SyncEntityHeadRow> {
     Value<String?>? revisionId,
     Value<String?>? payload,
     Value<bool>? blocked,
+    Value<bool>? multipleHeads,
     Value<int>? rowid,
   }) {
     return SyncEntityHeadsCompanion(
@@ -5672,6 +5721,7 @@ class SyncEntityHeadsCompanion extends UpdateCompanion<SyncEntityHeadRow> {
       revisionId: revisionId ?? this.revisionId,
       payload: payload ?? this.payload,
       blocked: blocked ?? this.blocked,
+      multipleHeads: multipleHeads ?? this.multipleHeads,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5691,6 +5741,9 @@ class SyncEntityHeadsCompanion extends UpdateCompanion<SyncEntityHeadRow> {
     if (blocked.present) {
       map['blocked'] = Variable<bool>(blocked.value);
     }
+    if (multipleHeads.present) {
+      map['multiple_heads'] = Variable<bool>(multipleHeads.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5704,6 +5757,7 @@ class SyncEntityHeadsCompanion extends UpdateCompanion<SyncEntityHeadRow> {
           ..write('revisionId: $revisionId, ')
           ..write('payload: $payload, ')
           ..write('blocked: $blocked, ')
+          ..write('multipleHeads: $multipleHeads, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5978,6 +6032,976 @@ class SyncNoteCheckpointsCompanion extends UpdateCompanion<SyncNoteCheckpoint> {
   }
 }
 
+class $SyncConflictSettingsTable extends SyncConflictSettings
+    with TableInfo<$SyncConflictSettingsTable, SyncConflictSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncConflictSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _singletonMeta = const VerificationMeta(
+    'singleton',
+  );
+  @override
+  late final GeneratedColumn<int> singleton = GeneratedColumn<int>(
+    'singleton',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _configMeta = const VerificationMeta('config');
+  @override
+  late final GeneratedColumn<String> config = GeneratedColumn<String>(
+    'config',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stagedMeta = const VerificationMeta('staged');
+  @override
+  late final GeneratedColumn<String> staged = GeneratedColumn<String>(
+    'staged',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noticeMeta = const VerificationMeta('notice');
+  @override
+  late final GeneratedColumn<String> notice = GeneratedColumn<String>(
+    'notice',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [singleton, config, staged, notice];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_conflict_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncConflictSetting> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('singleton')) {
+      context.handle(
+        _singletonMeta,
+        singleton.isAcceptableOrUnknown(data['singleton']!, _singletonMeta),
+      );
+    }
+    if (data.containsKey('config')) {
+      context.handle(
+        _configMeta,
+        config.isAcceptableOrUnknown(data['config']!, _configMeta),
+      );
+    }
+    if (data.containsKey('staged')) {
+      context.handle(
+        _stagedMeta,
+        staged.isAcceptableOrUnknown(data['staged']!, _stagedMeta),
+      );
+    }
+    if (data.containsKey('notice')) {
+      context.handle(
+        _noticeMeta,
+        notice.isAcceptableOrUnknown(data['notice']!, _noticeMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {singleton};
+  @override
+  SyncConflictSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncConflictSetting(
+      singleton: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}singleton'],
+      )!,
+      config: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}config'],
+      ),
+      staged: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}staged'],
+      ),
+      notice: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notice'],
+      ),
+    );
+  }
+
+  @override
+  $SyncConflictSettingsTable createAlias(String alias) {
+    return $SyncConflictSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncConflictSetting extends DataClass
+    implements Insertable<SyncConflictSetting> {
+  final int singleton;
+  final String? config;
+  final String? staged;
+  final String? notice;
+  const SyncConflictSetting({
+    required this.singleton,
+    this.config,
+    this.staged,
+    this.notice,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['singleton'] = Variable<int>(singleton);
+    if (!nullToAbsent || config != null) {
+      map['config'] = Variable<String>(config);
+    }
+    if (!nullToAbsent || staged != null) {
+      map['staged'] = Variable<String>(staged);
+    }
+    if (!nullToAbsent || notice != null) {
+      map['notice'] = Variable<String>(notice);
+    }
+    return map;
+  }
+
+  SyncConflictSettingsCompanion toCompanion(bool nullToAbsent) {
+    return SyncConflictSettingsCompanion(
+      singleton: Value(singleton),
+      config: config == null && nullToAbsent
+          ? const Value.absent()
+          : Value(config),
+      staged: staged == null && nullToAbsent
+          ? const Value.absent()
+          : Value(staged),
+      notice: notice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notice),
+    );
+  }
+
+  factory SyncConflictSetting.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncConflictSetting(
+      singleton: serializer.fromJson<int>(json['singleton']),
+      config: serializer.fromJson<String?>(json['config']),
+      staged: serializer.fromJson<String?>(json['staged']),
+      notice: serializer.fromJson<String?>(json['notice']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'singleton': serializer.toJson<int>(singleton),
+      'config': serializer.toJson<String?>(config),
+      'staged': serializer.toJson<String?>(staged),
+      'notice': serializer.toJson<String?>(notice),
+    };
+  }
+
+  SyncConflictSetting copyWith({
+    int? singleton,
+    Value<String?> config = const Value.absent(),
+    Value<String?> staged = const Value.absent(),
+    Value<String?> notice = const Value.absent(),
+  }) => SyncConflictSetting(
+    singleton: singleton ?? this.singleton,
+    config: config.present ? config.value : this.config,
+    staged: staged.present ? staged.value : this.staged,
+    notice: notice.present ? notice.value : this.notice,
+  );
+  SyncConflictSetting copyWithCompanion(SyncConflictSettingsCompanion data) {
+    return SyncConflictSetting(
+      singleton: data.singleton.present ? data.singleton.value : this.singleton,
+      config: data.config.present ? data.config.value : this.config,
+      staged: data.staged.present ? data.staged.value : this.staged,
+      notice: data.notice.present ? data.notice.value : this.notice,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncConflictSetting(')
+          ..write('singleton: $singleton, ')
+          ..write('config: $config, ')
+          ..write('staged: $staged, ')
+          ..write('notice: $notice')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(singleton, config, staged, notice);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncConflictSetting &&
+          other.singleton == this.singleton &&
+          other.config == this.config &&
+          other.staged == this.staged &&
+          other.notice == this.notice);
+}
+
+class SyncConflictSettingsCompanion
+    extends UpdateCompanion<SyncConflictSetting> {
+  final Value<int> singleton;
+  final Value<String?> config;
+  final Value<String?> staged;
+  final Value<String?> notice;
+  const SyncConflictSettingsCompanion({
+    this.singleton = const Value.absent(),
+    this.config = const Value.absent(),
+    this.staged = const Value.absent(),
+    this.notice = const Value.absent(),
+  });
+  SyncConflictSettingsCompanion.insert({
+    this.singleton = const Value.absent(),
+    this.config = const Value.absent(),
+    this.staged = const Value.absent(),
+    this.notice = const Value.absent(),
+  });
+  static Insertable<SyncConflictSetting> custom({
+    Expression<int>? singleton,
+    Expression<String>? config,
+    Expression<String>? staged,
+    Expression<String>? notice,
+  }) {
+    return RawValuesInsertable({
+      if (singleton != null) 'singleton': singleton,
+      if (config != null) 'config': config,
+      if (staged != null) 'staged': staged,
+      if (notice != null) 'notice': notice,
+    });
+  }
+
+  SyncConflictSettingsCompanion copyWith({
+    Value<int>? singleton,
+    Value<String?>? config,
+    Value<String?>? staged,
+    Value<String?>? notice,
+  }) {
+    return SyncConflictSettingsCompanion(
+      singleton: singleton ?? this.singleton,
+      config: config ?? this.config,
+      staged: staged ?? this.staged,
+      notice: notice ?? this.notice,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (singleton.present) {
+      map['singleton'] = Variable<int>(singleton.value);
+    }
+    if (config.present) {
+      map['config'] = Variable<String>(config.value);
+    }
+    if (staged.present) {
+      map['staged'] = Variable<String>(staged.value);
+    }
+    if (notice.present) {
+      map['notice'] = Variable<String>(notice.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncConflictSettingsCompanion(')
+          ..write('singleton: $singleton, ')
+          ..write('config: $config, ')
+          ..write('staged: $staged, ')
+          ..write('notice: $notice')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncConflictRequestsTable extends SyncConflictRequests
+    with TableInfo<$SyncConflictRequestsTable, SyncConflictRequest> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncConflictRequestsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sequenceMeta = const VerificationMeta(
+    'sequence',
+  );
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+    'sequence',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _requestIdMeta = const VerificationMeta(
+    'requestId',
+  );
+  @override
+  late final GeneratedColumn<String> requestId = GeneratedColumn<String>(
+    'request_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _epochMeta = const VerificationMeta('epoch');
+  @override
+  late final GeneratedColumn<String> epoch = GeneratedColumn<String>(
+    'epoch',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityKeyMeta = const VerificationMeta(
+    'entityKey',
+  );
+  @override
+  late final GeneratedColumn<String> entityKey = GeneratedColumn<String>(
+    'entity_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _chosenIdMeta = const VerificationMeta(
+    'chosenId',
+  );
+  @override
+  late final GeneratedColumn<String> chosenId = GeneratedColumn<String>(
+    'chosen_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _basisMeta = const VerificationMeta('basis');
+  @override
+  late final GeneratedColumn<String> basis = GeneratedColumn<String>(
+    'basis',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mergedPayloadMeta = const VerificationMeta(
+    'mergedPayload',
+  );
+  @override
+  late final GeneratedColumn<String> mergedPayload = GeneratedColumn<String>(
+    'merged_payload',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _phaseMeta = const VerificationMeta('phase');
+  @override
+  late final GeneratedColumn<String> phase = GeneratedColumn<String>(
+    'phase',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _confirmedByMeta = const VerificationMeta(
+    'confirmedBy',
+  );
+  @override
+  late final GeneratedColumn<String> confirmedBy = GeneratedColumn<String>(
+    'confirmed_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _resolutionIdMeta = const VerificationMeta(
+    'resolutionId',
+  );
+  @override
+  late final GeneratedColumn<String> resolutionId = GeneratedColumn<String>(
+    'resolution_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sequence,
+    requestId,
+    epoch,
+    deviceId,
+    entityKey,
+    chosenId,
+    basis,
+    mergedPayload,
+    phase,
+    confirmedBy,
+    resolutionId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_conflict_requests';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncConflictRequest> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('sequence')) {
+      context.handle(
+        _sequenceMeta,
+        sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta),
+      );
+    }
+    if (data.containsKey('request_id')) {
+      context.handle(
+        _requestIdMeta,
+        requestId.isAcceptableOrUnknown(data['request_id']!, _requestIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_requestIdMeta);
+    }
+    if (data.containsKey('epoch')) {
+      context.handle(
+        _epochMeta,
+        epoch.isAcceptableOrUnknown(data['epoch']!, _epochMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_epochMeta);
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('entity_key')) {
+      context.handle(
+        _entityKeyMeta,
+        entityKey.isAcceptableOrUnknown(data['entity_key']!, _entityKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityKeyMeta);
+    }
+    if (data.containsKey('chosen_id')) {
+      context.handle(
+        _chosenIdMeta,
+        chosenId.isAcceptableOrUnknown(data['chosen_id']!, _chosenIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_chosenIdMeta);
+    }
+    if (data.containsKey('basis')) {
+      context.handle(
+        _basisMeta,
+        basis.isAcceptableOrUnknown(data['basis']!, _basisMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_basisMeta);
+    }
+    if (data.containsKey('merged_payload')) {
+      context.handle(
+        _mergedPayloadMeta,
+        mergedPayload.isAcceptableOrUnknown(
+          data['merged_payload']!,
+          _mergedPayloadMeta,
+        ),
+      );
+    }
+    if (data.containsKey('phase')) {
+      context.handle(
+        _phaseMeta,
+        phase.isAcceptableOrUnknown(data['phase']!, _phaseMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_phaseMeta);
+    }
+    if (data.containsKey('confirmed_by')) {
+      context.handle(
+        _confirmedByMeta,
+        confirmedBy.isAcceptableOrUnknown(
+          data['confirmed_by']!,
+          _confirmedByMeta,
+        ),
+      );
+    }
+    if (data.containsKey('resolution_id')) {
+      context.handle(
+        _resolutionIdMeta,
+        resolutionId.isAcceptableOrUnknown(
+          data['resolution_id']!,
+          _resolutionIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sequence};
+  @override
+  SyncConflictRequest map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncConflictRequest(
+      sequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sequence'],
+      )!,
+      requestId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_id'],
+      )!,
+      epoch: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}epoch'],
+      )!,
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      )!,
+      entityKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_key'],
+      )!,
+      chosenId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chosen_id'],
+      )!,
+      basis: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}basis'],
+      )!,
+      mergedPayload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}merged_payload'],
+      ),
+      phase: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phase'],
+      )!,
+      confirmedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}confirmed_by'],
+      ),
+      resolutionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}resolution_id'],
+      ),
+    );
+  }
+
+  @override
+  $SyncConflictRequestsTable createAlias(String alias) {
+    return $SyncConflictRequestsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncConflictRequest extends DataClass
+    implements Insertable<SyncConflictRequest> {
+  final int sequence;
+  final String requestId;
+  final String epoch;
+  final String deviceId;
+  final String entityKey;
+  final String chosenId;
+  final String basis;
+  final String? mergedPayload;
+  final String phase;
+  final String? confirmedBy;
+  final String? resolutionId;
+  const SyncConflictRequest({
+    required this.sequence,
+    required this.requestId,
+    required this.epoch,
+    required this.deviceId,
+    required this.entityKey,
+    required this.chosenId,
+    required this.basis,
+    this.mergedPayload,
+    required this.phase,
+    this.confirmedBy,
+    this.resolutionId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['sequence'] = Variable<int>(sequence);
+    map['request_id'] = Variable<String>(requestId);
+    map['epoch'] = Variable<String>(epoch);
+    map['device_id'] = Variable<String>(deviceId);
+    map['entity_key'] = Variable<String>(entityKey);
+    map['chosen_id'] = Variable<String>(chosenId);
+    map['basis'] = Variable<String>(basis);
+    if (!nullToAbsent || mergedPayload != null) {
+      map['merged_payload'] = Variable<String>(mergedPayload);
+    }
+    map['phase'] = Variable<String>(phase);
+    if (!nullToAbsent || confirmedBy != null) {
+      map['confirmed_by'] = Variable<String>(confirmedBy);
+    }
+    if (!nullToAbsent || resolutionId != null) {
+      map['resolution_id'] = Variable<String>(resolutionId);
+    }
+    return map;
+  }
+
+  SyncConflictRequestsCompanion toCompanion(bool nullToAbsent) {
+    return SyncConflictRequestsCompanion(
+      sequence: Value(sequence),
+      requestId: Value(requestId),
+      epoch: Value(epoch),
+      deviceId: Value(deviceId),
+      entityKey: Value(entityKey),
+      chosenId: Value(chosenId),
+      basis: Value(basis),
+      mergedPayload: mergedPayload == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mergedPayload),
+      phase: Value(phase),
+      confirmedBy: confirmedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(confirmedBy),
+      resolutionId: resolutionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resolutionId),
+    );
+  }
+
+  factory SyncConflictRequest.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncConflictRequest(
+      sequence: serializer.fromJson<int>(json['sequence']),
+      requestId: serializer.fromJson<String>(json['requestId']),
+      epoch: serializer.fromJson<String>(json['epoch']),
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+      entityKey: serializer.fromJson<String>(json['entityKey']),
+      chosenId: serializer.fromJson<String>(json['chosenId']),
+      basis: serializer.fromJson<String>(json['basis']),
+      mergedPayload: serializer.fromJson<String?>(json['mergedPayload']),
+      phase: serializer.fromJson<String>(json['phase']),
+      confirmedBy: serializer.fromJson<String?>(json['confirmedBy']),
+      resolutionId: serializer.fromJson<String?>(json['resolutionId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sequence': serializer.toJson<int>(sequence),
+      'requestId': serializer.toJson<String>(requestId),
+      'epoch': serializer.toJson<String>(epoch),
+      'deviceId': serializer.toJson<String>(deviceId),
+      'entityKey': serializer.toJson<String>(entityKey),
+      'chosenId': serializer.toJson<String>(chosenId),
+      'basis': serializer.toJson<String>(basis),
+      'mergedPayload': serializer.toJson<String?>(mergedPayload),
+      'phase': serializer.toJson<String>(phase),
+      'confirmedBy': serializer.toJson<String?>(confirmedBy),
+      'resolutionId': serializer.toJson<String?>(resolutionId),
+    };
+  }
+
+  SyncConflictRequest copyWith({
+    int? sequence,
+    String? requestId,
+    String? epoch,
+    String? deviceId,
+    String? entityKey,
+    String? chosenId,
+    String? basis,
+    Value<String?> mergedPayload = const Value.absent(),
+    String? phase,
+    Value<String?> confirmedBy = const Value.absent(),
+    Value<String?> resolutionId = const Value.absent(),
+  }) => SyncConflictRequest(
+    sequence: sequence ?? this.sequence,
+    requestId: requestId ?? this.requestId,
+    epoch: epoch ?? this.epoch,
+    deviceId: deviceId ?? this.deviceId,
+    entityKey: entityKey ?? this.entityKey,
+    chosenId: chosenId ?? this.chosenId,
+    basis: basis ?? this.basis,
+    mergedPayload: mergedPayload.present
+        ? mergedPayload.value
+        : this.mergedPayload,
+    phase: phase ?? this.phase,
+    confirmedBy: confirmedBy.present ? confirmedBy.value : this.confirmedBy,
+    resolutionId: resolutionId.present ? resolutionId.value : this.resolutionId,
+  );
+  SyncConflictRequest copyWithCompanion(SyncConflictRequestsCompanion data) {
+    return SyncConflictRequest(
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      requestId: data.requestId.present ? data.requestId.value : this.requestId,
+      epoch: data.epoch.present ? data.epoch.value : this.epoch,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      entityKey: data.entityKey.present ? data.entityKey.value : this.entityKey,
+      chosenId: data.chosenId.present ? data.chosenId.value : this.chosenId,
+      basis: data.basis.present ? data.basis.value : this.basis,
+      mergedPayload: data.mergedPayload.present
+          ? data.mergedPayload.value
+          : this.mergedPayload,
+      phase: data.phase.present ? data.phase.value : this.phase,
+      confirmedBy: data.confirmedBy.present
+          ? data.confirmedBy.value
+          : this.confirmedBy,
+      resolutionId: data.resolutionId.present
+          ? data.resolutionId.value
+          : this.resolutionId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncConflictRequest(')
+          ..write('sequence: $sequence, ')
+          ..write('requestId: $requestId, ')
+          ..write('epoch: $epoch, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('entityKey: $entityKey, ')
+          ..write('chosenId: $chosenId, ')
+          ..write('basis: $basis, ')
+          ..write('mergedPayload: $mergedPayload, ')
+          ..write('phase: $phase, ')
+          ..write('confirmedBy: $confirmedBy, ')
+          ..write('resolutionId: $resolutionId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    sequence,
+    requestId,
+    epoch,
+    deviceId,
+    entityKey,
+    chosenId,
+    basis,
+    mergedPayload,
+    phase,
+    confirmedBy,
+    resolutionId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncConflictRequest &&
+          other.sequence == this.sequence &&
+          other.requestId == this.requestId &&
+          other.epoch == this.epoch &&
+          other.deviceId == this.deviceId &&
+          other.entityKey == this.entityKey &&
+          other.chosenId == this.chosenId &&
+          other.basis == this.basis &&
+          other.mergedPayload == this.mergedPayload &&
+          other.phase == this.phase &&
+          other.confirmedBy == this.confirmedBy &&
+          other.resolutionId == this.resolutionId);
+}
+
+class SyncConflictRequestsCompanion
+    extends UpdateCompanion<SyncConflictRequest> {
+  final Value<int> sequence;
+  final Value<String> requestId;
+  final Value<String> epoch;
+  final Value<String> deviceId;
+  final Value<String> entityKey;
+  final Value<String> chosenId;
+  final Value<String> basis;
+  final Value<String?> mergedPayload;
+  final Value<String> phase;
+  final Value<String?> confirmedBy;
+  final Value<String?> resolutionId;
+  const SyncConflictRequestsCompanion({
+    this.sequence = const Value.absent(),
+    this.requestId = const Value.absent(),
+    this.epoch = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.entityKey = const Value.absent(),
+    this.chosenId = const Value.absent(),
+    this.basis = const Value.absent(),
+    this.mergedPayload = const Value.absent(),
+    this.phase = const Value.absent(),
+    this.confirmedBy = const Value.absent(),
+    this.resolutionId = const Value.absent(),
+  });
+  SyncConflictRequestsCompanion.insert({
+    this.sequence = const Value.absent(),
+    required String requestId,
+    required String epoch,
+    required String deviceId,
+    required String entityKey,
+    required String chosenId,
+    required String basis,
+    this.mergedPayload = const Value.absent(),
+    required String phase,
+    this.confirmedBy = const Value.absent(),
+    this.resolutionId = const Value.absent(),
+  }) : requestId = Value(requestId),
+       epoch = Value(epoch),
+       deviceId = Value(deviceId),
+       entityKey = Value(entityKey),
+       chosenId = Value(chosenId),
+       basis = Value(basis),
+       phase = Value(phase);
+  static Insertable<SyncConflictRequest> custom({
+    Expression<int>? sequence,
+    Expression<String>? requestId,
+    Expression<String>? epoch,
+    Expression<String>? deviceId,
+    Expression<String>? entityKey,
+    Expression<String>? chosenId,
+    Expression<String>? basis,
+    Expression<String>? mergedPayload,
+    Expression<String>? phase,
+    Expression<String>? confirmedBy,
+    Expression<String>? resolutionId,
+  }) {
+    return RawValuesInsertable({
+      if (sequence != null) 'sequence': sequence,
+      if (requestId != null) 'request_id': requestId,
+      if (epoch != null) 'epoch': epoch,
+      if (deviceId != null) 'device_id': deviceId,
+      if (entityKey != null) 'entity_key': entityKey,
+      if (chosenId != null) 'chosen_id': chosenId,
+      if (basis != null) 'basis': basis,
+      if (mergedPayload != null) 'merged_payload': mergedPayload,
+      if (phase != null) 'phase': phase,
+      if (confirmedBy != null) 'confirmed_by': confirmedBy,
+      if (resolutionId != null) 'resolution_id': resolutionId,
+    });
+  }
+
+  SyncConflictRequestsCompanion copyWith({
+    Value<int>? sequence,
+    Value<String>? requestId,
+    Value<String>? epoch,
+    Value<String>? deviceId,
+    Value<String>? entityKey,
+    Value<String>? chosenId,
+    Value<String>? basis,
+    Value<String?>? mergedPayload,
+    Value<String>? phase,
+    Value<String?>? confirmedBy,
+    Value<String?>? resolutionId,
+  }) {
+    return SyncConflictRequestsCompanion(
+      sequence: sequence ?? this.sequence,
+      requestId: requestId ?? this.requestId,
+      epoch: epoch ?? this.epoch,
+      deviceId: deviceId ?? this.deviceId,
+      entityKey: entityKey ?? this.entityKey,
+      chosenId: chosenId ?? this.chosenId,
+      basis: basis ?? this.basis,
+      mergedPayload: mergedPayload ?? this.mergedPayload,
+      phase: phase ?? this.phase,
+      confirmedBy: confirmedBy ?? this.confirmedBy,
+      resolutionId: resolutionId ?? this.resolutionId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (requestId.present) {
+      map['request_id'] = Variable<String>(requestId.value);
+    }
+    if (epoch.present) {
+      map['epoch'] = Variable<String>(epoch.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (entityKey.present) {
+      map['entity_key'] = Variable<String>(entityKey.value);
+    }
+    if (chosenId.present) {
+      map['chosen_id'] = Variable<String>(chosenId.value);
+    }
+    if (basis.present) {
+      map['basis'] = Variable<String>(basis.value);
+    }
+    if (mergedPayload.present) {
+      map['merged_payload'] = Variable<String>(mergedPayload.value);
+    }
+    if (phase.present) {
+      map['phase'] = Variable<String>(phase.value);
+    }
+    if (confirmedBy.present) {
+      map['confirmed_by'] = Variable<String>(confirmedBy.value);
+    }
+    if (resolutionId.present) {
+      map['resolution_id'] = Variable<String>(resolutionId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncConflictRequestsCompanion(')
+          ..write('sequence: $sequence, ')
+          ..write('requestId: $requestId, ')
+          ..write('epoch: $epoch, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('entityKey: $entityKey, ')
+          ..write('chosenId: $chosenId, ')
+          ..write('basis: $basis, ')
+          ..write('mergedPayload: $mergedPayload, ')
+          ..write('phase: $phase, ')
+          ..write('confirmedBy: $confirmedBy, ')
+          ..write('resolutionId: $resolutionId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5998,6 +7022,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $SyncNoteCheckpointsTable syncNoteCheckpoints =
       $SyncNoteCheckpointsTable(this);
+  late final $SyncConflictSettingsTable syncConflictSettings =
+      $SyncConflictSettingsTable(this);
+  late final $SyncConflictRequestsTable syncConflictRequests =
+      $SyncConflictRequestsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6017,6 +7045,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     syncCursors,
     syncEntityHeads,
     syncNoteCheckpoints,
+    syncConflictSettings,
+    syncConflictRequests,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -9690,6 +10720,7 @@ typedef $$SyncEntityHeadsTableCreateCompanionBuilder =
       Value<String?> revisionId,
       Value<String?> payload,
       required bool blocked,
+      Value<bool> multipleHeads,
       Value<int> rowid,
     });
 typedef $$SyncEntityHeadsTableUpdateCompanionBuilder =
@@ -9698,6 +10729,7 @@ typedef $$SyncEntityHeadsTableUpdateCompanionBuilder =
       Value<String?> revisionId,
       Value<String?> payload,
       Value<bool> blocked,
+      Value<bool> multipleHeads,
       Value<int> rowid,
     });
 
@@ -9727,6 +10759,11 @@ class $$SyncEntityHeadsTableFilterComposer
 
   ColumnFilters<bool> get blocked => $composableBuilder(
     column: $table.blocked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get multipleHeads => $composableBuilder(
+    column: $table.multipleHeads,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -9759,6 +10796,11 @@ class $$SyncEntityHeadsTableOrderingComposer
     column: $table.blocked,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get multipleHeads => $composableBuilder(
+    column: $table.multipleHeads,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SyncEntityHeadsTableAnnotationComposer
@@ -9783,6 +10825,11 @@ class $$SyncEntityHeadsTableAnnotationComposer
 
   GeneratedColumn<bool> get blocked =>
       $composableBuilder(column: $table.blocked, builder: (column) => column);
+
+  GeneratedColumn<bool> get multipleHeads => $composableBuilder(
+    column: $table.multipleHeads,
+    builder: (column) => column,
+  );
 }
 
 class $$SyncEntityHeadsTableTableManager
@@ -9826,12 +10873,14 @@ class $$SyncEntityHeadsTableTableManager
                 Value<String?> revisionId = const Value.absent(),
                 Value<String?> payload = const Value.absent(),
                 Value<bool> blocked = const Value.absent(),
+                Value<bool> multipleHeads = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncEntityHeadsCompanion(
                 entityKey: entityKey,
                 revisionId: revisionId,
                 payload: payload,
                 blocked: blocked,
+                multipleHeads: multipleHeads,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9840,12 +10889,14 @@ class $$SyncEntityHeadsTableTableManager
                 Value<String?> revisionId = const Value.absent(),
                 Value<String?> payload = const Value.absent(),
                 required bool blocked,
+                Value<bool> multipleHeads = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncEntityHeadsCompanion.insert(
                 entityKey: entityKey,
                 revisionId: revisionId,
                 payload: payload,
                 blocked: blocked,
+                multipleHeads: multipleHeads,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -10053,6 +11104,527 @@ typedef $$SyncNoteCheckpointsTableProcessedTableManager =
       SyncNoteCheckpoint,
       PrefetchHooks Function()
     >;
+typedef $$SyncConflictSettingsTableCreateCompanionBuilder =
+    SyncConflictSettingsCompanion Function({
+      Value<int> singleton,
+      Value<String?> config,
+      Value<String?> staged,
+      Value<String?> notice,
+    });
+typedef $$SyncConflictSettingsTableUpdateCompanionBuilder =
+    SyncConflictSettingsCompanion Function({
+      Value<int> singleton,
+      Value<String?> config,
+      Value<String?> staged,
+      Value<String?> notice,
+    });
+
+class $$SyncConflictSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncConflictSettingsTable> {
+  $$SyncConflictSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get singleton => $composableBuilder(
+    column: $table.singleton,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get config => $composableBuilder(
+    column: $table.config,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get staged => $composableBuilder(
+    column: $table.staged,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notice => $composableBuilder(
+    column: $table.notice,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncConflictSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncConflictSettingsTable> {
+  $$SyncConflictSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get singleton => $composableBuilder(
+    column: $table.singleton,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get config => $composableBuilder(
+    column: $table.config,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get staged => $composableBuilder(
+    column: $table.staged,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notice => $composableBuilder(
+    column: $table.notice,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncConflictSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncConflictSettingsTable> {
+  $$SyncConflictSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get singleton =>
+      $composableBuilder(column: $table.singleton, builder: (column) => column);
+
+  GeneratedColumn<String> get config =>
+      $composableBuilder(column: $table.config, builder: (column) => column);
+
+  GeneratedColumn<String> get staged =>
+      $composableBuilder(column: $table.staged, builder: (column) => column);
+
+  GeneratedColumn<String> get notice =>
+      $composableBuilder(column: $table.notice, builder: (column) => column);
+}
+
+class $$SyncConflictSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SyncConflictSettingsTable,
+          SyncConflictSetting,
+          $$SyncConflictSettingsTableFilterComposer,
+          $$SyncConflictSettingsTableOrderingComposer,
+          $$SyncConflictSettingsTableAnnotationComposer,
+          $$SyncConflictSettingsTableCreateCompanionBuilder,
+          $$SyncConflictSettingsTableUpdateCompanionBuilder,
+          (
+            SyncConflictSetting,
+            BaseReferences<
+              _$AppDatabase,
+              $SyncConflictSettingsTable,
+              SyncConflictSetting
+            >,
+          ),
+          SyncConflictSetting,
+          PrefetchHooks Function()
+        > {
+  $$SyncConflictSettingsTableTableManager(
+    _$AppDatabase db,
+    $SyncConflictSettingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncConflictSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncConflictSettingsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SyncConflictSettingsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> singleton = const Value.absent(),
+                Value<String?> config = const Value.absent(),
+                Value<String?> staged = const Value.absent(),
+                Value<String?> notice = const Value.absent(),
+              }) => SyncConflictSettingsCompanion(
+                singleton: singleton,
+                config: config,
+                staged: staged,
+                notice: notice,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> singleton = const Value.absent(),
+                Value<String?> config = const Value.absent(),
+                Value<String?> staged = const Value.absent(),
+                Value<String?> notice = const Value.absent(),
+              }) => SyncConflictSettingsCompanion.insert(
+                singleton: singleton,
+                config: config,
+                staged: staged,
+                notice: notice,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncConflictSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SyncConflictSettingsTable,
+      SyncConflictSetting,
+      $$SyncConflictSettingsTableFilterComposer,
+      $$SyncConflictSettingsTableOrderingComposer,
+      $$SyncConflictSettingsTableAnnotationComposer,
+      $$SyncConflictSettingsTableCreateCompanionBuilder,
+      $$SyncConflictSettingsTableUpdateCompanionBuilder,
+      (
+        SyncConflictSetting,
+        BaseReferences<
+          _$AppDatabase,
+          $SyncConflictSettingsTable,
+          SyncConflictSetting
+        >,
+      ),
+      SyncConflictSetting,
+      PrefetchHooks Function()
+    >;
+typedef $$SyncConflictRequestsTableCreateCompanionBuilder =
+    SyncConflictRequestsCompanion Function({
+      Value<int> sequence,
+      required String requestId,
+      required String epoch,
+      required String deviceId,
+      required String entityKey,
+      required String chosenId,
+      required String basis,
+      Value<String?> mergedPayload,
+      required String phase,
+      Value<String?> confirmedBy,
+      Value<String?> resolutionId,
+    });
+typedef $$SyncConflictRequestsTableUpdateCompanionBuilder =
+    SyncConflictRequestsCompanion Function({
+      Value<int> sequence,
+      Value<String> requestId,
+      Value<String> epoch,
+      Value<String> deviceId,
+      Value<String> entityKey,
+      Value<String> chosenId,
+      Value<String> basis,
+      Value<String?> mergedPayload,
+      Value<String> phase,
+      Value<String?> confirmedBy,
+      Value<String?> resolutionId,
+    });
+
+class $$SyncConflictRequestsTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncConflictRequestsTable> {
+  $$SyncConflictRequestsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get requestId => $composableBuilder(
+    column: $table.requestId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get epoch => $composableBuilder(
+    column: $table.epoch,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityKey => $composableBuilder(
+    column: $table.entityKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get chosenId => $composableBuilder(
+    column: $table.chosenId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get basis => $composableBuilder(
+    column: $table.basis,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mergedPayload => $composableBuilder(
+    column: $table.mergedPayload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phase => $composableBuilder(
+    column: $table.phase,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get confirmedBy => $composableBuilder(
+    column: $table.confirmedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get resolutionId => $composableBuilder(
+    column: $table.resolutionId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncConflictRequestsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncConflictRequestsTable> {
+  $$SyncConflictRequestsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requestId => $composableBuilder(
+    column: $table.requestId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get epoch => $composableBuilder(
+    column: $table.epoch,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityKey => $composableBuilder(
+    column: $table.entityKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get chosenId => $composableBuilder(
+    column: $table.chosenId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get basis => $composableBuilder(
+    column: $table.basis,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mergedPayload => $composableBuilder(
+    column: $table.mergedPayload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get phase => $composableBuilder(
+    column: $table.phase,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get confirmedBy => $composableBuilder(
+    column: $table.confirmedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get resolutionId => $composableBuilder(
+    column: $table.resolutionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncConflictRequestsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncConflictRequestsTable> {
+  $$SyncConflictRequestsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<String> get requestId =>
+      $composableBuilder(column: $table.requestId, builder: (column) => column);
+
+  GeneratedColumn<String> get epoch =>
+      $composableBuilder(column: $table.epoch, builder: (column) => column);
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<String> get entityKey =>
+      $composableBuilder(column: $table.entityKey, builder: (column) => column);
+
+  GeneratedColumn<String> get chosenId =>
+      $composableBuilder(column: $table.chosenId, builder: (column) => column);
+
+  GeneratedColumn<String> get basis =>
+      $composableBuilder(column: $table.basis, builder: (column) => column);
+
+  GeneratedColumn<String> get mergedPayload => $composableBuilder(
+    column: $table.mergedPayload,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get phase =>
+      $composableBuilder(column: $table.phase, builder: (column) => column);
+
+  GeneratedColumn<String> get confirmedBy => $composableBuilder(
+    column: $table.confirmedBy,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get resolutionId => $composableBuilder(
+    column: $table.resolutionId,
+    builder: (column) => column,
+  );
+}
+
+class $$SyncConflictRequestsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SyncConflictRequestsTable,
+          SyncConflictRequest,
+          $$SyncConflictRequestsTableFilterComposer,
+          $$SyncConflictRequestsTableOrderingComposer,
+          $$SyncConflictRequestsTableAnnotationComposer,
+          $$SyncConflictRequestsTableCreateCompanionBuilder,
+          $$SyncConflictRequestsTableUpdateCompanionBuilder,
+          (
+            SyncConflictRequest,
+            BaseReferences<
+              _$AppDatabase,
+              $SyncConflictRequestsTable,
+              SyncConflictRequest
+            >,
+          ),
+          SyncConflictRequest,
+          PrefetchHooks Function()
+        > {
+  $$SyncConflictRequestsTableTableManager(
+    _$AppDatabase db,
+    $SyncConflictRequestsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncConflictRequestsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncConflictRequestsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SyncConflictRequestsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> sequence = const Value.absent(),
+                Value<String> requestId = const Value.absent(),
+                Value<String> epoch = const Value.absent(),
+                Value<String> deviceId = const Value.absent(),
+                Value<String> entityKey = const Value.absent(),
+                Value<String> chosenId = const Value.absent(),
+                Value<String> basis = const Value.absent(),
+                Value<String?> mergedPayload = const Value.absent(),
+                Value<String> phase = const Value.absent(),
+                Value<String?> confirmedBy = const Value.absent(),
+                Value<String?> resolutionId = const Value.absent(),
+              }) => SyncConflictRequestsCompanion(
+                sequence: sequence,
+                requestId: requestId,
+                epoch: epoch,
+                deviceId: deviceId,
+                entityKey: entityKey,
+                chosenId: chosenId,
+                basis: basis,
+                mergedPayload: mergedPayload,
+                phase: phase,
+                confirmedBy: confirmedBy,
+                resolutionId: resolutionId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> sequence = const Value.absent(),
+                required String requestId,
+                required String epoch,
+                required String deviceId,
+                required String entityKey,
+                required String chosenId,
+                required String basis,
+                Value<String?> mergedPayload = const Value.absent(),
+                required String phase,
+                Value<String?> confirmedBy = const Value.absent(),
+                Value<String?> resolutionId = const Value.absent(),
+              }) => SyncConflictRequestsCompanion.insert(
+                sequence: sequence,
+                requestId: requestId,
+                epoch: epoch,
+                deviceId: deviceId,
+                entityKey: entityKey,
+                chosenId: chosenId,
+                basis: basis,
+                mergedPayload: mergedPayload,
+                phase: phase,
+                confirmedBy: confirmedBy,
+                resolutionId: resolutionId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncConflictRequestsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SyncConflictRequestsTable,
+      SyncConflictRequest,
+      $$SyncConflictRequestsTableFilterComposer,
+      $$SyncConflictRequestsTableOrderingComposer,
+      $$SyncConflictRequestsTableAnnotationComposer,
+      $$SyncConflictRequestsTableCreateCompanionBuilder,
+      $$SyncConflictRequestsTableUpdateCompanionBuilder,
+      (
+        SyncConflictRequest,
+        BaseReferences<
+          _$AppDatabase,
+          $SyncConflictRequestsTable,
+          SyncConflictRequest
+        >,
+      ),
+      SyncConflictRequest,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10084,4 +11656,8 @@ class $AppDatabaseManager {
       $$SyncEntityHeadsTableTableManager(_db, _db.syncEntityHeads);
   $$SyncNoteCheckpointsTableTableManager get syncNoteCheckpoints =>
       $$SyncNoteCheckpointsTableTableManager(_db, _db.syncNoteCheckpoints);
+  $$SyncConflictSettingsTableTableManager get syncConflictSettings =>
+      $$SyncConflictSettingsTableTableManager(_db, _db.syncConflictSettings);
+  $$SyncConflictRequestsTableTableManager get syncConflictRequests =>
+      $$SyncConflictRequestsTableTableManager(_db, _db.syncConflictRequests);
 }

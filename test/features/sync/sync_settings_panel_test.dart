@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/features/sync/presentation/sync_completion_notice.dart';
+import 'package:life_os/features/sync/presentation/sync_conflicts_panel.dart';
 import 'package:life_os/features/sync/presentation/sync_quick_action.dart';
 import 'package:life_os/features/sync/presentation/sync_pairing_qr.dart';
 import 'package:life_os/features/sync/presentation/sync_radar.dart';
@@ -934,6 +935,64 @@ void main() {
     control.generation++;
     button.onPressed!();
     await tester.pumpAndSettle();
+    expect(control.calls, isEmpty);
+  });
+
+  testWidgets('open conflict panel refreshes on receipt of a shared decision', (
+    tester,
+  ) async {
+    final task = Task.blank().copyWith(title: 'Задача с конфликтом');
+    control.variants = {
+      task.id: [
+        for (final id in ['pc', 'tablet'])
+          SyncRevision(
+            id: id,
+            deviceId: id,
+            entityId: task.id,
+            parents: [],
+            payload: TaskSyncCodec.encode(task.copyWith(description: id)),
+          ),
+      ],
+    };
+    const pc = LocalSyncPeer(
+      id: 'pc',
+      name: 'Мой ПК',
+      endpoint: 'https://192.168.1.8:48766/',
+      fingerprint: 'pin',
+    );
+    control.state = LocalSyncState(
+      deviceId: 'tablet',
+      conflictOwnerId: 'pc',
+      conflictCount: 1,
+      peers: [pc],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SyncConflictsPanel(
+            control: control,
+            isCurrent: () => true,
+            onBack: () {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Конфликты решает «Мой ПК».'), findsOneWidget);
+    expect(find.byTooltip('Выбрать версию: Это устройство'), findsNothing);
+    control.variants.clear();
+    control.emit(
+      LocalSyncState(
+        deviceId: 'tablet',
+        conflictOwnerId: 'pc',
+        peers: [pc],
+        lastSync: DateTime(2026, 11, 29),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Конфликтов нет.'), findsOneWidget);
+    expect(find.text('Конфликты решает «Мой ПК».'), findsNothing);
     expect(control.calls, isEmpty);
   });
   testWidgets('pending tag can be renamed with the captured revision basis', (

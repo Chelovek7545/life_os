@@ -166,6 +166,8 @@ class HabitEntries extends Table {
     SyncCursors,
     SyncEntityHeads,
     SyncNoteCheckpoints,
+    SyncConflictSettings,
+    SyncConflictRequests,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -217,6 +219,23 @@ class AppDatabase extends _$AppDatabase {
           }
         }
         if (from < 15) await m.createTable(syncNoteCheckpoints);
+        if (from < 17) {
+          await m.createTable(syncConflictSettings);
+          await m.createTable(syncConflictRequests);
+        }
+        if (from < 18) {
+          if (from >= 13) {
+            final columns = await customSelect(
+              'PRAGMA table_info(sync_entity_heads)',
+            ).get();
+            if (!columns.any(
+              (column) => column.read<String>('name') == 'multiple_heads',
+            )) {
+              await m.addColumn(syncEntityHeads, syncEntityHeads.multipleHeads);
+            }
+            await delete(syncEntityHeads).go();
+          }
+        }
         if (from < 14) {
           // Миграция могла добавить колонку до обновления user_version.
           final columns = await customSelect('PRAGMA table_info(tasks)').get();
@@ -310,7 +329,7 @@ class TaskTagEntries extends Table {
 }
 
 const databaseFileName = 'tasks.sqlite';
-const databaseSchemaVersion = 16;
+const databaseSchemaVersion = 18;
 
 Future<Directory> defaultDatabaseDirectory() =>
     getApplicationDocumentsDirectory();

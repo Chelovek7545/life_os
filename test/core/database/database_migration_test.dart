@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/database/database.dart';
 import 'package:life_os/features/sync/data/drift_sync_store.dart';
+import 'package:life_os/features/sync/data/drift_conflict_sessions.dart';
 import 'package:life_os/features/tasks/data/tasks_dao.dart';
 import 'package:tasks_api/tasks_api.dart';
 
@@ -29,6 +30,53 @@ void main() {
 
   late Directory directory;
   late File file;
+  test(
+    'upgrade from v17 keeps the journal and replaces coordinator ownership',
+    () async {
+      final old = AppDatabase(NativeDatabase(file));
+      final task = Task.blank();
+      final oldStore = DriftSyncStore(old);
+      await oldStore.initialize('dataset');
+      await oldStore.saveTask(task, expectedHeads: {});
+      await old
+          .into(old.syncConflictSettings)
+          .insert(
+            const SyncConflictSettingsCompanion(
+              config: Value(
+                '{"epoch":"old","peerId":"tablet","coordinatorId":"tablet"}',
+              ),
+            ),
+          );
+      await old.customStatement(
+        'ALTER TABLE sync_entity_heads DROP COLUMN multiple_heads',
+      );
+      await old.customStatement('PRAGMA user_version = 17');
+      await old.close();
+
+      final migrated = AppDatabase(NativeDatabase(file));
+      final sync = DriftSyncStore(migrated);
+      final store = DriftConflictSessions(sync);
+      expect((await store.read()).owner, isNull);
+      final device = (await sync.identity()).deviceId;
+      final session = (
+        separate: false,
+        owner: (peerId: 'tablet', deviceId: device),
+        deliveryPeerId: 'tablet',
+      );
+      await store.write(session);
+      await migrated.close();
+
+      final reopened = AppDatabase(NativeDatabase(file));
+      try {
+        final sync = DriftSyncStore(reopened);
+        expect(await DriftConflictSessions(sync).read(), session);
+        expect((await sync.heads(task.id)).single.entityId, task.id);
+        expect(await sync.issueCounts(), (conflicts: 0, pending: 0));
+      } finally {
+        await reopened.close();
+      }
+    },
+  );
   test(
     'v13 tasks keep their hierarchy and start without a predecessor',
     () async {
@@ -86,7 +134,7 @@ void main() {
       final version = await upgraded
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.read<int>('user_version'), 16);
+      expect(version.read<int>('user_version'), databaseSchemaVersion);
     } finally {
       await upgraded.close();
     }

@@ -175,13 +175,15 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
       for (final revision in revisions)
         if (graph.pending.contains(revision.id)) revision.key,
     };
+    final conflicts = _conflictEntries(graph).map((entry) => entry.key).toSet();
     // The empty key is reserved for projection metadata. Journal triggers
     // invalidate this row, including both counters, on every revision change.
     final marker = SyncEntityHeadRow(
       entityKey: _projectionMarker,
       blocked: pendingKeys.isNotEmpty,
+      multipleHeads: false,
       payload: jsonEncode({
-        'conflicts': _conflictEntries(graph).length,
+        'conflicts': conflicts.length,
         'pending': graph.pending.length,
       }),
     );
@@ -192,15 +194,14 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
           if (!SyncPayload.externalEntities.contains(SyncPayload.typeOf(key)))
             SyncEntityHeadRow(
               entityKey: key,
-              revisionId: graph.heads[key]?.length == 1
-                  ? graph.heads[key]!.single.id
-                  : null,
+              revisionId: conflicts.contains(key)
+                  ? null
+                  : graph.winner(key)?.id,
               // The winner is what SQLite materializes even during a conflict.
-              // Only a single head supplies an editable revision token.
+              // Equivalent task heads share the materialized winner's token.
               payload: graph.winner(key)?.payload,
-              blocked:
-                  pendingKeys.contains(key) ||
-                  (graph.heads[key]?.length ?? 0) > 1,
+              blocked: pendingKeys.contains(key) || conflicts.contains(key),
+              multipleHeads: (graph.heads[key]?.length ?? 0) > 1,
             ),
         marker,
       ]);
@@ -402,12 +403,27 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
         boards.contains(_canvasPrefix(revision.entityId));
     return graph.heads.entries.where(
       (entry) =>
-          entry.value.length > 1 &&
+          _hasConflict(entry.value) &&
           !superseded(entry.value.first) &&
           (!SyncPayload.canvasTypes.contains(entry.value.first.entityType) ||
               entry.value.map((revision) => revision.payload).toSet().length >
                   1),
     );
+  }
+
+  bool _hasConflict(List<SyncRevision> versions) {
+    if (versions.length < 2) return false;
+    if (versions.first.entityType != 'task') return true;
+    String? content(SyncRevision revision) {
+      if (revision.deleted) return null;
+      final fields = jsonDecode(revision.payload!) as Map<String, dynamic>;
+      fields.remove('createdAt');
+      fields.remove('updatedAt');
+      return jsonEncode(fields);
+    }
+
+    final first = content(versions.first);
+    return versions.skip(1).any((version) => content(version) != first);
   }
 
   static String _canvasPrefix(String id) =>
@@ -536,7 +552,7 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
     bool resolveConflict = false,
   }) {
     final versions = graph.heads[key] ?? [];
-    if ((!resolveConflict && versions.length > 1) ||
+    if ((!resolveConflict && _hasConflict(versions)) ||
         revisions.any((r) => r.key == key && graph.pending.contains(r.id))) {
       throw StateError(
         'Resolve pending revisions and conflicts before editing.',
@@ -548,8 +564,8 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
     }
     if (requireExpected &&
         (expectedRevision == null ||
-            versions.length != 1 ||
-            versions.single.id != expectedRevision)) {
+            _hasConflict(versions) ||
+            graph.winner(key)?.id != expectedRevision)) {
       throw StateError('Entity changed; reload before saving.');
     }
   }
@@ -719,7 +735,7 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
       throw StateError('Untracked local changes; refusing to overwrite $key.');
     }
     if (before == null) return;
-    if (marker.blocked) return _capture(write);
+    if (marker.blocked || head!.multipleHeads) return _capture(write);
     await write();
     final after = await _statusPayload(type, id);
     if (after == before) return;
@@ -738,7 +754,7 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
       deviceId: local.deviceId,
       entityId: id,
       entityType: type,
-      parents: [head!.revisionId!],
+      parents: [head.revisionId!],
       payload: after,
       schemaVersion: _version(type, after),
     );

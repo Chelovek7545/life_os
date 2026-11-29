@@ -311,6 +311,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
     initialData: widget.control.state,
     builder: (context, snapshot) {
       final s = snapshot.data ?? widget.control.state;
+      final control = widget.control;
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
@@ -340,6 +341,21 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
             if (s.notesNeedFolder)
               const Text(
                 'Выберите папку Notes в настройках графа на устройствах.',
+              ),
+            if (control is ConflictModeControl && s.enrolled)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Решать конфликты на каждом устройстве отдельно',
+                ),
+                subtitle: const Text('Применяется со следующей синхронизации.'),
+                value: s.separateConflicts,
+                onChanged: s.busy
+                    ? null
+                    : (value) => _run(
+                        () => (control as ConflictModeControl)
+                            .setSeparateConflicts(value),
+                      ),
               ),
             const SizedBox(height: 12),
             SyncAddressField(
