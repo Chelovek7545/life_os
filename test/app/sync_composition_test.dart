@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -30,12 +31,55 @@ class _Secrets implements SyncSecretStore {
   }
 }
 
+class _DelayedSecrets extends _Secrets {
+  final reading = Completer<void>();
+  final result = Completer<String?>();
+
+  @override
+  Future<String?> read() {
+    reading.complete();
+    return result.future;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   Iterable<String> syncPanels(DependencyContainer app) => app.ui
       .panelsFor(PulsePanelSlots.toolbar)
       .map((panel) => panel.id)
       .where((id) => id.startsWith('sync.'));
+
+  test('the app starts while Windows sync storage is still loading', () async {
+    SharedPreferences.setMockInitialValues({});
+    final secrets = _DelayedSecrets();
+    final app = DependencyContainer(
+      database: AppDatabase(NativeDatabase.memory()),
+      enableTelegram: false,
+      enableObsidian: false,
+      enableSync: true,
+      syncSecrets: secrets,
+      syncOptions: LanSyncOptions(addressProvider: () async => const []),
+    );
+    addTearDown(() async {
+      if (!secrets.result.isCompleted) secrets.result.complete('{}');
+      await app.dispose();
+    });
+
+    final starting = app.init();
+    await secrets.reading.future;
+    await starting.timeout(const Duration(seconds: 2));
+    expect(app.ui.screens, isNotEmpty);
+    expect(app.syncPlugin!.state.busy, isTrue);
+    final task = Task.blank();
+    await app.tasksRepository.addTask(task);
+    expect(await app.tasksRepository.getById(task.id), isNotNull);
+
+    final ready = app.syncPlugin!.states.firstWhere((state) => !state.busy);
+    secrets.result.complete('{}');
+    final offline = await ready.timeout(const Duration(seconds: 2));
+    expect(offline.error, contains('защищённое хранилище'));
+    expect(offline.listening, isFalse);
+  });
 
   test('an existing enrollment picks up habits from an older app', () async {
     SharedPreferences.setMockInitialValues({});

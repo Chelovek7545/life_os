@@ -129,7 +129,7 @@ void main() {
   );
 
   testWidgets(
-    'kanban displays dated and undated tasks, moves status, opens editor and scrolls on mobile',
+    'day kanban shows scheduled tasks, moves status, opens editor and scrolls on mobile',
     (tester) async {
       tester.view.physicalSize = const Size(1800, 1050);
       tester.view.devicePixelRatio = 1;
@@ -147,9 +147,15 @@ void main() {
         title: 'Undated kanban task',
         status: TaskStatus.open,
       );
+      final deadlineOnly = Task.blank().copyWith(
+        title: 'Deadline-only kanban task',
+        status: TaskStatus.open,
+        dueDate: Wrapped(day),
+      );
       await tester.runAsync(() async {
         await app.tasksRepository.addTask(scheduled);
         await app.tasksRepository.addTask(unscheduled);
+        await app.tasksRepository.addTask(deadlineOnly);
         await app.workLogsRepository.addWorkLog(
           WorkLog(
             id: 'kanban-log',
@@ -170,7 +176,16 @@ void main() {
       final board = find.byKey(const ValueKey('tasks.kanban'));
       expect(board, findsOneWidget);
       expect(find.text('Dated kanban task'), findsOneWidget);
-      expect(find.text('Undated kanban task'), findsOneWidget);
+      expect(find.text(unscheduled.title), findsNothing);
+      expect(find.text(deadlineOnly.title), findsNothing);
+      await tester.tap(find.text('Week'));
+      await pumpStorage(tester);
+      expect(find.text(unscheduled.title), findsOneWidget);
+      expect(find.text(deadlineOnly.title), findsOneWidget);
+      await tester.tap(find.text('Day'));
+      await pumpStorage(tester);
+      expect(find.text(unscheduled.title), findsNothing);
+      expect(find.text(deadlineOnly.title), findsNothing);
       final task = find.byKey(ValueKey(('kanban.task', scheduled.id)));
       final target = find.byKey(
         const ValueKey(('kanban.column', TaskStatus.inProgress)),

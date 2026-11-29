@@ -361,8 +361,11 @@ class TasksScreenState extends State<TasksScreen> {
             loading: () => const Center(child: CircularProgressIndicator()),
             empty: (_, _) => board(const []),
             error: (message) => Center(child: Text(message)),
-            loaded: (items, _, _, _, unscheduled) =>
-                board([...items, ...unscheduled]),
+            loaded: (items, _, _, _, unscheduled) => board(
+              widget.viewModel.currentFilterValue.period == DatePeriod.day
+                  ? items
+                  : [...items, ...unscheduled],
+            ),
           );
         },
       );

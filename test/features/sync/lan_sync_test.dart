@@ -76,6 +76,8 @@ class _GateSyncData implements LocalSyncData {
   @override
   Future<bool> canJoin() => inner.canJoin();
   @override
+  Future<SyncIssueCounts> issueCounts() => inner.issueCounts();
+  @override
   Future<void> enroll(
     String datasetId,
     String deviceId, {
@@ -603,6 +605,10 @@ void main() {
       await repoB.updateTask(two.copyWith(title: 'Phone edit'));
       await a.synchronize(a.state.peers.single.id);
       expect(a.state.conflictCount, 1);
+      final restarted = DriftSyncStore(aDb);
+      await restarted.initialize((await aData.identity()).datasetId);
+      expect(await restarted.issueCounts(), (conflicts: 1, pending: 0));
+      expect((await repoA.getById(task.id))!.storageRevision, isNull);
       final conflicts = await a.conflicts();
       final versions = conflicts[task.id]!;
       await a.resolve(versions.first, versions.map((r) => r.id).toSet());

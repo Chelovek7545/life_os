@@ -187,6 +187,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     this.reconcileNotes,
     this.applyNotes,
     this.dependencies = const {},
+    this.deferNetworkStartup = false,
   });
   final LocalSyncData data;
   final SyncSecretStore secrets;
@@ -197,6 +198,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
   final LanSyncOptions options;
   final Future<bool> Function()? reconcileNotes;
   final Future<bool> Function()? applyNotes;
+  final bool deferNetworkStartup;
   @override
   String get id => 'sync.local';
   @override
@@ -208,6 +210,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
   SyncTlsMaterial? _material;
   Future<void>? _loading;
   Future<void>? _starting, _stopping;
+  Future<void>? _networkStartup;
   Map<String, _Peer> _peers = {};
   HttpServer? _server;
   StreamSubscription<HttpRequest>? _subscription;
@@ -305,8 +308,9 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     _datasetId = (await data.existingIdentity())?.datasetId;
     _enrolled = _datasetId != null;
     if (_enrolled) {
-      _conflictCount = (await data.conflicts()).length;
-      _pendingCount = (await data.pendingRevisions()).length;
+      final counts = await data.issueCounts();
+      _conflictCount = counts.conflicts;
+      _pendingCount = counts.pending;
     }
     _emit();
   }
@@ -317,6 +321,8 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     _live(generation);
     _closeDiscovery();
     final revision = _discoveryRevision;
+    if (visible) await _networkStartup;
+    if (!_active || revision != _discoveryRevision) return;
     if (!visible || _material == null) {
       _emit();
       return;
@@ -397,6 +403,12 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
   Future<T> _accept<T>(Future<T> Function(int) action, {bool busy = true}) {
     final generation = _generation;
     _live(generation);
+    if (_networkStartup case final startup?) {
+      return startup.then((_) {
+        _live(generation);
+        return _accept(action, busy: busy);
+      });
+    }
     if (busy && (_busy || _incoming != null)) {
       throw const LocalSyncException('Дождитесь завершения текущего обмена.');
     }
@@ -442,15 +454,32 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     _notesNeedFolder = false;
     if (_states.isClosed) _states = StreamController.broadcast();
     final generation = _generation;
+    await _refresh();
+    if (!_active || generation != _generation) return;
+    if (!deferNetworkStartup) {
+      await _startNetwork(generation);
+      return;
+    }
+    _busy = true;
+    _emit();
+    _networkStartup = _startNetwork(generation).whenComplete(() {
+      _networkStartup = null;
+      if (_active && generation == _generation) {
+        _busy = false;
+        _emit();
+      }
+    });
+  }
+
+  Future<void> _startNetwork(int generation) async {
     try {
-      await _load(_generation);
+      await _load(generation);
     } catch (_) {
       if (!_active || generation != _generation) return;
       _error =
           'Не удалось открыть защищённое хранилище. Сетевой обмен отключён.';
     }
     if (!_active || generation != _generation) return;
-    await _refresh();
     try {
       await _restoreNetwork(generation);
     } catch (_) {
@@ -464,7 +493,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     if (_material != null) return;
     try {
       await (_loading ??= () async {
-        final text = await secrets.read();
+        final text = await secrets.read().timeout(options.timeout);
         _live(generation);
         final existing = await data.existingIdentity();
         _live(generation);
@@ -562,8 +591,10 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
   }
 
   Future<void> _restoreNetwork(int generation) async {
-    final preferred = await networkSettings?.read();
-    final choices = (await addresses()).where(_isLan).toList();
+    final preferred = await networkSettings?.read().timeout(options.timeout);
+    final choices = (await addresses().timeout(
+      options.timeout,
+    )).where(_isLan).toList();
     _live(generation);
     final peerNetworks = {
       for (final peer in _peers.values)
@@ -1572,6 +1603,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     await close('listener', _closeListener);
     await close('startup', () async {
       await _starting;
+      await _networkStartup;
     });
     await close('operations', () => Future.wait(_inflight.toList()));
     _material = null;

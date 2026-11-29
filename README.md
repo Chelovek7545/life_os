@@ -28,6 +28,15 @@ parent task, or the Unscheduled panel. The destination determines what changes.
 - [Full Graph/Pulse guide: features, settings, API and limitations](docs/lifegraph-plugin.md).
 - [Canvas format and Obsidian integration](docs/obsidian-canvas.md).
 
+### SQLite location
+
+In **Настройки → База данных**, you can see the active SQLite file and choose a
+folder. If the destination already contains `tasks.sqlite`, choose whether to
+replace it with your current database, save the current database beside it under
+the displayed filename, or open the existing database. Pulse applies the choice
+on the next full restart. The source database stays available.
+On mobile, the chooser lists app-accessible storage directories.
+
 ## Tech Stack
 
 | Category | Technology |

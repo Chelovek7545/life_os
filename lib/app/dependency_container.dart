@@ -43,6 +43,8 @@ import 'package:plugin_runtime/plugin_runtime.dart';
 import 'package:telegram_plugin/telegram_plugin.dart' show LocalBotService;
 import 'package:life_os/features/settings/telegram_settings_adapter.dart';
 import 'package:life_os/core/database/database.dart';
+import 'package:life_os/core/database/database_storage.dart';
+import 'package:life_os/features/settings/database_storage_settings.dart';
 import 'package:life_os/features/tasks/data/telegram_task_queries.dart';
 import 'package:life_os/features/lifegraph/data/graph_positions_repository.dart';
 import 'package:life_os/features/lifegraph/data/graph_notes_repository.dart';
@@ -65,6 +67,7 @@ import 'package:life_os/features/tasks/data/work_logs_repository.dart';
 class DependencyContainer {
   DependencyContainer({
     AppDatabase? database,
+    DatabaseStorage? databaseStorage,
     Future<String> Function()? defaultGraphRoot,
     this.experimentalSyncDatasetId,
     this.enableSync = const bool.fromEnvironment(
@@ -94,7 +97,7 @@ class DependencyContainer {
     Iterable<AppPlugin> additionalPlugins = const [],
     Iterable<GraphModule> graphModules = const [],
     Iterable<UiModuleSpec> uiModules = const [],
-  }) : database = database ?? AppDatabase() {
+  }) : database = database ?? databaseStorage?.open() ?? AppDatabase() {
     final resolveGraphRoot = kIsWeb
         ? null
         : defaultGraphRoot ??
@@ -254,6 +257,7 @@ class DependencyContainer {
             data: taskSyncStore,
             secrets: syncSecrets ?? SecureSyncSecrets(),
             options: syncOptions,
+            deferNetworkStartup: true,
             dependencies: {
               'graph.storage',
               'lifegraph.screen',
@@ -320,6 +324,21 @@ class DependencyContainer {
           presentations: graphPresentations,
           commands: graphCommands,
           editors: graphEditors,
+        ),
+      if (databaseStorage != null && database == null)
+        registerUiModule(
+          UiModuleSpec(
+            id: 'database.storage.ui',
+            settings: [
+              PluginSettingsContribution(
+                id: 'database.storage.settings',
+                title: 'База данных',
+                builder: (_) =>
+                    DatabaseStorageSettings(storage: databaseStorage),
+              ),
+            ],
+          ),
+          ui,
         ),
       if (obsidianRepository != null)
         registerObsidianUi(obsidianRepository!, AppVaultSettings(), ui),

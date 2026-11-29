@@ -179,7 +179,7 @@ class AppDatabase extends _$AppDatabase {
 
   // Версия схемы базы данных
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => databaseSchemaVersion;
 
   Future<void> _createSyncProjectionTriggers() async {
     for (final event in ['INSERT', 'UPDATE', 'DELETE']) {
@@ -309,10 +309,16 @@ class TaskTagEntries extends Table {
   Set<Column> get primaryKey => {taskId, tagId}; // Составной первичный ключ
 }
 
+const databaseFileName = 'tasks.sqlite';
+const databaseSchemaVersion = 16;
+
+Future<Directory> defaultDatabaseDirectory() =>
+    getApplicationDocumentsDirectory();
+
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'tasks.sqlite'));
+    final dbFolder = await defaultDatabaseDirectory();
+    final file = File(p.join(dbFolder.path, databaseFileName));
 
     return NativeDatabase.createInBackground(file);
   });

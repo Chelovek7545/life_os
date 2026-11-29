@@ -12,6 +12,8 @@ abstract interface class SyncNetworkSettings {
   Future<void> write(SyncNetworkPreference preference);
 }
 
+typedef SyncIssueCounts = ({int conflicts, int pending});
+
 abstract interface class LocalSyncData {
   SyncStore get store;
   Future<SyncIdentity?> existingIdentity();
@@ -21,6 +23,7 @@ abstract interface class LocalSyncData {
     required bool requireEmpty,
   });
   Future<bool> canJoin();
+  Future<SyncIssueCounts> issueCounts();
   Future<List<SyncRevision>> pendingRevisions();
   Future<Map<String, List<SyncRevision>>> conflicts();
   Future<Map<String, String>> entityNames({bool liveOnly = false});

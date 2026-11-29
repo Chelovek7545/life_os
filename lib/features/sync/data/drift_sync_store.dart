@@ -167,7 +167,7 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
   Future<String?> observedRevision(String key, String payload) async =>
       (await observedRevisions({key: payload}))[key];
 
-  Future<void> _saveProjection(
+  Future<SyncEntityHeadRow> _saveProjection(
     SyncGraph graph,
     Iterable<SyncRevision> revisions,
   ) async {
@@ -175,6 +175,16 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
       for (final revision in revisions)
         if (graph.pending.contains(revision.id)) revision.key,
     };
+    // The empty key is reserved for projection metadata. Journal triggers
+    // invalidate this row, including both counters, on every revision change.
+    final marker = SyncEntityHeadRow(
+      entityKey: _projectionMarker,
+      blocked: pendingKeys.isNotEmpty,
+      payload: jsonEncode({
+        'conflicts': _conflictEntries(graph).length,
+        'pending': graph.pending.length,
+      }),
+    );
     await db.batch((batch) {
       batch.deleteAll(db.syncEntityHeads);
       batch.insertAll(db.syncEntityHeads, [
@@ -185,20 +195,44 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
               revisionId: graph.heads[key]?.length == 1
                   ? graph.heads[key]!.single.id
                   : null,
-              payload: graph.heads[key]?.length == 1
-                  ? graph.heads[key]!.single.payload
-                  : null,
+              // The winner is what SQLite materializes even during a conflict.
+              // Only a single head supplies an editable revision token.
+              payload: graph.winner(key)?.payload,
               blocked:
                   pendingKeys.contains(key) ||
                   (graph.heads[key]?.length ?? 0) > 1,
             ),
-        _marker(hasPending: pendingKeys.isNotEmpty),
+        marker,
       ]);
     });
+    return marker;
   }
 
-  SyncEntityHeadRow _marker({required bool hasPending}) =>
-      SyncEntityHeadRow(entityKey: _projectionMarker, blocked: hasPending);
+  // Older installations have a valid marker without counters.
+  SyncIssueCounts? _storedCounts(SyncEntityHeadRow? marker) {
+    final payload = marker?.payload;
+    if (payload == null) return null;
+    try {
+      if (jsonDecode(payload) case {
+        'conflicts': final int conflicts,
+        'pending': final int pending,
+      } when conflicts >= 0 && pending >= 0) {
+        return (conflicts: conflicts, pending: pending);
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
+
+  @override
+  Future<SyncIssueCounts> issueCounts() => db.transaction(() async {
+    final counts = _storedCounts(await _projectedHead(_projectionMarker));
+    if (counts != null) return counts;
+    final revisions = await _revisions();
+    final marker = await _saveProjection(SyncGraph(revisions), revisions);
+    return _storedCounts(marker)!;
+  });
 
   Future<SyncEntityHeadRow?> _projectedHead(String key) => (db.select(
     db.syncEntityHeads,
@@ -209,8 +243,7 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
     if (marker != null) return marker;
     final revisions = await _revisions();
     final graph = SyncGraph(revisions);
-    await _saveProjection(graph, revisions);
-    return _marker(hasPending: graph.pending.isNotEmpty);
+    return _saveProjection(graph, revisions);
   }
 
   Future<Map<String, String>> _observedTokens(
@@ -349,6 +382,15 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
       List.unmodifiable((await state()).heads[key] ?? []);
   Future<Map<String, List<SyncRevision>>> readConflicts() async {
     final graph = await state();
+    return Map.unmodifiable({
+      for (final entry in _conflictEntries(graph))
+        entry.key: List<SyncRevision>.unmodifiable(entry.value),
+    });
+  }
+
+  Iterable<MapEntry<String, List<SyncRevision>>> _conflictEntries(
+    SyncGraph graph,
+  ) {
     final boards = {
       for (final key in graph.heads.keys)
         if (SyncPayload.typeOf(key) == 'canvasBoard')
@@ -358,15 +400,14 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
         (revision.entityType == 'sticker' ||
             revision.entityType == 'canvasNode') &&
         boards.contains(_canvasPrefix(revision.entityId));
-    return Map.unmodifiable({
-      for (final entry in graph.heads.entries)
-        if (entry.value.length > 1 &&
-            !superseded(entry.value.first) &&
-            (!SyncPayload.canvasTypes.contains(entry.value.first.entityType) ||
-                entry.value.map((revision) => revision.payload).toSet().length >
-                    1))
-          entry.key: List<SyncRevision>.unmodifiable(entry.value),
-    });
+    return graph.heads.entries.where(
+      (entry) =>
+          entry.value.length > 1 &&
+          !superseded(entry.value.first) &&
+          (!SyncPayload.canvasTypes.contains(entry.value.first.entityType) ||
+              entry.value.map((revision) => revision.payload).toSet().length >
+                  1),
+    );
   }
 
   static String _canvasPrefix(String id) =>
@@ -710,6 +751,19 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
     await db.into(db.syncEntityHeads).insert(marker);
   });
 
+  Future<bool> _matchesProjection(Map<String, String> snapshot) async {
+    if (_storedCounts(await _projectedHead(_projectionMarker)) == null) {
+      return false;
+    }
+    var live = 0;
+    for (final head in await db.select(db.syncEntityHeads).get()) {
+      if (head.entityKey == _projectionMarker) continue;
+      if (head.payload != snapshot[head.entityKey]) return false;
+      if (head.payload != null) live++;
+    }
+    return live == snapshot.length;
+  }
+
   Future<void> initialize(
     String datasetId, {
     String? deviceId,
@@ -723,6 +777,7 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
     }
     await _ensureTagIds();
     final snapshot = await _snapshot();
+    if (existing != null && await _matchesProjection(snapshot)) return;
     final installationId = existing?.deviceId ?? deviceId ?? const Uuid().v4();
     if (existing == null) {
       await db
@@ -757,7 +812,7 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
         ),
       );
     }
-    final graph = SyncGraph([...old, ...added]);
+    final graph = added.isEmpty ? before : SyncGraph([...old, ...added]);
     if (added.any((r) => !graph.applied.contains(r.id))) {
       throw StateError(
         'Invalid bootstrap relationships or duplicate tag names.',

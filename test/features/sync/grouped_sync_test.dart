@@ -115,9 +115,11 @@ void main() {
       await b.receive(page);
       expect(await bDb.select(bDb.tasks).get(), isEmpty);
       expect((await b.readPending()), hasLength(100));
+      expect(await b.issueCounts(), (conflicts: 0, pending: 100));
       await engine.exchange(a, b);
       expect(await bDb.select(bDb.tasks).get(), hasLength(105));
       expect((await b.state()).pending, isEmpty);
+      expect(await b.issueCounts(), (conflicts: 0, pending: 0));
     },
   );
 

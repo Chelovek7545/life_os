@@ -30,6 +30,7 @@ class LanSyncService implements AppPlugin, LocalSyncControl {
     this.reconcileNotes,
     this.applyNotes,
     Set<String> dependencies = const {},
+    bool deferNetworkStartup = false,
   });
   final Future<bool> Function()? reconcileNotes;
   final Future<bool> Function()? applyNotes;

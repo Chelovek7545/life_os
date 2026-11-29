@@ -32,6 +32,37 @@ class _CountingStore extends DriftSyncStore {
 
 void main() {
   test(
+    'restart checks local data without rewriting a current projection',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final store = DriftSyncStore(db);
+      final task = Task.blank().copyWith(title: 'Recorded');
+      await db.into(db.tasks).insert(task.toDrift());
+      await store.initialize('restart');
+      Future<int> writes() async =>
+          (await db
+                  .customSelect('SELECT total_changes() AS writes')
+                  .getSingle())
+              .read<int>('writes');
+      // Simulate a marker created by the previous app version.
+      await db.customStatement(
+        "UPDATE sync_entity_heads SET payload = NULL WHERE entity_key = ''",
+      );
+      final restarting = DriftSyncStore(db);
+      await restarting.initialize('restart');
+      final baseline = await writes();
+      await restarting.initialize('restart');
+      expect(await restarting.issueCounts(), (conflicts: 0, pending: 0));
+      expect(await writes(), baseline);
+
+      await db.customStatement("UPDATE tasks SET title = 'Untracked'");
+      await expectLater(restarting.initialize('restart'), throwsStateError);
+      expect((await db.select(db.tasks).getSingle()).title, 'Untracked');
+    },
+  );
+
+  test(
     'unenrolled lists retain local tags without decoding sync payloads',
     () async {
       final db = AppDatabase(NativeDatabase.memory());
