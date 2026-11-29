@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:goals_api/goals_api.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
+import 'package:graph_components/graph_components.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/pill_switcher.dart';
@@ -743,6 +744,69 @@ void main() {
       expect(tester.takeException(), isNull);
       await disposeTestApp(tester, app);
     },
+  );
+
+  testWidgets(
+    'trackpad pan over a card moves the canvas',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1000, 720);
+      addTearDown(tester.view.reset);
+      final task = Task.blank().copyWith(title: 'Задача на канвасе');
+      final (app, editor) = (await tester.runAsync(() async {
+        final app = await createTestApp(enableObsidian: false);
+        await app.tasksRepository.addTask(task);
+        final pulse = app.pulseScreenViewModel;
+        final canvas = await pulse.createCanvas(title: 'Жест на канвасе');
+        final editor = await pulse.openCanvas(canvas);
+        await editor.addCanvasEntity(task.id, const Offset(1200, 1000));
+        return (app, editor);
+      }))!;
+      addTearDown(() => disposeTestApp(tester, app));
+      await tester.pumpWidget(
+        MaterialApp(home: LifeGraphScreen(viewModel: editor)),
+      );
+      await tester.pumpAndSettle();
+
+      final camera = tester
+          .widget<graph.GraphView>(find.byType(graph.GraphView))
+          .camera!;
+      camera.focusCard(task.id);
+      await tester.pumpAndSettle();
+      final card = find.byType(GraphNodeCard).hitTestable();
+      expect(card, findsOneWidget);
+      final cursor = tester.getCenter(card);
+      final position = editor.graph.single.position;
+      final scale = camera.scale.value;
+      final center = camera.viewportCenter!;
+      final trackpad = TestPointer(1, PointerDeviceKind.trackpad);
+      await tester.sendEventToBinding(trackpad.panZoomStart(cursor));
+      await tester.sendEventToBinding(
+        trackpad.panZoomUpdate(cursor, pan: const Offset(36, 18)),
+      );
+      await tester.sendEventToBinding(
+        trackpad.panZoomUpdate(cursor, pan: const Offset(104, 52)),
+      );
+      await tester.sendEventToBinding(trackpad.panZoomEnd());
+      await tester.pumpAndSettle();
+
+      expect(camera.viewportCenter!.dx, lessThan(center.dx));
+      expect(camera.viewportCenter!.dy, lessThan(center.dy));
+      expect(camera.scale.value, scale);
+      expect(editor.graph.single.position, position);
+
+      final pannedCenter = camera.viewportCenter;
+      await tester.dragFrom(
+        tester.getCenter(card),
+        const Offset(80, 40),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(editor.graph.single.position.dx, greaterThan(position.dx));
+      expect(editor.graph.single.position.dy, greaterThan(position.dy));
+      expect(camera.viewportCenter, pannedCenter);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
   );
 
   testWidgets('unbounded canvas fits and edits distant cards', (tester) async {

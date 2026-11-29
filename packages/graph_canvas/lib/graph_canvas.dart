@@ -18,6 +18,15 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+// Leave trackpad pan and zoom gestures to InteractiveViewer.
+const _objectDragDevices = {
+  PointerDeviceKind.touch,
+  PointerDeviceKind.mouse,
+  PointerDeviceKind.stylus,
+  PointerDeviceKind.invertedStylus,
+  PointerDeviceKind.unknown,
+};
+
 // ════════════════════════════════════════════════════════════════════════════
 // 1 · Theme & layout
 // ════════════════════════════════════════════════════════════════════════════
@@ -2403,6 +2412,7 @@ class _GraphViewState extends State<GraphView>
             cursor: _resizeCursor(edge),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
+              supportedDevices: _objectDragDevices,
               dragStartBehavior: DragStartBehavior.down,
               onPanStart: (details) =>
                   _startFrameDrag(frame.id, details, resizeEdge: edge),
@@ -2448,6 +2458,7 @@ class _GraphViewState extends State<GraphView>
               : MouseCursor.defer,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            supportedDevices: _objectDragDevices,
             dragStartBehavior: DragStartBehavior.down,
             onPanStart: draggable
                 ? (details) => _startFrameDrag(frame.id, details)
@@ -2665,6 +2676,7 @@ class _DefaultNodeCardState extends State<DefaultNodeCard> {
         children: [
           GestureDetector(
             behavior: HitTestBehavior.opaque,
+            supportedDevices: _objectDragDevices,
             onTap: s.select,
             // Двойной тап по карточке — свернуть/развернуть ветку.
             onDoubleTap: (s.hasChildren || s.collapsed)
@@ -3052,6 +3064,7 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
       }),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        supportedDevices: _objectDragDevices,
         onTap: s.select,
         onDoubleTap: s.editing || _titleEditing ? null : s.beginEdit,
         onSecondaryTapDown: widget.onContextMenu == null
@@ -3219,6 +3232,7 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                   child: MouseRegion(
                     cursor: SystemMouseCursors.resizeDownRight,
                     child: GestureDetector(
+                      supportedDevices: _objectDragDevices,
                       onPanUpdate: (d) {
                         final w = (s.size.width + d.delta.dx).clamp(120.0, 800.0);
                         final h = (s.size.height + d.delta.dy).clamp(80.0, 800.0);

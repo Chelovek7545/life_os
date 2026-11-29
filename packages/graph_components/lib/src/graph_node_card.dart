@@ -56,6 +56,7 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
         children: [
           GestureDetector(
             behavior: HitTestBehavior.opaque,
+            supportedDevices: GraphNodeInteraction.dragDevices,
             onTap: widget.state.select,
             dragStartBehavior: DragStartBehavior.down,
             onDoubleTap: (s.hasChildren || s.collapsed)

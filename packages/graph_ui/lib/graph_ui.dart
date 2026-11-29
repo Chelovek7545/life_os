@@ -6,6 +6,15 @@ import 'src/editors.dart';
 export 'src/editors.dart';
 
 class GraphNodeInteraction {
+  /// Devices that drag cards. Trackpad gestures belong to the canvas camera.
+  static const dragDevices = {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+    PointerDeviceKind.unknown,
+  };
+
   const GraphNodeInteraction({
     required this.size,
     required this.selected,
@@ -223,6 +232,7 @@ class GraphNodeView extends StatelessWidget {
         return presentation.builder(context, node, interaction);
       }
       return GestureDetector(
+        supportedDevices: GraphNodeInteraction.dragDevices,
         onTap: interaction.select,
         onLongPress: interaction.edit,
         onDoubleTap: (interaction.hasChildren || interaction.collapsed)
