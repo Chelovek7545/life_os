@@ -1167,6 +1167,102 @@ void main() {
     await disposeTestApp(tester, app);
   });
 
+  testWidgets('canvas displays project and goal progress independently', (
+    tester,
+  ) async {
+    final sphere = Sphere.create(name: 'Работа');
+    final goal = Goal.create(name: 'Запуск', sphereId: sphere.id);
+    final project = Project.create(
+      name: 'Пилот',
+    ).copyWith(dueDate: Wrapped(DateTime(2027, 3, 15)));
+    final done = Task.blank().copyWith(
+      title: 'Готова',
+      status: TaskStatus.done,
+    );
+    final pending = Task.blank().copyWith(title: 'Осталась');
+    final (app, editor) = (await tester.runAsync(() async {
+      final app = await createTestApp(enableObsidian: false);
+      await app.spheresRepository.addSphere(sphere);
+      await app.goalsRepository.addGoal(goal);
+      await app.projectsRepository.addProject(project);
+      await app.tasksRepository.addTask(done);
+      await app.tasksRepository.addTask(pending);
+      final pulse = app.pulseScreenViewModel;
+      final canvas = await pulse.createCanvas(title: 'Доска проекта');
+      final editor = await pulse.openCanvas(canvas);
+      await editor.addCanvasEntity(goal.id, const Offset(900, 1000));
+      await editor.addCanvasEntity(project.id, const Offset(1150, 1000));
+      await editor.addCanvasEntity(done.id, const Offset(1400, 910));
+      await editor.addCanvasEntity(pending.id, const Offset(1400, 1090));
+      await editor.connectCanvasCards(goal.id, project.id);
+      await editor.connectCanvasCards(project.id, done.id);
+      await editor.connectCanvasCards(project.id, pending.id);
+      return (app, editor);
+    }))!;
+    addTearDown(() => disposeTestApp(tester, app));
+    await tester.pumpWidget(
+      MaterialApp(home: LifeGraphScreen(viewModel: editor)),
+    );
+    await tester.pumpAndSettle();
+
+    Finder cardWithTitle(String title) => find.ancestor(
+      of: find.text(title),
+      matching: find.byType(GraphNodeCard),
+    );
+    final projectCard = cardWithTitle(project.name);
+    final goalCard = cardWithTitle(goal.name);
+    final projectProgress = find.descendant(
+      of: projectCard,
+      matching: find.text('50%'),
+    );
+    final projectScale = find.descendant(
+      of: projectCard,
+      matching: find.byType(LinearProgressIndicator),
+    );
+    final goalProgress = find.descendant(
+      of: goalCard,
+      matching: find.text('1/2'),
+    );
+    final goalScale = find.descendant(
+      of: goalCard,
+      matching: find.byType(LinearProgressIndicator),
+    );
+    final deadline = find.textContaining('До ');
+    expect(projectProgress, findsOneWidget);
+    expect(projectScale, findsOneWidget);
+    final projectIndicator = tester.widget<LinearProgressIndicator>(
+      projectScale,
+    );
+    expect(projectIndicator.value, .5);
+    expect(goalProgress, findsNothing);
+    expect(goalScale, findsNothing);
+    expect(deadline, findsOneWidget);
+
+    await tester.tap(find.byTooltip('Настройки отображения'));
+    await tester.pumpAndSettle();
+    for (final title in [
+      'Прогресс задач в проектах',
+      'Прогресс задач в целях',
+    ]) {
+      final toggle = find.widgetWithText(SwitchListTile, title);
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Применить'));
+    await tester.pumpAndSettle();
+
+    expect(projectProgress, findsNothing);
+    expect(projectScale, findsNothing);
+    expect(goalProgress, findsOneWidget);
+    expect(goalScale, findsOneWidget);
+    final goalIndicator = tester.widget<LinearProgressIndicator>(goalScale);
+    expect(goalIndicator.value, projectIndicator.value);
+    expect(goalIndicator.minHeight, projectIndicator.minHeight);
+    expect(goalIndicator.borderRadius, projectIndicator.borderRadius);
+    expect(deadline, findsOneWidget);
+  });
+
   testWidgets('compact editor saves project, goal and sphere fields', (
     tester,
   ) async {

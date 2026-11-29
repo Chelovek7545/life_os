@@ -22,6 +22,7 @@ import 'package:life_os/features/lifegraph/presentation/widgets/graph_theme.dart
 import 'package:spheres_api/spheres_api.dart';
 import 'package:life_os/core/ui/hierarchy/heirarchy_view.dart';
 import 'package:notes_api/notes_api.dart';
+import 'package:goals_plugin/goals_logic.dart' show GoalsGraphContributor;
 import 'package:projects_plugin/projects_logic.dart'
     show ProjectsGraphContributor;
 import 'package:tasks_plugin/tasks_logic.dart' show TasksGraphContributor;
@@ -1002,6 +1003,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       final node = widget.viewModel.nodeById(state.node.id);
       if (node == null) return const SizedBox.shrink();
       final independent = widget.viewModel.isIndependentCanvas;
+      final showProgress = switch (node.kind) {
+        ProjectsGraphContributor.kind => independent && _display.projectProgress,
+        GoalsGraphContributor.kind => !independent || _display.goalProgress,
+        _ => true,
+      };
       final live = widget.viewModel.canEditCanvasEntity(node.id);
       final actions = widget.viewModel.actionsFor(node.id);
       final disconnections = state.selected
@@ -1033,7 +1039,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           accent: state.accent,
           showLabels: !independent || _display.labels,
           showDetails: !independent || _display.details,
-          descendantProgress: widget.viewModel.taskProgressFor(node.id),
+          descendantProgress: showProgress
+              ? widget.viewModel.taskProgressFor(node.id)
+              : null,
           select: state.select,
           toggleCollapse: state.toggleCollapse,
           dragStart: state.dragStart,

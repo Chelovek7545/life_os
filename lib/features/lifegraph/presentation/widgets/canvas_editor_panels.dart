@@ -54,9 +54,12 @@ class CanvasDisplayOptions {
     this.animations = true,
     this.labels = true,
     this.details = true,
+    this.projectProgress = true,
+    this.goalProgress = false,
   });
   final double nodeScale;
   final bool grid, straight, animations, labels, details;
+  final bool projectProgress, goalProgress;
 }
 
 typedef CanvasSearchResult = ({
@@ -259,6 +262,8 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
   var animations = initial.animations;
   var labels = initial.labels;
   var details = initial.details;
+  var projectProgress = initial.projectProgress;
+  var goalProgress = initial.goalProgress;
   var nodeScale = initial.nodeScale;
   return showDialog<CanvasDisplayOptions>(
     context: context,
@@ -296,6 +301,16 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
                   details,
                   (value) => details = value,
                 ),
+                toggle(
+                  'Прогресс задач в проектах',
+                  projectProgress,
+                  (value) => projectProgress = value,
+                ),
+                toggle(
+                  'Прогресс задач в целях',
+                  goalProgress,
+                  (value) => goalProgress = value,
+                ),
                 if (canResetSizes)
                   TextButton(
                     onPressed: () async {
@@ -323,6 +338,8 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
                   animations: animations,
                   labels: labels,
                   details: details,
+                  projectProgress: projectProgress,
+                  goalProgress: goalProgress,
                 ),
               ),
               child: const Text('Применить'),

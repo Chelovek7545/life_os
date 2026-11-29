@@ -6,6 +6,7 @@ import 'package:graph_api/graph_api.dart';
 import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/ui/graph_edit_fields.dart';
+import 'package:life_os/core/ui/graph_task_progress.dart';
 
 const projectGraphComponent = GraphNodeComponentSpec(
   kind: 'project',
@@ -14,7 +15,7 @@ const projectGraphComponent = GraphNodeComponentSpec(
   size: Size(180, 100),
   editTitle: 'Редактировать проект',
   createTitle: 'Добавить проект',
-  details: _projectDeadline,
+  details: _projectDetails,
   editFields: _projectFields,
 );
 
@@ -42,16 +43,34 @@ Widget _projectFields(
         ],
       );
 
-Widget? _projectDeadline(
+Widget? _projectDetails(
   BuildContext context,
   GraphNodeData node,
   GraphNodeInteraction state,
 ) {
   final date = node.attributes['dueDate'];
-  if (date is! DateTime) return null;
-  return GraphNodeMetaChip(
-    icon: Icons.calendar_today_outlined,
-    label: 'До ${formatDate(date.toLocal())}',
+  final deadline = date is DateTime
+      ? GraphNodeMetaChip(
+          icon: Icons.calendar_today_outlined,
+          label: 'До ${formatDate(date.toLocal())}',
+        )
+      : null;
+  final progress = state.descendantProgress;
+  if (progress == null || progress.total == 0) return deadline;
+
+  final completion = GraphTaskProgress(
+    progress: progress,
+    color: graphColor(node.color, fallback: state.accent),
+    showPercentage: true,
+  );
+  if (deadline == null) return completion;
+
+  return Row(
+    spacing: AppSpacing.xs,
+    children: [
+      Expanded(child: completion),
+      Expanded(child: deadline),
+    ],
   );
 }
 
