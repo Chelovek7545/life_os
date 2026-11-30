@@ -332,6 +332,7 @@ Future<void> _openFileNoteEditor(
   if (!context.mounted) return;
   await showDialog<void>(
     context: context,
+    barrierDismissible: false,
     builder: (_) => MarkdownNoteEditor(
       title: title,
       path: path,

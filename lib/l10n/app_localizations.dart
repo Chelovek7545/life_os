@@ -3338,6 +3338,24 @@ abstract class AppLocalizations {
   /// **'Изменения не сохранены'**
   String get noteUnsavedChanges;
 
+  /// No description provided for @saveNoteChangesQuestion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить изменения в заметке?'**
+  String get saveNoteChangesQuestion;
+
+  /// No description provided for @discardChanges.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не сохранять'**
+  String get discardChanges;
+
+  /// No description provided for @keepEditing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить редактирование'**
+  String get keepEditing;
+
   /// No description provided for @renameNote.
   ///
   /// In ru, this message translates to:

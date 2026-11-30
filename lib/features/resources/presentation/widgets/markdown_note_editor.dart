@@ -5,6 +5,7 @@ import 'package:flutter/widget_previews.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
+import 'package:life_os/core/ui/unsaved_changes_dialog.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:path/path.dart' as p;
 
@@ -60,7 +61,35 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       : _NoteMode.preview;
   bool _saving = false;
   bool _renaming = false;
+  bool _confirmingClose = false;
   String? _error;
+
+  bool get _dirty =>
+      widget.onSave != null && _controller.text != widget.initialContent;
+
+  Future<void> _requestClose() async {
+    if (_saving || _renaming || _confirmingClose) return;
+    if (!_dirty) {
+      Navigator.pop(context);
+      return;
+    }
+    _confirmingClose = true;
+    try {
+      final decision = await showUnsavedChangesDialog(context);
+      if (!mounted) return;
+      switch (decision) {
+        case UnsavedChangesDecision.save:
+          await _save();
+        case UnsavedChangesDecision.discard:
+          Navigator.pop(context);
+        case UnsavedChangesDecision.keepEditing:
+        case null:
+          break;
+      }
+    } finally {
+      _confirmingClose = false;
+    }
+  }
 
   @override
   void dispose() {
@@ -109,37 +138,56 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
-    child: Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-      backgroundColor: AppColors.surface,
-      surfaceTintColor: Colors.transparent,
-      elevation: 12,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: AppColors.borderGlass),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = math.min(1232.0, constraints.maxWidth);
-          final height = math.min(726.0, constraints.maxHeight);
-          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-          final roomy = width >= 1000 * textScale;
-          final canSplit = width >= 840 * textScale;
-          final minHeight = 420.0 * math.max(1.0, textScale);
-          return SingleChildScrollView(
-            physics: height < minHeight
-                ? null
-                : const NeverScrollableScrollPhysics(),
-            child: SizedBox(
-              width: width,
-              height: math.max(height, minHeight),
-              child: _layout(context, roomy: roomy, canSplit: canSplit),
-            ),
-          );
-        },
+  Widget build(BuildContext context) => PopScope<void>(
+    canPop: !_saving && !_dirty,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _requestClose();
+    },
+    child: Actions(
+      actions: {
+        DismissIntent: CallbackAction<DismissIntent>(
+          onInvoke: (_) {
+            _requestClose();
+            return null;
+          },
+        ),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Dialog(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 16,
+          ),
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: Colors.transparent,
+          elevation: 12,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: AppColors.borderGlass),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = math.min(1232.0, constraints.maxWidth);
+              final height = math.min(726.0, constraints.maxHeight);
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final roomy = width >= 1000 * textScale;
+              final canSplit = width >= 840 * textScale;
+              final minHeight = 420.0 * math.max(1.0, textScale);
+              return SingleChildScrollView(
+                physics: height < minHeight
+                    ? null
+                    : const NeverScrollableScrollPhysics(),
+                child: SizedBox(
+                  width: width,
+                  height: math.max(height, minHeight),
+                  child: _layout(context, roomy: roomy, canSplit: canSplit),
+                ),
+              );
+            },
+          ),
+        ),
       ),
     ),
   );
@@ -155,7 +203,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       _ => _mode,
     };
     final padding = roomy ? 24.0 : 12.0;
-    final dirty = _controller.text != widget.initialContent;
+    final dirty = _dirty;
     final details = _error;
     final error = details == null ? null : context.l10n.noteSaveError(details);
     final modes = _ModePicker(
@@ -170,7 +218,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     );
     final close = IconButton(
       tooltip: context.l10n.close,
-      onPressed: _saving ? null : () => Navigator.pop(context),
+      onPressed: _saving ? null : _requestClose,
       style: IconButton.styleFrom(
         foregroundColor: AppColors.onSurfaceVariant,
         shape: RoundedRectangleBorder(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/ui/unsaved_changes_dialog.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:notes_api/notes_api.dart';
 
@@ -13,6 +14,7 @@ Future<T?> showMarkdownNoteDialog<T extends Object>(
   bool savingCopy = false,
 }) => showDialog<T>(
   context: context,
+  barrierDismissible: false,
   builder: (_) => _MarkdownNoteDialog<T>(
     onSave: onSave,
     titleExists: titleExists,
@@ -47,7 +49,38 @@ class _MarkdownNoteDialogState<T extends Object>
   bool _checkingTitle = false;
   bool _nameTaken = false;
   bool _saving = false;
+  bool _confirmingClose = false;
   String? _saveError;
+
+  bool get _dirty =>
+      _title.text != widget.initialTitle || _text.text.isNotEmpty;
+
+  Future<void> _requestClose() async {
+    if (_saving || _confirmingClose) return;
+    if (!_dirty) {
+      Navigator.pop(context);
+      return;
+    }
+    _confirmingClose = true;
+    try {
+      final decision = await showUnsavedChangesDialog(
+        context,
+        saveEnabled: _canSave,
+      );
+      if (!mounted) return;
+      switch (decision) {
+        case UnsavedChangesDecision.save:
+          await _save();
+        case UnsavedChangesDecision.discard:
+          Navigator.pop(context);
+        case UnsavedChangesDecision.keepEditing:
+        case null:
+          break;
+      }
+    } finally {
+      _confirmingClose = false;
+    }
+  }
 
   @override
   void initState() {
@@ -120,69 +153,92 @@ class _MarkdownNoteDialogState<T extends Object>
 
   @override
   Widget build(BuildContext context) => PopScope<T>(
-    canPop: !_saving,
-    child: AlertDialog(
-      scrollable: true,
-      title: Text(
-        widget.savingCopy
-            ? context.l10n.saveMdCopy
-            : widget.converting
-            ? context.l10n.convertToMarkdown
-            : context.l10n.newMarkdownNote,
-      ),
-      content: SizedBox(
-        width: 480,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const ValueKey('markdown-note-title'),
-              controller: _title,
-              autofocus: true,
-              enabled: !_saving,
-              decoration: InputDecoration(
-                labelText: context.l10n.fileName,
-                errorText: _nameTaken ? context.l10n.noteNameConflict : null,
-                errorMaxLines: 2,
-              ),
-              onChanged: _checkTitle,
-            ),
-            if (!widget.converting)
-              TextField(
-                key: const ValueKey('markdown-note-text'),
-                controller: _text,
-                enabled: !_saving,
-                minLines: 4,
-                maxLines: 8,
-                decoration: InputDecoration(labelText: context.l10n.noteText),
-              ),
-            if (_saveError case final error?)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+    canPop: !_saving && !_dirty,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _requestClose();
+    },
+    child: Actions(
+      actions: {
+        DismissIntent: CallbackAction<DismissIntent>(
+          onInvoke: (_) {
+            _requestClose();
+            return null;
+          },
+        ),
+      },
+      child: Focus(
+        autofocus: true,
+        child: AlertDialog(
+          scrollable: true,
+          title: Text(
+            widget.savingCopy
+                ? context.l10n.saveMdCopy
+                : widget.converting
+                ? context.l10n.convertToMarkdown
+                : context.l10n.newMarkdownNote,
+          ),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  key: const ValueKey('markdown-note-title'),
+                  controller: _title,
+                  autofocus: true,
+                  enabled: !_saving,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.fileName,
+                    errorText: _nameTaken
+                        ? context.l10n.noteNameConflict
+                        : null,
+                    errorMaxLines: 2,
+                  ),
+                  onChanged: _checkTitle,
                 ),
+                if (!widget.converting)
+                  TextField(
+                    key: const ValueKey('markdown-note-text'),
+                    controller: _text,
+                    enabled: !_saving,
+                    minLines: 4,
+                    maxLines: 8,
+                    decoration: InputDecoration(
+                      labelText: context.l10n.noteText,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                if (_saveError case final error?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      error,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: _saving ? null : _requestClose,
+              child: Text(context.l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: _canSave ? _save : null,
+              child: Text(
+                widget.savingCopy
+                    ? context.l10n.saveCopy
+                    : widget.converting
+                    ? context.l10n.convert
+                    : context.l10n.createMarkdown,
               ),
+            ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: Text(context.l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: _canSave ? _save : null,
-          child: Text(
-            widget.savingCopy
-                ? context.l10n.saveCopy
-                : widget.converting
-                ? context.l10n.convert
-                : context.l10n.createMarkdown,
-          ),
-        ),
-      ],
     ),
   );
 }

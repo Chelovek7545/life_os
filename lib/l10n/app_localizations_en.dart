@@ -1826,6 +1826,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteUnsavedChanges => 'Unsaved changes';
 
   @override
+  String get saveNoteChangesQuestion => 'Save changes to the note?';
+
+  @override
+  String get discardChanges => 'Discard changes';
+
+  @override
+  String get keepEditing => 'Keep editing';
+
+  @override
   String get renameNote => 'Rename note';
 
   @override

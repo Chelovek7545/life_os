@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/resources/presentation/resources_screen.dart';
@@ -100,6 +103,227 @@ VaultNote _note(String path, String title) => VaultNote(
 );
 
 void main() {
+  for (final trigger in ['close', 'escape', 'back']) {
+    testWidgets('a dirty note asks before closing with $trigger', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final note = _note('/Pulse/Notes/Original.md', 'Original');
+      final files = _Library()
+        ..graphMarkdownState = VaultState(
+          vaultPath: '/Pulse/Notes',
+          notes: [note],
+        )
+        ..files[note.absolutePath] = 'Saved text';
+      final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ResourcesScreen(viewModel: vm)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Original'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Редактирование'));
+      await tester.pumpAndSettle();
+      final body = find.byKey(const ValueKey('resource-note-body'));
+      final confirmation = find.byKey(const ValueKey('unsaved-changes-dialog'));
+      await tester.enterText(body, 'Unsaved text');
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(body).controller!.text, 'Unsaved text');
+      expect(confirmation, findsNothing);
+
+      Future<void> requestClose() async {
+        switch (trigger) {
+          case 'close':
+            await tester.tap(find.byTooltip('Закрыть'));
+          case 'escape':
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          case 'back':
+            await tester.binding.handlePopRoute();
+        }
+        await tester.pumpAndSettle();
+        expect(confirmation, findsOneWidget);
+      }
+
+      await requestClose();
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      expect(confirmation, findsOneWidget);
+      await tester.tap(find.text('Продолжить редактирование'));
+      await tester.pumpAndSettle();
+      expect(confirmation, findsNothing);
+      expect(tester.widget<TextField>(body).controller!.text, 'Unsaved text');
+      expect(files.files[note.absolutePath], 'Saved text');
+
+      await requestClose();
+      await tester.tap(find.text('Не сохранять'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MarkdownNoteEditor), findsNothing);
+      expect(files.files[note.absolutePath], 'Saved text');
+
+      await tester.tap(find.text('Original'));
+      await tester.pumpAndSettle();
+      // An unchanged note closes without asking, including from preview.
+      switch (trigger) {
+        case 'close':
+          await tester.tap(find.byTooltip('Закрыть'));
+        case 'escape':
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        case 'back':
+          await tester.binding.handlePopRoute();
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(MarkdownNoteEditor), findsNothing);
+      expect(confirmation, findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await vm.close();
+    });
+  }
+
+  testWidgets('save on close retains a failed draft and waits for a retry', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final note = _note('/Pulse/Notes/Original.md', 'Original');
+    final files = _Library()
+      ..graphMarkdownState = VaultState(
+        vaultPath: '/Pulse/Notes',
+        notes: [note],
+      )
+      ..files[note.absolutePath] = 'Saved text'
+      ..failWrite = true;
+    final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ResourcesScreen(viewModel: vm)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Original'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Редактирование'));
+    await tester.pumpAndSettle();
+    final body = find.byKey(const ValueKey('resource-note-body'));
+    final confirmation = find.byKey(const ValueKey('unsaved-changes-dialog'));
+    await tester.enterText(body, 'Retained draft');
+
+    Future<void> saveOnClose() async {
+      await tester.tap(find.byTooltip('Закрыть'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: confirmation,
+          matching: find.widgetWithText(FilledButton, 'Сохранить'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await saveOnClose();
+    expect(tester.widget<TextField>(body).controller!.text, 'Retained draft');
+    expect(
+      find.textContaining('Не удалось сохранить заметку.'),
+      findsOneWidget,
+    );
+    expect(files.files[note.absolutePath], 'Saved text');
+
+    files.writeGate = Completer<void>();
+    files.writeEntered = Completer<void>();
+    await saveOnClose();
+    expect(files.writeEntered!.isCompleted, isTrue);
+    expect(find.text('Сохранение…'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(confirmation, findsNothing);
+    expect(find.byType(MarkdownNoteEditor), findsOneWidget);
+    files.writeGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(MarkdownNoteEditor), findsNothing);
+    expect(files.files[note.absolutePath], 'Retained draft');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await vm.close();
+  });
+
+  testWidgets('a new note keeps its draft until saving or explicit discard', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final files = _Library()
+      ..graphMarkdownState = VaultState(vaultPath: '/Pulse/Notes');
+    final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ResourcesScreen(viewModel: vm)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final create = find.byKey(const ValueKey('markdown-create'));
+    await tester.ensureVisible(create);
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    final title = find.byKey(const ValueKey('markdown-note-title'));
+    final body = find.byKey(const ValueKey('markdown-note-text'));
+    final confirmation = find.byKey(const ValueKey('unsaved-changes-dialog'));
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(title, findsOneWidget);
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
+    expect(confirmation, findsNothing);
+
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    await tester.enterText(body, 'New draft');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    final save = find.descendant(
+      of: confirmation,
+      matching: find.widgetWithText(FilledButton, 'Сохранить'),
+    );
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.tap(find.text('Продолжить редактирование'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(body).controller!.text, 'New draft');
+    await tester.enterText(title, 'Created safely');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    // Escape dismisses only the question and returns to the intact draft.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(confirmation, findsNothing);
+    expect(tester.widget<TextField>(body).controller!.text, 'New draft');
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
+    expect(files.files['/Pulse/Notes/Created safely.md'], 'New draft');
+
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    await tester.enterText(title, 'Discarded');
+    await tester.enterText(body, 'Discard me');
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Не сохранять'));
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
+    expect(files.files.keys, ['/Pulse/Notes/Created safely.md']);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await vm.close();
+  });
+
   testWidgets(
     'split Markdown preview keeps the draft on locale changes and resize',
     (tester) async {

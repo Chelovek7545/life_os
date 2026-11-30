@@ -1843,6 +1843,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get noteUnsavedChanges => 'Изменения не сохранены';
 
   @override
+  String get saveNoteChangesQuestion => 'Сохранить изменения в заметке?';
+
+  @override
+  String get discardChanges => 'Не сохранять';
+
+  @override
+  String get keepEditing => 'Продолжить редактирование';
+
+  @override
   String get renameNote => 'Переименовать заметку';
 
   @override
