@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
@@ -75,7 +76,9 @@ class _PulseQuickTaskActionState extends State<PulseQuickTaskAction> {
     if (saved != null && mounted && isActive()) {
       AppNotification.showSuccess(
         context,
-        saved == 1 ? 'Задача создана' : 'Добавлено задач: $saved',
+        saved == 1
+            ? context.l10n.quickTaskSavedOne
+            : context.l10n.quickTaskSavedMany(saved),
       );
     }
   }
@@ -85,7 +88,7 @@ class _PulseQuickTaskActionState extends State<PulseQuickTaskAction> {
     const icon = Icon(Icons.edit_note_rounded, size: 23);
     if (MediaQuery.sizeOf(context).width < 600) {
       return IconButton(
-        tooltip: 'Быстрый ввод',
+        tooltip: context.l10n.quickTaskTitle,
         color: AppColors.primary,
         onPressed: _open,
         icon: icon,
@@ -101,7 +104,7 @@ class _PulseQuickTaskActionState extends State<PulseQuickTaskAction> {
         ),
         onPressed: _open,
         icon: icon,
-        label: const Text('Быстрый ввод'),
+        label: Text(context.l10n.quickTaskTitle),
       ),
     );
   }
@@ -134,7 +137,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
   bool _projectsFailed = false;
   bool _saving = false;
   bool _editingField = false;
-  String? _error;
+  int? _savedBeforeError;
 
   @override
   void initState() {
@@ -172,7 +175,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
 
   void _onChanged(String text) {
     widget.onDraftChanged(text);
-    setState(() => _error = null);
+    setState(() => _savedBeforeError = null);
   }
 
   void _setText(String text) {
@@ -191,7 +194,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
     }
     setState(() {
       _saving = true;
-      _error = null;
+      _savedBeforeError = null;
     });
     var saved = 0;
     try {
@@ -220,9 +223,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
       if (saved > 0) _setText(_controller.text.substring(drafts[saved].start));
       setState(() {
         _saving = false;
-        _error = saved == 0
-            ? 'Не удалось сохранить задачи. Попробуйте ещё раз.'
-            : 'Сохранено: $saved. В заметке остались задачи для повторной попытки.';
+        _savedBeforeError = saved;
       });
       return;
     }
@@ -272,7 +273,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
         value.isEmpty &&
         day != null &&
         !draft.spans.any((span) => span.field == QuickTaskField.date);
-    final replacement = keepImplicitDay ? 'на ${formatDate(day)}' : value;
+    final replacement = keepImplicitDay ? _dateClause(context, day) : value;
     final updated = draft.replaceField(original, field, replacement);
     _setText(
       updated.isEmpty || updated.trimRight() != updated ? updated : '$updated ',
@@ -286,12 +287,14 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
       initialDate: value,
       firstDate: value.year < 1900 ? DateTime(value.year) : DateTime(1900),
       lastDate: DateTime(value.year > 2100 ? value.year : 2100, 12, 31),
-      helpText: deadline ? 'Дедлайн' : 'Дата задачи',
-      cancelText: 'Отмена',
-      confirmText: 'Применить',
+      helpText: deadline
+          ? context.l10n.taskDueDate
+          : context.l10n.quickTaskDate,
+      cancelText: context.l10n.cancel,
+      confirmText: context.l10n.apply,
     );
-    if (date == null) return null;
-    return '${deadline ? 'дедлайн' : 'на'} ${formatDate(date)}';
+    if (!mounted || date == null) return null;
+    return _dateClause(context, date, deadline: deadline);
   }
 
   Future<String?> _editTitle(String title) => showDialog<String>(
@@ -302,13 +305,13 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
   Future<String?> _editPriority() => showDialog<String>(
     context: context,
     builder: (context) => SimpleDialog(
-      title: const Text('Приоритет'),
+      title: Text(context.l10n.priority),
       children: [
-        for (final label in _priorityLabels)
+        for (var priority = 0; priority < 3; priority++)
           SimpleDialogOption(
             onPressed: () =>
-                Navigator.pop(context, 'приоритет ${label.toLowerCase()}'),
-            child: Text(label),
+                Navigator.pop(context, _priorityClause(context, priority)),
+            child: Text(_priorityLabel(context, priority)),
           ),
       ],
     ),
@@ -322,8 +325,8 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
       return (
         project: null,
         issue: _projectsFailed
-            ? 'Не удалось загрузить проекты.'
-            : 'Загружаем проекты…',
+            ? context.l10n.projectLoadError
+            : context.l10n.quickTaskLoadingProjects,
       );
     }
     final id = draft.projectId;
@@ -338,14 +341,8 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
         .toList();
     return switch (matches) {
       [final project] => (project: project, issue: null),
-      [] => (
-        project: null,
-        issue: 'Проект «$name» не найден. Выберите проект.',
-      ),
-      _ => (
-        project: null,
-        issue: 'У нескольких проектов название «$name». Выберите нужный.',
-      ),
+      [] => (project: null, issue: context.l10n.quickTaskUnknownProject(name)),
+      _ => (project: null, issue: context.l10n.quickTaskDuplicateProject(name)),
     };
   }
 
@@ -395,7 +392,8 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
       final reference = sameName ? ' @${project.id}' : '';
       return PopupMenuItem<String>(
         key: ValueKey(('pulse.quick-task.project', project.id)),
-        value: 'проект: ${quoteQuickTaskTitle(project.name)}$reference',
+        value:
+            '${_usesEnglishSyntax(context) ? 'project' : 'проект'}: ${quoteQuickTaskTitle(project.name)}$reference',
         child: ListTile(
           contentPadding: EdgeInsets.zero,
           dense: true,
@@ -436,7 +434,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
             contentPadding: EdgeInsets.zero,
             dense: true,
             leading: const Icon(Icons.remove_circle_outline),
-            title: const Text('Без проекта'),
+            title: Text(context.l10n.noProject),
             trailing: draft.projectName == null
                 ? const Icon(
                     Icons.check_rounded,
@@ -451,10 +449,10 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
             enabled: false,
             child: Text(
               _projectsFailed
-                  ? 'Не удалось загрузить проекты.'
+                  ? context.l10n.projectLoadError
                   : _projects == null
-                  ? 'Загружаем проекты…'
-                  : 'Пока нет проектов.',
+                  ? context.l10n.quickTaskLoadingProjects
+                  : context.l10n.quickTaskNoProjects,
             ),
           ),
         ...projects.map(projectItem),
@@ -510,7 +508,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
                       ),
                       Expanded(
                         child: Text(
-                          'Быстрый ввод',
+                          context.l10n.quickTaskTitle,
                           style: AppTypography.bodyMd.copyWith(
                             fontSize: 22,
                             height: 1.2,
@@ -520,7 +518,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Закрыть',
+                        tooltip: context.l10n.close,
                         onPressed: _saving
                             ? null
                             : () => Navigator.pop(context),
@@ -529,9 +527,11 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
                     ],
                   ),
                   _composer(enabled, drafts.length),
-                  if (_error case final error?)
+                  if (_savedBeforeError case final count?)
                     Text(
-                      error,
+                      count == 0
+                          ? context.l10n.quickTaskSaveFailed
+                          : context.l10n.quickTaskPartialSave(count),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -547,7 +547,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
                         ),
                         Expanded(
                           child: Text(
-                            'Черновики задач · ${drafts.length}',
+                            context.l10n.quickTaskDraftCount(drafts.length),
                             style: AppTypography.bodySm.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
@@ -600,7 +600,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
           style: AppTypography.bodyMd,
           strutStyle: const StrutStyle(forceStrutHeight: false),
           decoration: InputDecoration(
-            hintText: 'Завтра в 7 утра сделать дз, проект: Учёба',
+            hintText: context.l10n.quickTaskExample,
             hintStyle: AppTypography.bodySm.copyWith(
               color: AppColors.onSurfaceVariant.withValues(alpha: .65),
             ),
@@ -620,7 +620,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
           alignment: WrapAlignment.spaceBetween,
           children: [
             Text(
-              'Плашки появляются после пробела. Новая строка — новая задача.',
+              context.l10n.quickTaskInputHelp,
               style: AppTypography.bodySm.copyWith(fontSize: 12),
             ),
             FilledButton.icon(
@@ -633,7 +633,11 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.arrow_forward_rounded, size: 18),
-              label: Text(count == 1 ? 'Добавить задачу' : 'Добавить задачи'),
+              label: Text(
+                count == 1
+                    ? context.l10n.quickTaskAddOne
+                    : context.l10n.quickTaskAddMany,
+              ),
             ),
           ],
         ),
@@ -654,11 +658,11 @@ class _QuickNoteController extends TextEditingController {
 
   static final _delimiter = RegExp(r'[\s,;]');
   static final _preposition = RegExp(
-    r'^(?:на|в|во|с)[ \t]+',
+    r'^(?:на|в|во|с|on|at|from)[ \t]+',
     caseSensitive: false,
   );
   static final _unfinishedTitle = RegExp(
-    r'(?:^|[ \t])(?:в|во|на|с|до|по|а|затем|потом|дедлайн|приоритет|проект)$',
+    r'(?:^|[ \t])(?:в|во|на|с|до|по|а|затем|потом|дедлайн|приоритет|проект|at|on|from|to|by|then|due|deadline|priority|project)$',
     caseSensitive: false,
   );
 
@@ -755,7 +759,7 @@ class _QuickNoteController extends TextEditingController {
             completed.title,
           QuickTaskField.time
               when startMinute != null && completed.issues.isEmpty =>
-            _clockRangeLabel(startMinute, completed.endMinute),
+            _clockRangeLabel(context, startMinute, completed.endMinute),
           QuickTaskField.project
               when completed.projectName?.isNotEmpty ?? false =>
             completed.projectName!,
@@ -800,15 +804,30 @@ class _InlineQuickParameter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, hint) = switch (field) {
-      QuickTaskField.title => (Icons.check_box_outlined, 'Изменить название'),
-      QuickTaskField.date => (Icons.calendar_today_outlined, 'Изменить дату'),
-      QuickTaskField.time => (Icons.schedule_outlined, 'Изменить время'),
+      QuickTaskField.title => (
+        Icons.check_box_outlined,
+        context.l10n.quickTaskEditTitle,
+      ),
+      QuickTaskField.date => (
+        Icons.calendar_today_outlined,
+        context.l10n.quickTaskEditDate,
+      ),
+      QuickTaskField.time => (
+        Icons.schedule_outlined,
+        context.l10n.quickTaskEditTime,
+      ),
       QuickTaskField.deadline => (
         Icons.event_busy_outlined,
-        'Изменить дедлайн',
+        context.l10n.quickTaskEditDeadline,
       ),
-      QuickTaskField.priority => (Icons.flag_outlined, 'Изменить приоритет'),
-      QuickTaskField.project => (Icons.folder_outlined, 'Изменить проект'),
+      QuickTaskField.priority => (
+        Icons.flag_outlined,
+        context.l10n.quickTaskEditPriority,
+      ),
+      QuickTaskField.project => (
+        Icons.folder_outlined,
+        context.l10n.quickTaskEditProject,
+      ),
     };
     final accent = field == QuickTaskField.title
         ? AppColors.primaryContainer
@@ -853,16 +872,61 @@ class _InlineQuickParameter extends StatelessWidget {
   }
 }
 
-const _priorityLabels = ['Низкий', 'Обычный', 'Высокий'];
+bool _usesEnglishSyntax(BuildContext context) =>
+    context.l10n.localeName == 'en';
+
+String _dateClause(
+  BuildContext context,
+  DateTime date, {
+  bool deadline = false,
+}) {
+  if (_usesEnglishSyntax(context)) {
+    final isoDate = date.toIso8601String().split('T').first;
+    return '${deadline ? 'deadline' : 'on'} $isoDate';
+  }
+  return '${deadline ? 'дедлайн' : 'на'} ${formatDate(date)}';
+}
+
+String _priorityLabel(BuildContext context, int priority) => switch (priority) {
+  0 => context.l10n.priorityLow,
+  1 => context.l10n.priorityNormal,
+  _ => context.l10n.priorityHigh,
+};
+
+String _priorityClause(BuildContext context, int priority) {
+  if (_usesEnglishSyntax(context)) {
+    return 'priority ${const ['low', 'normal', 'high'][priority]}';
+  }
+  return 'приоритет ${const ['низкий', 'обычный', 'высокий'][priority]}';
+}
+
+String _issueLabel(BuildContext context, QuickTaskIssue issue) {
+  final l10n = context.l10n;
+  return switch (issue) {
+    QuickTaskIssue.duplicateParameter => l10n.quickTaskDuplicateField,
+    QuickTaskIssue.invalidDate => l10n.quickTaskInvalidDate,
+    QuickTaskIssue.invalidDeadline => l10n.quickTaskInvalidDeadline,
+    QuickTaskIssue.invalidTime => l10n.quickTaskInvalidTime,
+    QuickTaskIssue.timeOrder => l10n.quickTaskTimeOrder,
+    QuickTaskIssue.missingProjectName => l10n.quickTaskMissingProjectName,
+    QuickTaskIssue.missingTitle => l10n.quickTaskMissingTitle,
+  };
+}
 
 String _projectKey(String name) => name.trim().toLowerCase();
 
 String _clockLabel(int minute) =>
     '${(minute ~/ 60).toString().padLeft(2, '0')}:${(minute % 60).toString().padLeft(2, '0')}';
 
-String _clockRangeLabel(int start, int? end) => end == null
-    ? _clockLabel(start)
-    : '${_clockLabel(start)}–${_clockLabel(end)}';
+String _displayClock(BuildContext context, int minute) =>
+    _usesEnglishSyntax(context)
+    ? TimeOfDay(hour: minute ~/ 60, minute: minute % 60).format(context)
+    : _clockLabel(minute);
+
+String _clockRangeLabel(BuildContext context, int start, int? end) =>
+    end == null
+    ? _displayClock(context, start)
+    : '${_displayClock(context, start)}–${_displayClock(context, end)}';
 
 class _QuickTaskPreview extends StatelessWidget {
   const _QuickTaskPreview({
@@ -903,14 +967,16 @@ class _QuickTaskPreview extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  draft.title.isEmpty ? 'Без названия' : draft.title,
+                  draft.title.isEmpty
+                      ? context.l10n.quickTaskUntitled
+                      : draft.title,
                   style: AppTypography.bodyMd.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               IconButton(
-                tooltip: 'Изменить название',
+                tooltip: context.l10n.quickTaskEditTitle,
                 onPressed: edit == null
                     ? null
                     : () => edit!(QuickTaskField.title, context),
@@ -925,12 +991,16 @@ class _QuickTaskPreview extends StatelessWidget {
               _chip(
                 QuickTaskField.date,
                 Icons.event_outlined,
-                day == null ? 'Дата' : formatDate(day),
+                day == null
+                    ? context.l10n.syncFieldDate
+                    : MaterialLocalizations.of(context).formatCompactDate(day),
               ),
               _chip(
                 QuickTaskField.time,
                 Icons.schedule,
-                start == null ? 'Время' : _clockRangeLabel(start, end),
+                start == null
+                    ? context.l10n.quickTaskTimeLabel
+                    : _clockRangeLabel(context, start, end),
               ),
               if (deadline != null ||
                   draft.spans.any(
@@ -940,22 +1010,29 @@ class _QuickTaskPreview extends StatelessWidget {
                   QuickTaskField.deadline,
                   Icons.event_busy_outlined,
                   deadline == null
-                      ? 'Дедлайн'
-                      : 'Дедлайн ${formatDate(deadline)}',
+                      ? context.l10n.taskDueDate
+                      : context.l10n.quickTaskDeadlineOn(
+                          MaterialLocalizations.of(
+                            context,
+                          ).formatCompactDate(deadline),
+                        ),
                 ),
               _chip(
                 QuickTaskField.priority,
                 Icons.flag_outlined,
-                _priorityLabels[draft.priority],
+                _priorityLabel(context, draft.priority),
               ),
               _chip(
                 QuickTaskField.project,
                 Icons.folder_outlined,
-                projectName ?? draft.projectName ?? 'Проект',
+                projectName ?? draft.projectName ?? context.l10n.graphProject,
               ),
             ],
           ),
-          for (final issue in [...draft.issues, ?projectIssue])
+          for (final issue in [
+            for (final code in draft.issues) _issueLabel(context, code),
+            ?projectIssue,
+          ])
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Text(
@@ -1021,7 +1098,7 @@ class _QuickTaskTitleDialogState extends State<_QuickTaskTitleDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Название задачи'),
+    title: Text(context.l10n.taskTitle),
     content: TextField(
       controller: _controller,
       autofocus: true,
@@ -1030,9 +1107,9 @@ class _QuickTaskTitleDialogState extends State<_QuickTaskTitleDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Отмена'),
+        child: Text(context.l10n.cancel),
       ),
-      FilledButton(onPressed: _submit, child: const Text('Применить')),
+      FilledButton(onPressed: _submit, child: Text(context.l10n.apply)),
     ],
   );
 }
@@ -1062,13 +1139,17 @@ class _QuickTaskTimeDialogState extends State<_QuickTaskTimeDialog> {
       context: context,
       initialTime: TimeOfDay(hour: minute ~/ 60, minute: minute % 60),
       initialEntryMode: TimePickerEntryMode.input,
-      helpText: isEnd ? 'Конец' : 'Начало',
-      cancelText: 'Отмена',
-      confirmText: 'Применить',
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
+      helpText: isEnd ? context.l10n.workLogEnd : context.l10n.taskStartsAt,
+      cancelText: context.l10n.cancel,
+      confirmText: context.l10n.apply,
+      builder: (context, child) => _usesEnglishSyntax(context)
+          ? child!
+          : MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(alwaysUse24HourFormat: true),
+              child: child!,
+            ),
     );
     if (!mounted || value == null) return;
     setState(() {
@@ -1087,14 +1168,16 @@ class _QuickTaskTimeDialogState extends State<_QuickTaskTimeDialog> {
     final valid = end == null || end > _start;
     return AlertDialog(
       scrollable: true,
-      title: const Text('Время задачи'),
+      title: Text(context.l10n.quickTaskTime),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextButton(
             onPressed: () => _pick(isEnd: false),
-            child: Text('Начало · ${_clockLabel(_start)}'),
+            child: Text(
+              context.l10n.quickTaskStartAt(_displayClock(context, _start)),
+            ),
           ),
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -1103,41 +1186,47 @@ class _QuickTaskTimeDialogState extends State<_QuickTaskTimeDialog> {
                 onPressed: () => _pick(isEnd: true),
                 child: Text(
                   end == null
-                      ? 'Добавить окончание'
-                      : 'Конец · ${_clockLabel(end)}',
+                      ? context.l10n.quickTaskAddEnd
+                      : context.l10n.quickTaskEndAt(
+                          _displayClock(context, end),
+                        ),
                 ),
               ),
               if (end != null)
                 IconButton(
-                  tooltip: 'Убрать окончание',
+                  tooltip: context.l10n.quickTaskClearEnd,
                   onPressed: () => setState(() => _end = null),
                   icon: const Icon(Icons.remove_circle_outline),
                 ),
             ],
           ),
-          if (!valid) const Text('Окончание должно быть позже начала.'),
+          if (!valid) Text(context.l10n.quickTaskTimeOrder),
         ],
       ),
       actions: [
         if (widget.canClear)
           TextButton(
             onPressed: () => Navigator.pop(context, ''),
-            child: const Text('Убрать время'),
+            child: Text(context.l10n.clearTime),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Отмена'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: !valid
               ? null
               : () => Navigator.pop(
                   context,
-                  end == null
+                  _usesEnglishSyntax(context)
+                      ? end == null
+                            ? 'at ${_clockLabel(_start)}'
+                            : 'from ${_clockLabel(_start)} to ${_clockLabel(end)}'
+                      : end == null
                       ? 'в ${_clockLabel(_start)}'
                       : 'с ${_clockLabel(_start)} до ${_clockLabel(end)}',
                 ),
-          child: const Text('Применить'),
+          child: Text(context.l10n.apply),
         ),
       ],
     );

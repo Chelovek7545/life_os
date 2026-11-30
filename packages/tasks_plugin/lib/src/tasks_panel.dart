@@ -10,14 +10,36 @@ import 'task_filter_config.dart';
 import 'task_state.dart';
 import 'tasks_view_model.dart';
 
+typedef TasksPanelLabels = ({
+  String title,
+  String incomplete,
+  String all,
+  String completed,
+  String loadError,
+  String emptyDay,
+  String withoutSchedule,
+  String updateError,
+});
+
 class TasksPanel extends StatefulWidget {
   const TasksPanel({
     super.key,
     required this.viewModel,
     this.onOpenTask,
     this.taskBuilder,
+    this.labels = const (
+      title: 'Задачи',
+      incomplete: 'Невыполненные',
+      all: 'Все',
+      completed: 'Выполненные',
+      loadError: 'Не удалось загрузить задачи.',
+      emptyDay: 'На выбранный день задач нет',
+      withoutSchedule: 'Без расписания',
+      updateError: 'Не удалось обновить задачу. Попробуйте ещё раз.',
+    ),
   });
   final TasksViewModel viewModel;
+  final TasksPanelLabels labels;
   final void Function(Task)? onOpenTask;
   final Widget Function(
     BuildContext context,
@@ -39,11 +61,9 @@ class _TasksPanelState extends State<TasksPanel> {
       await widget.viewModel.toggleTask(task);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Не удалось обновить задачу. Попробуйте ещё раз.'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(widget.labels.updateError)));
       }
     } finally {
       _pending.remove(task.id);
@@ -58,15 +78,15 @@ class _TasksPanelState extends State<TasksPanel> {
     builder: (context, filterSnapshot) {
       final filter = filterSnapshot.data!;
       return PluginPanelSurface(
-        title: 'Задачи',
+        title: widget.labels.title,
         controls: Wrap(
           spacing: 8,
           runSpacing: 4,
           children: [
             for (final option in [
-              (false, 'Невыполненные'),
-              (null, 'Все'),
-              (true, 'Выполненные'),
+              (false, widget.labels.incomplete),
+              (null, widget.labels.all),
+              (true, widget.labels.completed),
             ])
               ChoiceChip(
                 label: Text(option.$2),
@@ -83,19 +103,19 @@ class _TasksPanelState extends State<TasksPanel> {
           builder: (context, snapshot) {
             final state = snapshot.data;
             if (state is TasksError) {
-              return const Text('Не удалось загрузить задачи.');
+              return Text(widget.labels.loadError);
             }
             if (state is TasksEmpty) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Text('На выбранный день задач нет'),
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(widget.labels.emptyDay),
               );
             }
             if (state is! TasksLoaded) {
               return const Center(child: CircularProgressIndicator());
             }
             final items = [...state.tasks, ...state.unscheduledTasks];
-            if (items.isEmpty) return const Text('На выбранный день задач нет');
+            if (items.isEmpty) return Text(widget.labels.emptyDay);
             return SizedBox(
               height: math.min(360, items.length * 88).toDouble(),
               child: ListView.builder(
@@ -118,7 +138,7 @@ class _TasksPanelState extends State<TasksPanel> {
                   }
                   final when = task.startsAt;
                   final time = when == null
-                      ? 'Без расписания'
+                      ? widget.labels.withoutSchedule
                       : '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}';
                   return ListTile(
                     contentPadding: EdgeInsets.zero,

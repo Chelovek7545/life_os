@@ -65,12 +65,117 @@ class LanSyncOptions {
   final List<String> discoveryTargets;
 }
 
-class LocalSyncException implements Exception {
-  const LocalSyncException(this.message);
-  static const missingLocalIp = LocalSyncException(
+enum LocalSyncFailure {
+  missingLocalIp(
     'Укажите IP этого устройства. Выберите адрес Wi-Fi или Ethernet.',
-  );
+  ),
+  invalidLocalIp('Выберите локальный IP-адрес этого устройства.'),
+  missingPeerIp(
+    'Не указан IP второго устройства. Укажите его в Pulse и создайте новое приглашение.',
+  ),
+  invalidEndpoint('Нужен HTTPS-адрес устройства в локальной сети.'),
+  stopped('Синхронизация остановлена.'),
+  cancelled('Синхронизация отменена.'),
+  busy('Дождитесь завершения текущего обмена.'),
+  exchangeFailed(
+    'Обмен не завершён. Проверьте адрес, соединение и доверие устройства.',
+  ),
+  secretStorageUnavailable(
+    'Не удалось открыть защищённое хранилище. Сетевой обмен отключён.',
+  ),
+  restoreReceiveFailed('Не удалось восстановить приём по локальной сети.'),
+  deviceKeyMismatch(
+    'Ключ устройства не соответствует базе. Требуется повторная настройка.',
+  ),
+  acceptFailed('Не удалось принять соединение.'),
+  invitationClosed('Приглашение закрыто.'),
+  createSpaceFirst('Сначала создайте пространство синхронизации.'),
+  decidePendingPairing('Сначала подтвердите или отклоните запрос устройства.'),
+  alreadyPaired('Это устройство уже подключено.'),
+  nearbyDeviceGone(
+    'Устройство исчезло с радара. Откройте на нём окно синхронизации или используйте QR.',
+  ),
+  invalidInvitation('Приглашение истекло или не поддерживается.'),
+  updateBothDevices('Обновите Pulse на обоих устройствах для сопряжения.'),
+  belongsToAnotherSpace(
+    'Устройство уже принадлежит другому пространству. Данные не изменены.',
+  ),
+  requiresEmptyDatabase(
+    'Для подключения нужна пустая база. Существующие данные не изменены.',
+  ),
+  cannotPairWithSelf('Нельзя подключить устройство к самому себе.'),
+  confirmationExpired('Подтверждение истекло. Создайте новое приглашение.'),
+  pairingCancelled('Сопряжение отменено.'),
+  requestClosed('Запрос уже закрыт.'),
+  pairingDidNotComplete(
+    'Второе устройство не завершило подключение. Создайте новое приглашение.',
+  ),
+  pairingDeclined('Подключение отклонено.'),
+  accessRevoked('Доступ устройства отозван.'),
+  deviceNotPaired('Устройство не подключено.'),
+  finishSpaceSetup('Сначала завершите подключение пространства.'),
+  accessNotConfirmed(
+    'Второе устройство не подтвердило доступ. Выполните сопряжение заново.',
+  ),
+  conflictOwnerOnly('Этот конфликт решает устройство, начавшее обмен.'),
+  certificateChanged('Сертификат устройства изменился.'),
+  peerBusy('На втором устройстве уже идёт обмен.'),
+  peerStorageFailed(
+    'Не удалось прочитать или сохранить заметки или Canvas на втором устройстве.',
+  ),
+  requestDenied('Устройство отклонило запрос. Проверьте приглашение и доступ.'),
+  spaceNotSet('Пространство не настроено.'),
+  invitationUsed('Приглашение истекло или уже использовано.'),
+  notAuthorized('Устройство не авторизовано.'),
+  differentSpaces('Устройства принадлежат разным пространствам.'),
+  matchVersions('Установите одинаковую версию Pulse на обоих устройствах.'),
+  noUniqueCanvasIds('Canvas содержит карточки или связи без уникальных ID.'),
+  missingLinkedCard(
+    'На доске есть связь с отсутствующей карточкой. Включите карточку или уберите связь.',
+  ),
+  recordIdChanged('Выбранные поля меняют идентификатор записи.'),
+  qrNotFound('На изображении не найден QR сопряжения Pulse.'),
+  saveReceiveFailed('Не удалось сохранить настройки приёма.'),
+  conflictChanged('Запись изменилась. Откройте конфликт заново.'),
+  noteTooLarge(
+    'Одна из Markdown-заметок превышает лимит синхронизации в 1 МБ.',
+  ),
+  notesDifferOnlyByCase(
+    'В папке Notes есть имена, различающиеся только регистром.',
+  ),
+  notesFolderChanged(
+    'Папка Notes недоступна или её содержимое изменилось. Повторите обмен.',
+  ),
+  cannotMergeVersions(
+    'Эти версии нельзя объединить. Обновите список конфликтов.',
+  ),
+  boardChanged('Canvas изменился во время обмена. Повторите синхронизацию.'),
+  canvasTooLarge('Файл Canvas превышает лимит синхронизации в 1 МиБ.'),
+  canvasLinkFailed('Не удалось создать ссылку Canvas на файл в папке Notes.'),
+  canvasFileUnavailable(
+    'Путь к файлу карточки Canvas недоступен на этом устройстве.',
+  ),
+  unreachable('Не удалось подключиться к устройству.'),
+  timeout('Устройство не ответило вовремя.');
+
+  const LocalSyncFailure(this.message);
   final String message;
+}
+
+class LocalSyncException implements Exception {
+  const LocalSyncException(String this._message, {this.reason, this.endpoint});
+  const LocalSyncException.forReason(LocalSyncFailure this.reason)
+    : _message = null,
+      endpoint = null;
+
+  static const missingLocalIp = LocalSyncException.forReason(
+    LocalSyncFailure.missingLocalIp,
+  );
+
+  final String? _message;
+  final LocalSyncFailure? reason;
+  final String? endpoint;
+  String get message => _message ?? reason!.message;
   @override
   String toString() => message;
 }
@@ -98,7 +203,14 @@ typedef LocalSyncPairReview = ({
   bool canConfirm,
 });
 
-enum LocalSyncPhase { connecting, transferring, applying, complete, failed }
+enum LocalSyncPhase {
+  connecting,
+  transferring,
+  applying,
+  complete,
+  failed,
+  cancelled,
+}
 
 class LocalSyncRun {
   const LocalSyncRun(this.peerId, this.phase, [this.transfer]);
@@ -111,11 +223,13 @@ class LocalSyncState {
   LocalSyncState({
     this.listening = false,
     this.busy = false,
+    this.canCancel = false,
+    this.cancelling = false,
     this.enrolled = false,
     this.endpoint,
     this.localAddress,
     this.deviceId,
-    this.deviceName = 'Это устройство',
+    this.deviceName = defaultDeviceName,
     this.invitation,
     this.awaitingApproval,
     this.joining = false,
@@ -123,7 +237,8 @@ class LocalSyncState {
     this.pairingCode,
     this.pairReview,
     this.confirmingDevice,
-    this.error,
+    String? error,
+    this.failure,
     this.lastSync,
     this.run,
     this.notesNeedFolder = false,
@@ -135,11 +250,16 @@ class LocalSyncState {
     this.separateConflicts = false,
     this.conflictOwnerId,
     this.deliveringConflict = false,
-  }) : peers = List.unmodifiable(peers),
+  }) : error = failure?.message ?? error,
+       peers = List.unmodifiable(peers),
        unverifiedPeers = List.unmodifiable(unverifiedPeers),
        nearby = List.unmodifiable(nearby);
+  static const defaultDeviceName = 'Это устройство';
+
   final bool listening, busy, enrolled;
+  final bool canCancel, cancelling;
   final String? endpoint, invitation, error, deviceId;
+  final LocalSyncException? failure;
   final String? localAddress;
   final String deviceName;
   final LocalSyncPeer? awaitingApproval;
@@ -185,6 +305,7 @@ abstract interface class LocalSyncControl {
   Future<void> reject(String id);
   Future<void> verifyPair(String id);
   Future<void> synchronize(String id);
+  Future<void> cancelSynchronization();
   Future<void> revoke(String id);
   Future<Map<String, List<SyncRevision>>> conflicts();
   Future<void> resolve(

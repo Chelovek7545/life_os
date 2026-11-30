@@ -4,6 +4,7 @@ import 'package:plugin_ui/plugin_ui.dart';
 import 'package:telegram_plugin/telegram_plugin.dart';
 import 'package:life_os/core/ui/telegram_bot_toggle_button.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 AppPlugin registerTelegramUi(
   LocalBotService service,
@@ -31,26 +32,34 @@ AppPlugin registerTelegramUi(
       PluginSettingsContribution(
         id: 'telegram.settings',
         title: 'Telegram',
-        builder: (_) => Column(
+        builder: (context) => Column(
           children: [
             PluginTextSetting(
               value: SettingsService.tgToken,
-              title: 'Ключ Telegram-бота',
+              title: context.l10n.telegramBotToken,
+              localizedTitle: (context) => context.l10n.telegramBotToken,
+              emptyLabel: context.l10n.settingNotSet,
+              configuredLabel: context.l10n.settingConfigured,
+              localizedSaveError: (context, details) =>
+                  context.l10n.settingSaveFailed(details),
               icon: Icons.key_outlined,
               obscure: true,
               save: SettingsService.setTgToken,
             ),
             PluginTextSetting(
               value: SettingsService.tgAllowedUsers,
-              title: 'Разрешённые Telegram User ID',
+              title: context.l10n.telegramAllowedUsers,
+              localizedTitle: (context) => context.l10n.telegramAllowedUsers,
+              localizedSaveError: (context, details) =>
+                  context.l10n.settingSaveFailed(details),
               icon: Icons.lock_outline,
-              emptyLabel: 'Не указаны — бот не запустится',
+              emptyLabel: context.l10n.telegramAllowedUsersEmpty,
               save: SettingsService.setTgAllowedUsers,
-              validate: (text) {
+              localizedValidate: (context, text) {
                 if (text.isEmpty) return null;
                 final values = text.split(RegExp(r'[,;\s]+'));
                 if (values.any((value) => (int.tryParse(value) ?? 0) <= 0)) {
-                  return 'Введите числовые User ID через запятую.';
+                  return context.l10n.telegramAllowedUsersInvalid;
                 }
                 return null;
               },
@@ -69,13 +78,27 @@ class _TelegramAppPlugin extends TelegramPlugin {
   @override
   Future<void> start() async {
     service.onTokenRequested = () async {
-      registry.notify(const PluginNotice('Добавьте токен в настройках'));
+      registry.notify(
+        PluginNotice(
+          'Добавьте токен в настройках',
+          localizedMessage: (context) => context.l10n.telegramAddToken,
+        ),
+      );
       return null;
     };
-    service.onInvalidToken = (message) =>
-        registry.notify(PluginNotice(message, isError: true));
-    service.onPollingError = (message) =>
-        registry.notify(PluginNotice(message, isError: true));
+    service.onIssue = (issue) => registry.notify(
+      PluginNotice(
+        issue.message,
+        isError: true,
+        localizedMessage: (context) => switch (issue) {
+          TelegramBotIssue.allowedUsersMissing =>
+            context.l10n.telegramAddAllowedUsers,
+          TelegramBotIssue.invalidToken => context.l10n.telegramInvalidToken,
+          TelegramBotIssue.pollConflict => context.l10n.telegramPollingConflict,
+          TelegramBotIssue.pollFailure => context.l10n.telegramPollingFailed,
+        },
+      ),
+    );
     await super.start();
   }
 
@@ -91,8 +114,10 @@ class _TelegramAppPlugin extends TelegramPlugin {
     } catch (error) {
       registry.notify(
         PluginNotice(
-          'Не удалось переключить Telegram-бота: ' + error.toString(),
+          'Не удалось переключить Telegram-бота: $error',
           isError: true,
+          localizedMessage: (context) =>
+              context.l10n.telegramToggleFailed(error.toString()),
         ),
       );
     } finally {
@@ -106,8 +131,7 @@ class _TelegramAppPlugin extends TelegramPlugin {
       await super.stop();
     } finally {
       service.onTokenRequested = null;
-      service.onInvalidToken = null;
-      service.onPollingError = null;
+      service.onIssue = null;
     }
   }
 }

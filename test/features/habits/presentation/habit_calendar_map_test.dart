@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habits_api/habits_api.dart';
 import 'package:life_os/features/habits/presentation/widgets/habit_calendar_map.dart';
-
-import '../../../test_helpers.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 
 void main() {
   group('HabitCalendarMap', () {
@@ -18,11 +17,19 @@ void main() {
       updatedAt: DateTime.now(),
     );
 
-    Widget createMap({Set<String>? completed}) {
-      return createTestWidget(
-        child: HabitCalendarMap(
-          habit: habit,
-          completedDateKeys: completed ?? const {},
+    Widget createMap({
+      Set<String>? completed,
+      Locale locale = const Locale('en'),
+    }) {
+      return MaterialApp(
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: HabitCalendarMap(
+            habit: habit,
+            completedDateKeys: completed ?? const {},
+          ),
         ),
       );
     }
@@ -32,18 +39,18 @@ void main() {
       await tester.pump();
 
       const monthNames = [
-        'Январь',
-        'Февраль',
-        'Март',
-        'Апрель',
-        'Май',
-        'Июнь',
-        'Июль',
-        'Август',
-        'Сентябрь',
-        'Октябрь',
-        'Ноябрь',
-        'Декабрь',
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December',
       ];
       expect(
         find.text('${monthNames[now.month - 1]} ${now.year}'),
@@ -58,7 +65,27 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('2 дн.'), findsOneWidget);
+      expect(find.text('2 days'), findsOneWidget);
+    });
+
+    testWidgets('uses Russian plural forms for the count', (tester) async {
+      for (final (count, label) in [
+        (1, '1 день'),
+        (2, '2 дня'),
+        (5, '5 дней'),
+      ]) {
+        await tester.pumpWidget(
+          createMap(
+            locale: const Locale('ru'),
+            completed: {
+              for (var offset = 0; offset < count; offset++)
+                formatDateKey(DateTime(now.year, now.month, now.day - offset)),
+            },
+          ),
+        );
+        await tester.pump();
+        expect(find.text(label), findsOneWidget);
+      }
     });
 
     testWidgets('shows habit title and icon', (tester) async {

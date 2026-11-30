@@ -23,15 +23,26 @@ class PluginSettingsContribution {
     required this.id,
     required this.title,
     required this.builder,
+    this.localizedTitle,
   });
   final String id;
   final String title;
+  final String Function(BuildContext context)? localizedTitle;
+  String titleFor(BuildContext context) =>
+      localizedTitle?.call(context) ?? title;
   final WidgetBuilder builder;
 }
 
 class PluginNotice {
-  const PluginNotice(this.message, {this.isError = false});
+  const PluginNotice(
+    this.message, {
+    this.isError = false,
+    this.localizedMessage,
+  });
   final String message;
+  final String Function(BuildContext context)? localizedMessage;
+  String messageFor(BuildContext context) =>
+      localizedMessage?.call(context) ?? message;
   final bool isError;
 }
 
@@ -237,38 +248,52 @@ class PluginTextSetting extends StatelessWidget {
     required this.icon,
     required this.save,
     this.emptyLabel = 'Не указан',
+    this.configuredLabel = 'Указан',
     this.obscure = false,
     this.validate,
+    this.localizedTitle,
+    this.localizedValidate,
+    this.localizedSaveError,
   });
   final ValueListenable<String> value;
   final String title;
   final IconData icon;
   final Future<void> Function(String text) save;
   final String emptyLabel;
+  final String configuredLabel;
   final bool obscure;
   final String? Function(String text)? validate;
+  final String Function(BuildContext context)? localizedTitle;
+  final String? Function(BuildContext context, String text)? localizedValidate;
+  final String Function(BuildContext context, String details)?
+  localizedSaveError;
+
+  String _titleFor(BuildContext context) =>
+      localizedTitle?.call(context) ?? title;
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
     valueListenable: value,
     builder: (context, current, _) => ListTile(
       leading: Icon(icon),
-      title: Text(title),
+      title: Text(_titleFor(context)),
       subtitle: Text(
         current.isEmpty
             ? emptyLabel
             : obscure
-            ? 'Указан'
+            ? configuredLabel
             : current,
       ),
       trailing: const Icon(Icons.edit_outlined),
       onTap: () => showDialog<void>(
         context: context,
         builder: (_) => _SettingEditor(
-          title: title,
+          title: _titleFor,
           value: current,
           save: save,
           obscure: obscure,
           validate: validate,
+          localizedValidate: localizedValidate,
+          localizedSaveError: localizedSaveError,
         ),
       ),
     ),
@@ -282,12 +307,17 @@ class _SettingEditor extends StatefulWidget {
     required this.save,
     required this.obscure,
     this.validate,
+    this.localizedValidate,
+    this.localizedSaveError,
   });
-  final String title;
+  final String Function(BuildContext context) title;
   final String value;
   final Future<void> Function(String) save;
   final bool obscure;
   final String? Function(String)? validate;
+  final String? Function(BuildContext context, String text)? localizedValidate;
+  final String Function(BuildContext context, String details)?
+  localizedSaveError;
   @override
   State<_SettingEditor> createState() => _SettingEditorState();
 }
@@ -295,18 +325,21 @@ class _SettingEditor extends StatefulWidget {
 class _SettingEditorState extends State<_SettingEditor> {
   late final _controller = TextEditingController(text: widget.value);
   bool _saving = false;
-  String? _error;
+  String? _validationError;
+  String? _invalidValue;
+  String? _saveError;
+
   Future<void> _save() async {
     final value = _controller.text.trim();
     final validation = widget.validate?.call(value);
-    if (validation != null) {
-      setState(() => _error = validation);
-      return;
-    }
+    final localizedValidation = widget.localizedValidate?.call(context, value);
     setState(() {
-      _saving = true;
-      _error = null;
+      _saveError = null;
+      _validationError = validation;
+      _invalidValue = localizedValidation == null ? null : value;
+      _saving = validation == null && localizedValidation == null;
     });
+    if (!_saving) return;
     try {
       await widget.save(value);
       if (mounted) Navigator.of(context).pop();
@@ -314,7 +347,7 @@ class _SettingEditorState extends State<_SettingEditor> {
       if (mounted)
         setState(() {
           _saving = false;
-          _error = error.toString();
+          _saveError = error.toString();
         });
     }
   }
@@ -326,23 +359,32 @@ class _SettingEditorState extends State<_SettingEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: TextField(
-      controller: _controller,
-      obscureText: widget.obscure,
-      enabled: !_saving,
-      decoration: InputDecoration(errorText: _error),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _saving ? null : () => Navigator.of(context).pop(),
-        child: const Text('Отмена'),
+  Widget build(BuildContext context) {
+    final material = MaterialLocalizations.of(context);
+    final error = switch ((_saveError, _invalidValue)) {
+      (final details?, _) =>
+        widget.localizedSaveError?.call(context, details) ?? details,
+      (_, final value?) => widget.localizedValidate?.call(context, value),
+      _ => _validationError,
+    };
+    return AlertDialog(
+      title: Text(widget.title(context)),
+      content: TextField(
+        controller: _controller,
+        obscureText: widget.obscure,
+        enabled: !_saving,
+        decoration: InputDecoration(errorText: error, errorMaxLines: 4),
       ),
-      FilledButton(
-        onPressed: _saving ? null : _save,
-        child: const Text('Сохранить'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: Text(material.cancelButtonLabel),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(material.saveButtonLabel),
+        ),
+      ],
+    );
+  }
 }

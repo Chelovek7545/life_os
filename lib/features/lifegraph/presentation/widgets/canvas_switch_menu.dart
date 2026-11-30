@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart' show CanvasSummary;
 
 import 'canvas_editor_chrome.dart' show CanvasBreadcrumb;
@@ -105,7 +105,7 @@ class CanvasSwitchMenu extends StatelessWidget {
                                 child: Semantics(
                                   header: true,
                                   child: Text(
-                                    'Канвасы',
+                                    context.l10n.canvases,
                                     style: AppTypography.headlineLgMobile
                                         .copyWith(
                                           fontSize: 20,
@@ -116,7 +116,7 @@ class CanvasSwitchMenu extends StatelessWidget {
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'Закрыть',
+                                tooltip: context.l10n.close,
                                 onPressed: controller.close,
                                 style: IconButton.styleFrom(
                                   backgroundColor: AppColors.surfaceBright,
@@ -251,17 +251,22 @@ class _CanvasSwitchOption extends StatelessWidget {
                     ),
                   ),
                   if (current)
-                    Text('Текущий канвас', style: detailStyle)
+                    Text(context.l10n.currentCanvas, style: detailStyle)
                   else
                     Wrap(
                       spacing: AppSpacing.sm,
                       children: [
                         Text(
-                          canvasCardCount(canvas.cardCount),
+                          context.l10n.canvasCardCount(canvas.cardCount),
                           style: detailStyle,
                         ),
                         if (canvas.updatedAt case final date?)
-                          Text(formatDate(date.toLocal()), style: detailStyle),
+                          Text(
+                            MaterialLocalizations.of(
+                              context,
+                            ).formatCompactDate(date.toLocal()),
+                            style: detailStyle,
+                          ),
                       ],
                     ),
                 ],

@@ -11,7 +11,9 @@ import 'package:life_os/features/habits/presentation/todays_habits_panel.dart';
 import '../../../test_helpers.dart';
 
 void main() {
-  testWidgets('toggle updates the card after the DB round trip', (tester) async {
+  testWidgets('toggle updates the card after the DB round trip', (
+    tester,
+  ) async {
     final db = AppDatabase(NativeDatabase.memory());
     final repo = HabitsRepository(HabitsDao(db));
     final vm = HabitsViewModel(repo);
@@ -42,12 +44,12 @@ void main() {
     expect(find.text('Read'), findsOneWidget);
     expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Toggle'));
+    await tester.tap(find.byTooltip('Отметить выполнение'));
     await tester.pump();
     expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
 
     // Повторный тап возвращает в pending.
-    await tester.tap(find.byTooltip('Toggle'));
+    await tester.tap(find.byTooltip('Снять отметку'));
     await tester.pump();
     expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
 
@@ -83,7 +85,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Skip'));
+    await tester.tap(find.byTooltip('Пропустить'));
     await tester.pump();
     expect(find.byIcon(Icons.block_rounded), findsOneWidget);
     // Кнопка остаётся активной — повторный тап снимает пропуск.
@@ -95,7 +97,7 @@ void main() {
     );
     expect(skipButton.onPressed, isNotNull);
 
-    await tester.tap(find.byTooltip('Skip'));
+    await tester.tap(find.byTooltip('Отменить пропуск'));
     await tester.pump();
     expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
 

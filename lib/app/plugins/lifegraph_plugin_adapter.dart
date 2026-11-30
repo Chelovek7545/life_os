@@ -13,6 +13,7 @@ import 'package:life_os/features/lifegraph/presentation/widgets/graph_folders_fo
 import 'package:life_os/features/lifegraph/data/graph_storage_settings_adapter.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/graph_storage_settings.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/graph_directory_picker.dart';
 import 'package:path/path.dart' as p;
@@ -48,20 +49,27 @@ LifeGraphPlugin createLifeGraphPlugin({
   editors: editors,
   commands: commands,
   ui: ui,
+  screenLabel: (context) => context.l10n.navPulse,
+  storageSettingsTitle: (context) => context.l10n.graphSettings,
   completeTask: completeTask,
   vault: vault,
   dependencies: dependencies,
   canvasStore: canvasStore,
   storageSettings: AppGraphStorageSettings(),
-  storageSettingsBuilder: (_, isActive) => GraphFoldersForm(
+  storageSettingsBuilder: (context, isActive) => GraphFoldersForm(
     initial: SettingsService.graphFolders.value,
     initialTarget:
         currentStorageTarget?.call() ??
         SettingsService.graphStorageTarget.value,
     vaultPath: SettingsService.obsidianVaultPath.value,
-    pickDirectory: pickGraphDirectory,
+    pickDirectory: () => pickGraphDirectory(
+      confirmLabel: context.l10n.choose,
+      languageCode: context.l10n.localeName,
+    ),
     pickSharedFolder: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-        ? AndroidGraphFiles.pickFolder
+        ? () => AndroidGraphFiles.pickFolder(
+            languageCode: context.l10n.localeName,
+          )
         : null,
     localAppDirectory:
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android

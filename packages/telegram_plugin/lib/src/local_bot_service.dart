@@ -59,6 +59,20 @@ class _WorklogQuery {
   final String? search;
 }
 
+enum TelegramBotIssue {
+  allowedUsersMissing('Укажите разрешённые Telegram User ID в настройках.'),
+  invalidToken('Неверный токен Telegram-бота.'),
+  pollConflict(
+    'Бот уже получает сообщения в другом экземпляре приложения или сервисе. Остановите его и запустите бота снова.',
+  ),
+  pollFailure(
+    'Не удалось получать сообщения Telegram. Проверьте подключение к сети и попробуйте снова.',
+  );
+
+  const TelegramBotIssue(this.message);
+  final String message;
+}
+
 class LocalBotService {
   LocalBotService({
     required TelegramTaskQueries taskStore,
@@ -91,6 +105,7 @@ class LocalBotService {
   Future<String?> Function()? onTokenRequested;
   FutureOr<void> Function(String errorMessage)? onInvalidToken;
   FutureOr<void> Function(String errorMessage)? onPollingError;
+  FutureOr<void> Function(TelegramBotIssue issue)? onIssue;
 
   Set<int> get _allowed => settings.allowedUsers
       .split(RegExp(r'[,;\s]+'))
@@ -116,9 +131,7 @@ class LocalBotService {
   Future<void> _startBot(int generation) async {
     if (_allowed.isEmpty) {
       debugPrint('Telegram: укажите разрешённые User ID в настройках.');
-      await onInvalidToken?.call(
-        'Укажите разрешённые Telegram User ID в настройках.',
-      );
+      await _reportIssue(TelegramBotIssue.allowedUsersMissing);
       return;
     }
     var token = settings.token.trim();
@@ -172,7 +185,7 @@ class LocalBotService {
       if (value.contains('401') ||
           value.contains('404') ||
           value.contains('unauthorized')) {
-        await onInvalidToken?.call('Неверный токен Telegram-бота.');
+        await _reportIssue(TelegramBotIssue.invalidToken);
       } else {
         debugPrint('Ошибка запуска Telegram-бота: $error');
       }
@@ -235,21 +248,32 @@ class LocalBotService {
 
   Future<void> _reportPollingConflict() async {
     await stopBot();
-    await onPollingError?.call(
-      'Бот уже получает сообщения в другом экземпляре приложения или сервисе. Остановите его и запустите бота снова.',
-    );
+    await _reportIssue(TelegramBotIssue.pollConflict);
   }
 
   Future<void> _reportPollingFailure() async {
     await stopBot();
-    await onPollingError?.call(
-      'Не удалось получать сообщения Telegram. Проверьте подключение к сети и попробуйте снова.',
-    );
+    await _reportIssue(TelegramBotIssue.pollFailure);
   }
 
   Future<void> _reportInvalidToken() async {
     await stopBot();
-    await onInvalidToken?.call('Неверный токен Telegram-бота.');
+    await _reportIssue(TelegramBotIssue.invalidToken);
+  }
+
+  Future<void> _reportIssue(TelegramBotIssue issue) async {
+    final handler = onIssue;
+    if (handler != null) {
+      await handler(issue);
+      return;
+    }
+    final legacyHandler = switch (issue) {
+      TelegramBotIssue.allowedUsersMissing ||
+      TelegramBotIssue.invalidToken => onInvalidToken,
+      TelegramBotIssue.pollConflict ||
+      TelegramBotIssue.pollFailure => onPollingError,
+    };
+    await legacyHandler?.call(issue.message);
   }
 
   Future<void> resetSavedToken() async {

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:tasks_api/tasks_api.dart';
 import '../theme/app_colors.dart';
@@ -47,9 +48,9 @@ class _TaskWorkLogsBuilderState extends State<TaskWorkLogsBuilder> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return widget.builder(
-            const Text(
-              'Не удалось загрузить ворклоги',
-              style: TextStyle(fontSize: 11),
+            Text(
+              context.l10n.workLogsLoadFailed,
+              style: const TextStyle(fontSize: 11),
             ),
           );
         }
@@ -74,12 +75,15 @@ class _TaskWorkLogsBuilderState extends State<TaskWorkLogsBuilder> {
   }
 }
 
-String workLogDurationLabel(Duration duration) {
+String workLogDurationLabel(BuildContext context, Duration duration) {
+  final l10n = context.l10n;
   final minutes = duration.inMinutes;
-  if (minutes < 1) return '< 1 мин';
-  return minutes < 60
-      ? '$minutes мин'
-      : '${minutes ~/ 60} ч${minutes % 60 == 0 ? '' : ' ${minutes % 60} мин'}';
+  if (minutes < 1) return l10n.workLogUnderMinute;
+  final parts = [
+    if (minutes >= 60) l10n.graphDurationHours(minutes ~/ 60),
+    if (minutes % 60 != 0) l10n.graphDurationMinutes(minutes % 60),
+  ];
+  return parts.join(' ');
 }
 
 Duration workLogTimeOnDay(WorkLog log, DateTime day) {
@@ -107,22 +111,38 @@ class _WorkLogPanel extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback onMore;
 
-  String _clock(DateTime date) =>
-      '${date.toLocal().hour.toString().padLeft(2, '0')}:${date.toLocal().minute.toString().padLeft(2, '0')}';
-  String _day(DateTime value, DateTime now) {
+  String _clock(BuildContext context, DateTime date) =>
+      MaterialLocalizations.of(context).formatTimeOfDay(
+        TimeOfDay.fromDateTime(date.toLocal()),
+        alwaysUse24HourFormat:
+            context.l10n.localeName == 'ru' ||
+            MediaQuery.alwaysUse24HourFormatOf(context),
+      );
+  String _day(BuildContext context, DateTime value, DateTime now) {
     final day = DateUtils.dateOnly(value.toLocal());
-    if (day == DateUtils.dateOnly(now)) return 'Сегодня';
-    if (day == DateTime(now.year, now.month, now.day - 1)) return 'Вчера';
-    return '${day.day.toString().padLeft(2, '0')}.${day.month.toString().padLeft(2, '0')}.${day.year}';
+    if (day == DateUtils.dateOnly(now)) return context.l10n.today;
+    if (day == DateTime(now.year, now.month, now.day - 1)) {
+      return context.l10n.yesterday;
+    }
+    return MaterialLocalizations.of(context).formatCompactDate(day);
   }
 
-  Widget _entry(WorkLog log, DateTime now, bool wide, bool compact) {
-    final today = _day(log.startedAt ?? log.date, now) == 'Сегодня';
+  Widget _entry(
+    BuildContext context,
+    WorkLog log,
+    DateTime now,
+    bool wide,
+    bool compact,
+  ) {
+    final today = DateUtils.isSameDay(
+      (log.startedAt ?? log.date).toLocal(),
+      now,
+    );
     final interval = log.startedAt != null && log.endedAt != null
-        ? '${_clock(log.startedAt!)} – ${_clock(log.endedAt!)}'
+        ? '${_clock(context, log.startedAt!)} – ${_clock(context, log.endedAt!)}'
         : null;
     final date = Text(
-      _day(log.startedAt ?? log.date, now),
+      _day(context, log.startedAt ?? log.date, now),
       style: const TextStyle(fontSize: 12),
       maxLines: 1,
     );
@@ -145,14 +165,16 @@ class _WorkLogPanel extends StatelessWidget {
         border: Border.all(color: AppColors.borderGlass),
       ),
       child: Text(
-        log.description.isEmpty ? 'Без описания' : log.description,
+        log.description.isEmpty
+            ? context.l10n.workLogNoDescription
+            : log.description,
         style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
     );
     final duration = Text(
-      log.duration == null ? '—' : workLogDurationLabel(log.duration!),
+      log.duration == null ? '—' : workLogDurationLabel(context, log.duration!),
       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
       maxLines: 1,
     );
@@ -239,7 +261,14 @@ class _WorkLogPanel extends StatelessWidget {
           ],
           if (wide && interval != null) ...[
             const SizedBox(width: 10),
-            SizedBox(width: 100, child: time),
+            SizedBox(
+              width: 100,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: time,
+              ),
+            ),
           ],
           const SizedBox(width: 8),
           Expanded(child: title),
@@ -255,28 +284,34 @@ class _WorkLogPanel extends StatelessWidget {
     );
   }
 
-  Widget _compactSummary(bool timed, Duration total) => Semantics(
-    label: timed ? 'Ворклоги' : null,
-    child: Row(
-      children: [
-        const Icon(Icons.access_time, size: 13, color: AppColors.primary),
-        const SizedBox(width: 5),
-        Expanded(
-          child: Text(
-            timed ? workLogDurationLabel(total) : 'Ворклоги · ${logs.length}',
-            style: const TextStyle(fontSize: 11, color: AppColors.onSurface),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+  Widget _compactSummary(BuildContext context, bool timed, Duration total) =>
+      Semantics(
+        label: timed ? context.l10n.workLogs : null,
+        child: Row(
+          children: [
+            const Icon(Icons.access_time, size: 13, color: AppColors.primary),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                timed
+                    ? workLogDurationLabel(context, total)
+                    : context.l10n.workLogCount(logs.length),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.onSurface,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Icon(
+              expanded ? Icons.expand_less : Icons.expand_more,
+              size: 17,
+              color: AppColors.onSurfaceVariant,
+            ),
+          ],
         ),
-        Icon(
-          expanded ? Icons.expand_less : Icons.expand_more,
-          size: 17,
-          color: AppColors.onSurfaceVariant,
-        ),
-      ],
-    ),
-  );
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -335,21 +370,25 @@ class _WorkLogPanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(30),
         border: Border.all(color: AppColors.primary.withValues(alpha: .17)),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.access_time, color: AppColors.primary, size: 17),
-          SizedBox(width: 6),
-          Text('Ворклоги', style: TextStyle(fontSize: 12)),
+          const Icon(Icons.access_time, color: AppColors.primary, size: 17),
+          const SizedBox(width: 6),
+          Text(context.l10n.workLogs, style: const TextStyle(fontSize: 12)),
         ],
       ),
     );
     Widget totalLabel() => Text(
-      timed ? workLogDurationLabel(total) : 'Время не указано',
+      timed ? workLogDurationLabel(context, total) : context.l10n.workLogNoTime,
       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     );
     Widget todayLabel() => Text(
-      'Сегодня: ${today == Duration.zero ? '0 мин' : workLogDurationLabel(today)}',
+      context.l10n.workLogToday(
+        today == Duration.zero
+            ? context.l10n.graphDurationMinutes(0)
+            : workLogDurationLabel(context, today),
+      ),
       style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
     );
     Widget narrowActivity() => Row(
@@ -392,7 +431,7 @@ class _WorkLogPanel extends StatelessWidget {
                     border: Border.all(color: AppColors.borderGlass),
                   ),
                   child: dense
-                      ? _compactSummary(timed, total)
+                      ? _compactSummary(context, timed, total)
                       : Column(
                           children: [
                             Row(
@@ -467,11 +506,13 @@ class _WorkLogPanel extends StatelessWidget {
                     children: [
                       if (dense && timed) narrowActivity(),
                       for (final log in logs.take(shown))
-                        _entry(log, now, wide, compact),
+                        _entry(context, log, now, wide, compact),
                       if (logs.length > shown)
                         TextButton(
                           onPressed: onMore,
-                          child: Text('Показать ещё (${logs.length - shown})'),
+                          child: Text(
+                            context.l10n.workLogShowMore(logs.length - shown),
+                          ),
                         ),
                     ],
                   ),

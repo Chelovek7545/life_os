@@ -26,6 +26,7 @@ Future<String?> saveCanvasExport(
   String title,
   Map<String, Object?> document, {
   bool straight = false,
+  String? languageCode,
 }) async {
   final filename = '${_safeTitle(title)}.${format.extension}';
   final file = XFile.fromData(
@@ -43,6 +44,7 @@ Future<String?> saveCanvasExport(
     ).invokeMethod<String>('saveExport', {
       'name': filename,
       'mime': format.mime,
+      'languageCode': ?languageCode,
       'bytes': await file.readAsBytes(),
     });
   }
@@ -72,6 +74,10 @@ String _safeTitle(String title) {
       .trim()
       .replaceFirst(RegExp(r'[ .]+$'), '');
   return name.isEmpty ? 'Canvas' : name;
+}
+
+class CanvasPngEncodingFailure implements Exception {
+  const CanvasPngEncodingFailure();
 }
 
 Future<Uint8List> encodeCanvasExport(
@@ -206,7 +212,7 @@ class _ExportScene {
       final image = await picture.toImage(width, height);
       try {
         final data = await image.toByteData(format: ui.ImageByteFormat.png);
-        if (data == null) throw StateError('Не удалось сформировать PNG.');
+        if (data == null) throw const CanvasPngEncodingFailure();
         return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
       } finally {
         image.dispose();

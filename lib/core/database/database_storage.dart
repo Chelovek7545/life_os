@@ -10,9 +10,24 @@ import 'package:uuid/uuid.dart';
 
 import 'database.dart';
 
+enum DatabaseFileFailure {
+  inaccessible,
+  invalidPath,
+  newerVersion,
+  invalidFile,
+  openFailed,
+}
+
 class DatabaseFileUnavailable extends FileSystemException {
-  const DatabaseFileUnavailable(String message, String path)
-    : super(message, path);
+  const DatabaseFileUnavailable(
+    String message,
+    String path, {
+    this.reason = DatabaseFileFailure.inaccessible,
+    this.details,
+  }) : super(message, path);
+
+  final DatabaseFileFailure reason;
+  final String? details;
 }
 
 enum DatabaseFolderAction { replace, copy, useExisting }
@@ -83,6 +98,7 @@ class DatabaseStorage {
         throw DatabaseFileUnavailable(
           'Выберите локальный файл SQLite',
           existingPath,
+          reason: DatabaseFileFailure.invalidPath,
         );
       }
       storage
@@ -135,6 +151,7 @@ class DatabaseStorage {
       throw DatabaseFileUnavailable(
         'Для этой базы нужна более новая версия Pulse',
         path,
+        reason: DatabaseFileFailure.newerVersion,
       );
     }
     final tables = database.select(
@@ -145,6 +162,7 @@ class DatabaseStorage {
       throw DatabaseFileUnavailable(
         'Выбранный файл не содержит базу данных Pulse',
         path,
+        reason: DatabaseFileFailure.invalidFile,
       );
     }
     database.execute('BEGIN IMMEDIATE');

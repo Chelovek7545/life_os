@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
@@ -31,30 +32,30 @@ class _CanvasAddDialog extends StatelessWidget {
         _CanvasAddOption(
           value: editor,
           icon: canvasKindIcon(editor.kind),
-          title: editor.standaloneForm!.label,
+          title: editor.standaloneForm!.labelFor(context),
           detail: switch (editor.kind) {
-            'task' => 'Появится в задачах',
-            'project' => 'Появится в проектах',
+            'task' => context.l10n.appearsInTasks,
+            'project' => context.l10n.appearsInProjects,
             _ => null,
           },
           accented: true,
         ),
-      const _CanvasAddOption(
+      _CanvasAddOption(
         value: CanvasAddAction.existingObject,
         icon: Icons.dashboard_customize_outlined,
-        title: 'Добавить из списка',
-        detail: 'Сфера, цель, проект или задача',
+        title: context.l10n.addFromList,
+        detail: context.l10n.existingCanvasKinds,
       ),
-      const _CanvasAddOption(
+      _CanvasAddOption(
         value: CanvasAddAction.note,
         icon: Icons.note_add_outlined,
-        title: 'Добавить заметку',
-        detail: 'Стикер или Markdown',
+        title: context.l10n.addGraphNote,
+        detail: context.l10n.stickerOrMarkdown,
       ),
-      const _CanvasAddOption(
+      _CanvasAddOption(
         value: CanvasAddAction.frame,
         icon: Icons.crop_square_rounded,
-        title: 'Создать рамку',
+        title: context.l10n.createFrame,
       ),
     ];
     return Dialog(
@@ -98,7 +99,7 @@ class _CanvasAddDialog extends StatelessWidget {
                           child: Semantics(
                             header: true,
                             child: Text(
-                              'Добавить на канвас',
+                              context.l10n.addToCanvas,
                               style: AppTypography.headlineLgMobile.copyWith(
                                 color: AppColors.onSurface,
                                 fontFamilyFallback: const ['Inter'],
@@ -108,7 +109,7 @@ class _CanvasAddDialog extends StatelessWidget {
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         IconButton(
-                          tooltip: 'Закрыть',
+                          tooltip: context.l10n.close,
                           onPressed: () => Navigator.of(context).pop(),
                           style: IconButton.styleFrom(
                             backgroundColor: AppColors.surfaceBright,

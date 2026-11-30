@@ -2,6 +2,8 @@ package com.example.life_os
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
@@ -11,6 +13,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.IOException
 import java.io.InputStreamReader
+import java.util.Locale
 import java.util.UUID
 
 internal class GraphDocuments(private val activity: Activity, messenger: BinaryMessenger) {
@@ -20,25 +23,48 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
         messenger, "pulse/graph_files", io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
         messenger.makeBackgroundTaskQueue(),
     )
-    private var pendingPick: MethodChannel.Result? = null
-    private data class Export(val name: String, val bytes: ByteArray, val result: MethodChannel.Result)
+    private data class FolderPick(val result: MethodChannel.Result, val resources: Resources)
+    private var pendingPick: FolderPick? = null
+    private data class Export(
+        val name: String,
+        val bytes: ByteArray,
+        val result: MethodChannel.Result,
+        val resources: Resources,
+    )
     private var pendingExport: Export? = null
+
+    private fun resourcesFor(call: MethodCall): Resources {
+        val languageCode = call.argument<String>("languageCode")
+        if (languageCode != "ru" && languageCode != "en") return activity.resources
+        val configuration = Configuration(activity.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag(languageCode))
+        }
+        return activity.createConfigurationContext(configuration).resources
+    }
+
+    private fun messageFor(resources: Resources, error: Exception, fallback: Int): String =
+        if (error is DocumentFailure) {
+            resources.getString(error.messageId, *error.arguments)
+        } else {
+            resources.getString(fallback)
+        }
 
     init {
         picker.setMethodCallHandler { call, result ->
+            val resources = resourcesFor(call)
             when {
-                call.method == "saveExport" -> chooseExportDestination(call, result)
+                call.method == "saveExport" -> chooseExportDestination(call, result, resources)
                 call.method != "pickFolder" -> result.notImplemented()
-                pendingPick != null -> result.error("busy", "Диалог выбора папки уже открыт.", null)
+                pendingPick != null -> result.error("busy", resources.getString(R.string.graph_folder_picker_busy), null)
                 else -> {
-                    pendingPick = result
+                    pendingPick = FolderPick(result, resources)
                     try {
                         activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                             addFlags(grantFlags or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                         }, requestCode)
                     } catch (error: Exception) {
                         pendingPick = null
-                        result.error("folder_picker", error.localizedMessage, null)
+                        result.error("folder_picker", messageFor(resources, error, R.string.graph_folder_picker_failed), null)
                     }
                 }
             }
@@ -47,24 +73,24 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
             try {
                 result.success(operate(call))
             } catch (error: SecurityException) {
-                result.error("folder_access", "Нет доступа к папке. Выберите её снова в настройках графа.", null)
+                result.error("folder_access", resourcesFor(call).getString(R.string.graph_folder_permission_lost), null)
             } catch (error: Exception) {
-                result.error("folder_operation", error.localizedMessage, null)
+                result.error("folder_operation", messageFor(resourcesFor(call), error, R.string.graph_folder_operation_failed), null)
             }
         }
     }
 
-    private fun chooseExportDestination(call: MethodCall, result: MethodChannel.Result) {
+    private fun chooseExportDestination(call: MethodCall, result: MethodChannel.Result, resources: Resources) {
         if (pendingExport != null) {
-            result.error("busy", "Диалог сохранения уже открыт.", null)
+            result.error("busy", resources.getString(R.string.graph_export_picker_busy), null)
             return
         }
         try {
             val name = requireNotNull(call.argument<String>("name"))
-            require(validName(name)) { "Недопустимое имя файла." }
+            if (!validName(name)) throw DocumentFailure(R.string.graph_export_invalid_name)
             val bytes = requireNotNull(call.argument<ByteArray>("bytes"))
             val mime = requireNotNull(call.argument<String>("mime"))
-            pendingExport = Export(name, bytes, result)
+            pendingExport = Export(name, bytes, result, resources)
             activity.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = mime
@@ -72,7 +98,7 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
             }, exportRequestCode)
         } catch (error: Exception) {
             pendingExport = null
-            result.error("export_picker", error.localizedMessage, null)
+            result.error("export_picker", messageFor(resources, error, R.string.graph_export_picker_failed), null)
         }
     }
 
@@ -88,17 +114,17 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
             Thread {
                 try {
                     val output = resolver.openOutputStream(uri, "wt")
-                        ?: throw IOException("Не удалось открыть выбранный файл.")
+                        ?: throw DocumentFailure(R.string.graph_export_open_failed)
                     output.use { it.write(export.bytes) }
                     export.result.success(export.name)
                 } catch (error: Exception) {
-                    export.result.error("export_write", error.localizedMessage, null)
+                    export.result.error("export_write", messageFor(export.resources, error, R.string.graph_export_write_failed), null)
                 }
             }.start()
             return true
         }
         if (request != requestCode) return false
-        val result = pendingPick ?: return true
+        val (result, resources) = pendingPick ?: return true
         pendingPick = null
         val tree = data?.data
         if (code != Activity.RESULT_OK || tree == null) {
@@ -108,20 +134,20 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
         try {
             val flags = data.flags and grantFlags
             if (flags != grantFlags || !DocumentsContract.isTreeUri(tree)) {
-                throw IOException("Для этой папки требуется доступ на чтение и запись.")
+                throw DocumentFailure(R.string.graph_folder_permission_required)
             }
             resolver.takePersistableUriPermission(tree, flags)
             val id = DocumentsContract.getTreeDocumentId(tree)
             val name = id.substringAfterLast('/').substringAfterLast(':')
-            result.success(mapOf("uri" to tree.toString(), "name" to name.ifEmpty { "Выбранная папка" }))
+            result.success(mapOf("uri" to tree.toString(), "name" to name.ifEmpty { resources.getString(R.string.graph_picked_folder) }))
         } catch (error: Exception) {
-            result.error("folder_access", error.localizedMessage, null)
+            result.error("folder_access", messageFor(resources, error, R.string.graph_folder_permission_lost), null)
         }
         return true
     }
 
     fun dispose() {
-        pendingPick?.success(null)
+        pendingPick?.result?.success(null)
         pendingPick = null
         pendingExport?.result?.success(null)
         pendingExport = null
@@ -133,7 +159,13 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
         val type get() = if (mime == Document.MIME_TYPE_DIR) "directory" else "file"
     }
 
-    private class NameCollision(name: String) : IOException("Файл «$name» уже существует.")
+    private open class DocumentFailure(
+        val messageId: Int,
+        vararg val arguments: String,
+        cause: Throwable? = null,
+    ) : IOException(cause)
+
+    private class NameCollision(name: String) : DocumentFailure(R.string.graph_file_exists, name)
 
     private fun operate(call: MethodCall): Any? {
         val tree = Uri.parse(requireNotNull(call.argument<String>("tree")))
@@ -141,7 +173,7 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
             throw SecurityException("Folder permission was revoked")
         }
         val parts = requireNotNull(call.argument<List<String>>("parts"))
-        require(parts.all(::validName)) { "Недопустимый путь внутри папки." }
+        if (!parts.all(::validName)) throw DocumentFailure(R.string.graph_invalid_relative_path)
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         return when (call.method) {
             "type" -> resolve(root, parts)?.type ?: "missing"
@@ -167,11 +199,11 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
             "delete" -> {
                 val entry = requireEntry(root, parts)
                 if (entry.type != "file" || !DocumentsContract.deleteDocument(resolver, entry.uri)) {
-                    throw IOException("Не удалось удалить файл «${entry.name}».")
+                    throw DocumentFailure(R.string.graph_delete_failed, entry.name)
                 }
                 null
             }
-            else -> throw IllegalArgumentException("Неизвестная операция с документом.")
+            else -> throw DocumentFailure(R.string.graph_unknown_operation)
         }
     }
 
@@ -190,28 +222,28 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
                     ))
                 }
             }
-        } ?: throw IOException("Не удалось открыть выбранную папку.")
+        } ?: throw DocumentFailure(R.string.graph_open_folder_failed)
     }
 
     private fun child(parent: Uri, name: String): Entry? {
         val matches = children(parent).filter { it.name == name }
-        if (matches.size > 1) throw IOException("В папке несколько файлов с именем «$name».")
+        if (matches.size > 1) throw DocumentFailure(R.string.graph_duplicate_name, name)
         return matches.singleOrNull()
     }
 
     private fun resolve(root: Uri, parts: List<String>): Entry? {
         var entry = resolver.query(root, columns, null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) Entry(root, cursor.getString(1), cursor.getString(2), cursor.getLong(3)) else null
-        } ?: throw IOException("Выбранная папка недоступна.")
+        } ?: throw DocumentFailure(R.string.graph_folder_unavailable)
         for (part in parts) {
-            if (entry.type != "directory") throw IOException("«${entry.name}» не является папкой.")
+            if (entry.type != "directory") throw DocumentFailure(R.string.graph_expected_folder, entry.name)
             entry = child(entry.uri, part) ?: return null
         }
         return entry
     }
 
     private fun requireEntry(root: Uri, parts: List<String>): Entry =
-        resolve(root, parts) ?: throw IOException("Файл или папка «${parts.lastOrNull().orEmpty()}» недоступны.")
+        resolve(root, parts) ?: throw DocumentFailure(R.string.graph_entry_unavailable, parts.lastOrNull().orEmpty())
 
     private fun createDirectories(root: Uri, parts: List<String>) {
         var parent = requireEntry(root, emptyList()).uri
@@ -219,30 +251,30 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
             val entry = child(parent, part)
             parent = if (entry == null) {
                 val created = DocumentsContract.createDocument(resolver, parent, Document.MIME_TYPE_DIR, part)
-                    ?: throw IOException("Не удалось создать папку «$part».")
+                    ?: throw DocumentFailure(R.string.graph_create_folder_failed, part)
                 val result = child(parent, part)
                 if (result?.uri != created) {
                     runCatching { DocumentsContract.deleteDocument(resolver, created) }
-                    throw IOException("Имя папки «$part» занято или было изменено системой.")
+                    throw DocumentFailure(R.string.graph_folder_name_changed, part)
                 }
                 created
             } else {
-                if (entry.type != "directory") throw IOException("«$part» не является папкой.")
+                if (entry.type != "directory") throw DocumentFailure(R.string.graph_expected_folder, part)
                 entry.uri
             }
         }
     }
 
     private fun read(entry: Entry): String {
-        if (entry.type != "file") throw IOException("«${entry.name}» не является файлом.")
+        if (entry.type != "file") throw DocumentFailure(R.string.graph_expected_file, entry.name)
         return resolver.openInputStream(entry.uri)?.use { input ->
             InputStreamReader(input, Charsets.UTF_8.newDecoder()).buffered().readText()
         }
-            ?: throw IOException("Не удалось прочитать файл «${entry.name}».")
+            ?: throw DocumentFailure(R.string.graph_read_failed, entry.name)
     }
 
     private fun write(uri: Uri, content: String) {
-        val descriptor = resolver.openFileDescriptor(uri, "rw") ?: throw IOException("Не удалось открыть файл на запись.")
+        val descriptor = resolver.openFileDescriptor(uri, "rw") ?: throw DocumentFailure(R.string.graph_open_for_write_failed)
         ParcelFileDescriptor.AutoCloseOutputStream(descriptor).use { output ->
             output.write(content.toByteArray(Charsets.UTF_8))
             output.channel.truncate(output.channel.position())
@@ -253,16 +285,16 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
     private fun writeNew(parent: Uri, name: String, content: String) {
         if (child(parent, name) != null) throw NameCollision(name)
         val temporary = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", ".pulse-${UUID.randomUUID()}.tmp")
-            ?: throw IOException("Не удалось создать временный файл для «$name».")
+            ?: throw DocumentFailure(R.string.graph_temp_file_failed, name)
         var owned = temporary
         try {
             write(temporary, content)
             if (child(parent, name) != null) throw NameCollision(name)
             owned = DocumentsContract.renameDocument(resolver, temporary, name)
-                ?: throw IOException("Не удалось сохранить файл «$name».")
+                ?: throw DocumentFailure(R.string.graph_save_failed, name)
             val saved = child(parent, name)
             if (saved != null && saved.uri != owned) throw NameCollision(name)
-            if (saved == null) throw IOException("Система изменила имя файла «$name».")
+            if (saved == null) throw DocumentFailure(R.string.graph_file_name_changed, name)
         } catch (error: Exception) {
             runCatching { DocumentsContract.deleteDocument(resolver, owned) }
             throw error
@@ -294,7 +326,7 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
         try {
             write(current.uri, content)
         } catch (error: Exception) {
-            throw IOException("Запись «$name» прервалась. Предыдущая версия: $recoveryName. ${error.localizedMessage}", error)
+            throw DocumentFailure(R.string.graph_write_interrupted, name, recoveryName, cause = error)
         }
         runCatching { DocumentsContract.deleteDocument(resolver, recovery.uri) }
         return true

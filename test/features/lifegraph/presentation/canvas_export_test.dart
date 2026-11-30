@@ -92,7 +92,7 @@ void main() {
       );
       await vm.refreshNotes();
       await tester.pump();
-      await tester.tap(find.byTooltip('Экспорт Canvas'));
+      await tester.tap(find.byTooltip('Экспорт канваса'));
       await vm.flush();
     });
     await tester.pumpAndSettle();

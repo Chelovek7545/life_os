@@ -39,7 +39,7 @@ void main() {
       await tester.tap(status);
       await tester.pumpAndSettle();
       await tester.tap(
-        find.widgetWithText(MenuItemButton, 'In Progress').hitTestable(),
+        find.widgetWithText(MenuItemButton, 'В работе').hitTestable(),
       );
       await tester.pumpAndSettle();
       expect(changed!.status, TaskStatus.inProgress);
@@ -48,7 +48,7 @@ void main() {
       await tester.tap(project);
       await tester.pumpAndSettle();
       await tester.tap(
-        find.widgetWithText(MenuItemButton, 'No project').hitTestable(),
+        find.widgetWithText(MenuItemButton, 'Без проекта').hitTestable(),
       );
       await tester.pumpAndSettle();
       expect(changed!.projectId, isNull);

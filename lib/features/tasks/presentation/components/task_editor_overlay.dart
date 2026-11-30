@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:life_os/core/ui/resizable_panel.dart';
@@ -113,13 +114,9 @@ class _EditorSurfaceState extends State<_EditorSurface> {
       if (mounted && _current) _close();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Не удалось сохранить изменения. Попробуйте ещё раз.',
-            ),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.taskSaveError)));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

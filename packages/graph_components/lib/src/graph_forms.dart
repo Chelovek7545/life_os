@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:graph_api/graph_api.dart';
+import 'package:graph_ui/graph_ui.dart';
 import 'component_spec.dart';
 import 'palette.dart';
 
@@ -94,9 +95,7 @@ class _GraphNodeEditDialogState extends State<GraphNodeEditDialog> {
       if (mounted) _close();
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Не удалось выполнить действие. Повторите попытку.',
-        );
+        setState(() => _error = GraphUiLabel.actionError.text(context));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -117,14 +116,12 @@ class _GraphNodeEditDialogState extends State<GraphNodeEditDialog> {
     final title = _title.text.trim();
     var color = _color.text.trim();
     if (title.isEmpty) {
-      setState(() => _error = 'Введите название.');
+      setState(() => _error = GraphUiLabel.nameRequired.text(context));
       return;
     }
     if (color != original.color) {
       if (!_hex.hasMatch(color)) {
-        setState(
-          () => _error = 'Введите цвет в формате HEX, например #4A90D9.',
-        );
+        setState(() => _error = GraphUiLabel.invalidColor.text(context));
         return;
       }
       if (!color.startsWith('#')) color = '#$color';
@@ -140,7 +137,10 @@ class _GraphNodeEditDialogState extends State<GraphNodeEditDialog> {
       inheritParentColor: original.inheritParentColor,
       attributes: _attributes,
     );
-    final validation = widget.spec.validateEdit?.call(original, updated);
+    final localizedValidator = widget.spec.validateLocalizedEdit;
+    final validation = localizedValidator == null
+        ? widget.spec.validateEdit?.call(original, updated)
+        : localizedValidator(context, original, updated);
     if (validation != null) {
       setState(() => _error = validation);
       return;
@@ -162,7 +162,7 @@ class _GraphNodeEditDialogState extends State<GraphNodeEditDialog> {
     final VoidCallback? save = _saving ? null : _save;
     if (layout != null) {
       return layout.builder(context, (
-        title: widget.spec.editTitle,
+        title: widget.spec.editTitleFor(context),
         icon: widget.spec.icon,
         fields: fields,
         error: _error,
@@ -172,7 +172,7 @@ class _GraphNodeEditDialogState extends State<GraphNodeEditDialog> {
       ));
     }
     return AlertDialog(
-      title: Text(widget.spec.editTitle),
+      title: Text(widget.spec.editTitleFor(context)),
       content: SizedBox(
         width: 320,
         child: SingleChildScrollView(
@@ -190,14 +190,20 @@ class _GraphNodeEditDialogState extends State<GraphNodeEditDialog> {
         if (widget.onDelete case final remove?)
           TextButton.icon(
             icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-            label: const Text(
-              'Удалить',
+            label: Text(
+              GraphUiLabel.delete.text(context),
               style: TextStyle(color: Colors.redAccent),
             ),
             onPressed: _saving ? null : () => _confirmDelete(remove),
           ),
-        TextButton(onPressed: close, child: const Text('Отмена')),
-        FilledButton(onPressed: save, child: const Text('Сохранить')),
+        TextButton(
+          onPressed: close,
+          child: Text(GraphUiLabel.cancel.text(context)),
+        ),
+        FilledButton(
+          onPressed: save,
+          child: Text(GraphUiLabel.save.text(context)),
+        ),
       ],
     );
   }
@@ -212,17 +218,20 @@ class _GraphNodeEditDialogState extends State<GraphNodeEditDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        TextField(controller: _title, decoration: decoration('Название')),
+        TextField(
+          controller: _title,
+          decoration: decoration(GraphUiLabel.name.text(context)),
+        ),
         if (_subtitle case final description?)
           TextField(
             controller: description,
-            decoration: decoration('Описание'),
+            decoration: decoration(GraphUiLabel.description.text(context)),
             minLines: 2,
             maxLines: 4,
           ),
         if (widget.spec.editColor) ...[
           Text(
-            'Цвет',
+            GraphUiLabel.color.text(context),
             style: TextStyle(
               color: GraphComponentPalette.of(context).onSurface,
             ),
@@ -240,7 +249,9 @@ class _GraphNodeEditDialogState extends State<GraphNodeEditDialog> {
               autocorrect: false,
               enableSuggestions: false,
               textCapitalization: TextCapitalization.characters,
-              decoration: decoration('Цвет HEX').copyWith(hintText: '#4A90D9'),
+              decoration: decoration(
+                GraphUiLabel.hexColor.text(context),
+              ).copyWith(hintText: '#4A90D9'),
             ),
         ],
         if (widget.spec.editFields case final fields?)
@@ -264,22 +275,22 @@ class _GraphNodeEditDialogState extends State<GraphNodeEditDialog> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: GraphComponentPalette.of(ctx).surfaceContainer,
-        title: const Text('Удалить ноду?'),
+        title: Text(GraphUiLabel.legacyDeleteTitle.text(context)),
         content: Text(
-          'Нода "${widget.node.title}" будет удалена. Выберите, что сделать с дочерними элементами.',
+          GraphUiLabel.legacyDeleteHelp.text(context, widget.node.title),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Удалить всё поддерево'),
+            child: Text(GraphUiLabel.deleteSubtree.text(context)),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Сохранить детей (станут невидимыми)'),
+            child: Text(GraphUiLabel.keepInvisible.text(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Отмена'),
+            child: Text(GraphUiLabel.cancel.text(context)),
           ),
         ],
       ),
@@ -331,7 +342,7 @@ class _GraphChildCreateDialogState extends State<GraphChildCreateDialog> {
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Не удалось создать узел. Повторите попытку.');
+        setState(() => _error = GraphUiLabel.createError.text(context));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -341,7 +352,7 @@ class _GraphChildCreateDialogState extends State<GraphChildCreateDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     backgroundColor: GraphComponentPalette.of(context).surfaceContainer,
-    title: Text(widget.spec.createTitle),
+    title: Text(widget.spec.createTitleFor(context)),
     content: SizedBox(
       width: 320,
       child: SingleChildScrollView(
@@ -351,16 +362,16 @@ class _GraphChildCreateDialogState extends State<GraphChildCreateDialog> {
             TextField(
               controller: _title,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Название',
+              decoration: InputDecoration(
+                labelText: GraphUiLabel.name.text(context),
                 border: OutlineInputBorder(),
               ),
             ),
             if (widget.spec.createDescription) ...[
               const SizedBox(height: 12),
               TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Описание',
+                decoration: InputDecoration(
+                  labelText: GraphUiLabel.description.text(context),
                   border: OutlineInputBorder(),
                 ),
                 maxLines: 3,
@@ -370,7 +381,7 @@ class _GraphChildCreateDialogState extends State<GraphChildCreateDialog> {
             if (widget.spec.createColor) ...[
               const SizedBox(height: 12),
               Text(
-                'Цвет:',
+                GraphUiLabel.color.text(context),
                 style: TextStyle(
                   color: GraphComponentPalette.of(context).onSurface,
                 ),
@@ -403,7 +414,7 @@ class _GraphChildCreateDialogState extends State<GraphChildCreateDialog> {
     actions: [
       TextButton(
         onPressed: _saving ? null : () => Navigator.pop(context),
-        child: const Text('Отмена'),
+        child: Text(GraphUiLabel.cancel.text(context)),
       ),
       FilledButton(
         onPressed: _saving ? null : _submit,
@@ -413,7 +424,7 @@ class _GraphChildCreateDialogState extends State<GraphChildCreateDialog> {
                 height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Text('Создать'),
+            : Text(GraphUiLabel.create.text(context)),
       ),
     ],
   );
@@ -432,7 +443,7 @@ class _ColorChoices extends StatelessWidget {
         Semantics(
           selected: selected == hex,
           child: IconButton(
-            tooltip: 'Цвет $hex',
+            tooltip: GraphUiLabel.namedColor.text(context, hex),
             onPressed: () => onSelected(hex),
             style: IconButton.styleFrom(
               padding: EdgeInsets.zero,

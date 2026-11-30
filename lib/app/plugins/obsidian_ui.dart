@@ -4,6 +4,7 @@ import 'package:obsidian_plugin/obsidian_plugin.dart';
 import 'package:plugin_runtime/plugin_runtime.dart';
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 AppPlugin registerObsidianUi(
   ObsidianVault vault,
@@ -16,9 +17,14 @@ AppPlugin registerObsidianUi(
     PluginSettingsContribution(
       id: 'obsidian.settings',
       title: 'Obsidian Integration',
-      builder: (_) => PluginTextSetting(
+      localizedTitle: (context) => context.l10n.obsidianSettings,
+      builder: (context) => PluginTextSetting(
         value: SettingsService.obsidianVaultPath,
-        title: 'Путь к хранилищу Obsidian (Vault)',
+        title: context.l10n.obsidianVaultPath,
+        localizedTitle: (context) => context.l10n.obsidianVaultPath,
+        emptyLabel: context.l10n.settingNotSet,
+        localizedSaveError: (context, details) =>
+            context.l10n.settingSaveFailed(details),
         icon: Icons.folder_open_outlined,
         save: SettingsService.setObsidianVaultPath,
       ),

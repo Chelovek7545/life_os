@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/tasks/presentation/components/date_header.dart';
-import 'package:life_os/core/utils/date_format.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 
 Widget createTestWidget(Widget child) {
   return MaterialApp(
+    locale: const Locale('en'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     theme: ThemeData.dark(),
     home: Scaffold(body: Center(child: child)),
   );
@@ -47,7 +50,7 @@ void main() {
         ),
       ));
 
-      expect(find.text(formatDate(date)), findsOneWidget);
+      expect(find.text('7/15/2024'), findsOneWidget);
     });
 
     testWidgets('shows TODAY when anchorDate is today', (tester) async {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:projects_plugin/projects_logic.dart';
 import 'package:tasks_api/tasks_api.dart' show Task, TaskStatus;
@@ -64,9 +64,7 @@ class _ProjectCardState extends State<ProjectCard> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Не удалось сохранить изменения. Повторите попытку.'),
-          ),
+          SnackBar(content: Text(context.l10n.projectChangeError)),
         );
       }
     }
@@ -79,9 +77,9 @@ class _ProjectCardState extends State<ProjectCard> {
       stream: _tasks,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Не удалось загрузить задачи проекта.'),
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(context.l10n.projectTaskListError),
           );
         }
         if (!snapshot.hasData) {
@@ -99,10 +97,10 @@ class _ProjectCardState extends State<ProjectCard> {
     final archived = widget.project.isArchived;
     final completed = tasks.isNotEmpty && done == tasks.length;
     final status = archived
-        ? 'В архиве'
+        ? context.l10n.projectArchived
         : completed
-        ? 'Завершён'
-        : 'Активный';
+        ? context.l10n.projectCompleted
+        : context.l10n.projectActive;
     final statusColor = archived
         ? const Color(0xFFB6AFAC)
         : completed
@@ -208,7 +206,7 @@ class _ProjectCardState extends State<ProjectCard> {
                   SizedBox(
                     width: 32,
                     child: PopupMenuButton<String>(
-                      tooltip: 'Действия с проектом',
+                      tooltip: context.l10n.projectActions,
                       padding: EdgeInsets.zero,
                       icon: const Icon(
                         Icons.more_horiz_rounded,
@@ -233,19 +231,21 @@ class _ProjectCardState extends State<ProjectCard> {
                         }
                       },
                       itemBuilder: (_) => [
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'edit',
-                          child: Text('Редактировать'),
+                          child: Text(context.l10n.edit),
                         ),
                         PopupMenuItem(
                           value: 'archive',
                           child: Text(
-                            archived ? 'Вернуть из архива' : 'В архив',
+                            archived
+                                ? context.l10n.restoreProject
+                                : context.l10n.archiveProject,
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'delete',
-                          child: Text('Удалить'),
+                          child: Text(context.l10n.delete),
                         ),
                       ],
                     ),
@@ -255,7 +255,7 @@ class _ProjectCardState extends State<ProjectCard> {
               const SizedBox(height: 16),
               Text(
                 widget.description.isEmpty
-                    ? 'Добавьте описание проекта'
+                    ? context.l10n.addProjectDescription
                     : widget.description,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
@@ -293,8 +293,11 @@ class _ProjectCardState extends State<ProjectCard> {
                               Flexible(
                                 child: Text(
                                   tasks.isEmpty
-                                      ? 'Нет задач'
-                                      : '$done / ${tasks.length} задач',
+                                      ? context.l10n.noTasks
+                                      : context.l10n.projectTaskCount(
+                                          done,
+                                          tasks.length,
+                                        ),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     color: secondary,
@@ -341,8 +344,12 @@ class _ProjectCardState extends State<ProjectCard> {
                   Expanded(
                     child: Text(
                       widget.dueDate == null
-                          ? 'Без срока'
-                          : 'До ${formatDate(widget.dueDate!)}',
+                          ? context.l10n.noProjectDeadline
+                          : context.l10n.dueBefore(
+                              MaterialLocalizations.of(
+                                context,
+                              ).formatCompactDate(widget.dueDate!),
+                            ),
                       style: const TextStyle(fontSize: 12, color: secondary),
                     ),
                   ),

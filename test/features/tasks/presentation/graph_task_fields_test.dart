@@ -66,7 +66,7 @@ void main() {
         ),
       );
       await tester.enterText(find.byType(TextField).first, 'Scheduled');
-      await chooseDate(tester, 'Set day', day);
+      await chooseDate(tester, 'Выбрать день', day);
       await chooseDate(tester, 'Выбрать дату', due);
       await tester.tap(find.text('Создать'));
       await tester.pumpAndSettle();
@@ -74,8 +74,8 @@ void main() {
         find.text('Не удалось создать узел. Повторите попытку.'),
         findsOneWidget,
       );
-      expect(find.text('03.02.2027'), findsOneWidget);
-      expect(find.text('05.02.2027'), findsOneWidget);
+      expect(find.text('02/03/2027'), findsOneWidget);
+      expect(find.text('02/05/2027'), findsOneWidget);
       await tester.tap(find.text('Создать'));
       await tester.pumpAndSettle();
       expect(attempts, 2);

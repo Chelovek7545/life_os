@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'labels.dart';
 import 'package:graph_api/graph_api.dart';
 
 /// The node and mutations bound to the graph that opened a form.
@@ -84,8 +85,15 @@ typedef GraphStandaloneFormBuilder =
     );
 
 class GraphStandaloneForm {
-  const GraphStandaloneForm({required this.label, required this.builder});
+  const GraphStandaloneForm({
+    required this.label,
+    required this.builder,
+    this.localizedLabel,
+  });
   final String label;
+  final String Function(BuildContext context)? localizedLabel;
+  String labelFor(BuildContext context) =>
+      localizedLabel?.call(context) ?? label;
   final GraphStandaloneFormBuilder builder;
 }
 
@@ -312,14 +320,19 @@ class GraphNodeDialogs {
         builder: (context) => ListenableBuilder(
           listenable: registry,
           builder: (context, _) => AlertDialog(
-            title: const Text('Добавить элемент'),
+            title: Text(GraphUiLabel.addChild.text(context)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final action in _actions(actions.node.kind))
                     ListTile(
-                      title: Text(action.label),
+                      title: Text(
+                        GraphUiLabels.maybeOf(
+                              context,
+                            )?.childAction(action.id) ??
+                            action.label,
+                      ),
                       onTap: () => Navigator.pop(context, action.id),
                     ),
                 ],
@@ -328,7 +341,7 @@ class GraphNodeDialogs {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Отмена'),
+                child: Text(GraphUiLabel.cancel.text(context)),
               ),
             ],
           ),
@@ -362,12 +375,13 @@ class GraphNodeDialogs {
       builder: (context, _) => active()
           ? builder(context, active)
           : AlertDialog(
-              title: const Text('Действие больше недоступно'),
-              content: const Text(
-                'Модуль был отключён. Закройте форму и выберите доступное действие.',
-              ),
+              title: Text(GraphUiLabel.unavailable.text(context)),
+              content: Text(GraphUiLabel.unavailableHelp.text(context)),
               actions: [
-                TextButton(onPressed: close, child: const Text('Закрыть')),
+                TextButton(
+                  onPressed: close,
+                  child: Text(GraphUiLabel.close.text(context)),
+                ),
               ],
             ),
     );
@@ -428,24 +442,24 @@ class _GraphDeleteDialogState extends State<GraphDeleteDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Удалить узел?'),
+    title: Text(GraphUiLabel.deleteTitle.text(context)),
     content: Text(
       _failed
-          ? 'Не удалось удалить узел. Повторите попытку.'
-          : 'Узел «${widget.title}» будет удалён. Что сделать с дочерними элементами?',
+          ? GraphUiLabel.deleteError.text(context)
+          : GraphUiLabel.deleteHelp.text(context, widget.title),
     ),
     actions: [
       TextButton(
         onPressed: _saving ? null : () => _delete(false),
-        child: const Text('Удалить всё поддерево'),
+        child: Text(GraphUiLabel.deleteSubtree.text(context)),
       ),
       FilledButton(
         onPressed: _saving ? null : () => _delete(true),
-        child: const Text('Сохранить детей (скрыть)'),
+        child: Text(GraphUiLabel.keepChildren.text(context)),
       ),
       TextButton(
         onPressed: _saving ? null : () => Navigator.pop(context),
-        child: const Text('Отмена'),
+        child: Text(GraphUiLabel.cancel.text(context)),
       ),
     ],
   );

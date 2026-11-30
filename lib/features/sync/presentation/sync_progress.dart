@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:sync_plugin/sync_logic.dart';
 
@@ -26,38 +27,47 @@ class SyncProgress extends StatelessWidget {
     };
     final (label, icon, tint) = switch (phase) {
       LocalSyncPhase.connecting => (
-        'Подключение…',
+        context.l10n.syncConnecting,
         Icons.link_rounded,
         AppColors.primary,
       ),
       LocalSyncPhase.transferring => (
-        'Передача изменений…',
+        context.l10n.syncTransferring,
         Icons.sync_rounded,
         AppColors.primary,
       ),
       LocalSyncPhase.applying => (
-        'Сохранение Canvas и заметок…',
+        context.l10n.syncSavingFiles,
         Icons.save_outlined,
         AppColors.primary,
       ),
       LocalSyncPhase.complete => (
-        'Обмен завершён',
+        context.l10n.syncCompleted,
         Icons.check_rounded,
         _success,
       ),
       LocalSyncPhase.failed => (
-        'Обмен прерван',
+        context.l10n.syncInterrupted,
         Icons.priority_high_rounded,
         theme.colorScheme.error,
       ),
-      null => ('Готово к обмену', Icons.sync_alt_rounded, AppColors.primary),
+      LocalSyncPhase.cancelled => (
+        context.l10n.syncCancelled,
+        Icons.stop_circle_outlined,
+        theme.colorScheme.onSurfaceVariant,
+      ),
+      null => (
+        context.l10n.syncReady,
+        Icons.sync_alt_rounded,
+        AppColors.primary,
+      ),
     };
     final summary = switch (transfer) {
       SyncTransferProgress(total: 0) when phase == LocalSyncPhase.complete =>
-        'Новых изменений нет',
+        context.l10n.syncNoNewChanges,
       SyncTransferProgress(total: final total, done: final done)
           when total > 0 =>
-        '$done из $total записей журнала',
+        context.l10n.syncProgressCount(done, total),
       _ => null,
     };
 
@@ -92,11 +102,13 @@ class SyncProgress extends StatelessWidget {
                         backgroundColor: tint.withValues(alpha: .20),
                         strokeWidth: 4,
                         strokeCap: StrokeCap.round,
-                        semanticsLabel: 'Прогресс обмена',
+                        semanticsLabel: context.l10n.syncProgress,
                       ),
                       Center(
                         child:
-                            phase == LocalSyncPhase.failed || progress == null
+                            phase == LocalSyncPhase.failed ||
+                                phase == LocalSyncPhase.cancelled ||
+                                progress == null
                             ? Icon(icon, size: 25, color: tint)
                             : Padding(
                                 padding: const EdgeInsets.all(8),
@@ -170,11 +182,11 @@ class _SyncStageRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final (label, icon) = switch (section) {
-      SyncSection.notes => ('Заметки', Icons.description_outlined),
-      SyncSection.tasks => ('Задачи', Icons.check_box_outlined),
-      SyncSection.projects => ('Проекты', Icons.layers_outlined),
-      SyncSection.graph => ('Граф', Icons.hub_outlined),
-      SyncSection.habits => ('Привычки', Icons.event_repeat_outlined),
+      SyncSection.notes => (context.l10n.syncNotes, Icons.description_outlined),
+      SyncSection.tasks => (context.l10n.tasks, Icons.check_box_outlined),
+      SyncSection.projects => (context.l10n.projects, Icons.layers_outlined),
+      SyncSection.graph => (context.l10n.graphSettings, Icons.hub_outlined),
+      SyncSection.habits => (context.l10n.habits, Icons.event_repeat_outlined),
     };
     final phase = run?.phase;
     final total = run?.transfer?.planned[section] ?? 0;
@@ -196,28 +208,39 @@ class _SyncStageRow extends StatelessWidget {
       complete,
     )) {
       (true, _, _) => (
-        'Выберите папку Notes',
+        context.l10n.syncChooseNotesFolder,
         Icons.folder_open_outlined,
         AppColors.primary,
       ),
-      (_, true, _) => ('В работе', Icons.sync_rounded, AppColors.primary),
+      (_, true, _) => (
+        context.l10n.syncInProgress,
+        Icons.sync_rounded,
+        AppColors.primary,
+      ),
       _ when total == 0 && wasPlanned => (
-        'Без изменений',
+        context.l10n.syncUnchanged,
         Icons.remove_rounded,
         muted,
       ),
-      (_, _, true) => ('Готово', Icons.check_circle_outline, _success),
-      _ when phase == LocalSyncPhase.failed => (
-        'Прервано',
-        Icons.remove_circle_outline,
-        theme.colorScheme.error,
+      (_, _, true) => (
+        context.l10n.syncSectionReady,
+        Icons.check_circle_outline,
+        _success,
       ),
+      _
+          when phase == LocalSyncPhase.failed ||
+              phase == LocalSyncPhase.cancelled =>
+        (
+          context.l10n.syncSectionInterrupted,
+          Icons.remove_circle_outline,
+          theme.colorScheme.error,
+        ),
       _ when isFileSection && total > 0 && done == total => (
-        'Ожидает записи',
+        context.l10n.syncWaitingToSave,
         Icons.drive_file_move_outlined,
         AppColors.primary,
       ),
-      _ => ('Ожидает обмена', Icons.circle_outlined, muted),
+      _ => (context.l10n.syncWaiting, Icons.circle_outlined, muted),
     };
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -242,7 +265,9 @@ class _SyncStageRow extends StatelessWidget {
                 children: [
                   Text(label, style: theme.textTheme.labelLarge),
                   Text(
-                    total > 0 ? '$status · $done из $total' : status,
+                    total > 0
+                        ? '$status · ${context.l10n.syncProgressCountShort(done, total)}'
+                        : status,
                     style: theme.textTheme.bodySmall?.copyWith(color: tint),
                   ),
                   if (total > 0)

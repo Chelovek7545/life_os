@@ -87,9 +87,7 @@ class SyncCanvasBoards {
         }
       });
     } on CanvasBoardConflict {
-      throw const LocalSyncException(
-        'Canvas изменился во время обмена. Повторите синхронизацию.',
-      );
+      throw const LocalSyncException.forReason(LocalSyncFailure.boardChanged);
     } finally {
       if (changed.isNotEmpty) await refresh(changed);
     }
@@ -149,9 +147,7 @@ class _BoardFile {
       'nodes': board.nodes.map(_portableNode).toList(),
     }).encode();
     if (utf8.encode(wire).length > SyncRevision.maxPayloadBytes) {
-      throw const LocalSyncException(
-        'Файл Canvas превышает лимит синхронизации в 1 МиБ.',
-      );
+      throw const LocalSyncException.forReason(LocalSyncFailure.canvasTooLarge);
     }
     return (
       scope: scope,
@@ -275,15 +271,15 @@ class _BoardFile {
     if (notePath) {
       final absolute = await paths.resolveNote(file);
       if (absolute == null) {
-        throw const LocalSyncException(
-          'Не удалось создать ссылку Canvas на файл в папке Notes.',
+        throw const LocalSyncException.forReason(
+          LocalSyncFailure.canvasLinkFailed,
         );
       }
       return {...normalized, 'file': session.notePath(absolute)};
     }
     if (!await paths.isSafe(session.resolveNote(file))) {
-      throw const LocalSyncException(
-        'Путь к файлу карточки Canvas недоступен на этом устройстве.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.canvasFileUnavailable,
       );
     }
     return normalized;

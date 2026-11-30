@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 class DateHeader extends StatelessWidget {
   final DateTime anchorDate;
@@ -17,6 +17,7 @@ class DateHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -27,7 +28,7 @@ class DateHeader extends StatelessWidget {
             GlassPanel(
               borderRadius: AppRadius.full,
               child: IconButton(
-                tooltip: 'Предыдущий день',
+                tooltip: l10n.previousDay,
                 icon: const Icon(
                   Icons.chevron_left,
                   color: Colors.white70,
@@ -79,7 +80,7 @@ class DateHeader extends StatelessWidget {
                         child:
                             anchorDate.startOfDay == DateTime.now().startOfDay
                             ? Text(
-                                'TODAY',
+                                l10n.today.toUpperCase(),
                                 key: ValueKey(
                                   'today_text',
                                 ), // Key обязателен для работы AnimatedSwitcher
@@ -93,7 +94,9 @@ class DateHeader extends StatelessWidget {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          formatDate(anchorDate),
+                          MaterialLocalizations.of(
+                            context,
+                          ).formatCompactDate(anchorDate),
                           style: AppTypography.headlineMd,
                         ),
                       ),
@@ -107,7 +110,7 @@ class DateHeader extends StatelessWidget {
               borderRadius: AppRadius.full,
 
               child: IconButton(
-                tooltip: 'Следующий день',
+                tooltip: l10n.nextDay,
                 icon: const Icon(
                   Icons.chevron_right,
                   color: Colors.white70,

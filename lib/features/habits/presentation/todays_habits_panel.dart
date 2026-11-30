@@ -1,5 +1,6 @@
 import 'package:habits_plugin/habits_logic.dart';
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
@@ -56,18 +57,21 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
             final state = snapshot.data ?? const HabitsLoading();
             return state.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (message) => Center(child: Text(message)),
+              error: (_) => Center(child: Text(context.l10n.habitsLoadError)),
               loaded: (items) {
                 final todayItems = items
                     .where((item) => item.isScheduled && !item.isExpired)
                     .toList();
                 if (todayItems.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
                     child: Center(
                       child: Text(
-                        'На сегодня привычек нет',
-                        style: TextStyle(color: Colors.white38, fontSize: 13),
+                        context.l10n.noHabitsToday,
+                        style: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   );
@@ -114,12 +118,12 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
                 visualDensity: VisualDensity.compact,
                 style: AppButtonStyles.menuButtonStyle(),
                 icon: const Icon(Icons.edit_outlined, color: Colors.white),
-                tooltip: 'Редактировать привычки',
+                tooltip: context.l10n.editHabits,
                 onPressed: widget.onEditHabits,
               ),
             Expanded(
               child: Text(
-                "Habits",
+                context.l10n.habits,
                 style: AppTypography.headlineLg,
                 textAlign: TextAlign.center,
                 maxLines: 1,
@@ -131,7 +135,7 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
               visualDensity: VisualDensity.compact,
               style: AppButtonStyles.menuButtonStyle(),
               icon: const Icon(Icons.calendar_month, color: Colors.white),
-              tooltip: 'Карта выполненных дней',
+              tooltip: context.l10n.habitMap,
               onPressed: widget.onOpenCalendar,
             ),
             const SizedBox(width: AppMargins.md),

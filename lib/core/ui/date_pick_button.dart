@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
-import 'package:life_os/core/utils/date_format.dart';
 
 Widget datePickButton(
   BuildContext context, {
@@ -34,7 +33,11 @@ Widget datePickButton(
             children: [
               Flexible(
                 child: Text(
-                  date == null ? label : formatDate(date),
+                  date == null
+                      ? label
+                      : MaterialLocalizations.of(
+                          context,
+                        ).formatCompactDate(date),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.codeLabel.copyWith(color: Colors.white),

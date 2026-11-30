@@ -5,6 +5,7 @@ import 'package:graph_api/graph_api.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:life_os/features/projects/presentation/projects_screen.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:life_os/features/projects/presentation/projects_graph_ui.dart';
 
@@ -28,6 +29,7 @@ ProjectsPlugin createProjectsPlugin({
     editors: editors,
     commands: commands,
     ui: ui,
+    screenLabel: (context) => context.l10n.navProjects,
     delete: delete,
     visuals: ProjectsUiBindings(
       screen: (_, viewModel) => ProjectsScreen(viewModel: viewModel),
@@ -38,6 +40,7 @@ ProjectsPlugin createProjectsPlugin({
           graphChildForm(projectGraphComponent, actions),
       standaloneForm: GraphStandaloneForm(
         label: 'Создать проект',
+        localizedLabel: (context) => context.l10n.createProject,
         builder: (_, create) =>
             GraphChildCreateDialog(spec: projectGraphComponent, onSave: create),
       ),

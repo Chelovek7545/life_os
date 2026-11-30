@@ -5,6 +5,7 @@ import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/ui/collapsible_sheet.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
 
 import 'task_form_content.dart';
@@ -116,6 +117,7 @@ class _DragHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Container(
       width: double.infinity,
       height: 60, // Должно совпадать с CollapsibleSheet.minHeight
@@ -130,6 +132,7 @@ class _DragHeader extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: IconButton(
                 key: const ValueKey('task-editor.close'),
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                 onPressed: onCancel,
                 icon: Icon(Icons.close),
               ),
@@ -151,7 +154,7 @@ class _DragHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  isEditMode ? 'Edit task' : 'New task',
+                  isEditMode ? l10n.editTask : l10n.newTask,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(
@@ -170,7 +173,7 @@ class _DragHeader extends StatelessWidget {
                 style: AppButtonStyles.saveButton,
                 onPressed: onSave,
                 child: Text(
-                  "Save",
+                  l10n.save,
                   style: AppTypography.bodySm.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
@@ -199,6 +202,7 @@ class _PanelHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -208,13 +212,14 @@ class _PanelHeader extends StatelessWidget {
         children: [
           IconButton(
             key: const ValueKey('task-editor.close'),
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
             onPressed: onCancel,
             icon: const Icon(Icons.close),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              isEditMode ? 'Edit task' : 'New task',
+              isEditMode ? l10n.editTask : l10n.newTask,
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -225,7 +230,7 @@ class _PanelHeader extends StatelessWidget {
             style: AppButtonStyles.saveButton,
             onPressed: onSave,
             child: Text(
-              "Save",
+              l10n.save,
               style: AppTypography.bodySm.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w700,

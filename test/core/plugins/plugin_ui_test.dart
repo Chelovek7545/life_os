@@ -117,12 +117,12 @@ void main() {
     await tester.tap(find.text('Custom setting'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'new');
-    await tester.tap(find.text('Сохранить'));
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(value.value, 'old');
     fail = false;
-    await tester.tap(find.text('Сохранить'));
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(value.value, 'new');

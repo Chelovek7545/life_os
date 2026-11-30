@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 import 'canvas_context_menu.dart';
 
@@ -15,37 +16,37 @@ Future<GraphNoteMenuAction?> showGraphNoteContextMenu(
 }) => showCanvasContextMenu<GraphNoteMenuAction>(
   context,
   position & Size.zero,
-  title: 'Заметка',
+  title: context.l10n.graphNote,
   actions: [
     if (canEdit)
-      const CanvasContextOption(
+      CanvasContextOption(
         GraphNoteMenuAction.edit,
-        'Редактировать',
+        context.l10n.edit,
         Icons.edit_outlined,
         accented: true,
       ),
     if (canConvert)
-      const CanvasContextOption(
+      CanvasContextOption(
         GraphNoteMenuAction.markdown,
-        'Преобразовать в .md',
+        context.l10n.convertToMd,
         Icons.note_add_outlined,
       ),
     if (canSaveCopy)
-      const CanvasContextOption(
+      CanvasContextOption(
         GraphNoteMenuAction.saveCopy,
-        'Сохранить копию .md в папку…',
+        context.l10n.saveMdCopyToFolder,
         Icons.drive_file_move_outlined,
       ),
     if (canReload)
-      const CanvasContextOption(
+      CanvasContextOption(
         GraphNoteMenuAction.reload,
-        'Загрузить внешнюю версию',
+        context.l10n.loadExternalVersion,
         Icons.restore,
       ),
     if (canDelete)
-      const CanvasContextOption(
+      CanvasContextOption(
         GraphNoteMenuAction.remove,
-        'Удалить с доски',
+        context.l10n.removeFromBoard,
         Icons.delete_outline,
         destructive: true,
       ),

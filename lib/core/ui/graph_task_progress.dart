@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_components/graph_components.dart';
 
 class GraphTaskProgress extends StatelessWidget {
@@ -34,8 +35,10 @@ class GraphTaskProgress extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               color: color,
               backgroundColor: palette.surfaceContainerHigh,
-              semanticsLabel:
-                  'Выполнено задач: ${progress.completed} из ${progress.total}',
+              semanticsLabel: context.l10n.graphTaskProgress(
+                progress.completed,
+                progress.total,
+              ),
             ),
           ),
           ConstrainedBox(

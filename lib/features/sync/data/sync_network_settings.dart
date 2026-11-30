@@ -30,7 +30,9 @@ class AppSyncNetworkSettings implements SyncNetworkSettings {
         'listening': preference.listening,
       }),
     )) {
-      throw const LocalSyncException('Не удалось сохранить настройки приёма.');
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.saveReceiveFailed,
+      );
     }
   }
 }

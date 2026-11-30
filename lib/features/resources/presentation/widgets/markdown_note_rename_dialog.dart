@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
+import 'package:notes_api/notes_api.dart';
 
 Future<String?> showMarkdownNoteRenameDialog(
   BuildContext context, {
@@ -35,7 +37,7 @@ class _MarkdownNoteRenameDialogState extends State<_MarkdownNoteRenameDialog> {
     ),
   );
   bool _saving = false;
-  String? _error;
+  Object? _error;
 
   bool get _canSave {
     final title = _name.text.trim();
@@ -61,9 +63,7 @@ class _MarkdownNoteRenameDialogState extends State<_MarkdownNoteRenameDialog> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = error is ArgumentError
-            ? '${error.message}'
-            : 'Не удалось переименовать заметку. $error';
+        _error = error;
       });
     }
   }
@@ -73,7 +73,7 @@ class _MarkdownNoteRenameDialogState extends State<_MarkdownNoteRenameDialog> {
     canPop: !_saving,
     child: AlertDialog(
       scrollable: true,
-      title: const Text('Переименовать заметку'),
+      title: Text(context.l10n.renameNote),
       content: SizedBox(
         width: 420,
         child: TextField(
@@ -82,8 +82,19 @@ class _MarkdownNoteRenameDialogState extends State<_MarkdownNoteRenameDialog> {
           autofocus: true,
           enabled: !_saving,
           decoration: InputDecoration(
-            labelText: 'Название файла',
-            errorText: _error,
+            labelText: context.l10n.fileName,
+            errorText: switch (_error) {
+              null => null,
+              MarkdownNoteNameConflict() => context.l10n.noteNameConflict,
+              MarkdownNoteRenameValidation(:final problem) => switch (problem) {
+                MarkdownNoteRenameProblem.invalidName =>
+                  context.l10n.noteInvalidFileName,
+                MarkdownNoteRenameProblem.unsupportedFile =>
+                  context.l10n.noteUnsupportedRename,
+              },
+              ArgumentError(:final message) => '$message',
+              final error => context.l10n.noteRenameError(error.toString()),
+            },
             errorMaxLines: 4,
           ),
           onChanged: (_) => setState(() => _error = null),
@@ -93,11 +104,11 @@ class _MarkdownNoteRenameDialogState extends State<_MarkdownNoteRenameDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Отмена'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: _canSave ? _save : null,
-          child: const Text('Переименовать'),
+          child: Text(context.l10n.rename),
         ),
       ],
     ),

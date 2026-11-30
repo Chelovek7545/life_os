@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 
 Widget graphEditSelect<T>({
@@ -56,8 +56,8 @@ class GraphEditDateField extends StatelessWidget {
       firstDate: DateTime(initial.year < 1900 ? initial.year : 1900),
       lastDate: DateTime(initial.year > 2200 ? initial.year : 2200, 12, 31),
       helpText: label,
-      cancelText: 'Отмена',
-      confirmText: 'Выбрать',
+      cancelText: context.l10n.cancel,
+      confirmText: context.l10n.choose,
     );
     if (selected == null || !context.mounted) return;
     onChanged(
@@ -83,7 +83,9 @@ class GraphEditDateField extends StatelessWidget {
             style: _buttonStyle,
             icon: const Icon(Icons.schedule_outlined, size: 18),
             label: Text(
-              date.isDateOnly ? 'Добавить время' : formatTimeOfDate(date),
+              date.isDateOnly
+                  ? context.l10n.addTime
+                  : TimeOfDay.fromDateTime(date).format(context),
             ),
           )
         : null;
@@ -102,13 +104,17 @@ class GraphEditDateField extends StatelessWidget {
               children: [
                 Expanded(
                   child: Tooltip(
-                    message: 'Выбрать дату · $label',
+                    message: context.l10n.pickNamedDate(label),
                     child: OutlinedButton.icon(
                       onPressed: () => _pickDate(context, date),
                       style: _buttonStyle,
                       icon: const Icon(Icons.calendar_today_outlined, size: 18),
                       label: Text(
-                        date == null ? 'Выбрать дату' : formatDate(date),
+                        date == null
+                            ? context.l10n.pickDate
+                            : MaterialLocalizations.of(
+                                context,
+                              ).formatCompactDate(date),
                       ),
                     ),
                   ),
@@ -117,7 +123,7 @@ class GraphEditDateField extends StatelessWidget {
                 if (date != null)
                   IconButton(
                     onPressed: () => onChanged(null),
-                    tooltip: 'Очистить дату · $label',
+                    tooltip: context.l10n.clearNamedDate(label),
                     style: IconButton.styleFrom(
                       foregroundColor: AppColors.onSurfaceVariant,
                       minimumSize: const Size.square(44),

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
+import '../habit_labels.dart';
 import 'package:habits_api/habits_api.dart';
 import 'package:habits_plugin/habits_panels.dart'
     show
@@ -13,39 +15,39 @@ import 'package:habits_plugin/habits_panels.dart'
 import 'package:life_os/features/habits/presentation/widgets/habit_panel_style.dart';
 
 const _timeOptions = [
-  ('Утро', Icons.wb_sunny_outlined, MorningHabit()),
-  ('День', Icons.restaurant, LunchHabit()),
-  ('Вечер', Icons.nightlight_outlined, EveningHabit()),
-  ('В любое время', Icons.schedule, AnytimeHabit()),
+  (Icons.wb_sunny_outlined, MorningHabit()),
+  (Icons.restaurant, LunchHabit()),
+  (Icons.nightlight_outlined, EveningHabit()),
+  (Icons.schedule, AnytimeHabit()),
 ];
 
-const _iconLabels = {
-  'task_alt': 'Галочка',
-  'fitness_center': 'Тренировка',
-  'directions_run': 'Бег',
-  'medication': 'Лекарство',
-  'restaurant': 'Питание',
-  'menu_book': 'Чтение',
-  'self_improvement': 'Медитация',
-  'spa': 'Растение',
-  'bedtime': 'Сон',
-  'water_drop': 'Вода',
-  'mood': 'Настроение',
-  'school': 'Учёба',
-  'laptop': 'Компьютер',
-  'local_drink': 'Напиток',
-  'payments': 'Финансы',
+Map<String, String> _iconLabels(BuildContext context) => {
+  'task_alt': context.l10n.habitIconCheck,
+  'fitness_center': context.l10n.habitIconWorkout,
+  'directions_run': context.l10n.habitIconRun,
+  'medication': context.l10n.habitIconMedicine,
+  'restaurant': context.l10n.habitIconFood,
+  'menu_book': context.l10n.habitIconReading,
+  'self_improvement': context.l10n.habitIconMeditation,
+  'spa': context.l10n.habitIconPlant,
+  'bedtime': context.l10n.habitIconSleep,
+  'water_drop': context.l10n.habitIconWater,
+  'mood': context.l10n.habitIconMood,
+  'school': context.l10n.habitIconStudy,
+  'laptop': context.l10n.habitIconComputer,
+  'local_drink': context.l10n.habitIconDrink,
+  'payments': context.l10n.habitIconFinance,
 };
 
-const _colorLabels = [
-  'Оранжевый',
-  'Сиреневый',
-  'Голубой',
-  'Зелёный',
-  'Розовый',
-  'Жёлтый',
-  'Коралловый',
-  'Бирюзовый',
+List<String> _colorLabels(BuildContext context) => [
+  context.l10n.habitColorOrange,
+  context.l10n.habitColorLavender,
+  context.l10n.habitColorLightBlue,
+  context.l10n.habitColorGreen,
+  context.l10n.habitColorPink,
+  context.l10n.habitColorYellow,
+  context.l10n.habitColorCoral,
+  context.l10n.habitColorTurquoise,
 ];
 
 const _accentFill = Color(0xFFBD4D24);
@@ -78,7 +80,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
   late bool _reminderEnabled;
 
   bool _busy = false;
-  String? _error;
+  bool _saveFailed = false;
 
   @override
   void initState() {
@@ -102,14 +104,8 @@ class _HabitEditFormState extends State<HabitEditForm> {
     super.dispose();
   }
 
-  Future<TimeOfDay?> _pickTime(TimeOfDay initialTime) => showTimePicker(
-    context: context,
-    initialTime: initialTime,
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-      child: child!,
-    ),
-  );
+  Future<TimeOfDay?> _pickTime(TimeOfDay initialTime) =>
+      showTimePicker(context: context, initialTime: initialTime);
 
   Future<void> _pickScheduledTime() async {
     final picked = await _pickTime(
@@ -155,15 +151,13 @@ class _HabitEditFormState extends State<HabitEditForm> {
     if (_busy) return;
     setState(() {
       _busy = true;
-      _error = null;
+      _saveFailed = false;
     });
     try {
       await action();
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Не удалось сохранить изменения. Попробуйте ещё раз.',
-        );
+        setState(() => _saveFailed = true);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -227,12 +221,12 @@ class _HabitEditFormState extends State<HabitEditForm> {
                   _buildIcons(),
                   const SizedBox(height: 12),
                   _buildColors(),
-                  if (_error != null) ...[
+                  if (_saveFailed) ...[
                     const SizedBox(height: 12),
                     Semantics(
                       liveRegion: true,
                       child: Text(
-                        _error!,
+                        context.l10n.taskSaveError,
                         style: const TextStyle(color: Colors.redAccent),
                       ),
                     ),
@@ -261,7 +255,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
         const SizedBox(width: 12),
         Expanded(
           child: Text(
-            isEditing ? 'Редактировать привычку' : 'Новая привычка',
+            isEditing ? context.l10n.editHabit : context.l10n.newHabit,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 19,
@@ -273,7 +267,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
         const SizedBox(width: 4),
         if (isEditing && widget.onDelete != null) ...[
           _headerButton(
-            tooltip: 'Удалить привычку',
+            tooltip: context.l10n.deleteHabit,
             icon: Icons.delete_outline_rounded,
             color: const Color(0xFFFF6D6D),
             onPressed: () => _run(widget.onDelete!),
@@ -281,7 +275,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
           const SizedBox(width: 6),
         ],
         _headerButton(
-          tooltip: 'Закрыть',
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
           icon: Icons.close_rounded,
           color: habitPanelLabel,
           onPressed: () => Navigator.of(context).maybePop(),
@@ -318,7 +312,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
       cursorColor: habitPanelAccent,
       style: const TextStyle(color: Colors.white, fontSize: 17),
       decoration: InputDecoration(
-        hintText: 'Название привычки',
+        hintText: context.l10n.habitTitle,
         hintStyle: const TextStyle(color: Color(0xFFB9AAA5)),
         filled: false,
         border: InputBorder.none,
@@ -345,9 +339,9 @@ class _HabitEditFormState extends State<HabitEditForm> {
 
   Widget _buildTimeOptions(bool wide) {
     final options = [
-      for (final (label, icon, type) in _timeOptions)
+      for (final (icon, type) in _timeOptions)
         _HabitOption(
-          label: label,
+          label: habitTypeLabel(context, type.kind),
           icon: icon,
           selected: _type.kind == type.kind,
           strong: true,
@@ -361,7 +355,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
           padding: const EdgeInsets.only(left: 8),
           child: _sectionTitle(
             Icons.calendar_today_outlined,
-            'Когда',
+            context.l10n.habitWhen,
             trailing: TextButton.icon(
               onPressed: _busy ? null : _pickScheduledTime,
               style: TextButton.styleFrom(
@@ -369,7 +363,10 @@ class _HabitEditFormState extends State<HabitEditForm> {
                 textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 12),
               ),
               icon: const Icon(Icons.more_time, size: 18),
-              label: Text(_type.timeLabel ?? 'Точное время'),
+              label: Text(
+                _type.time?.toTimeOfDay().format(context) ??
+                    context.l10n.habitExactTime,
+              ),
             ),
           ),
         ),
@@ -391,29 +388,30 @@ class _HabitEditFormState extends State<HabitEditForm> {
   }
 
   Widget _buildDays() {
+    final weekdayLabels = context.dateFormat('E').dateSymbols.SHORTWEEKDAYS;
     final weekdays = kAllWeekdays.take(5).toSet();
     final weekends = kAllWeekdays.skip(5).toSet();
     final label = _days.length == 7
-        ? 'Каждый день'
+        ? context.l10n.habitEveryDay
         : _days.length == 5 && _days.containsAll(weekdays)
-        ? 'По будням'
+        ? context.l10n.habitWeekdays
         : _days.length == 2 && _days.containsAll(weekends)
-        ? 'По выходным'
-        : 'Выбор дней';
+        ? context.l10n.habitWeekends
+        : context.l10n.habitCustomDays;
 
     return _section(
       icon: Icons.calendar_today_outlined,
-      title: 'Дни недели',
+      title: context.l10n.habitDaysOfWeek,
       trailing: PopupMenuButton<Set<int>>(
         enabled: !_busy,
-        tooltip: 'Расписание по дням',
+        tooltip: context.l10n.habitDaySchedule,
         color: const Color(0xFF302828),
         onSelected: (days) => setState(() => _days = days),
         itemBuilder: (context) => [
           for (final (label, days) in [
-            ('Каждый день', kAllWeekdays.toSet()),
-            ('По будням', weekdays),
-            ('По выходным', weekends),
+            (context.l10n.habitEveryDay, kAllWeekdays.toSet()),
+            (context.l10n.habitWeekdays, weekdays),
+            (context.l10n.habitWeekends, weekends),
           ])
             PopupMenuItem(
               value: days,
@@ -444,7 +442,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
         builder: (context, constraints) => _optionRow([
           for (final day in kAllWeekdays)
             _HabitOption(
-              label: habitWeekdays[day - 1],
+              label: weekdayLabels[day % DateTime.daysPerWeek],
               selected: _days.contains(day),
               icon: _days.contains(day) && constraints.maxWidth >= 410
                   ? Icons.check_rounded
@@ -469,7 +467,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
 
     return _section(
       icon: Icons.repeat_rounded,
-      title: 'Длительность',
+      title: context.l10n.habitDuration,
       child: _optionRow([
         for (final weeks in [
           null,
@@ -479,8 +477,8 @@ class _HabitEditFormState extends State<HabitEditForm> {
           if (initialWeeks != null && initialWeeks > 3) initialWeeks,
         ])
           _HabitOption(
-            label: weeks == null ? '∞' : '$weeks нед',
-            tooltip: weeks == null ? 'Без ограничения' : null,
+            label: weeks == null ? '∞' : context.l10n.habitWeeks(weeks),
+            tooltip: weeks == null ? context.l10n.habitUnlimited : null,
             selected: _durationWeeks == weeks,
             horizontalPadding: 2,
             onPressed: _busy
@@ -493,9 +491,9 @@ class _HabitEditFormState extends State<HabitEditForm> {
 
   Widget _buildReminder() => _section(
     icon: Icons.notifications_none_rounded,
-    title: 'Напоминание',
+    title: context.l10n.habitReminder,
     trailing: Semantics(
-      label: 'Напоминание',
+      label: context.l10n.habitReminder,
       child: Switch(
         value: _reminderEnabled,
         onChanged: _busy
@@ -509,86 +507,96 @@ class _HabitEditFormState extends State<HabitEditForm> {
       ),
     ),
     child: _HabitOption(
-      label: formatStoredTime(habitTimeFromTimeOfDay(_reminderTime)),
+      label: _reminderTime.format(context),
       icon: Icons.notifications_none_rounded,
       trailingIcon: Icons.expand_more,
       onPressed: _busy || !_reminderEnabled ? null : _pickReminder,
     ),
   );
 
-  Widget _buildIcons() => _section(
-    icon: Icons.view_in_ar_outlined,
-    title: 'Иконка',
-    child: Wrap(
-      spacing: 7,
-      runSpacing: 7,
-      children: [
-        for (final entry in kHabitIcons.entries)
-          SizedBox(
-            width: 46,
-            child: _HabitOption(
-              icon: entry.value,
-              tooltip: _iconLabels[entry.key],
-              selected: _icon == entry.key,
-              onPressed: _busy ? null : () => setState(() => _icon = entry.key),
+  Widget _buildIcons() {
+    final labels = _iconLabels(context);
+    return _section(
+      icon: Icons.view_in_ar_outlined,
+      title: context.l10n.habitIcon,
+      child: Wrap(
+        spacing: 7,
+        runSpacing: 7,
+        children: [
+          for (final entry in kHabitIcons.entries)
+            SizedBox(
+              width: 46,
+              child: _HabitOption(
+                icon: entry.value,
+                tooltip: labels[entry.key],
+                selected: _icon == entry.key,
+                onPressed: _busy
+                    ? null
+                    : () => setState(() => _icon = entry.key),
+              ),
             ),
-          ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   Widget _buildColors() => _section(
     icon: Icons.palette_outlined,
-    title: 'Цвет',
+    title: context.l10n.habitColor,
     child: Material(
       type: MaterialType.transparency,
       child: _buildColorOptions(),
     ),
   );
 
-  Widget _buildColorOptions() => Wrap(
-    spacing: 6,
-    runSpacing: 6,
-    children: [
-      for (final (index, hex) in kHabitColors.indexed)
-        Tooltip(
-          message: _colorLabels[index],
-          child: Semantics(
-            button: true,
-            selected: _color == hex,
-            child: InkWell(
-              onTap: _busy ? null : () => setState(() => _color = hex),
-              customBorder: const CircleBorder(),
-              child: Padding(
-                padding: const EdgeInsets.all(3),
-                child: Ink(
-                  width: 39,
-                  height: 39,
-                  decoration: BoxDecoration(
-                    color: habitColorFor(hex),
-                    shape: BoxShape.circle,
-                    border: _color == hex
-                        ? Border.all(color: Colors.white, width: 2)
-                        : null,
-                    boxShadow: _color == hex
-                        ? [
-                            BoxShadow(
-                              color: habitColorFor(hex).withValues(alpha: .35),
-                              blurRadius: 10,
-                            ),
-                          ]
+  Widget _buildColorOptions() {
+    final labels = _colorLabels(context);
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final (index, hex) in kHabitColors.indexed)
+          Tooltip(
+            message: labels[index],
+            child: Semantics(
+              button: true,
+              selected: _color == hex,
+              child: InkWell(
+                onTap: _busy ? null : () => setState(() => _color = hex),
+                customBorder: const CircleBorder(),
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Ink(
+                    width: 39,
+                    height: 39,
+                    decoration: BoxDecoration(
+                      color: habitColorFor(hex),
+                      shape: BoxShape.circle,
+                      border: _color == hex
+                          ? Border.all(color: Colors.white, width: 2)
+                          : null,
+                      boxShadow: _color == hex
+                          ? [
+                              BoxShadow(
+                                color: habitColorFor(
+                                  hex,
+                                ).withValues(alpha: .35),
+                                blurRadius: 10,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: _color == hex
+                        ? const Icon(Icons.check, color: Colors.white, size: 22)
                         : null,
                   ),
-                  child: _color == hex
-                      ? const Icon(Icons.check, color: Colors.white, size: 22)
-                      : null,
                 ),
               ),
             ),
           ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 
   Widget _buildSaveButton() => ValueListenableBuilder<TextEditingValue>(
     valueListenable: _titleController,
@@ -597,7 +605,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
       return ElevatedButton.icon(
         onPressed: enabled ? _save : null,
         icon: const Icon(Icons.check_rounded, size: 24),
-        label: const Text('Сохранить'),
+        label: Text(context.l10n.save),
         style: ElevatedButton.styleFrom(
           minimumSize: const Size.fromHeight(52),
           elevation: 0,

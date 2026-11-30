@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'graph_theme.dart';
 
@@ -58,7 +59,7 @@ class _GraphNoteCreationDialog extends StatelessWidget {
                     width >= math.max(420, scaler.scale(150) * 2 + 10);
                 final height = math.max(104.0, scaler.scale(72) + 32);
                 final heading = Text(
-                  'Добавить заметку',
+                  context.l10n.addGraphNote,
                   style: AppTypography.bodyMd.copyWith(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -67,14 +68,14 @@ class _GraphNoteCreationDialog extends StatelessWidget {
                   ),
                 );
                 final subtitle = Text(
-                  'Выберите способ создания заметки на графе:',
+                  context.l10n.chooseNoteSource,
                   style: AppTypography.bodySm.copyWith(
                     color: const Color(0xFFB8B5BE),
                     fontSize: 12,
                   ),
                 );
                 final close = IconButton(
-                  tooltip: 'Закрыть',
+                  tooltip: context.l10n.close,
                   onPressed: () => Navigator.pop(context),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white.withValues(alpha: .05),
@@ -115,7 +116,7 @@ class _GraphNoteCreationDialog extends StatelessWidget {
                 const iconColor = Color(0xFFAAA8BA);
                 final tiles = [
                   tile(
-                    'Пустой стикер',
+                    context.l10n.blankSticker,
                     const Icon(
                       Icons.crop_free_rounded,
                       size: 26,
@@ -125,7 +126,7 @@ class _GraphNoteCreationDialog extends StatelessWidget {
                     primary: true,
                   ),
                   tile(
-                    'Из Obsidian',
+                    context.l10n.fromObsidian,
                     const SizedBox(
                       width: 28,
                       height: 32,
@@ -134,7 +135,7 @@ class _GraphNoteCreationDialog extends StatelessWidget {
                     GraphNoteCreation.obsidian,
                   ),
                   tile(
-                    'Из Markdown-хранилища',
+                    context.l10n.fromMarkdownLibrary,
                     const Icon(
                       Icons.file_download_outlined,
                       size: 28,
@@ -143,7 +144,7 @@ class _GraphNoteCreationDialog extends StatelessWidget {
                     GraphNoteCreation.markdownLibrary,
                   ),
                   tile(
-                    'Создать .md',
+                    context.l10n.createMarkdown,
                     const Icon(
                       Icons.note_add_outlined,
                       size: 28,

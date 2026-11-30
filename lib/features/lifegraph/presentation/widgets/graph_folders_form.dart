@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:lifegraph_plugin/graph_storage_settings.dart';
@@ -62,14 +63,18 @@ class _GraphFoldersFormState extends State<GraphFoldersForm> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Папка внутри vault'),
+        title: Text(context.l10n.vaultFolder),
         content: SizedBox(
           width: 440,
           height: 360,
           child: FutureBuilder<List<String>>(
             future: folders,
             builder: (context, snapshot) {
-              if (snapshot.hasError) return Text('${snapshot.error}');
+              if (snapshot.hasError) {
+                return Text(
+                  context.l10n.vaultFolderListFailed('${snapshot.error}'),
+                );
+              }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
@@ -78,7 +83,9 @@ class _GraphFoldersFormState extends State<GraphFoldersForm> {
                   for (final folder in snapshot.data!)
                     ListTile(
                       leading: const Icon(Icons.folder_outlined),
-                      title: Text(folder.isEmpty ? 'Корень vault' : folder),
+                      title: Text(
+                        folder.isEmpty ? context.l10n.vaultRoot : folder,
+                      ),
                       onTap: () => Navigator.pop(context, folder),
                     ),
                 ],
@@ -89,7 +96,7 @@ class _GraphFoldersFormState extends State<GraphFoldersForm> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Отмена'),
+            child: Text(context.l10n.cancel),
           ),
         ],
       ),
@@ -129,7 +136,7 @@ class _GraphFoldersFormState extends State<GraphFoldersForm> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Папки сохранены')));
+        ).showSnackBar(SnackBar(content: Text(context.l10n.graphFoldersSaved)));
       }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -154,151 +161,148 @@ class _GraphFoldersFormState extends State<GraphFoldersForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Расположение файлов графа'),
-        const SizedBox(height: 8),
-        if (widget.saveTarget != null) ...[
-          DropdownButtonFormField<GraphStorageMode>(
-            isExpanded: true,
-            dropdownColor: AppMenuStyles.surface,
-            borderRadius: AppMenuStyles.radius,
-            key: const ValueKey('graph-storage-mode'),
-            initialValue: _mode,
-            decoration: const InputDecoration(labelText: 'Где хранить файлы'),
-            items: [
-              const DropdownMenuItem(
-                value: GraphStorageMode.obsidian,
-                child: Text('В vault Obsidian'),
-              ),
-              DropdownMenuItem(
-                value: GraphStorageMode.local,
-                child: Text(
-                  widget.localAppDirectory == null
-                      ? 'В папке Pulse на компьютере'
-                      : 'В хранилище Pulse на устройстве',
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final folderLabels = [
+      l10n.sphereBoards,
+      l10n.newGraphMarkdownNotes,
+      l10n.canvasExports,
+      l10n.backups,
+    ];
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.graphFileLocation),
+          const SizedBox(height: 8),
+          if (widget.saveTarget != null) ...[
+            DropdownButtonFormField<GraphStorageMode>(
+              isExpanded: true,
+              dropdownColor: AppMenuStyles.surface,
+              borderRadius: AppMenuStyles.radius,
+              key: const ValueKey('graph-storage-mode'),
+              initialValue: _mode,
+              decoration: InputDecoration(labelText: l10n.graphFileStorage),
+              items: [
+                DropdownMenuItem(
+                  value: GraphStorageMode.obsidian,
+                  child: Text(l10n.graphStorageObsidian),
                 ),
-              ),
-              if (widget.pickSharedFolder != null ||
-                  _mode == GraphStorageMode.sharedFolder)
-                const DropdownMenuItem(
-                  value: GraphStorageMode.sharedFolder,
-                  child: Text('В выбранной папке'),
+                DropdownMenuItem(
+                  value: GraphStorageMode.local,
+                  child: Text(
+                    widget.localAppDirectory == null
+                        ? l10n.graphStorageDesktop
+                        : l10n.graphStorageDevice,
+                  ),
                 ),
-            ],
-            onChanged: _saving || _picking
-                ? null
-                : (value) {
-                    if (value != null) setState(() => _mode = value);
-                  },
-          ),
-          const SizedBox(height: 12),
-          if (_mode == GraphStorageMode.sharedFolder) ...[
-            OutlinedButton.icon(
-              onPressed: _saving || _picking || widget.pickSharedFolder == null
+                if (widget.pickSharedFolder != null ||
+                    _mode == GraphStorageMode.sharedFolder)
+                  DropdownMenuItem(
+                    value: GraphStorageMode.sharedFolder,
+                    child: Text(l10n.graphStorageShared),
+                  ),
+              ],
+              onChanged: _saving || _picking
                   ? null
-                  : _chooseSharedFolder,
-              icon: const Icon(Icons.folder_open_outlined),
-              label: Text(
-                _sharedFolder?.folderName.isNotEmpty == true
-                    ? _sharedFolder!.folderName
-                    : 'Выбрать папку',
-              ),
+                  : (value) {
+                      if (value != null) setState(() => _mode = value);
+                    },
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Pulse будет сохранять сюда доски, заметки, экспорты и резервные копии.',
-            ),
-          ] else if (_mode == GraphStorageMode.local &&
-              widget.localAppDirectory != null)
-            const Text(
-              'Доски, новые заметки графа, экспорты и копии будут храниться во внутренней папке приложения.',
-            )
-          else if (_mode == GraphStorageMode.local) ...[
-            TextField(
-              key: const ValueKey('graph-local-root'),
-              controller: _root,
-              enabled: !_saving,
-              decoration: InputDecoration(
-                labelText: 'Единая папка Pulse',
-                suffixIcon: IconButton(
-                  tooltip: 'Выбрать папку Pulse',
-                  onPressed: _saving || widget.pickDirectory == null
-                      ? null
-                      : () async {
-                          try {
-                            final path = await widget.pickDirectory!();
-                            if (path != null && mounted) _root.text = path;
-                          } catch (error) {
-                            if (mounted) setState(() => _error = '$error');
-                          }
-                        },
-                  icon: const Icon(Icons.folder_open_outlined),
+            const SizedBox(height: 12),
+            if (_mode == GraphStorageMode.sharedFolder) ...[
+              OutlinedButton.icon(
+                onPressed:
+                    _saving || _picking || widget.pickSharedFolder == null
+                    ? null
+                    : _chooseSharedFolder,
+                icon: const Icon(Icons.folder_open_outlined),
+                label: Text(
+                  _sharedFolder?.folderName.isNotEmpty == true
+                      ? _sharedFolder!.folderName
+                      : l10n.chooseFolder,
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'В этой папке будут доски, новые заметки графа, экспорты и копии: Boards, Notes, Exports и Backups. Заметки подключённого Obsidian доступны без переноса.',
-            ),
-          ] else
-            Text(
-              widget.vaultPath.isEmpty
-                  ? 'Укажите vault в настройках Obsidian.'
-                  : 'Vault: ${widget.vaultPath}',
-            ),
-          const SizedBox(height: 12),
-        ],
-        if (_mode == GraphStorageMode.obsidian) ...[
-          const Text(
-            'Выберите папки для досок и новых заметок графа. Пустое поле — корень vault. Существующие заметки остаются на месте и доступны для добавления на канвас.',
-          ),
-          for (var i = 0; i < _controllers.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: TextField(
-                key: ValueKey('graph-folder-$i'),
-                controller: _controllers[i],
+              const SizedBox(height: 8),
+              Text(l10n.graphSharedFolderHelp),
+            ] else if (_mode == GraphStorageMode.local &&
+                widget.localAppDirectory != null)
+              Text(l10n.graphDeviceFolderHelp)
+            else if (_mode == GraphStorageMode.local) ...[
+              TextField(
+                key: const ValueKey('graph-local-root'),
+                controller: _root,
                 enabled: !_saving,
                 decoration: InputDecoration(
-                  labelText: [
-                    'Доски сфер',
-                    'Новые Markdown-заметки графа',
-                    'Экспорты Canvas',
-                    'Резервные копии',
-                  ][i],
+                  labelText: l10n.graphPulseFolder,
                   suffixIcon: IconButton(
-                    tooltip: 'Выбрать папку',
-                    onPressed: _saving ? null : () => _choose(i),
+                    tooltip: l10n.choosePulseFolder,
+                    onPressed: _saving || widget.pickDirectory == null
+                        ? null
+                        : () async {
+                            try {
+                              final path = await widget.pickDirectory!();
+                              if (path != null && mounted) _root.text = path;
+                            } catch (error) {
+                              if (mounted) setState(() => _error = '$error');
+                            }
+                          },
                     icon: const Icon(Icons.folder_open_outlined),
                   ),
                 ),
               ),
+              const SizedBox(height: 8),
+              Text(l10n.graphDesktopFolderHelp),
+            ] else
+              Text(
+                widget.vaultPath.isEmpty
+                    ? l10n.chooseObsidianVaultHelp
+                    : l10n.obsidianVaultLocation(widget.vaultPath),
+              ),
+            const SizedBox(height: 12),
+          ],
+          if (_mode == GraphStorageMode.obsidian) ...[
+            Text(l10n.graphVaultFoldersHelp),
+            for (var i = 0; i < _controllers.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TextField(
+                  key: ValueKey('graph-folder-$i'),
+                  controller: _controllers[i],
+                  enabled: !_saving,
+                  decoration: InputDecoration(
+                    labelText: folderLabels[i],
+                    suffixIcon: IconButton(
+                      tooltip: l10n.chooseFolder,
+                      onPressed: _saving ? null : () => _choose(i),
+                      icon: const Icon(Icons.folder_open_outlined),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                l10n.graphFolderOperationFailed(_error!),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
-        ],
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed:
+                _saving ||
+                    _picking ||
+                    (_mode == GraphStorageMode.sharedFolder &&
+                        _sharedFolder == null)
+                ? null
+                : _save,
+            child: Text(l10n.saveGraphFolders),
           ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed:
-              _saving ||
-                  _picking ||
-                  (_mode == GraphStorageMode.sharedFolder &&
-                      _sharedFolder == null)
-              ? null
-              : _save,
-          child: const Text('Сохранить папки'),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

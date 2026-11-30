@@ -1,5 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/database/database.dart' show databaseFileName;
 import 'package:life_os/core/database/database_storage.dart';
 import 'package:path/path.dart' as p;
@@ -26,7 +27,7 @@ class _DatabaseStorageSettingsState extends State<DatabaseStorageSettings> {
       return getDirectoryPath(
         initialDirectory:
             storage.pendingDirectory ?? p.dirname(storage.activePath),
-        confirmButtonText: 'Выбрать',
+        confirmButtonText: context.l10n.choose,
       );
     }
 
@@ -34,30 +35,33 @@ class _DatabaseStorageSettingsState extends State<DatabaseStorageSettings> {
     final external = platform == TargetPlatform.android
         ? await getExternalStorageDirectories() ?? []
         : const [];
-    final folders = {
-      storage.defaultDirectory.path: 'Папка по умолчанию',
-      if (!p.equals(support.path, storage.defaultDirectory.path))
-        support.path: 'Папка поддержки приложения',
-      for (final directory in external)
-        directory.path: 'Внешнее хранилище приложения',
-    };
     if (!mounted) return null;
     return showDialog<String>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Папка базы данных'),
-        children: [
-          for (final folder in folders.entries)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialogContext, folder.key),
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(folder.value),
-                subtitle: Text(folder.key),
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        final folders = {
+          storage.defaultDirectory.path: l10n.defaultStorageFolder,
+          if (!p.equals(support.path, storage.defaultDirectory.path))
+            support.path: l10n.applicationSupportFolder,
+          for (final directory in external)
+            directory.path: l10n.externalApplicationStorage,
+        };
+        return SimpleDialog(
+          title: Text(l10n.databaseFolder),
+          children: [
+            for (final folder in folders.entries)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, folder.key),
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(folder.value),
+                  subtitle: Text(folder.key),
+                ),
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
@@ -66,10 +70,11 @@ class _DatabaseStorageSettingsState extends State<DatabaseStorageSettings> {
   ) => showDialog<DatabaseFolderAction>(
     context: context,
     builder: (dialogContext) {
+      final l10n = dialogContext.l10n;
       void choose(DatabaseFolderAction action) =>
           Navigator.pop(dialogContext, action);
       return AlertDialog(
-        title: const Text('Имя tasks.sqlite уже занято'),
+        title: Text(l10n.databaseNameInUse),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -79,30 +84,24 @@ class _DatabaseStorageSettingsState extends State<DatabaseStorageSettings> {
               const SizedBox(height: 12),
               Text(
                 conflict.canReplace
-                    ? 'Перезаписать — заменить tasks.sqlite текущей базой.'
-                    : 'Сейчас tasks.sqlite нельзя заменить.',
+                    ? l10n.overwriteDatabaseHelp
+                    : l10n.databaseOverwriteUnavailable,
               ),
               const SizedBox(height: 8),
-              Text(
-                'Сделать копию — сохранить текущую базу как ${conflict.copyFileName} рядом.',
-              ),
+              Text(l10n.copyDatabaseHelp(conflict.copyFileName)),
               if (conflict.canImport) ...[
                 const SizedBox(height: 8),
-                const Text(
-                  'Импортировать — открыть данные из существующего tasks.sqlite без объединения баз.',
-                ),
+                Text(l10n.importDatabaseHelp),
               ],
               const SizedBox(height: 12),
-              const Text(
-                'Выбранное действие выполнится при следующем запуске.',
-              ),
+              Text(l10n.databaseActionAfterRestart),
             ],
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Отмена'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             style: TextButton.styleFrom(
@@ -111,17 +110,17 @@ class _DatabaseStorageSettingsState extends State<DatabaseStorageSettings> {
             onPressed: conflict.canReplace
                 ? () => choose(DatabaseFolderAction.replace)
                 : null,
-            child: const Text('Перезаписать'),
+            child: Text(l10n.overwriteDatabase),
           ),
           TextButton(
             onPressed: conflict.canImport
                 ? () => choose(DatabaseFolderAction.useExisting)
                 : null,
-            child: const Text('Импортировать'),
+            child: Text(l10n.importDatabase),
           ),
           FilledButton(
             onPressed: () => choose(DatabaseFolderAction.copy),
-            child: const Text('Сделать копию'),
+            child: Text(l10n.copyDatabase),
           ),
         ],
       );
@@ -160,20 +159,19 @@ class _DatabaseStorageSettingsState extends State<DatabaseStorageSettings> {
   Widget build(BuildContext context) {
     final storage = widget.storage;
     final error = _error ?? storage.moveError;
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListTile(
           leading: const Icon(Icons.storage_outlined),
-          title: const Text('Файл SQLite'),
+          title: Text(l10n.sqliteFile),
           subtitle: SelectableText(storage.activePath),
         ),
         ListTile(
           leading: const Icon(Icons.folder_open_outlined),
-          title: const Text('Выбрать папку'),
-          subtitle: const Text(
-            'Текущая база будет скопирована при следующем запуске.',
-          ),
+          title: Text(l10n.chooseFolder),
+          subtitle: Text(l10n.databaseCopyAfterRestart),
           onTap: _busy ? null : () => _change(),
         ),
         if (!p.equals(
@@ -182,17 +180,17 @@ class _DatabaseStorageSettingsState extends State<DatabaseStorageSettings> {
         ))
           ListTile(
             leading: const Icon(Icons.restore),
-            title: const Text('Использовать папку по умолчанию'),
+            title: Text(l10n.useDefaultDatabaseFolder),
             onTap: _busy
                 ? null
                 : () => _change(directory: storage.defaultDirectory.path),
           ),
         if (storage.pendingPath case final path?)
           ListTile(
-            title: const Text('Расположение после перезапуска'),
+            title: Text(l10n.databaseLocationAfterRestart),
             subtitle: Text(path),
             trailing: IconButton(
-              tooltip: 'Отменить перенос',
+              tooltip: l10n.cancelDatabaseMove,
               icon: const Icon(Icons.close),
               onPressed: _busy ? null : () => _change(cancel: true),
             ),
@@ -200,7 +198,7 @@ class _DatabaseStorageSettingsState extends State<DatabaseStorageSettings> {
         if (error != null)
           ListTile(
             leading: const Icon(Icons.error_outline),
-            title: const Text('Не удалось изменить папку SQLite'),
+            title: Text(l10n.databaseFolderChangeFailed),
             subtitle: Text(error),
           ),
       ],

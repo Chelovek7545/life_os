@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:notes_api/notes_api.dart';
@@ -6,6 +7,9 @@ import 'package:lifegraph_plugin/graph_storage_settings.dart';
 
 class SettingsService {
   static const String _blurKey = 'has_blur_enabled';
+  static const String _localeKey = 'app_locale';
+  static final ValueNotifier<Locale?> _locale = ValueNotifier(null);
+  static ValueListenable<Locale?> get locale => _locale;
   static const String _obsidianPathKey = 'obsidian_vault_path';
   static const String _graphFoldersKey = 'graph_storage_folders_v1';
   static const String _graphTargetKey = 'graph_storage_target_v1';
@@ -26,6 +30,11 @@ class SettingsService {
 
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
+    _locale.value = switch (prefs.getString(_localeKey)) {
+      'ru' => const Locale('ru'),
+      'en' => const Locale('en'),
+      _ => null,
+    };
     hasBlur.value = prefs.getBool(_blurKey) ?? true;
     obsidianVaultPath.value = prefs.getString(_obsidianPathKey) ?? '';
     final folders =
@@ -42,6 +51,16 @@ class SettingsService {
           );
     tgToken.value = prefs.getString(_tgTokenKey) ?? '';
     tgAllowedUsers.value = prefs.getString(_tgAllowedUsersKey) ?? '';
+  }
+
+  static Future<void> setLocale(Locale? value) async {
+    if (_locale.value == value) return;
+    final prefs = await SharedPreferences.getInstance();
+    final saved = value == null
+        ? await prefs.remove(_localeKey)
+        : await prefs.setString(_localeKey, value.languageCode);
+    if (!saved) throw StateError('Could not persist the app locale.');
+    _locale.value = value;
   }
 
   static Future<void> setHasBlur(bool value) async {

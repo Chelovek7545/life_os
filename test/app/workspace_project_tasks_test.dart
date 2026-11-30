@@ -110,7 +110,7 @@ void main() {
         inputs.last,
         localizations.formatCompactDate(last),
       );
-      await tester.tap(find.text('Применить'));
+      await tester.tap(find.text('Apply'));
       await pumpStorage(tester);
       expect((controller.layout.root.find(id) as WorkspacePane).dateTo, last);
       expect(
@@ -122,9 +122,9 @@ void main() {
       Navigator.of(tester.element(find.byType(DateRangePickerDialog))).pop();
       await pumpStorage(tester);
       expect((controller.layout.root.find(id) as WorkspacePane).dateTo, last);
-      await tester.tap(find.byTooltip('Сбросить период'));
+      await tester.tap(find.byTooltip('Clear date range'));
       await pumpStorage(tester);
-      expect(find.text('Все даты'), findsOneWidget);
+      expect(find.text('All dates'), findsOneWidget);
       expect(
         find.descendant(of: column, matching: find.text('8')),
         findsOneWidget,
@@ -212,8 +212,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('project-picker:${b.id}')));
-      await tester.tap(find.widgetWithText(CheckboxListTile, 'Без проекта'));
-      await tester.tap(find.text('Применить'));
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'No project'));
+      await tester.tap(find.text('Apply'));
       await pumpStorage(tester);
       expect(column(a.id), findsOneWidget);
       expect(column(b.id), findsNothing);
@@ -231,7 +231,7 @@ void main() {
       expect(column(c.id), findsOneWidget);
       controller.selectProjects(id, [], false);
       await pumpStorage(tester);
-      expect(find.text('Выберите проекты для отображения'), findsOneWidget);
+      expect(find.text('Choose which projects to show'), findsOneWidget);
 
       controller.selectProjects(id, [a.id], false);
       await pumpStorage(tester);
@@ -255,7 +255,7 @@ void main() {
       await tester.pump();
       expect(find.byKey(ValueKey('project-picker:${a.id}')), findsNothing);
       expect(find.byKey(ValueKey('project-picker:${b.id}')), findsOneWidget);
-      await tester.tap(find.text('Отмена'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect((controller.layout.root.find(id) as WorkspacePane).projectIds, [
         a.id,

@@ -49,9 +49,11 @@ List<GraphChildAction> projectsChildActions(GraphFormBuilder createForm) => [
 PluginScreenContribution projectsScreenContribution({
   required ProjectsViewModel Function() model,
   required Widget Function(BuildContext, ProjectsViewModel) builder,
+  String Function(BuildContext context)? screenLabel,
 }) => PluginScreenContribution(
   id: 'projects',
   label: 'PROJECTS',
+  localizedLabel: screenLabel,
   icon: Icons.hub_outlined,
   order: 20,
   builder: (context, _) => builder(context, model()),
@@ -73,6 +75,7 @@ class ProjectsPlugin {
     required PluginUiRegistry ui,
     required ProjectsUiBindings visuals,
     required GraphDeleteHandler delete,
+    String Function(BuildContext context)? screenLabel,
   }) {
     final graph = GraphModulePlugin(
       module: GraphModule(
@@ -108,6 +111,7 @@ class ProjectsPlugin {
         projectsScreenContribution(
           model: () => viewModel,
           builder: visuals.screen,
+          screenLabel: screenLabel,
         ),
       ],
     );

@@ -9,6 +9,7 @@ class ResourcesPlugin {
     required this._notes,
     required PluginUiRegistry ui,
     required Widget Function(BuildContext, ResourcesViewModel) screen,
+    String Function(BuildContext context)? screenLabel,
     this._vault,
     Set<String> dependencies = const {},
   }) {
@@ -20,6 +21,7 @@ class ResourcesPlugin {
           PluginScreenContribution(
             id: 'resources',
             label: 'LIBRARY',
+            localizedLabel: screenLabel,
             icon: Icons.menu_book_rounded,
             order: 30,
             builder: (context, _) => screen(context, viewModel),

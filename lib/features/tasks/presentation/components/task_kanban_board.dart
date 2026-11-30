@@ -28,12 +28,12 @@ class TaskKanbanBoard extends StatelessWidget {
   final void Function(Task task, TaskStatus status) onMove;
   final WorkLogsApi? workLogs;
 
-  static const columns = {
-    TaskStatus.open: 'Входящие',
-    TaskStatus.notStarted: 'К выполнению',
-    TaskStatus.inProgress: 'В работе',
-    TaskStatus.done: 'Готово',
-  };
+  static const _columns = [
+    TaskStatus.open,
+    TaskStatus.notStarted,
+    TaskStatus.inProgress,
+    TaskStatus.done,
+  ];
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -47,19 +47,19 @@ class TaskKanbanBoard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final entry in columns.entries) ...[
-                if (entry.key != columns.keys.first) const SizedBox(width: 12),
+              for (final status in _columns) ...[
+                if (status != _columns.first) const SizedBox(width: 12),
                 SizedBox(
                   width: width,
                   child: DragTarget<TaskDrag>(
-                    key: ValueKey(('kanban.column', entry.key)),
+                    key: ValueKey(('kanban.column', status)),
                     onWillAcceptWithDetails: (details) =>
-                        details.data.task.status != entry.key,
+                        details.data.task.status != status,
                     onAcceptWithDetails: (details) =>
-                        onMove(details.data.task, entry.key),
+                        onMove(details.data.task, status),
                     builder: (context, candidates, _) {
                       final tasks = items
-                          .where((item) => item.task.status == entry.key)
+                          .where((item) => item.task.status == status)
                           .toList();
                       final columnColor = candidates.isEmpty
                           ? AppColors.surfaceContainerLow
@@ -79,17 +79,21 @@ class TaskKanbanBoard extends StatelessWidget {
                           child: Column(
                             children: [
                               Padding(
-                                key: ValueKey(('kanban.header', entry.key)),
+                                key: ValueKey(('kanban.header', status)),
                                 padding: const EdgeInsets.all(12),
                                 child: Row(
                                   children: [
                                     Icon(
-                                      entry.key.icon,
-                                      color: entry.key.color,
+                                      status.icon,
+                                      color: status.color,
                                       size: 18,
                                     ),
                                     const SizedBox(width: 8),
-                                    Expanded(child: Text(entry.value)),
+                                    Expanded(
+                                      child: Text(
+                                        status.localizedTitle(context),
+                                      ),
+                                    ),
                                     Text('${tasks.length}'),
                                   ],
                                 ),
@@ -101,7 +105,7 @@ class TaskKanbanBoard extends StatelessWidget {
                                       fadeColor: columnColor,
                                     ),
                                     child: ListView.builder(
-                                      key: ValueKey(('kanban.list', entry.key)),
+                                      key: ValueKey(('kanban.list', status)),
                                       padding: const EdgeInsets.all(8),
                                       itemCount: tasks.length,
                                       itemBuilder: (context, index) {
@@ -114,7 +118,7 @@ class TaskKanbanBoard extends StatelessWidget {
                                               projectTitle: item.project?.name,
                                               leftBorderColor:
                                                   item.project == null
-                                                  ? entry.key.color
+                                                  ? status.color
                                                   : parseHexColor(
                                                       item.project!.color,
                                                     ),

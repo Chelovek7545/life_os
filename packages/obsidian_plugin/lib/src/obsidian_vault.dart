@@ -581,14 +581,16 @@ class ObsidianVault
       await _files.type(path, followLinks: false) !=
       FileSystemEntityType.notFound;
 
-  Future<void> _writeNewMarkdown(String path, String content) async {
+  Future<void> _writeNewMarkdown(
+    String path,
+    String content, {
+    Exception Function(FileSystemException)? onNameConflict,
+  }) async {
     try {
       await _files.writeNew(path, content);
-    } on PathExistsException {
-      throw const MarkdownNoteNameConflict();
-    } on FileSystemException {
-      if (await _markdownPathExists(path)) {
-        throw const MarkdownNoteNameConflict();
+    } on FileSystemException catch (error) {
+      if (error is PathExistsException || await _markdownPathExists(path)) {
+        throw onNameConflict?.call(error) ?? const MarkdownNoteNameConflict();
       }
       rethrow;
     }
@@ -752,7 +754,7 @@ class ObsidianVault
         stem.endsWith('.') ||
         stem.endsWith(' ')) {
       return Future.error(
-        ArgumentError('Укажите допустимое имя файла без пути.'),
+        MarkdownNoteRenameValidation(MarkdownNoteRenameProblem.invalidName),
       );
     }
     return _enqueue(() async {
@@ -761,12 +763,18 @@ class ObsidianVault
       }
       final previous = p.normalize(p.absolute(resolveNotePath(path)));
       if (p.extension(previous).toLowerCase() != '.md') {
-        throw ArgumentError('Переименование доступно только для .md.');
+        throw MarkdownNoteRenameValidation(
+          MarkdownNoteRenameProblem.unsupportedFile,
+        );
       }
       final next = p.join(p.dirname(previous), '$stem.md');
       if (p.equals(previous, next)) return previous;
       final content = await _readRequired(previous);
-      await _files.writeNew(next, content);
+      await _writeNewMarkdown(
+        next,
+        content,
+        onNameConflict: _MarkdownNoteRenameConflict.new,
+      );
       try {
         await _remapBoardReferences(previous, next);
         await updateReferences?.call(previous, next);
@@ -833,6 +841,12 @@ class ObsidianVault
     await _changes.close();
     await _noteRenames.close();
   }
+}
+
+class _MarkdownNoteRenameConflict extends FileSystemException
+    implements MarkdownNoteNameConflict {
+  _MarkdownNoteRenameConflict(FileSystemException error)
+    : super(error.message, error.path, error.osError);
 }
 
 class MarkdownSyncFolder {

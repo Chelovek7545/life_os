@@ -276,7 +276,7 @@ void main() {
           .a;
       final header = find.byKey(const ValueKey('timeline.header-scroll'));
       expect(highlight(monday), greaterThan(highlight(previous)));
-      expect(find.text('02.11 – 08.11'), findsOneWidget);
+      expect(find.text('11/2 – 11/8'), findsOneWidget);
       final gesture = await tester.startGesture(tester.getCenter(header));
       for (var i = 0; i < 5; i++) {
         await gesture.moveBy(const Offset(150, 0));
@@ -292,13 +292,13 @@ void main() {
         greaterThan(highlight(monday)),
         reason: 'Visual highlight must already follow the visible week',
       );
-      expect(find.text('26.10 – 01.11'), findsOneWidget);
+      expect(find.text('10/26 – 11/1'), findsOneWidget);
       for (var i = 0; i < 5; i++) {
         await gesture.moveBy(const Offset(-150, 0));
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(highlight(monday), greaterThan(highlight(previous)));
-      expect(find.text('02.11 – 08.11'), findsOneWidget);
+      expect(find.text('11/2 – 11/8'), findsOneWidget);
       expect(selectedWeekChanges, 0);
       await gesture.up();
       await tester.pumpAndSettle();
@@ -1162,7 +1162,7 @@ void main() {
       ) async {
         await tester.pumpWidget(weekBody(events: const []));
 
-        for (final day in ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']) {
+        for (final day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
           expect(find.text(day), findsNWidgets(3));
         }
         for (final day in [10, 11, 12, 13, 14, 15, 16]) {
@@ -1175,7 +1175,7 @@ void main() {
           weekBody(events: const [], onWeekChange: (_) {}),
         );
 
-        expect(find.text('10.08 – 16.08'), findsOneWidget);
+        expect(find.text('8/10 – 8/16'), findsOneWidget);
       });
 
       testWidgets('places event in its day column', (tester) async {
@@ -1284,7 +1284,11 @@ void main() {
             await tester.pump(const Duration(milliseconds: 600));
             await gesture.moveTo(destination);
             await tester.pump(const Duration(milliseconds: 50));
-            final gridPreview = find.text('9:00 AM – 10:00 AM');
+            final preview = find.byKey(const ValueKey('timeline.drop-preview'));
+            final gridPreview = find.descendant(
+              of: preview,
+              matching: find.text('9:00 AM – 10:00 AM'),
+            );
             expect(gridPreview, findsOneWidget);
             expect(
               find.text(event.title),
@@ -1803,7 +1807,7 @@ void main() {
           find.byKey(const ValueKey('mini_task_title')),
           'Gym',
         );
-        await tester.tap(find.text('Create'));
+        await tester.tap(find.text('Создать'));
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.byType(MiniTaskForm), findsNothing);
@@ -1875,7 +1879,7 @@ void main() {
 
         expect(find.byType(MiniTaskForm), findsOneWidget);
 
-        await tester.tap(find.text('Create'));
+        await tester.tap(find.text('Создать'));
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(submitted, isNotNull);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/hierarchy/build_hierarchy_tree.dart';
 import 'package:life_os/core/ui/hierarchy/heirarchy_view.dart';
@@ -48,6 +49,7 @@ class TaskHierarchy extends StatelessWidget {
 
     return HierarchyColumn(
       height: height,
+      emptyText: context.l10n.noProjects,
       nodes: buildHierarchyTree(
         projects,
         hideCompleted
@@ -75,9 +77,7 @@ class TaskHierarchy extends StatelessWidget {
             } catch (_) {
               if (context.mounted && _active) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Не удалось изменить родителя задачи'),
-                  ),
+                  SnackBar(content: Text(context.l10n.taskParentError)),
                 );
               }
             }

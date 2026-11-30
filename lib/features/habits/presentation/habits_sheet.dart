@@ -1,4 +1,5 @@
-import 'package:life_os/core/utils/date_format.dart';
+import 'package:life_os/l10n/l10n.dart';
+import 'habit_labels.dart';
 import 'package:habits_plugin/habits_logic.dart';
 import 'package:habits_api/habits_api.dart';
 import 'package:flutter/material.dart';
@@ -91,10 +92,13 @@ class _AllHabitsSheet extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Text('HABITS', style: AppTypography.codeLabel),
+                Text(
+                  context.l10n.habits.toUpperCase(),
+                  style: AppTypography.codeLabel,
+                ),
                 const Spacer(),
                 IconButton(
-                  tooltip: 'New habit',
+                  tooltip: context.l10n.newHabit,
                   icon: const Icon(Icons.add),
                   onPressed: () => showHabitEditSheet(
                     context: context,
@@ -102,7 +106,7 @@ class _AllHabitsSheet extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Close',
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
@@ -118,13 +122,14 @@ class _AllHabitsSheet extends StatelessWidget {
                 return state.when(
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
-                  error: (message) => Center(child: Text(message)),
+                  error: (_) =>
+                      Center(child: Text(context.l10n.habitsLoadError)),
                   loaded: (items) {
                     if (items.isEmpty) {
-                      return const Center(
+                      return Center(
                         child: Text(
-                          'Привычек пока нет',
-                          style: TextStyle(color: Colors.white38),
+                          context.l10n.noHabits,
+                          style: const TextStyle(color: Colors.white38),
                         ),
                       );
                     }
@@ -166,32 +171,6 @@ class _HabitListTile extends StatelessWidget {
 
   final HabitWithEntry item;
   final VoidCallback onTap;
-
-  String get _scheduleLabel {
-    final habit = item.habit;
-    final days = habit.schedule.daysOfWeek.toSet();
-
-    String daysLabel;
-    if (days.length == 7) {
-      daysLabel = 'Every day';
-    } else if (days.length == 5 && days.containsAll({1, 2, 3, 4, 5})) {
-      daysLabel = 'Weekdays';
-    } else if (days.length == 2 && days.containsAll({6, 7})) {
-      daysLabel = 'Weekends';
-    } else {
-      final sorted = days.toList()..sort();
-      daysLabel = sorted.map((d) => getWeekDayName(d)).join(' · ');
-    }
-
-    final duration = habit.schedule.durationWeeks;
-    final durationLabel = duration == null
-        ? 'ongoing'
-        : duration == 1
-        ? '1 week'
-        : '$duration weeks';
-
-    return '$daysLabel · $durationLabel';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -235,7 +214,7 @@ class _HabitListTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      _scheduleLabel,
+                      habitScheduleLabel(context, habit.schedule),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(

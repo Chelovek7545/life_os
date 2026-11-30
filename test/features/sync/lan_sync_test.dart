@@ -560,6 +560,136 @@ void main() {
       await joining;
     },
   );
+  test(
+    'cancel waits for a local write and a later exchange resumes safely',
+    () async {
+      await a.stop();
+      final gated = _GateSyncData(aData);
+      a = LanSyncService(
+        data: gated,
+        secrets: aSecrets,
+        options: options(certA),
+      );
+      await a.start();
+      await pair();
+      final task = Task.blank();
+      await TasksRepository(TasksDao(bDb, journal: bData)).addTask(task);
+      final syncing = a.synchronize(a.state.peers.single.id);
+      await gated.gate.started.future.timeout(const Duration(seconds: 5));
+      expect(a.state.canCancel, isTrue);
+      final endpoint = a.state.endpoint;
+      final cancellation = a.cancelSynchronization();
+      final repeatedCancellation = a.cancelSynchronization();
+      expect(a.state.cancelling, isTrue);
+      expect(a.state.canCancel, isFalse);
+      expect(a.state.busy, isTrue);
+      expect(a.state.lastSync, isNull);
+      await expectLater(
+        Future.sync(() => a.synchronize(a.state.peers.single.id)),
+        throwsA(isA<LocalSyncException>()),
+      );
+      var finished = false;
+      final cancelled = cancellation.then((_) => finished = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(finished, isFalse);
+      gated.gate.release.complete();
+      await Future.wait([
+        cancelled,
+        repeatedCancellation,
+        syncing,
+      ]).timeout(const Duration(seconds: 5));
+      expect(a.state.busy, isFalse);
+      expect(a.state.run?.phase, LocalSyncPhase.cancelled);
+      expect(b.state.run?.phase, LocalSyncPhase.cancelled);
+      expect(a.state.error, isNull);
+      expect(a.state.lastSync, isNull);
+      expect(a.state.endpoint, endpoint);
+      expect(a.state.peers, hasLength(1));
+      expect((await aDb.select(aDb.tasks).get()).single.id, task.id);
+
+      await a.synchronize(a.state.peers.single.id);
+      expect(a.state.run?.phase, LocalSyncPhase.complete);
+      expect(b.state.run?.phase, LocalSyncPhase.complete);
+      expect((await aDb.select(aDb.tasks).get()), hasLength(1));
+      expect(a.state.lastSync, isNotNull);
+    },
+  );
+
+  test('cancel drains a remote write and keeps both devices paired', () async {
+    await b.stop();
+    final gated = _GateSyncData(bData);
+    b = LanSyncService(data: gated, secrets: bSecrets, options: options(certB));
+    await b.start();
+    await pair();
+    final task = Task.blank();
+    await TasksRepository(TasksDao(aDb, journal: aData)).addTask(task);
+    final syncing = a.synchronize(a.state.peers.single.id);
+    await gated.gate.started.future.timeout(const Duration(seconds: 5));
+    final receiverCancelling = b.states.firstWhere((s) => s.cancelling);
+    final cancellation = a.cancelSynchronization();
+    await receiverCancelling.timeout(const Duration(seconds: 5));
+    expect(b.state.busy, isTrue);
+    await expectLater(
+      Future.sync(() => b.synchronize(b.state.peers.single.id)),
+      throwsA(isA<LocalSyncException>()),
+    );
+    gated.gate.release.complete();
+    await Future.wait([
+      syncing,
+      cancellation,
+    ]).timeout(const Duration(seconds: 5));
+    expect(a.state.run?.phase, LocalSyncPhase.cancelled);
+    expect(b.state.run?.phase, LocalSyncPhase.cancelled);
+    expect(b.state.busy, isFalse);
+    expect(b.state.lastSync, isNull);
+    expect((await bDb.select(bDb.tasks).get()).single.id, task.id);
+    await a.synchronize(a.state.peers.single.id);
+    expect(a.state.run?.phase, LocalSyncPhase.complete);
+    expect((await bDb.select(bDb.tasks).get()), hasLength(1));
+  });
+
+  test(
+    'cancel during file application waits for the admitted operation',
+    () async {
+      await a.stop();
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      a = LanSyncService(
+        data: aData,
+        secrets: aSecrets,
+        options: options(certA),
+        applyNotes: () async {
+          if (!entered.isCompleted) entered.complete();
+          await release.future;
+          return true;
+        },
+      );
+      await a.start();
+      await pair();
+      final syncing = a.synchronize(a.state.peers.single.id);
+      await entered.future.timeout(const Duration(seconds: 5));
+      expect(a.state.run?.phase, LocalSyncPhase.applying);
+      var stopped = false;
+      final cancellation = a.cancelSynchronization().then(
+        (_) => stopped = true,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(stopped, isFalse);
+      release.complete();
+      await Future.wait([
+        syncing,
+        cancellation,
+      ]).timeout(const Duration(seconds: 5));
+      expect(a.state.run?.phase, LocalSyncPhase.cancelled);
+      expect(b.state.run?.phase, LocalSyncPhase.cancelled);
+      expect(a.state.lastSync, isNull);
+      expect(b.state.lastSync, isNull);
+      expect(a.state.listening, isTrue);
+      await a.synchronize(a.state.peers.single.id);
+      expect(a.state.run?.phase, LocalSyncPhase.complete);
+    },
+  );
+
   test('stop drains an admitted database write before returning', () async {
     await b.stop();
     final gated = _GateSyncData(bData);

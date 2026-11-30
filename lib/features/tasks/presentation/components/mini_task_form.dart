@@ -1,5 +1,6 @@
 import 'package:projects_api/projects_api.dart';
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/core/utils/color_format.dart';
@@ -53,6 +54,7 @@ class _MiniTaskFormState extends State<MiniTaskForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return GlassPanel(
       color: AppColors.surface.withValues(alpha: 0.4),
       blurLevel: 20,
@@ -70,11 +72,11 @@ class _MiniTaskFormState extends State<MiniTaskForm> {
               autofocus: true,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _submit(),
-              decoration: const InputDecoration(
-                hintText: 'Название задачи',
+              decoration: InputDecoration(
+                hintText: l10n.taskTitle,
                 isDense: true,
-                prefixIcon: Icon(Icons.task_alt, size: 18),
-                border: OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.task_alt, size: 18),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 8),
@@ -87,7 +89,7 @@ class _MiniTaskFormState extends State<MiniTaskForm> {
                     'mini_project_${_selectedProjectId}_${projects.length}',
                   ),
                   initialSelection: _selectedProjectId,
-                  hintText: 'Проект',
+                  hintText: l10n.chooseProject,
                   width: widget.width,
                   textStyle: Theme.of(context).textTheme.bodySmall,
                   trailingIcon: const Icon(
@@ -105,8 +107,8 @@ class _MiniTaskFormState extends State<MiniTaskForm> {
                     ),
                   ),
                   dropdownMenuEntries: [
-                    const DropdownMenuEntry<String?>(
-                      label: 'Без проекта',
+                    DropdownMenuEntry<String?>(
+                      label: l10n.noProject,
                       value: null,
                     ),
                     ...projects.map((project) {
@@ -146,10 +148,10 @@ class _MiniTaskFormState extends State<MiniTaskForm> {
                   onPressed: widget.onCancel,
                   icon: const Icon(Icons.close),
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'Отмена',
+                  tooltip: l10n.cancel,
                 ),
                 const SizedBox(width: 4),
-                FilledButton(onPressed: _submit, child: const Text('Create')),
+                FilledButton(onPressed: _submit, child: Text(l10n.create)),
               ],
             ),
           ],

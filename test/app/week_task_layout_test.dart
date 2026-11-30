@@ -5,6 +5,7 @@ import 'package:projects_api/projects_api.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:life_os/app.dart';
+import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:life_os/core/ui/task_drag.dart';
 import 'package:life_os/features/tasks/presentation/components/task_hierarchy.dart';
@@ -12,6 +13,64 @@ import '../support/test_app.dart';
 import 'today_composition_test.dart' show pumpStorage;
 
 void main() {
+  testWidgets(
+    'week list headings capitalize Russian weekdays in both layouts',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final app = (await tester.runAsync(
+        () => createTestApp(enableObsidian: false),
+      ))!;
+      try {
+        await SettingsService.setLocale(const Locale('ru'));
+        app.tasksViewModel.updateFilter(
+          (filter) => filter.copyWith(
+            anchorDate: DateTime(2026, 11, 9),
+            period: DatePeriod.week,
+          ),
+        );
+        await tester.pumpWidget(MyApp(diContainer: app));
+        app.navigation.open('tasks');
+        await pumpStorage(tester);
+        final monday = find.byKey(
+          ValueKey(('week.day', DateTime(2026, 11, 9))),
+        );
+        Finder headings() => find.descendant(
+          of: monday,
+          matching: find.textContaining(RegExp(r'^Пн')),
+        );
+        expect(headings(), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('tasks.week-layout')));
+        await tester.pumpAndSettle();
+        expect(headings(), findsOneWidget);
+        for (final (index, label) in [
+          'Пн',
+          'Вт',
+          'Ср',
+          'Чт',
+          'Пт',
+          'Сб',
+          'Вс',
+        ].indexed) {
+          final day = find.byKey(
+            ValueKey(('week.day', DateTime(2026, 11, 9 + index))),
+          );
+          expect(
+            find.descendant(
+              of: day,
+              matching: find.textContaining(RegExp('^$label')),
+            ),
+            findsOneWidget,
+          );
+        }
+      } finally {
+        await SettingsService.setLocale(null);
+        await disposeTestApp(tester, app);
+      }
+    },
+  );
+
   testWidgets('hierarchy, inbox, week and kanban accept tasks across panels', (
     tester,
   ) async {
@@ -227,7 +286,7 @@ void main() {
         of: card(dated, mon),
         matching: find.byKey(const ValueKey('task.worklogs.toggle')),
       );
-      expect(find.text('Ворклоги · 1'), findsOneWidget);
+      expect(find.text('Work logs · 1'), findsOneWidget);
       expect(tester.getSize(logsToggle).height, lessThan(30));
       expect(find.text('История задачи'), findsNothing);
       await tester.tap(logsToggle);

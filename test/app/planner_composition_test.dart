@@ -62,13 +62,13 @@ void main() {
       find.ancestor(of: selector, matching: find.byType(ShaderMask)),
       findsNothing,
     );
-    await tester.tap(find.byTooltip('Показать задачи без дня'));
+    await tester.tap(find.byTooltip('Show unscheduled tasks'));
     await pumpStorage(tester);
     expect(
       find.descendant(of: inbox, matching: find.text(undated.title)),
       findsOneWidget,
     );
-    await tester.tap(find.byTooltip('Скрыть задачи без дня'));
+    await tester.tap(find.byTooltip('Hide unscheduled tasks'));
     await tester.pumpAndSettle();
     expect(inbox, findsNothing);
     expect(panel, findsOneWidget);
@@ -166,7 +166,7 @@ void main() {
       );
 
       // The hidden panel stays off the calendar while the grid accepts drops.
-      await tester.tap(find.byTooltip('Скрыть задачи без времени'));
+      await tester.tap(find.byTooltip('Hide tasks without a time'));
       await tester.pump();
       expect(panel, findsNothing);
       final toTime = await startDrag();
@@ -474,14 +474,14 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip('Скрыть задачи без времени'));
+      await tester.tap(find.byTooltip('Hide tasks without a time'));
       await tester.pump();
       expect(find.text(range.title), findsNothing);
       expect(find.byKey(const ValueKey('timeline.date-only')), findsNothing);
       await tester.tap(find.byTooltip('Previous week'));
       await pumpStorage(tester);
-      expect(find.byTooltip('Показать задачи без времени'), findsOneWidget);
-      await tester.tap(find.byTooltip('Показать задачи без времени'));
+      expect(find.byTooltip('Show tasks without a time'), findsOneWidget);
+      await tester.tap(find.byTooltip('Show tasks without a time'));
       await tester.pump();
       expect(find.text(range.title), findsWidgets);
       expect(tester.takeException(), isNull);
@@ -538,7 +538,7 @@ void main() {
       );
       expect(tester.getRect(card).top, greaterThan(tester.getRect(day).bottom));
       await tester.tap(
-        find.descendant(of: card, matching: find.byTooltip('Выполнить')),
+        find.descendant(of: card, matching: find.byTooltip('Mark done')),
       );
       await pumpStorage(tester);
       expect(

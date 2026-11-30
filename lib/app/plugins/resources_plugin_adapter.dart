@@ -2,6 +2,7 @@ import 'package:resources_plugin/resources_plugin.dart';
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:life_os/features/resources/presentation/resources_screen.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 ResourcesPlugin createResourcesPlugin({
   required NotesCatalog notes,
@@ -11,6 +12,7 @@ ResourcesPlugin createResourcesPlugin({
 }) => ResourcesPlugin(
   notes: notes,
   ui: ui,
+  screenLabel: (context) => context.l10n.navLibrary,
   vault: vault,
   dependencies: dependencies,
   screen: (_, model) => ResourcesScreen(viewModel: model),

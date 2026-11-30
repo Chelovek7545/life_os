@@ -1,5 +1,15 @@
 enum QuickTaskField { title, date, time, deadline, priority, project }
 
+enum QuickTaskIssue {
+  duplicateParameter,
+  invalidDate,
+  invalidDeadline,
+  invalidTime,
+  timeOrder,
+  missingProjectName,
+  missingTitle,
+}
+
 typedef QuickTaskSpan = ({QuickTaskField field, int start, int end});
 
 class QuickTaskDraft {
@@ -30,7 +40,7 @@ class QuickTaskDraft {
   final String? projectName;
   final String? projectId;
   final List<QuickTaskSpan> spans;
-  final List<String> issues;
+  final List<QuickTaskIssue> issues;
   final int? _connectorStart;
 
   DateTime? get startsAt => _atMinute(startMinute ?? 0);
@@ -75,39 +85,43 @@ class QuickTaskDraft {
   }
 }
 
-const _relative = r'послезавтра|завтра|сегодня';
+const _relative =
+    r'послезавтра|завтра|сегодня|(?:the[ \t]+)?day[ \t]+after[ \t]+tomorrow|today|tomorrow';
 const _weekdays =
-    r'понедельник|вторник|сред[ау]|четверг|пятниц[ау]|суббот[ау]|воскресенье';
-const _numericDate = r'\d{1,2}\.\d{1,2}(?:\.\d{4})?';
+    r'понедельник|вторник|сред[ау]|четверг|пятниц[ау]|суббот[ау]|воскресенье|'
+    r'monday|tuesday|wednesday|thursday|friday|saturday|sunday';
+const _numericDate =
+    r'\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}(?:\.\d{4})?|\d{1,2}/\d{1,2}(?:/\d{4})?';
 const _date = '(?:$_relative|$_weekdays|$_numericDate)';
 const _partOfDay = r'утра|дня|вечера|ночи';
+const _meridiem = r'[ap]\.?m\.?';
 const _clock =
     r'\d{1,2}(?::\d{2})?'
-    '(?:[ \t]+(?:$_partOfDay|час(?:а|ов)?|ч))?';
+    '(?:[ \t]+(?:$_partOfDay|час(?:а|ов)?|ч)|[ \t]*$_meridiem)?';
 const _range =
-    r'с[ \t]+'
+    r'(?:с|from)[ \t]+'
     '$_clock'
-    r'[ \t]*(?:до|по|[-–—])[ \t]*'
+    r'[ \t]*(?:до|по|to|[-–—])[ \t]*'
     '$_clock';
 const _literalTitle = r'"(?:\\[^\r\n]|[^"\\\r\n])*"';
 const _angleTitle = r'«[^»\r\n]*»';
 const _unquotedProject = r'[\p{L}\p{N}](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}])?';
 const _project =
-    r'проект(?:(?:[ \t]*:[ \t]*|[ \t]+(?=["«]))'
+    r'(?:проект|project)(?:(?:[ \t]*:[ \t]*|[ \t]+(?=["«]))'
     '(?<projectName>$_literalTitle|$_angleTitle|$_unquotedProject)'
     r'(?:[ \t]+@(?<projectId>[\w-]+))?|[ \t]*:)';
 const _fieldPattern =
     r'(?<![\p{L}\p{N}_#])'
-    r'(?:(?<deadline>дедлайн[ \t]*:?[ \t]+(?:до[ \t]+)?'
+    r'(?:(?<deadline>(?:(?:дедлайн|deadline|due)[ \t]*:?[ \t]+(?:(?:до|on|by)[ \t]+)?|by[ \t]+)'
     '$_date)'
     '|(?<time>$_range'
-    r'|в[ \t]+'
+    r'|(?:в|at)[ \t]+'
     '$_clock)'
-    r'|(?<date>(?:(?:на|в|во)[ \t]+)?'
+    r'|(?<date>(?:(?:на|в|во|on)[ \t]+)?'
     '$_date)'
-    r'|(?<priority>приоритет[ \t]*:?[ \t]+(?:высокий|обычный|средний|низкий))'
+    r'|(?<priority>(?:приоритет|priority)[ \t]*:?[ \t]+(?:высокий|обычный|средний|низкий|high|normal|medium|low))'
     '|(?<project>$_project))'
-    r'(?![\p{L}\p{N}_]|[.:]\d)';
+    r'(?![\p{L}\p{N}_]|[.:/\-]\d)';
 final _fields = RegExp(
   '(?<literal>$_literalTitle)|$_fieldPattern',
   caseSensitive: false,
@@ -115,7 +129,7 @@ final _fields = RegExp(
 );
 final _separator = RegExp(
   '(?<literal>$_literalTitle|$_angleTitle)|'
-  r'[\r\n;]+|(?<connector>(?:[ \t]*,[ \t]*|[ \t]+)(?:а|затем|потом)[ \t]+'
+  r'[\r\n;]+|(?<connector>(?:[ \t]*,[ \t]*|[ \t]+)(?:а|затем|потом|(?:and[ \t]+)?then)[ \t]+'
   '(?=$_fieldPattern))',
   caseSensitive: false,
   unicode: true,
@@ -125,7 +139,7 @@ final _space = RegExp(r'\s+');
 final _escape = RegExp(r'\\(["\\])');
 final _timeParts = RegExp(
   r'(\d{1,2})(?::(\d{2}))?'
-  '(?:[ \t]+($_partOfDay))?',
+  '(?:[ \t]*($_partOfDay|$_meridiem))?',
 );
 
 List<QuickTaskDraft> parseQuickTasks(String text, DateTime now) {
@@ -165,7 +179,7 @@ QuickTaskDraft? _parseDraft(
   if (clause.trim().isEmpty) return null;
 
   final spans = <QuickTaskSpan>[];
-  final issues = <String>[];
+  final issues = <QuickTaskIssue>[];
   final titleParts = <String>[];
   final seen = <QuickTaskField>{};
   DateTime? day;
@@ -214,7 +228,7 @@ QuickTaskDraft? _parseDraft(
     ));
     final value = match.group(0)!.toLowerCase();
     if (!seen.add(field)) {
-      issues.add('Для задачи указан один и тот же параметр несколько раз.');
+      issues.add(QuickTaskIssue.duplicateParameter);
       continue;
     }
     switch (field) {
@@ -222,24 +236,24 @@ QuickTaskDraft? _parseDraft(
         break;
       case QuickTaskField.date:
         day = _resolveDate(value, today);
-        if (day == null) issues.add('Уточните дату задачи.');
+        if (day == null) issues.add(QuickTaskIssue.invalidDate);
       case QuickTaskField.deadline:
         deadline = _resolveDate(value, today);
-        if (deadline == null) issues.add('Уточните дату дедлайна.');
+        if (deadline == null) issues.add(QuickTaskIssue.invalidDeadline);
       case QuickTaskField.time:
         final times = _timeParts.allMatches(value).toList();
         final lastPart = times.length == 2 ? times.last.group(3) : null;
         startMinute = _minutes(times.first, otherPartOfDay: lastPart);
         endMinute = times.length == 2 ? _minutes(times.last) : null;
         if (startMinute == null || (times.length == 2 && endMinute == null)) {
-          issues.add('Уточните время задачи.');
+          issues.add(QuickTaskIssue.invalidTime);
         } else if (endMinute != null && endMinute <= startMinute) {
-          issues.add('Время окончания должно быть позже начала.');
+          issues.add(QuickTaskIssue.timeOrder);
         }
       case QuickTaskField.priority:
         priority = switch (value.split(_space).last) {
-          'высокий' => 2,
-          'обычный' || 'средний' => 1,
+          'высокий' || 'high' => 2,
+          'обычный' || 'средний' || 'normal' || 'medium' => 1,
           _ => 0,
         };
       case QuickTaskField.project:
@@ -254,12 +268,12 @@ QuickTaskDraft? _parseDraft(
         };
         projectName = projectName.trim();
         projectId = match.namedGroup('projectId');
-        if (projectName.isEmpty) issues.add('Укажите название проекта.');
+        if (projectName.isEmpty) issues.add(QuickTaskIssue.missingProjectName);
     }
   }
   readTitle(clause.length);
   final title = titleParts.join(' ').replaceAll(_space, ' ').trim();
-  if (title.isEmpty) issues.add('Добавьте название задачи.');
+  if (title.isEmpty) issues.add(QuickTaskIssue.missingTitle);
   return QuickTaskDraft._(
     connectorStart,
     start: start,
@@ -277,25 +291,32 @@ QuickTaskDraft? _parseDraft(
   );
 }
 
+final _dateSuffix = RegExp(
+  '$_date'
+  r'$',
+);
+final _dateSeparator = RegExp(r'[./-]');
+
 DateTime? _resolveDate(String value, DateTime today) {
-  final word = value.split(_space).last;
+  final word = _dateSuffix.firstMatch(value)?.group(0)?.replaceAll(_space, ' ');
+  if (word == null) return null;
   final offset = switch (word) {
-    'сегодня' => 0,
-    'завтра' => 1,
-    'послезавтра' => 2,
+    'сегодня' || 'today' => 0,
+    'завтра' || 'tomorrow' => 1,
+    'послезавтра' || 'day after tomorrow' || 'the day after tomorrow' => 2,
     _ => null,
   };
   if (offset != null) {
     return DateTime(today.year, today.month, today.day + offset);
   }
   final weekday = switch (word) {
-    'понедельник' => DateTime.monday,
-    'вторник' => DateTime.tuesday,
-    'среда' || 'среду' => DateTime.wednesday,
-    'четверг' => DateTime.thursday,
-    'пятница' || 'пятницу' => DateTime.friday,
-    'суббота' || 'субботу' => DateTime.saturday,
-    'воскресенье' => DateTime.sunday,
+    'понедельник' || 'monday' => DateTime.monday,
+    'вторник' || 'tuesday' => DateTime.tuesday,
+    'среда' || 'среду' || 'wednesday' => DateTime.wednesday,
+    'четверг' || 'thursday' => DateTime.thursday,
+    'пятница' || 'пятницу' || 'friday' => DateTime.friday,
+    'суббота' || 'субботу' || 'saturday' => DateTime.saturday,
+    'воскресенье' || 'sunday' => DateTime.sunday,
     _ => null,
   };
   if (weekday != null) {
@@ -305,13 +326,19 @@ DateTime? _resolveDate(String value, DateTime today) {
       today.day + (weekday - today.weekday) % 7,
     );
   }
-  final numbers = word.split('.').map(int.parse).toList();
-  final [day, month, ...years] = numbers;
+  final [first, second, ...rest] = word
+      .split(_dateSeparator)
+      .map(int.parse)
+      .toList();
+  final (day, month, explicitYear) = switch (word) {
+    _ when word.contains('-') => (rest.single, second, first),
+    _ when word.contains('/') => (second, first, rest.firstOrNull),
+    _ => (first, second, rest.firstOrNull),
+  };
   if (day < 1 || day > 31 || month < 1 || month > 12) return null;
-  if (years.isNotEmpty) {
-    final year = years.single;
-    final date = DateTime(year, month, day);
-    return year > 0 && date.month == month ? date : null;
+  if (explicitYear != null) {
+    final date = DateTime(explicitYear, month, day);
+    return explicitYear > 0 && date.month == month ? date : null;
   }
   for (var year = today.year; year <= today.year + 8; year++) {
     final date = DateTime(year, month, day);
@@ -327,7 +354,8 @@ int? _minutes(RegExpMatch match, {String? otherPartOfDay}) {
   if (minute > 59 || hour > 23) return null;
   if (part != null) {
     if (hour == 0 || hour > 12) return null;
-    hour = hour % 12 + (part == 'дня' || part == 'вечера' ? 12 : 0);
+    final afternoon = part == 'дня' || part == 'вечера' || part.startsWith('p');
+    hour = hour % 12 + (afternoon ? 12 : 0);
   }
   return hour * 60 + minute;
 }

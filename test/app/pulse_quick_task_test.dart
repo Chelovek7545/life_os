@@ -7,6 +7,7 @@ import 'package:life_os/app.dart';
 import 'package:life_os/core/theme/app_theme.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:life_os/features/tasks/presentation/components/pulse_quick_task.dart';
+import 'package:life_os/features/settings/settings_service.dart';
 import 'package:projects_api/projects_api.dart';
 
 import '../support/test_app.dart';
@@ -29,6 +30,8 @@ void main() {
       final app = (await tester.runAsync(
         () => createTestApp(enableObsidian: false),
       ))!;
+      addTearDown(() => SettingsService.setLocale(null));
+      await SettingsService.setLocale(const Locale('ru'));
       final study = Project.create(name: 'Учёба');
       final filming = Project.create(name: 'Съёмка');
       final home = Project.create(name: 'Дом');
@@ -222,6 +225,78 @@ void main() {
     }),
   );
 
+  testWidgets(
+    'English quick entry keeps the note across languages and saves it',
+    (tester) async {
+      tester.view.physicalSize = const Size(1100, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final app = (await tester.runAsync(
+        () => createTestApp(enableObsidian: false),
+      ))!;
+      try {
+        await SettingsService.setLocale(const Locale('ru'));
+        final project = Project.create(name: 'Research');
+        await tester.runAsync(() => app.projectsRepository.addProject(project));
+        await tester.pumpWidget(MyApp(diContainer: app));
+        app.navigation.open('pulse');
+        await pumpStorage(tester);
+        await tester.tap(find.byType(PulseQuickTaskAction));
+        await tester.pumpAndSettle();
+        await tester.enterText(_input, 'Finish proposal tomorrow at 27:00 ');
+        await tester.pumpAndSettle();
+        expect(find.text('Уточните время задачи.'), findsOneWidget);
+        expect(tester.widget<FilledButton>(_save).onPressed, isNull);
+
+        await SettingsService.setLocale(const Locale('en'));
+        await tester.pumpAndSettle();
+        expect(find.text('Check the task time.'), findsOneWidget);
+        expect(
+          tester.widget<TextField>(_input).controller!.text,
+          'Finish proposal tomorrow at 27:00 ',
+        );
+
+        const note =
+            'Finish proposal tomorrow at 7 pm, deadline 2090-12-25, '
+            'priority high, project: Research ';
+        await tester.enterText(_input, note);
+        await tester.pumpAndSettle();
+        expect(find.text('Task drafts · 1'), findsOneWidget);
+        expect(_inline('7:00 PM'), findsOneWidget);
+        expect(_inline('Research'), findsOneWidget);
+        expect(tester.widget<FilledButton>(_save).onPressed, isNotNull);
+
+        await tester.tap(_inline('7:00 PM'));
+        await tester.pumpAndSettle();
+        expect(find.text('Task time'), findsOneWidget);
+        await tester.tap(find.text('Apply'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(_input).controller!.text,
+          contains('at 19:00'),
+        );
+        final now = DateTime.now();
+        await tester.tap(_save);
+        await pumpStorage(tester);
+        final saved = (await tester.runAsync(
+          app.tasksRepository.getAllTasks,
+        ))!.single;
+        expect(saved.title, 'Finish proposal');
+        expect(saved.startsAt, DateTime(now.year, now.month, now.day + 1, 19));
+        expect(saved.dueDate, DateTime(2090, 12, 25));
+        expect(saved.priority, 2);
+        expect(saved.projectId, project.id);
+        expect(saved.endsAt, isNull);
+        expect(_input, findsNothing);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+      } finally {
+        await SettingsService.setLocale(null);
+        await disposeTestApp(tester, app);
+      }
+    },
+  );
+
   testWidgets('quick input saves a day without time separately from midnight', (
     tester,
   ) async {
@@ -231,6 +306,8 @@ void main() {
     final app = (await tester.runAsync(
       () => createTestApp(enableObsidian: false),
     ))!;
+    addTearDown(() => SettingsService.setLocale(null));
+    await SettingsService.setLocale(const Locale('ru'));
     await tester.pumpWidget(MyApp(diContainer: app));
     app.navigation.open('pulse');
     await pumpStorage(tester);

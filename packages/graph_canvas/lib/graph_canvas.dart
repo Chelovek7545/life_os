@@ -13,6 +13,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'src/labels.dart';
+export 'src/labels.dart';
 import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kIsWeb, listEquals;
 import 'package:flutter/gestures.dart';
@@ -1585,7 +1587,9 @@ class _GraphViewState extends State<GraphView>
     if (frame == null) return;
     _commitNoteEdit();
     _finishFrameLabel();
-    final label = frame.label.isEmpty ? 'Группа' : frame.label;
+    final label = frame.label.isEmpty
+        ? GraphCanvasLabel.group.text(context)
+        : frame.label;
     _frameLabelController.value = TextEditingValue(
       text: label,
       selection: TextSelection(baseOffset: 0, extentOffset: label.length),
@@ -2437,7 +2441,9 @@ class _GraphViewState extends State<GraphView>
     final accent = theme.accentFor(0);
     final menu = widget.onFrameContextMenu;
     final editing = frame.id == _editingFrameId;
-    final label = frame.label.isEmpty ? 'Группа' : frame.label;
+    final label = frame.label.isEmpty
+        ? GraphCanvasLabel.group.text(context)
+        : frame.label;
     final draggable = widget.startFrameDrag != null && !editing;
     final style = TextStyle(
       color: accent,
@@ -2502,8 +2508,8 @@ class _GraphViewState extends State<GraphView>
                         maxLines: 1,
                         style: style,
                         textInputAction: TextInputAction.done,
-                        decoration: const InputDecoration(
-                          hintText: 'Название',
+                        decoration: InputDecoration(
+                          hintText: GraphCanvasLabel.name.text(context),
                           isDense: true,
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.zero,
@@ -2847,7 +2853,9 @@ class _DefaultNodeCardState extends State<DefaultNodeCard> {
               left: s.size.width / 2 - 11,
               bottom: -12,
               child: Tooltip(
-                message: s.collapsed ? 'Развернуть ветку' : 'Свернуть ветку',
+                message: s.collapsed
+                    ? GraphCanvasLabel.expand.text(context)
+                    : GraphCanvasLabel.collapse.text(context),
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
                   child: GestureDetector(
@@ -3157,7 +3165,8 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                                     decoration: InputDecoration(
                                       isCollapsed: true,
                                       border: InputBorder.none,
-                                      hintText: 'Заметка…',
+                                      hintText: GraphCanvasLabel.notePlaceholder
+                                          .text(context),
                                       hintStyle: TextStyle(
                                         fontSize: 13.5,
                                         color: t.textDim.withOpacity(0.6),
@@ -3168,7 +3177,7 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                                     alignment: Alignment.topLeft,
                                     child: s.text.isEmpty
                                         ? Text(
-                                            'Заметка…',
+                                            GraphCanvasLabel.notePlaceholder.text(context),
                                             style: TextStyle(
                                               fontSize: 13.5,
                                               color: t.textDim.withOpacity(0.7),
@@ -3846,7 +3855,7 @@ class _ZoomControls extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'Выбрано: $selectionCount',
+              GraphCanvasLabel.selected.text(context, selectionCount),
               style: TextStyle(color: theme.text, fontSize: 11),
             ),
           ),
@@ -3854,29 +3863,29 @@ class _ZoomControls extends StatelessWidget {
           theme: theme,
           icon: selecting ? Icons.pan_tool_outlined : Icons.select_all,
           tooltip: selecting
-              ? 'Перемещение холста'
-              : 'Выделение рамкой (Ctrl + перетаскивание)',
+              ? GraphCanvasLabel.pan.text(context)
+              : GraphCanvasLabel.select.text(context),
           onTap: onSelection,
         ),
         const SizedBox(height: 8),
         ControlButton(
           theme: theme,
           icon: Icons.add,
-          tooltip: 'Zoom in',
+          tooltip: GraphCanvasLabel.zoomIn.text(context),
           onTap: onZoomIn,
         ),
         const SizedBox(height: 8),
         ControlButton(
           theme: theme,
           icon: Icons.remove,
-          tooltip: 'Zoom out',
+          tooltip: GraphCanvasLabel.zoomOut.text(context),
           onTap: onZoomOut,
         ),
         const SizedBox(height: 8),
         ControlButton(
           theme: theme,
           icon: Icons.fit_screen,
-          tooltip: 'Fit graph',
+          tooltip: GraphCanvasLabel.fit.text(context),
           onTap: onFit,
         ),
         if (onAddNote != null) ...[
@@ -3884,7 +3893,7 @@ class _ZoomControls extends StatelessWidget {
           ControlButton(
             theme: theme,
             icon: Icons.sticky_note_2_outlined,
-            tooltip: 'Add note',
+            tooltip: GraphCanvasLabel.addNote.text(context),
             onTap: onAddNote!,
           ),
         ],
@@ -4046,7 +4055,7 @@ class _EditableNoteTitleState extends State<_EditableNoteTitle> {
     if (!_editing || _saving) return;
     final title = _controller.text.trim();
     if (title.isEmpty) {
-      setState(() => _error = 'Укажите название.');
+      setState(() => _error = GraphCanvasLabel.nameRequired.text(context));
       return;
     }
     if (title == widget.title) {
@@ -4131,7 +4140,7 @@ class _EditableNoteTitleState extends State<_EditableNoteTitle> {
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 2,
                             ),
-                            hintText: 'Название',
+                            hintText: GraphCanvasLabel.name.text(context),
                             border: UnderlineInputBorder(
                               borderSide: BorderSide(color: t.border),
                             ),

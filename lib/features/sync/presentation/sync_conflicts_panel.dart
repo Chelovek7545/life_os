@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:sync_plugin/sync_logic.dart';
 
 import 'sync_conflict_comparison.dart';
+import 'sync_failure_label.dart';
 import 'sync_text_difference.dart';
 
 const _conflictAccent = Color(0xFFFF923F);
@@ -31,7 +34,8 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
   Map<String, String> _names = {};
   Map<String, String> _titles = {};
   List<SyncDifferenceSection> _differences = [];
-  String? _group, _selectedVersionId, _error;
+  String? _group, _selectedVersionId;
+  String Function(BuildContext)? _error;
   bool _loading = true, _saving = false, _reloadRequired = false;
   bool _showAllFields = true;
   Map<SyncFieldDifference, int>? _mergeChoices;
@@ -48,6 +52,29 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
     _previousSync = widget.control.state;
     _sync = widget.control.states.listen(_onSyncState);
     unawaited(_load());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_groups.isEmpty) return;
+    final choices = _mergeChoices;
+    final selectedByPath = {
+      if (choices != null)
+        for (final entry in choices.entries)
+          jsonEncode(entry.key.path): entry.value,
+    };
+    _titles = _groups.map(
+      (key, versions) => MapEntry(key, _groupTitle(versions)),
+    );
+    _updateComparison();
+    if (choices != null) {
+      _mergeChoices = {
+        for (final section in _differences)
+          for (final field in section.fields)
+            field: ?selectedByPath[jsonEncode(field.path)],
+      };
+    }
   }
 
   @override
@@ -129,7 +156,8 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       if (!mounted || !widget.isCurrent()) return;
       setState(() {
         _reloadRequired = true;
-        _error = _message(error, 'Не удалось загрузить конфликты.');
+        _error = (context) =>
+            _message(context, error, context.l10n.syncLoadConflictsFailed);
       });
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -149,6 +177,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
     _differences = versions.isEmpty
         ? []
         : compareSyncVersions(
+            context.l10n,
             versions,
             _names,
             includeUnchanged: _showAllFields,
@@ -156,6 +185,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
   }
 
   String _groupTitle(List<SyncRevision> versions) => syncRevisionTitle(
+    context.l10n,
     versions.firstWhere(
       (version) => !version.deleted,
       orElse: () => versions.first,
@@ -196,11 +226,12 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       if (!mounted || !widget.isCurrent()) return;
       setState(() {
         _reloadRequired = mergedPayload == null;
-        _error = _message(
+        _error = (context) => _message(
+          context,
           error,
           mergedPayload == null
-              ? 'Не удалось применить версию.'
-              : 'Не удалось сохранить выбранные значения. Проверьте связи и даты или обновите список конфликтов.',
+              ? context.l10n.syncApplyVersionFailed
+              : context.l10n.syncSaveChoicesFailed,
         );
       });
     } finally {
@@ -217,17 +248,14 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       final payload = buildMergedSyncPayload(versions, choices);
       unawaited(_apply(versions.first, mergedPayload: payload));
     } on LocalSyncException catch (error) {
-      setState(() => _error = error.message);
+      setState(() => _error = (context) => labelSyncFailure(context, error));
     } on FormatException {
-      setState(
-        () => _error =
-            'Выбранные значения несовместимы. Проверьте даты, связи и типы карточек.',
-      );
+      setState(() => _error = (context) => context.l10n.syncChoicesInvalid);
     }
   }
 
-  String _message(Object error, String fallback) =>
-      error is LocalSyncException ? error.message : fallback;
+  String _message(BuildContext context, Object error, String fallback) =>
+      error is LocalSyncException ? labelSyncFailure(context, error) : fallback;
 
   List<String> _sources(LocalSyncState state, List<SyncRevision> versions) {
     final peers = {
@@ -237,9 +265,9 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
     final labels = [
       for (final version in versions)
         if (version.deviceId == state.deviceId)
-          'Это устройство'
+          context.l10n.syncThisDevice
         else
-          peers[version.deviceId] ?? 'Другое устройство',
+          peers[version.deviceId] ?? context.l10n.syncOtherDevice,
     ];
     return [
       for (final (index, label) in labels.indexed)
@@ -309,13 +337,15 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
               _ConflictSurface(
                 child: Text(
                   ownerName == null
-                      ? 'Конфликты решает устройство, начавшее обмен.'
-                      : 'Конфликты решает «$ownerName».',
+                      ? context.l10n.syncOwnerDecides
+                      : context.l10n.syncOwnerDeviceDecides(ownerName),
                 ),
               ),
             if (state.deliveringConflict)
-              const _ConflictSurface(child: Text('Решение ожидает передачи')),
-            if (_error case final message?)
+              _ConflictSurface(
+                child: Text(context.l10n.syncResolutionPendingDelivery),
+              ),
+            if (_error?.call(context) case final message?)
               _ConflictSurface(
                 child: Text(
                   message,
@@ -323,7 +353,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                 ),
               ),
             if (!_loading && !_reloadRequired && versions.isEmpty)
-              const _ConflictSurface(child: Text('Конфликтов нет.')),
+              _ConflictSurface(child: Text(context.l10n.syncNoConflicts)),
             if (versions.isNotEmpty) ...[
               _recordHeading(theme),
               if (columns)
@@ -335,9 +365,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                   children: devices,
                 ),
               if (_differences.isEmpty)
-                const _ConflictSurface(
-                  child: Text('Содержимое версий совпадает.'),
-                ),
+                _ConflictSurface(child: Text(context.l10n.syncVersionsMatch)),
               for (final section in _differences) ...[
                 if (section.title case final title?)
                   Padding(
@@ -458,7 +486,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
           spacing: 8,
           children: [
             IconButton(
-              tooltip: 'Назад к синхронизации',
+              tooltip: context.l10n.syncBackToSync,
               onPressed: widget.onBack,
               icon: const Icon(Icons.arrow_back_rounded),
             ),
@@ -483,7 +511,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                   spacing: 2,
                   children: [
                     Text(
-                      'Разрешение конфликтов синхронизации',
+                      context.l10n.syncConflictResolution,
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontSize: wide ? 22 : 15,
                         fontWeight: FontWeight.w700,
@@ -491,7 +519,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                     ),
                     if (_groups.isNotEmpty)
                       Text(
-                        'Записей с конфликтом: ${_groups.length}',
+                        context.l10n.syncConflictingRecordCount(_groups.length),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -505,8 +533,8 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                 spacing: 16,
                 children: [
                   for (final (label, color) in [
-                    ('Изменено', _conflictAccent),
-                    ('Без изменений', const Color(0xFF83828E)),
+                    (context.l10n.syncChanged, _conflictAccent),
+                    (context.l10n.syncUnchanged, const Color(0xFF83828E)),
                   ])
                     Row(
                       mainAxisSize: MainAxisSize.min,
@@ -519,12 +547,12 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                 ],
               ),
             IconButton(
-              tooltip: 'Обновить список конфликтов',
+              tooltip: context.l10n.syncRefreshConflicts,
               onPressed: _loading || _saving || busy ? null : _load,
               icon: const Icon(Icons.refresh_rounded),
             ),
             IconButton(
-              tooltip: 'Закрыть',
+              tooltip: context.l10n.close,
               onPressed: widget.onClose,
               icon: const Icon(Icons.close_rounded),
             ),
@@ -568,13 +596,13 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      syncEntityKind(type),
+                      syncEntityKind(context.l10n, type),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: _conflictAccent,
                       ),
                     ),
                     Text(
-                      _titles[_group] ?? syncEntityKind(type),
+                      _titles[_group] ?? syncEntityKind(context.l10n, type),
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -602,14 +630,14 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                         : theme.colorScheme.onSurfaceVariant,
                   ),
                   Text(
-                    'Изменённых полей: $count',
+                    context.l10n.syncChangedFieldCount(count),
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
               ),
               if (_mergeChoices == null && type != 'canvasBoard')
                 FilterChip(
-                  label: const Text('Только различия'),
+                  label: Text(context.l10n.syncOnlyDifferences),
                   selected: !_showAllFields,
                   onSelected: (value) => setState(() {
                     _showAllFields = !value;
@@ -620,7 +648,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
           ),
           if (_mergeChoices != null)
             Text(
-              'Выберите значение в каждой изменённой строке.',
+              context.l10n.syncChooseChangedValues,
               style: theme.textTheme.bodySmall,
             ),
         ],
@@ -671,7 +699,8 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _titles[group.key] ?? syncEntityKind(type),
+                          _titles[group.key] ??
+                              syncEntityKind(context.l10n, type),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
@@ -679,7 +708,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                           ),
                         ),
                         Text(
-                          syncEntityKind(type),
+                          syncEntityKind(context.l10n, type),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall,
@@ -707,7 +736,10 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
-                Text('Записи с конфликтами', style: theme.textTheme.titleSmall),
+                Text(
+                  context.l10n.syncConflictingRecords,
+                  style: theme.textTheme.titleSmall,
+                ),
                 Expanded(
                   child: ListView.separated(
                     primary: false,
@@ -797,7 +829,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                   Expanded(
                     child: Text.rich(
                       TextSpan(
-                        text: 'Изменены поля: ',
+                        text: context.l10n.syncChangedFieldsPrefix,
                         children: [
                           TextSpan(
                             text: [
@@ -823,7 +855,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
           if (_hasDeletion &&
               !SyncPayload.canRestoreDeleted(versions.first.entityType))
             Text(
-              'Для этой записи доступно подтверждение удаления.',
+              context.l10n.syncOnlyConfirmDeletion,
               style: theme.textTheme.bodySmall,
             ),
           Wrap(
@@ -840,13 +872,13 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                           _mergeChoices = null;
                           _error = null;
                         }),
-                  child: const Text('Отмена'),
+                  child: Text(context.l10n.cancel),
                 ),
                 FilledButton.icon(
                   style: primaryStyle,
                   icon: const Icon(Icons.check_rounded, size: 18),
                   onPressed: locked ? null : _saveMerge,
-                  label: const Text('Сохранить объединение'),
+                  label: Text(context.l10n.syncSaveMerge),
                 ),
               ] else ...[
                 if (canMerge)
@@ -858,7 +890,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                             _mergeChoices = {};
                             _error = null;
                           }),
-                    child: const Text('Объединить вручную'),
+                    child: Text(context.l10n.syncMergeManually),
                   ),
                 FilledButton.icon(
                   style: primaryStyle,
@@ -871,8 +903,8 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                       : () => _apply(selectedVersion),
                   label: Text(
                     selectedVersion?.deleted == true
-                        ? 'Подтвердить удаление'
-                        : 'Подтвердить версию',
+                        ? context.l10n.syncConfirmDeletion
+                        : context.l10n.syncConfirmVersion,
                   ),
                 ),
               ],
@@ -983,10 +1015,10 @@ class _DeviceColumnHeading extends StatelessWidget {
               Text(name, style: theme.textTheme.titleSmall),
               Text(
                 deleted
-                    ? 'Удаление'
+                    ? context.l10n.syncDeletion
                     : local
-                    ? 'Локальная версия'
-                    : 'Удалённая версия',
+                    ? context.l10n.syncLocalVersion
+                    : context.l10n.syncRemoteVersion,
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -1006,7 +1038,7 @@ class _DeviceColumnHeading extends StatelessWidget {
     );
     if (onPressed == null && !selected) return _ConflictSurface(child: content);
     return Tooltip(
-      message: 'Выбрать версию: $name',
+      message: context.l10n.syncChooseVersion(name),
       child: Semantics(
         button: true,
         enabled: onPressed != null,
@@ -1175,7 +1207,10 @@ class _ConflictValue extends StatelessWidget {
               ],
             ),
           if (data == null || data.isEmpty)
-            Text(data == null ? '—' : 'Пусто', style: TextStyle(color: tint))
+            Text(
+              data == null ? '—' : context.l10n.syncEmptyValue,
+              style: TextStyle(color: tint),
+            )
           else if (snippet != null)
             for (final line in snippet.lines)
               Text.rich(
@@ -1208,7 +1243,7 @@ class _ConflictValue extends StatelessWidget {
           if (shortened && data != null)
             TextButton(
               onPressed: () => _showFull(context, data),
-              child: const Text('Показать целиком'),
+              child: Text(context.l10n.syncShowFullText),
             ),
         ],
       ),
@@ -1245,7 +1280,7 @@ class _ConflictValue extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Закрыть'),
+          child: Text(context.l10n.close),
         ),
       ],
     ),

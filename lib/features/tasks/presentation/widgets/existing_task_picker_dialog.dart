@@ -1,6 +1,7 @@
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/features/tasks/presentation/task_status_visuals.dart';
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:tasks_api/tasks_api.dart' show Task, TaskStatus;
 
 /// Диалог выбора уже существующей задачи (без проекта) для привязки к проекту
@@ -9,19 +10,18 @@ class ExistingTaskPickerDialog extends StatefulWidget {
   final List<Task> tasks;
   final Future<void> Function(String) onSelect;
   final Future<void> Function()? onRemove;
-  final String title;
-  final String emptyText;
-  final String errorText;
+  final String? title;
+  final String? emptyText;
+  final String? errorText;
 
   const ExistingTaskPickerDialog({
     super.key,
     required this.tasks,
     required this.onSelect,
     this.onRemove,
-    this.title = 'Добавить существующую задачу',
-    this.emptyText = 'Нет задач без проекта',
-    this.errorText =
-        'Не удалось привязать задачу. Проверьте связь и повторите попытку.',
+    this.title,
+    this.emptyText,
+    this.errorText,
   });
 
   @override
@@ -32,13 +32,13 @@ class ExistingTaskPickerDialog extends StatefulWidget {
 class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
   String _query = '';
   bool _saving = false;
-  String? _error;
+  bool _failed = false;
 
   Future<void> _apply(Future<void> Function() change) async {
     if (_saving) return;
     setState(() {
       _saving = true;
-      _error = null;
+      _failed = false;
     });
     try {
       await change();
@@ -47,7 +47,7 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = widget.errorText);
+        setState(() => _failed = true);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -70,7 +70,7 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.surfaceContainer,
-      title: Text(widget.title),
+      title: Text(widget.title ?? context.l10n.taskAttachExisting),
       content: SizedBox(
         width: 360,
         height: 360,
@@ -79,20 +79,24 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
             TextField(
               autofocus: true,
               onChanged: (v) => setState(() => _query = v),
-              decoration: const InputDecoration(
-                hintText: 'Поиск по названию…',
-                prefixIcon: Icon(Icons.search, size: 20),
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: context.l10n.taskPickerSearch,
+                prefixIcon: const Icon(Icons.search, size: 20),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
-            if (_error != null)
-              Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+            if (_failed)
+              Text(
+                widget.errorText ?? context.l10n.taskAttachExistingFailed,
+                style: const TextStyle(color: Colors.redAccent),
+              ),
             Expanded(
               child: _filtered.isEmpty
                   ? Center(
                       child: Text(
-                        widget.emptyText,
+                        widget.emptyText ??
+                            context.l10n.taskNoUnassignedToAttach,
                         style: const TextStyle(
                           color: AppColors.onSurfaceVariant,
                         ),
@@ -142,11 +146,11 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
         if (widget.onRemove case final remove?)
           TextButton(
             onPressed: _saving ? null : () => _apply(remove),
-            child: const Text('Убрать связь'),
+            child: Text(context.l10n.taskUnlink),
           ),
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Отмена'),
+          child: Text(context.l10n.cancel),
         ),
       ],
     );
@@ -167,7 +171,7 @@ class _StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
-        _label(status),
+        status.localizedTitle(context),
         style: TextStyle(
           color: status.color,
           fontSize: 10,
@@ -175,18 +179,5 @@ class _StatusChip extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _label(TaskStatus status) {
-    switch (status) {
-      case TaskStatus.done:
-        return 'Выполнено';
-      case TaskStatus.inProgress:
-        return 'В процессе';
-      case TaskStatus.notStarted:
-        return 'Не начато';
-      case TaskStatus.open:
-        return 'Открыто';
-    }
   }
 }

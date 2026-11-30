@@ -182,8 +182,8 @@ extension DriftNoteJournal on DriftSyncStore {
     if (parents.length != expected.length ||
         !parents.containsAll(expected) ||
         !versions.any((revision) => revision.encode() == chosen.encode())) {
-      throw const LocalSyncException(
-        'Запись изменилась. Откройте конфликт заново.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.conflictChanged,
       );
     }
     _checkEdit(chosen.key, graph, revisions, resolveConflict: true);

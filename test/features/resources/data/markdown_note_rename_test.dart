@@ -88,12 +88,20 @@ void main() {
     final occupied = await vault.createNote('Occupied', 'keep');
     await expectLater(
       vault.renameMarkdownNote(source.absolutePath, 'Occupied'),
-      throwsA(isA<FileSystemException>()),
+      throwsA(
+        allOf(isA<FileSystemException>(), isA<MarkdownNoteNameConflict>()),
+      ),
     );
     for (final title in ['', '../outside', 'folder/name', 'bad:name', '.md']) {
       await expectLater(
         vault.renameMarkdownNote(source.absolutePath, title),
-        throwsArgumentError,
+        throwsA(
+          isA<MarkdownNoteRenameValidation>().having(
+            (error) => error.problem,
+            'problem',
+            MarkdownNoteRenameProblem.invalidName,
+          ),
+        ),
       );
     }
     expect(await File(source.absolutePath).readAsString(), 'source');

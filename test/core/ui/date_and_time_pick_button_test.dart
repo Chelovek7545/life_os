@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/ui/date_and_time_pick_button.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 
 Widget createTestWidget(Widget child) {
   return MaterialApp(
+    locale: const Locale('ru'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     theme: ThemeData.dark(),
     home: Scaffold(body: child),
   );
@@ -36,7 +40,7 @@ void main() {
         )),
       ));
 
-      expect(find.text('no date'), findsOneWidget);
+      expect(find.text('Без даты'), findsOneWidget);
     });
 
     testWidgets('shows formatted date when date is set', (tester) async {
@@ -80,7 +84,7 @@ void main() {
         )),
       ));
 
-      expect(find.text('Time'), findsOneWidget);
+      expect(find.text('Время'), findsOneWidget);
     });
 
     testWidgets('calls onDateChange with null when close tapped', (tester) async {

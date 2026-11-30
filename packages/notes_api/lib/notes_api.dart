@@ -51,6 +51,20 @@ abstract interface class VaultNotesApi {
   Future<VaultNote> createNote(String title, String content);
 }
 
+enum MarkdownNoteRenameProblem { invalidName, unsupportedFile }
+
+class MarkdownNoteRenameValidation extends ArgumentError {
+  MarkdownNoteRenameValidation(this.problem)
+    : super(switch (problem) {
+        MarkdownNoteRenameProblem.invalidName =>
+          'Укажите допустимое имя файла без пути.',
+        MarkdownNoteRenameProblem.unsupportedFile =>
+          'Переименование доступно только для .md.',
+      });
+
+  final MarkdownNoteRenameProblem problem;
+}
+
 class MarkdownNoteNameConflict implements Exception {
   const MarkdownNoteNameConflict();
   @override

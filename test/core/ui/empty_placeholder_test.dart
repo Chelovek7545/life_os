@@ -11,12 +11,12 @@ Widget createTestWidget(Widget child) {
 
 void main() {
   group('EmptyPlaceholder', () {
-    testWidgets('renders Empty text', (tester) async {
+    testWidgets('renders the empty task message', (tester) async {
       await tester.pumpWidget(createTestWidget(
         const EmptyPlaceholder(),
       ));
 
-      expect(find.text('Empty'), findsOneWidget);
+      expect(find.text('Нет задач'), findsOneWidget);
     });
 
     testWidgets('is centered on screen', (tester) async {

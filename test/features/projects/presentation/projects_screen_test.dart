@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/segmented_pill_controller.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 import 'package:projects_api/projects_api.dart' show Project, Wrapped;
 import 'package:life_os/features/projects/presentation/projects_screen.dart';
 import 'package:projects_plugin/projects_logic.dart'
@@ -108,7 +109,7 @@ void main() {
       await tester.pumpWidget(createWidget());
       await tester.pump();
 
-      expect(find.text('Failed'), findsOneWidget);
+      expect(find.text('Не удалось загрузить проекты.'), findsOneWidget);
     });
 
     testWidgets('shows empty state when no projects', (tester) async {
@@ -268,6 +269,82 @@ void main() {
       expect(find.text('Archived project'), findsOneWidget);
       expect(find.byType(ProjectCard), findsOneWidget);
     });
+
+    testWidgets(
+      'switches language without losing the project filter or draft',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1400, 1000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final locale = ValueNotifier(const Locale('en'));
+        addTearDown(locale.dispose);
+        final active = createMockProject(name: 'Active fixture');
+        final archived = createMockProject(
+          name: 'Archived fixture',
+        ).copyWith(isArchived: true);
+        viewModel._stateController.add(
+          ProjectsLoaded(projects: [active, archived]),
+        );
+        final screen = Scaffold(body: ProjectsScreen(viewModel: viewModel));
+        await tester.pumpWidget(
+          ValueListenableBuilder(
+            valueListenable: locale,
+            child: screen,
+            builder: (_, selectedLocale, child) => MaterialApp(
+              locale: selectedLocale,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: child,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Active').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Active fixture'), findsOneWidget);
+        expect(find.text('Archived fixture'), findsNothing);
+
+        await tester.tap(find.text('New project'));
+        await tester.pumpAndSettle();
+        final form = find.byType(EditProjectCard);
+        final title = find
+            .descendant(of: form, matching: find.byType(TextFormField))
+            .first;
+        final description = find
+            .descendant(of: form, matching: find.byType(TextFormField))
+            .at(1);
+        await tester.enterText(title, 'Draft project');
+        await tester.tap(find.text('Study'));
+        await tester.pumpAndSettle();
+        final template = tester
+            .widget<TextFormField>(description)
+            .controller!
+            .text;
+        expect(template, startsWith('Learning goal'));
+
+        locale.value = const Locale('ru');
+        await tester.pumpAndSettle();
+        expect(find.text('Шаблон описания'), findsOneWidget);
+        expect(
+          tester.widget<TextFormField>(title).controller!.text,
+          'Draft project',
+        );
+        expect(
+          tester.widget<TextFormField>(description).controller!.text,
+          template,
+        );
+        await tester.tap(find.text('Исследование'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextFormField>(description).controller!.text,
+          startsWith('Исследовательский вопрос'),
+        );
+        await tester.tap(find.text('Отмена'));
+        await tester.pumpAndSettle();
+        expect(find.text('Активные'), findsOneWidget);
+        expect(find.text('Active fixture'), findsOneWidget);
+        expect(find.text('Archived fixture'), findsNothing);
+      },
+    );
 
     testWidgets('switches gallery rows to list without losing projects', (
       tester,

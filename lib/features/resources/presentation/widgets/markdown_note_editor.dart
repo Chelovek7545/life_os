@@ -5,6 +5,7 @@ import 'package:flutter/widget_previews.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:path/path.dart' as p;
 
 import 'markdown_note_rename_dialog.dart';
@@ -33,13 +34,18 @@ class MarkdownNoteEditor extends StatefulWidget {
 }
 
 enum _NoteMode {
-  edit('Редактирование', Icons.code),
-  preview('Предпросмотр', Icons.visibility_outlined),
-  split('Две панели', Icons.vertical_split_outlined);
+  edit(Icons.code),
+  preview(Icons.visibility_outlined),
+  split(Icons.vertical_split_outlined);
 
-  const _NoteMode(this.label, this.icon);
-  final String label;
+  const _NoteMode(this.icon);
   final IconData icon;
+
+  String label(BuildContext context) => switch (this) {
+    edit => context.l10n.noteEditMode,
+    preview => context.l10n.preview,
+    split => context.l10n.noteSplitMode,
+  };
 }
 
 class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
@@ -97,7 +103,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'Не удалось сохранить заметку. $error';
+        _error = error.toString();
       });
     }
   }
@@ -150,7 +156,8 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     };
     final padding = roomy ? 24.0 : 12.0;
     final dirty = _controller.text != widget.initialContent;
-    final error = _error;
+    final details = _error;
+    final error = details == null ? null : context.l10n.noteSaveError(details);
     final modes = _ModePicker(
       mode: mode,
       showSplit: canSplit,
@@ -162,7 +169,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
             },
     );
     final close = IconButton(
-      tooltip: 'Закрыть',
+      tooltip: context.l10n.close,
       onPressed: _saving ? null : () => Navigator.pop(context),
       style: IconButton.styleFrom(
         foregroundColor: AppColors.onSurfaceVariant,
@@ -193,7 +200,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
           if (!canEdit) ...[
             const SizedBox(height: 8),
             Text(
-              'Исходный файл недоступен. Показана сохранённая версия.',
+              context.l10n.noteOriginalUnavailable,
               style: AppTypography.bodySm,
             ),
           ],
@@ -229,7 +236,9 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                     flex: 10,
                     child: _NotePane(
                       icon: Icons.visibility_outlined,
-                      label: mode == _NoteMode.split ? 'Предпросмотр' : null,
+                      label: mode == _NoteMode.split
+                          ? context.l10n.preview
+                          : null,
                       child: _preview(context, roomy: roomy),
                     ),
                   ),
@@ -265,7 +274,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
-                                  'Изменения не сохранены',
+                                  context.l10n.noteUnsavedChanges,
                                   style: AppTypography.bodySm,
                                 ),
                               ),
@@ -290,7 +299,11 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                       ),
                     ),
                     icon: const Icon(Icons.save_outlined, size: 18),
-                    label: Text(_saving ? 'Сохранение…' : 'Сохранить'),
+                    label: Text(
+                      _saving
+                          ? context.l10n.savingInProgress
+                          : context.l10n.save,
+                    ),
                   ),
                 ],
               ),
@@ -347,7 +360,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                   ),
                   if (widget.onRename != null)
                     IconButton(
-                      tooltip: 'Переименовать заметку',
+                      tooltip: context.l10n.renameNote,
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       color: AppColors.onSurfaceVariant,
                       onPressed: _saving ? null : _rename,
@@ -372,7 +385,9 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
 
   Widget _preview(BuildContext context, {required bool roomy}) {
     if (_controller.text.trim().isEmpty) {
-      return Center(child: Text('Пустая заметка', style: AppTypography.bodySm));
+      return Center(
+        child: Text(context.l10n.emptyNote, style: AppTypography.bodySm),
+      );
     }
     final body = AppTypography.bodyMd.copyWith(color: AppColors.onSurface);
     final heading = AppTypography.headlineLgMobile.copyWith(
@@ -532,7 +547,7 @@ class _ModePicker extends StatelessWidget {
                     ),
                   ),
                   icon: Icon(option.icon, size: 17),
-                  label: Text(option.label),
+                  label: Text(option.label(context)),
                 ),
               ),
         ],

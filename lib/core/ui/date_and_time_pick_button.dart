@@ -3,8 +3,8 @@ import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 Widget dateAndTimePickButton(
   BuildContext context, {
@@ -13,6 +13,7 @@ Widget dateAndTimePickButton(
   required ValueChanged<DateTime?> onDateChange,
   required bool Function(DateTime) validate,
 }) {
+  final l10n = context.l10n;
   void chooseDate() async {
     final dt = await chooseDateOnly(context, date);
     if (dt != null) {
@@ -121,7 +122,10 @@ Widget dateAndTimePickButton(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        date == null ? "no date" : formatDate(date),
+                        date == null
+                            ? l10n.taskNoDate
+                            : MaterialLocalizations.of(context)
+                                  .formatCompactDate(date),
                         style: AppTypography.codeLabel.copyWith(
                           color: date == null ? Colors.white54 : Colors.white,
                         ),
@@ -138,8 +142,8 @@ Widget dateAndTimePickButton(
                         //style: AppButtonStyles.baseButtonStyle,
                         child: Text(
                           date == null || date.isDateOnly
-                              ? "Time"
-                              : formatTimeOfDate(date),
+                              ? l10n.time
+                              : TimeOfDay.fromDateTime(date).format(context),
                         ),
                       ),
                     ],

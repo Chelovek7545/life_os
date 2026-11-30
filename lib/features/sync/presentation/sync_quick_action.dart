@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
@@ -8,6 +9,8 @@ import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:sync_plugin/sync_logic.dart';
 
 import 'sync_address_field.dart';
+import 'sync_cancel_button.dart';
+import 'sync_failure_label.dart';
 import 'sync_conflicts_panel.dart';
 import 'sync_pairing_qr.dart';
 import 'sync_progress.dart';
@@ -50,7 +53,7 @@ class _SyncQuickActionState extends State<SyncQuickAction> {
     final openSettings = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Закрыть панель синхронизации',
+      barrierLabel: context.l10n.syncClosePanel,
       barrierColor: AppColors.surfaceDim.withValues(alpha: .65),
       transitionDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -67,8 +70,8 @@ class _SyncQuickActionState extends State<SyncQuickAction> {
     if (openSettings != true || !isCurrent() || !mounted) return;
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Локальная синхронизация')),
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: Text(context.l10n.syncSettings)),
           body: SafeArea(
             child: SingleChildScrollView(
               child: SyncSettingsPanel(control: control),
@@ -96,26 +99,30 @@ class _SyncQuickActionState extends State<SyncQuickAction> {
         LocalSyncState(joining: true) ||
         LocalSyncState(confirmingDevice: final String _) => (
           Icons.person_add_alt_1,
-          'Идёт сопряжение устройств',
+          context.l10n.syncPairingDevices,
           colors.primary,
         ),
-        _ when exchanging => (Icons.sync, 'Идёт синхронизация', colors.primary),
+        _ when exchanging => (
+          Icons.sync,
+          context.l10n.syncRunning,
+          colors.primary,
+        ),
         LocalSyncState(error: final String _) => (
           Icons.sync_problem,
-          'Ошибка синхронизации',
+          context.l10n.syncError,
           colors.error,
         ),
         LocalSyncState(awaitingApproval: final LocalSyncPeer _) => (
           Icons.person_add_alt_1,
-          'Запрос на подключение устройства',
+          context.l10n.syncPairRequest,
           colors.primary,
         ),
         _ when state.conflictCount > 0 || state.pendingCount > 0 => (
           Icons.sync_problem,
-          'Есть изменения, требующие внимания',
+          context.l10n.syncNeedsAttention,
           colors.error,
         ),
-        _ => (Icons.sync, 'Локальная синхронизация', AppColors.primary),
+        _ => (Icons.sync, context.l10n.syncSettings, AppColors.primary),
       };
       return IconButton(
         tooltip: tooltip,
@@ -148,7 +155,7 @@ class _QuickSyncDialog extends StatefulWidget {
 }
 
 class _QuickSyncDialogState extends State<_QuickSyncDialog> {
-  String? _error;
+  String Function(BuildContext)? _error;
   String? _addressDraft;
   String? _selectedPeerId;
   bool _runningAction = false;
@@ -180,13 +187,13 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
     if (!widget.control.state.peers.any((peer) => peer.id == id)) return;
     await _runAction(
       () => widget.control.synchronize(id),
-      'Не удалось завершить обмен.',
+      (context) => context.l10n.syncExchangeActionFailed,
     );
   }
 
   Future<void> _runAction(
     Future<void> Function() action,
-    String fallback,
+    String Function(BuildContext) fallback,
   ) async {
     if (!widget.isCurrent() || widget.control.state.busy || _runningAction) {
       return;
@@ -199,10 +206,11 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
       await action();
     } catch (error) {
       if (!mounted || !widget.isCurrent()) return;
+      final state = widget.control.state;
       setState(() {
-        _error = error is LocalSyncException
-            ? error.message
-            : widget.control.state.error ?? fallback;
+        _error = (context) => error is LocalSyncException
+            ? labelSyncFailure(context, error)
+            : labelSyncStateError(context, state) ?? fallback(context);
       });
     } finally {
       if (mounted) setState(() => _runningAction = false);
@@ -219,7 +227,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
     if (!mounted || !widget.isCurrent()) return;
     await control.listen(address);
     _addressDraft = null;
-  }, 'Не удалось изменить приём по локальной сети.');
+  }, (context) => context.l10n.syncReceiveChangeFailed);
 
   Future<String> _resolveLocalAddress() async {
     final control = widget.control;
@@ -238,14 +246,14 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
       await widget.control.joinNearby(id, address);
       if (mounted && widget.isCurrent()) setState(() => _addingDevice = false);
     }
-  }, 'Не удалось запросить сопряжение.');
+  }, (context) => context.l10n.syncPairRequestFailed);
 
   Future<void> _showInvitation() => _runAction(() async {
     final address = await _resolveLocalAddress();
     if (!mounted || !widget.isCurrent()) return;
     await widget.control.invite(address);
     if (mounted && widget.isCurrent()) setState(() => _showQr = true);
-  }, 'Не удалось создать QR сопряжения.');
+  }, (context) => context.l10n.syncCreateQrFailed);
 
   Future<void> _readInvitation() => _runAction(() async {
     final invitation = await readSyncInvitationQr(context);
@@ -255,7 +263,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
       await widget.control.join(invitation, address);
       if (mounted && widget.isCurrent()) setState(() => _addingDevice = false);
     }
-  }, 'Не удалось подключиться по QR.');
+  }, (context) => context.l10n.syncPairQrFailed);
 
   Future<void> _decideNearby(bool accepted) async {
     if (!widget.isCurrent() ||
@@ -265,7 +273,9 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
     try {
       await widget.control.confirmNearby(accepted);
     } on LocalSyncException catch (error) {
-      if (mounted && widget.isCurrent()) setState(() => _error = error.message);
+      if (mounted && widget.isCurrent()) {
+        setState(() => _error = (context) => labelSyncFailure(context, error));
+      }
     }
   }
 
@@ -284,7 +294,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
       await _runAction(() async {
         await control.listen(address);
         _addressDraft = null;
-      }, 'Не удалось изменить IP для приёма.');
+      }, (context) => context.l10n.syncReceiveIpChangeFailed);
     } else {
       setState(() {
         _addressDraft = address;
@@ -305,6 +315,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
       if (state.busy &&
           run != null &&
           run.phase != LocalSyncPhase.complete &&
+          run.phase != LocalSyncPhase.cancelled &&
           run.phase != LocalSyncPhase.failed) {
         _selectedPeerId = run.peerId;
       }
@@ -316,7 +327,8 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
       final connected =
           currentRun?.phase == LocalSyncPhase.transferring ||
           currentRun?.phase == LocalSyncPhase.applying;
-      final error = _error ?? state.error;
+      final error =
+          _error?.call(context) ?? labelSyncStateError(context, state);
       final theme = Theme.of(context);
       final localizations = MaterialLocalizations.of(context);
       final lastSync = state.lastSync?.toLocal();
@@ -330,7 +342,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
           ? null
           : ActionChip(
               avatar: const Icon(Icons.merge_type_rounded, size: 16),
-              label: Text('Конфликты: ${state.conflictCount}'),
+              label: Text(context.l10n.syncConflictCount(state.conflictCount)),
               onPressed: busy
                   ? null
                   : () => setState(() => _showConflicts = true),
@@ -384,7 +396,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                       () => accepted
                           ? widget.control.approve(request.id)
                           : widget.control.reject(request.id),
-                      'Не удалось подтвердить сопряжение.',
+                      (context) => context.l10n.syncConfirmPairingFailed,
                     ),
             )
           : TextButton.icon(
@@ -392,7 +404,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                   ? null
                   : () => setState(() => _addingDevice = true),
               icon: const Icon(Icons.person_add_alt_1_outlined),
-              label: const Text('Добавить устройство'),
+              label: Text(context.l10n.syncAddDevice),
             );
       final Widget? devices = peer == null
           ? null
@@ -419,9 +431,8 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                   notesNeedFolder: state.notesNeedFolder,
                 ),
                 if (state.notesNeedFolder)
-                  const _SyncNotice(
-                    message:
-                        'Выберите папку Notes в настройках графа на обоих устройствах для отображения заметок.',
+                  _SyncNotice(
+                    message: context.l10n.syncNotesOnBothDevices,
                     icon: Icons.folder_open_outlined,
                     tint: AppColors.primary,
                   ),
@@ -435,7 +446,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                         ActionChip(
                           avatar: const Icon(Icons.pending_outlined, size: 16),
                           label: Text(
-                            'Ожидающие изменения: ${state.pendingCount}',
+                            context.l10n.syncPendingCount(state.pendingCount),
                           ),
                           onPressed: busy ? null : openSettings,
                         ),
@@ -444,9 +455,11 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                 if (lastSync != null || currentRun == null)
                   Text(
                     lastSync == null
-                        ? 'В этом сеансе обмена ещё не было.'
-                        : 'Последний обмен: ${localizations.formatCompactDate(lastSync)}, '
-                              '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(lastSync), alwaysUse24HourFormat: true)}',
+                        ? context.l10n.syncNoExchangeYet
+                        : context.l10n.syncLastExchange(
+                            localizations.formatCompactDate(lastSync),
+                            TimeOfDay.fromDateTime(lastSync).format(context),
+                          ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -456,7 +469,13 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
       final actionColor = busy
           ? theme.colorScheme.onSurfaceVariant
           : const Color(0xFF2C1A14);
-      final Widget? action = !available || peer == null
+      final Widget? action = available && (state.canCancel || state.cancelling)
+          ? SyncCancelButton(
+              control: widget.control,
+              state: state,
+              isCurrent: widget.isCurrent,
+            )
+          : !available || peer == null
           ? null
           : FilledButton.tonalIcon(
               onPressed: busy ? null : () => _synchronize(peer.id),
@@ -468,15 +487,17 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                 minimumSize: const Size(0, 48),
               ),
               icon: Icon(
-                currentRun?.phase == LocalSyncPhase.failed
+                currentRun?.phase == LocalSyncPhase.failed ||
+                        currentRun?.phase == LocalSyncPhase.cancelled
                     ? Icons.refresh_rounded
                     : Icons.sync_rounded,
                 color: actionColor,
               ),
               label: Text(
-                currentRun?.phase == LocalSyncPhase.failed
-                    ? 'Повторить обмен'
-                    : 'Синхронизировать',
+                currentRun?.phase == LocalSyncPhase.failed ||
+                        currentRun?.phase == LocalSyncPhase.cancelled
+                    ? context.l10n.syncRetryExchange
+                    : context.l10n.syncNow,
                 style: theme.textTheme.labelLarge?.copyWith(color: actionColor),
               ),
             );
@@ -537,7 +558,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                               child: Semantics(
                                 header: true,
                                 child: Text(
-                                  'Синхронизация',
+                                  context.l10n.syncTitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleLarge?.copyWith(
@@ -548,12 +569,12 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                               ),
                             ),
                             _headerButton(
-                              tooltip: 'Настройки',
+                              tooltip: context.l10n.settings,
                               icon: Icons.settings_outlined,
                               onPressed: available ? openSettings : null,
                             ),
                             _headerButton(
-                              tooltip: 'Закрыть',
+                              tooltip: context.l10n.close,
                               icon: Icons.close_rounded,
                               onPressed: () => Navigator.pop(context),
                             ),
@@ -563,7 +584,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                       final body = Padding(
                         padding: EdgeInsets.fromLTRB(inset, 8, inset, 12),
                         child: !available
-                            ? const Text('Откройте панель заново.')
+                            ? Text(context.l10n.syncReopenPanel)
                             : wide && devices != null && overview != null
                             ? Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -714,15 +735,15 @@ class _SyncReceiveCard extends StatelessWidget {
               spacing: 3,
               children: [
                 Text(
-                  'Приём по локальной сети',
+                  context.l10n.syncLanReceive,
                   style: theme.textTheme.titleSmall,
                 ),
                 Text(
                   listening
-                      ? 'Приём включён'
+                      ? context.l10n.syncReceiveOn
                       : enrolled
-                      ? 'Приём выключен'
-                      : 'Сначала создайте пространство',
+                      ? context.l10n.syncReceiveOff
+                      : context.l10n.syncCreateSpaceFirstShort,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: listening ? _syncSuccess : colors.onSurfaceVariant,
                   ),
@@ -740,7 +761,9 @@ class _SyncReceiveCard extends StatelessWidget {
                       ),
                       icon: const Icon(Icons.edit_outlined, size: 14),
                       label: Text(
-                        address.isEmpty ? 'Выбрать IP' : 'IP $address',
+                        address.isEmpty
+                            ? context.l10n.syncChooseIp
+                            : 'IP $address',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -750,7 +773,7 @@ class _SyncReceiveCard extends StatelessWidget {
             ),
           ),
           Semantics(
-            label: 'Приём по локальной сети',
+            label: context.l10n.syncLanReceive,
             child: Switch(
               value: listening,
               onChanged: onChanged,
@@ -795,19 +818,19 @@ class _ReceiveAddressDialogState extends State<_ReceiveAddressDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('IP для приёма'),
+    title: Text(context.l10n.syncReceiveIp),
     content: SyncAddressField(control: widget.control, controller: _address),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Отмена'),
+        child: Text(context.l10n.cancel),
       ),
       ListenableBuilder(
         listenable: _address,
         builder: (context, _) {
           return FilledButton(
             onPressed: _address.text.trim().isEmpty ? null : _apply,
-            child: const Text('Применить'),
+            child: Text(context.l10n.apply),
           );
         },
       ),
@@ -876,18 +899,18 @@ class _SyncSetupPrompt extends StatelessWidget {
     final prompt = review == null
         ? switch (state) {
             LocalSyncState(awaitingApproval: final request?) =>
-              '${request.name} запрашивает подключение.',
+              context.l10n.syncDeviceRequestsPairing(request.name),
             LocalSyncState(confirmingDevice: final name?) =>
-              'Ожидаем завершения подключения от «$name».',
-            LocalSyncState(joining: true) => 'Завершаем сопряжение…',
-            _ when state.nearby.isNotEmpty => 'Устройства рядом',
+              context.l10n.syncWaitingForDevice(name),
+            LocalSyncState(joining: true) => context.l10n.syncFinishingPairing,
+            _ when state.nearby.isNotEmpty => context.l10n.syncNearbyDevices,
             _ when state.unverifiedPeers.isNotEmpty =>
-              'Проверьте сохранённое сопряжение в настройках.',
-            _ => 'Подключённых устройств пока нет.',
+              context.l10n.syncVerifySavedPairing,
+            _ => context.l10n.syncNoDevices,
           }
         : review.canConfirm
-        ? 'Подтвердите подключение к «${review.peer.name}»'
-        : 'Ожидаем подтверждения от «${review.peer.name}»';
+        ? context.l10n.syncConfirmDevice(review.peer.name)
+        : context.l10n.syncWaitDeviceConfirmation(review.peer.name);
     final pairing =
         review != null ||
         state.joining ||
@@ -904,7 +927,10 @@ class _SyncSetupPrompt extends StatelessWidget {
           children: [
             if (invitation != null) ...[
               SyncInvitationQr(invitation: invitation),
-              TextButton(onPressed: hideQr, child: const Text('Скрыть QR')),
+              TextButton(
+                onPressed: hideQr,
+                child: Text(context.l10n.syncHideQr),
+              ),
             ] else ...[
               if (!pairing)
                 SyncRadar(
@@ -919,18 +945,15 @@ class _SyncSetupPrompt extends StatelessWidget {
               if (!pairing && state.discovering)
                 Text(
                   state.listening && state.enrolled
-                      ? 'Устройство видно в локальной сети'
-                      : 'Откройте Pulse и включите приём на другом устройстве.',
+                      ? context.l10n.syncDeviceVisible
+                      : context.l10n.syncEnableOtherDevice,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               if (code != null) ...[
-                const Text(
-                  'Сверьте код на обоих экранах',
-                  textAlign: TextAlign.center,
-                ),
+                Text(context.l10n.syncCompareCode, textAlign: TextAlign.center),
                 SyncPairCode(code),
               ],
               if (decide case final confirm?)
@@ -942,13 +965,13 @@ class _SyncSetupPrompt extends StatelessWidget {
                       onPressed: () => confirm(true),
                       child: Text(
                         code == null
-                            ? 'Подтвердить подключение'
-                            : 'Коды совпадают',
+                            ? context.l10n.syncConfirmPairing
+                            : context.l10n.syncCodesMatch,
                       ),
                     ),
                     TextButton(
                       onPressed: () => confirm(false),
-                      child: const Text('Отклонить'),
+                      child: Text(context.l10n.syncReject),
                     ),
                   ],
                 ),
@@ -970,15 +993,15 @@ class _SyncSetupPrompt extends StatelessWidget {
                       TextButton.icon(
                         onPressed: showInvitation,
                         icon: const Icon(Icons.qr_code_rounded),
-                        label: const Text('Показать QR'),
+                        label: Text(context.l10n.syncShowQr),
                       ),
                     TextButton.icon(
                       onPressed: readInvitation,
                       icon: const Icon(Icons.qr_code_scanner_rounded),
                       label: Text(
                         canScanSyncQrWithCamera
-                            ? 'Сканировать QR'
-                            : 'Открыть QR с изображения',
+                            ? context.l10n.syncScanQr
+                            : context.l10n.syncOpenQrImage,
                       ),
                     ),
                   ],
@@ -988,8 +1011,8 @@ class _SyncSetupPrompt extends StatelessWidget {
                     onPressed: openSettings,
                     child: Text(
                       state.unverifiedPeers.isNotEmpty
-                          ? 'Открыть настройки'
-                          : 'Подключить устройство',
+                          ? context.l10n.syncOpenSettings
+                          : context.l10n.syncPairDevice,
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -1022,12 +1045,14 @@ class _SyncDevices extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        Text('Устройства', style: theme.textTheme.titleSmall),
+        Text(context.l10n.syncDevices, style: theme.textTheme.titleSmall),
         _SyncDeviceRow(
-          name: state.deviceName,
-          detail: state.deviceName == 'Это устройство'
+          name: state.deviceName == LocalSyncState.defaultDeviceName
+              ? context.l10n.syncThisDevice
+              : state.deviceName,
+          detail: state.deviceName == LocalSyncState.defaultDeviceName
               ? null
-              : 'Это устройство',
+              : context.l10n.syncThisDevice,
           icon: switch (theme.platform) {
             TargetPlatform.android ||
             TargetPlatform.iOS => Icons.phone_android_outlined,
@@ -1038,10 +1063,10 @@ class _SyncDevices extends StatelessWidget {
           _SyncDeviceRow(
             name: peer.name,
             detail: switch ((peer.id == selected, connected)) {
-              (true, true) => 'Прямое соединение · P2P',
+              (true, true) => context.l10n.syncDirectConnection,
               _ when state.nearby.any((other) => other.id == peer.id) =>
-                'Видно в локальной сети',
-              (true, false) => 'Выбрано для обмена',
+                context.l10n.syncVisibleOnLan,
+              (true, false) => context.l10n.syncSelectedDevice,
               _ => null,
             },
             icon: Icons.devices_other_outlined,

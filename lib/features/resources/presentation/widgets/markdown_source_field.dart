@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 const _fieldPadding = EdgeInsets.all(16);
 const _sourceStyle = TextStyle(
@@ -123,10 +124,10 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
             strutStyle: _sourceStrut,
             cursorColor: AppColors.primaryContainer,
             cursorWidth: 2,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: null,
-              hintText: 'Текст в формате Markdown',
-              hintStyle: TextStyle(color: AppColors.onSurfaceVariant),
+              hintText: context.l10n.markdownSourceHint,
+              hintStyle: const TextStyle(color: AppColors.onSurfaceVariant),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,

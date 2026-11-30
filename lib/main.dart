@@ -9,6 +9,8 @@ import 'package:life_os/app.dart';
 import 'package:life_os/app/dependency_container.dart';
 import 'package:life_os/core/database/database_storage.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/l10n/app_localizations.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,6 +58,8 @@ Future<DependencyContainer> _initializeApp({String? databasePath}) async {
         DatabaseFileUnavailable(
           'Не удалось открыть базу данных Pulse. $message',
           databaseStorage.activePath,
+          reason: DatabaseFileFailure.openFailed,
+          details: message,
         ),
         stack,
       );
@@ -77,12 +81,12 @@ class _StartupFailure extends StatefulWidget {
 class _StartupFailureState extends State<_StartupFailure> {
   Future<DependencyContainer?>? _retry;
 
-  Future<DependencyContainer?> _chooseDatabase() async {
+  Future<DependencyContainer?> _chooseDatabase(String confirmLabel) async {
     final file = await openFile(
       acceptedTypeGroups: const [
         XTypeGroup(label: 'SQLite', extensions: ['sqlite', 'sqlite3', 'db']),
       ],
-      confirmButtonText: 'Открыть',
+      confirmButtonText: confirmLabel,
     );
     if (file == null || !mounted) return null;
     return _initializeApp(databasePath: file.path);
@@ -99,44 +103,62 @@ class _StartupFailureState extends State<_StartupFailure> {
       final error = snapshot.error ?? widget.error;
       return MaterialApp(
         debugShowCheckedModeBanner: false,
+        locale: SettingsService.locale.value,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: ThemeData.dark(),
-        home: Scaffold(
-          body: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 12,
-                children: [
-                  const Text('Не удалось запустить Pulse'),
-                  SelectableText(
-                    error is DatabaseFileUnavailable
-                        ? '${error.message}\n${error.path}'
-                        : error.toString(),
+        home: Builder(
+          builder: (context) {
+            final l10n = context.l10n;
+            final String errorText;
+            if (error is DatabaseFileUnavailable) {
+              final message = switch (error.reason) {
+                DatabaseFileFailure.inaccessible => l10n.databaseInaccessible,
+                DatabaseFileFailure.invalidPath => l10n.databaseInvalidPath,
+                DatabaseFileFailure.newerVersion => l10n.databaseNewerVersion,
+                DatabaseFileFailure.invalidFile => l10n.databaseInvalidFile,
+                DatabaseFileFailure.openFailed =>
+                  l10n.startupDatabaseUnavailable,
+              };
+              errorText = [message, ?error.details, ?error.path].join('\n');
+            } else {
+              errorText = error.toString();
+            }
+            return Scaffold(
+              body: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 12,
+                    children: [
+                      Text(l10n.startupFailed),
+                      SelectableText(errorText),
+                      if (_canChooseDatabase &&
+                          (error is DatabaseFileUnavailable ||
+                              widget.error is DatabaseFileUnavailable))
+                        FilledButton(
+                          onPressed: retrying
+                              ? null
+                              : () => setState(() {
+                                  _retry = _chooseDatabase(l10n.openFile);
+                                }),
+                          child: Text(l10n.selectDatabaseFile),
+                        ),
+                      FilledButton(
+                        onPressed: retrying
+                            ? null
+                            : () => setState(() {
+                                _retry = _initializeApp();
+                              }),
+                        child: Text(retrying ? l10n.startingApp : l10n.retry),
+                      ),
+                    ],
                   ),
-                  if (_canChooseDatabase &&
-                      (error is DatabaseFileUnavailable ||
-                          widget.error is DatabaseFileUnavailable))
-                    FilledButton(
-                      onPressed: retrying
-                          ? null
-                          : () => setState(() {
-                              _retry = _chooseDatabase();
-                            }),
-                      child: const Text('Выбрать файл базы данных'),
-                    ),
-                  FilledButton(
-                    onPressed: retrying
-                        ? null
-                        : () => setState(() {
-                            _retry = _initializeApp();
-                          }),
-                    child: Text(retrying ? 'Запускаем…' : 'Повторить'),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       );
     },

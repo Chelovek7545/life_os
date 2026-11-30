@@ -24,7 +24,7 @@ class _MainScreenState extends State<MainScreen> {
       if (!mounted) return;
       AppNotification.show(
         context,
-        message: notice.message,
+        message: notice.messageFor(context),
         type: notice.isError ? ToastType.error : ToastType.info,
         alignment: Alignment.bottomCenter,
       );
@@ -256,7 +256,7 @@ class _DestinationLabel extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(
-          destination.label,
+          destination.labelFor(context),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTypography.codeLabel.copyWith(

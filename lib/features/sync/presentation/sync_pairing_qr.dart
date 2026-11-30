@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sync_plugin/sync_logic.dart';
@@ -23,7 +24,7 @@ class SyncInvitationQr extends StatelessWidget {
     spacing: 8,
     children: [
       Text(
-        'Отсканируйте QR на втором устройстве',
+        context.l10n.syncScanOnOtherDevice,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.titleSmall,
       ),
@@ -33,7 +34,7 @@ class SyncInvitationQr extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         backgroundColor: Colors.white,
       ),
-      const Text('Одноразовый QR действует 5 минут.'),
+      Text(context.l10n.syncQrExpiry),
     ],
   );
 }
@@ -75,10 +76,10 @@ Future<String?> readSyncInvitationQr(BuildContext context) async {
   }
 
   final file = await openFile(
-    acceptedTypeGroups: const [
+    acceptedTypeGroups: [
       XTypeGroup(
-        label: 'Изображения',
-        extensions: ['png', 'jpg', 'jpeg', 'webp'],
+        label: context.l10n.syncQrImages,
+        extensions: const ['png', 'jpg', 'jpeg', 'webp'],
       ),
     ],
   );
@@ -94,9 +95,7 @@ Future<String?> readSyncInvitationQr(BuildContext context) async {
   } catch (_) {
     // Display one error for unreadable images and codes from other apps.
   }
-  throw const LocalSyncException(
-    'На изображении не найден QR сопряжения Pulse.',
-  );
+  throw const LocalSyncException.forReason(LocalSyncFailure.qrNotFound);
 }
 
 Future<String?> decodeSyncInvitationImage(Uint8List bytes) async =>
@@ -196,7 +195,7 @@ class _SyncQrScannerState extends State<_SyncQrScanner> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Сканирование QR Pulse'),
+    title: Text(context.l10n.syncQrScanner),
     content: SizedBox(
       width: 330,
       child: Column(
@@ -208,17 +207,12 @@ class _SyncQrScannerState extends State<_SyncQrScanner> {
             child: MobileScanner(
               controller: _camera,
               onDetect: _detect,
-              errorBuilder: (_, _) => const Center(
-                child: Text(
-                  'Камера недоступна. Проверьте разрешение на её использование.',
-                ),
-              ),
+              errorBuilder: (context, _) =>
+                  Center(child: Text(context.l10n.syncCameraUnavailable)),
             ),
           ),
           Text(
-            _invalid
-                ? 'Наведите камеру на QR сопряжения Pulse.'
-                : 'Покажите QR со второго устройства.',
+            _invalid ? context.l10n.syncAimAtQr : context.l10n.syncShowOtherQr,
           ),
         ],
       ),
@@ -226,7 +220,7 @@ class _SyncQrScannerState extends State<_SyncQrScanner> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Закрыть'),
+        child: Text(context.l10n.close),
       ),
     ],
   );

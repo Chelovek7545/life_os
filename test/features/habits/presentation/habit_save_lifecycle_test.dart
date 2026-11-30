@@ -77,8 +77,7 @@ void main() {
           tester
               .widget<IconButton>(
                 find.byWidgetPredicate(
-                  (widget) =>
-                      widget is IconButton && widget.tooltip == 'Закрыть',
+                  (widget) => widget is IconButton && widget.tooltip == 'Close',
                 ),
               )
               .onPressed,

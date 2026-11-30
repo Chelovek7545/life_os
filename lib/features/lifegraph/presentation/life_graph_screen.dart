@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:path/path.dart' as p;
@@ -145,9 +146,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       });
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось разложить граф.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.graphArrangeError)));
     } finally {
       if (mounted) setState(() => _arranging = false);
     }
@@ -159,7 +160,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось сбросить размеры узлов.')),
+        SnackBar(content: Text(context.l10n.graphResetSizesError)),
       );
     }
   }
@@ -168,18 +169,16 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Перечитать Canvas?'),
-        content: const Text(
-          'При конфликте правки Pulse останутся в отдельной копии, а граф загрузится из основного файла.',
-        ),
+        title: Text(context.l10n.reloadCanvasTitle),
+        content: Text(context.l10n.reloadCanvasBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Отмена'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Перечитать'),
+            child: Text(context.l10n.reload),
           ),
         ],
       ),
@@ -192,7 +191,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Canvas загружен: ${AndroidGraphFiles.displayPath(widget.viewModel.canvasBoardPath!)}',
+              context.l10n.canvasLoaded(
+                AndroidGraphFiles.displayPath(
+                  widget.viewModel.canvasBoardPath!,
+                ),
+              ),
             ),
           ),
         );
@@ -215,14 +218,16 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Canvas сохранён: ${AndroidGraphFiles.displayPath(path)}',
+            context.l10n.canvasExported(AndroidGraphFiles.displayPath(path)),
           ),
         ),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось экспортировать Canvas: $error')),
+        SnackBar(
+          content: Text(context.l10n.canvasExportError(error.toString())),
+        ),
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -277,11 +282,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             if (context.mounted) Navigator.of(context).pop(result);
           });
         } catch (_) {
-          if (mounted) {
+          if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Не удалось сохранить граф. Повторите выход.'),
-              ),
+              SnackBar(content: Text(context.l10n.graphExitSaveError)),
             );
           }
         } finally {
@@ -315,13 +318,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text(
-                                    'Канвас удалён при синхронизации.',
-                                  ),
+                                  Text(context.l10n.canvasDeletedDuringSync),
                                   TextButton(
                                     onPressed: () =>
                                         Navigator.maybePop(context),
-                                    child: const Text('Вернуться'),
+                                    child: Text(context.l10n.goBack),
                                   ),
                                 ],
                               ),
@@ -337,7 +338,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     child: graph.ControlButton(
                       theme: AppGraphThemes.dark,
                       icon: Icons.arrow_back_rounded,
-                      tooltip: 'Назад',
+                      tooltip: context.l10n.back,
                       onTap: () => Navigator.maybePop(context),
                     ),
                   ),
@@ -470,13 +471,13 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     _StatsChip(count: nodes.length),
                     if (ready && nodes.length > 1)
                       IconButton(
-                        tooltip: 'Разложить по веткам',
+                        tooltip: context.l10n.arrangeBranches,
                         icon: const Icon(Icons.account_tree_outlined),
                         onPressed: _arranging ? null : _arrangeNodes,
                       ),
                     if (ready && widget.viewModel.hasCustomNodeSizes)
                       IconButton(
-                        tooltip: 'Сбросить размеры узлов',
+                        tooltip: context.l10n.resetNodeSizes,
                         icon: const Icon(Icons.aspect_ratio_rounded),
                         onPressed: _resetNodeSizes,
                       ),
@@ -495,7 +496,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     _SaveBadge(viewModel: widget.viewModel),
                     if (widget.viewModel.canExportCanvas)
                       IconButton(
-                        tooltip: 'Экспорт Canvas',
+                        tooltip: context.l10n.exportCanvas,
                         onPressed: _exporting ? null : _exportCanvas,
                         icon: const Icon(Icons.file_upload_outlined),
                       ),
@@ -535,18 +536,18 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       );
       final status = _SaveBadge(viewModel: widget.viewModel, compact: !wide);
       final actions = <Widget>[
-        tool(Icons.search, 'Поиск по канвасу', _searchCanvas),
+        tool(Icons.search, context.l10n.searchCanvas, _searchCanvas),
         tool(
           Icons.filter_alt_outlined,
-          'Фильтры канваса',
+          context.l10n.canvasFilters,
           _configureFilters,
           active: _filters.value.active,
         ),
-        tool(Icons.tune, 'Настройки отображения', _configureDisplay),
+        tool(Icons.tune, context.l10n.displaySettings, _configureDisplay),
         if (wide) status,
         tool(
           Icons.ios_share_rounded,
-          'Экспорт канваса',
+          context.l10n.exportCanvas,
           _exporting ? null : _chooseCanvasExport,
         ),
       ];
@@ -587,9 +588,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             ),
           ),
         ),
-        tool(Icons.add, 'Увеличить масштаб', () => _camera.zoomBy(1.25)),
-        tool(Icons.remove, 'Уменьшить масштаб', () => _camera.zoomBy(.8)),
-        tool(Icons.fit_screen, 'Вписать канвас', () => _camera.fitView()),
+        tool(Icons.add, context.l10n.zoomIn, () => _camera.zoomBy(1.25)),
+        tool(Icons.remove, context.l10n.zoomOut, () => _camera.zoomBy(.8)),
+        tool(Icons.fit_screen, context.l10n.fitCanvas, () => _camera.fitView()),
       ];
       List<Widget> spaced(List<Widget> children, Axis axis) => [
         for (var index = 0; index < children.length; index++) ...[
@@ -610,7 +611,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
               children: [
                 tool(
                   Icons.arrow_back_rounded,
-                  'Назад',
+                  context.l10n.back,
                   () => Navigator.of(context).maybePop(),
                 ),
                 const SizedBox(width: gap),
@@ -653,24 +654,24 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     children: [
                       tool(
                         Icons.sticky_note_2_outlined,
-                        'Заметки канваса',
+                        context.l10n.canvasNotes,
                         () => _searchCanvas(notesOnly: true),
                       ),
                       tool(
                         Icons.pan_tool_outlined,
-                        'Рука',
+                        context.l10n.handTool,
                         () => _toggleCanvasTool(_CanvasTool.hand),
                         active: _canvasTool == _CanvasTool.hand,
                       ),
                       tool(
                         Icons.select_all,
-                        'Выделение рамкой',
+                        context.l10n.boxSelection,
                         () => _toggleCanvasTool(_CanvasTool.frame),
                         active: _canvasTool == _CanvasTool.frame,
                       ),
                       tool(
                         Icons.add,
-                        'Добавить карточку',
+                        context.l10n.addCard,
                         _showAddCanvasObjects,
                       ),
                     ],
@@ -708,7 +709,15 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                             widget.viewModel.graph.length +
                             widget.viewModel.notes.length,
                         builder: (_, snapshot) => Text(
-                          '${canvasCardCount(snapshot.data ?? 0)}${wide ? ' · ПКМ — действия' : ''}',
+                          wide
+                              ? context.l10n.canvasCardCountWithHint(
+                                  context.l10n.canvasCardCount(
+                                    snapshot.data ?? 0,
+                                  ),
+                                )
+                              : context.l10n.canvasCardCount(
+                                  snapshot.data ?? 0,
+                                ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -774,7 +783,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                         .map((line) => line.trim())
                         .where((line) => line.isNotEmpty)
                         .firstOrNull ??
-                    'Пустой стикер',
+                    context.l10n.blankSticker,
         ),
     ];
     final result = await showCanvasSearch(context, cards, notesOnly: notesOnly);
@@ -885,7 +894,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     final format = await showDialog<CanvasExportFormat>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Экспорт канваса'),
+        title: Text(context.l10n.exportCanvas),
         children: [
           for (final format in CanvasExportFormat.values)
             SimpleDialogOption(
@@ -904,22 +913,31 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     setState(() => _exporting = true);
     try {
       final model = widget.viewModel;
+      final language = context.l10n.localeName;
       final result = await saveCanvasExport(
         format,
         model.canvasTitle!,
         await model.snapshotCanvas(),
         straight: _display.straight,
+        languageCode: language,
       );
       if (result != null && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Канвас сохранён: $result')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.canvasSavedAs(result))),
+        );
       }
     } catch (error) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось экспортировать канвас: $error')),
-        );
+      if (mounted) {
+        final l10n = context.l10n;
+        final details = switch (error) {
+          CanvasPngEncodingFailure() => l10n.canvasPngFailed,
+          PlatformException(:final message, :final code) => message ?? code,
+          _ => error.toString(),
+        };
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.exportBoardError(details))));
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -1004,7 +1022,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       if (node == null) return const SizedBox.shrink();
       final independent = widget.viewModel.isIndependentCanvas;
       final showProgress = switch (node.kind) {
-        ProjectsGraphContributor.kind => independent && _display.projectProgress,
+        ProjectsGraphContributor.kind =>
+          independent && _display.projectProgress,
         GoalsGraphContributor.kind => !independent || _display.goalProgress,
         _ => true,
       };
@@ -1168,7 +1187,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       final choice = await showDialog<GraphLinkType>(
         context: context,
         builder: (context) => SimpleDialog(
-          title: Text('Как связать «${task.title}» с задачей «$sourceTitle»?'),
+          title: Text(context.l10n.linkTasksQuestion(task.title, sourceTitle)),
           children: [
             if (options.contains(GraphLinkType.hierarchy))
               SimpleDialogOption(
@@ -1176,18 +1195,18 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     Navigator.pop(context, GraphLinkType.hierarchy),
                 child: Text(
                   task.kind == TasksGraphContributor.subTaskKind
-                      ? 'Перенести подзадачу'
-                      : 'Сделать подзадачей',
+                      ? context.l10n.moveSubtask
+                      : context.l10n.makeSubtask,
                 ),
               ),
             if (options.contains(GraphLinkType.sequence))
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(context, GraphLinkType.sequence),
-                child: const Text('Сделать следующей задачей'),
+                child: Text(context.l10n.makeNextTask),
               ),
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Отмена'),
+              child: Text(context.l10n.cancel),
             ),
           ],
         ),
@@ -1213,7 +1232,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось создать связь: $error')),
+        SnackBar(content: Text(context.l10n.linkError(error.toString()))),
       );
     }
   }
@@ -1249,7 +1268,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         ScaffoldMessenger.of(this.context).showSnackBar(
           SnackBar(
             content: Text(
-              'Заметка создана: ${AndroidGraphFiles.displayPath(path)}',
+              this.context.l10n.graphNoteCreated(
+                AndroidGraphFiles.displayPath(path),
+              ),
             ),
           ),
         );
@@ -1277,7 +1298,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Заметка сохранена: ${AndroidGraphFiles.displayPath(path)}',
+            context.l10n.graphNoteSaved(AndroidGraphFiles.displayPath(path)),
           ),
         ),
       );
@@ -1300,31 +1321,31 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     final action = await showCanvasContextMenu<Object>(
       context,
       position & Size.zero,
-      title: independent ? 'Добавить на канвас' : 'Добавить на доску',
+      title: independent ? context.l10n.addToCanvas : context.l10n.addToBoard,
       actions: [
         for (final editor in editors)
           CanvasContextOption(
             editor,
-            editor.standaloneForm!.label,
+            editor.standaloneForm!.labelFor(context),
             canvasKindIcon(editor.kind),
             accented: true,
           ),
         if (independent)
-          const CanvasContextOption(
+          CanvasContextOption(
             _BackgroundMenuAction.placeEntity,
-            'Добавить существующий объект',
+            context.l10n.addExistingObject,
             Icons.dashboard_customize_outlined,
           ),
         if (independent)
-          const CanvasContextOption(
+          CanvasContextOption(
             _BackgroundMenuAction.createFrame,
-            'Создать рамку',
+            context.l10n.createFrame,
             Icons.crop_square_rounded,
           ),
         if (canPlace)
-          const CanvasContextOption(
+          CanvasContextOption(
             _BackgroundMenuAction.placeTask,
-            'Добавить существующую задачу',
+            context.l10n.addExistingTask,
             Icons.add_task_outlined,
           ),
       ],
@@ -1383,32 +1404,34 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       context,
       position & Size.zero,
       title: selection.length == 1
-          ? 'Действия с карточкой'
-          : 'Выбрано ${canvasCardCount(selection.length)}',
+          ? context.l10n.cardActions
+          : context.l10n.canvasSelected(
+              context.l10n.canvasCardCount(selection.length),
+            ),
       actions: [
         if (independent && selection.length > 1)
-          const CanvasContextOption(
+          CanvasContextOption(
             _SelectionMenuAction.group,
-            'Объединить в рамку',
+            context.l10n.groupIntoFrame,
             Icons.crop_square_rounded,
             accented: true,
           ),
         if (disconnections.isNotEmpty)
-          const CanvasContextOption(
+          CanvasContextOption(
             _SelectionMenuAction.disconnect,
-            'Отсоединить…',
+            context.l10n.detach,
             Icons.link_off_outlined,
           ),
         if (canDelete || removeFromBoard != null)
           CanvasContextOption(
             _SelectionMenuAction.delete,
             independent
-                ? 'Убрать с канваса'
+                ? context.l10n.removeFromCanvas
                 : removeFromBoard != null
-                ? 'Удалить'
+                ? context.l10n.delete
                 : selection.length == 1
-                ? 'Удалить объект'
-                : 'Удалить выбранные (${selection.length})',
+                ? context.l10n.deleteObject
+                : context.l10n.deleteSelected(selection.length),
             Icons.delete_outline,
             destructive: true,
           ),
@@ -1446,20 +1469,20 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   Future<void> _showFrameMenu(graph.GraphFrame frame, Offset position) async {
     final model = widget.viewModel;
-    final title = frame.label.isEmpty ? 'Группа' : frame.label;
+    final title = frame.label.isEmpty ? context.l10n.graphGroup : frame.label;
     final action = await showCanvasContextMenu<_FrameMenuAction>(
       context,
       position & Size.zero,
       title: title,
-      actions: const [
+      actions: [
         CanvasContextOption(
           _FrameMenuAction.rename,
-          'Переименовать рамку',
+          context.l10n.renameFrame,
           Icons.edit_outlined,
         ),
         CanvasContextOption(
           _FrameMenuAction.remove,
-          'Удалить рамку',
+          context.l10n.deleteFrame,
           Icons.delete_outline,
           destructive: true,
         ),
@@ -1524,7 +1547,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         final target = await showDialog<GraphNodeData>(
           context: context,
           builder: (_) => CanvasEntityPicker(
-            title: 'Связать с карточкой',
+            title: context.l10n.linkCard,
             entities: [
               for (final card in model.graph)
                 if (model.canConnectCanvasCards(id, card.id))
@@ -1568,27 +1591,27 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       button,
       title: node.title,
       actions: [
-        const CanvasContextOption(
+        CanvasContextOption(
           _CanvasMoreAction.focus,
-          'Показать в центре',
+          context.l10n.centerCard,
           Icons.center_focus_strong_outlined,
           accented: true,
         ),
         if (hasChildren)
           CanvasContextOption(
             _CanvasMoreAction.branch,
-            collapsed ? 'Развернуть ветку' : 'Свернуть ветку',
+            collapsed ? context.l10n.expandBranch : context.l10n.collapseBranch,
             collapsed ? Icons.expand_more : Icons.expand_less,
           ),
         if (links.isNotEmpty)
-          const CanvasContextOption(
+          CanvasContextOption(
             _CanvasMoreAction.disconnect,
-            'Отсоединить…',
+            context.l10n.detach,
             Icons.link_off_outlined,
           ),
-        const CanvasContextOption(
+        CanvasContextOption(
           _CanvasMoreAction.copyTitle,
-          'Скопировать название',
+          context.l10n.copyName,
           Icons.content_copy_outlined,
         ),
       ],
@@ -1630,7 +1653,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     final id = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Добавить задачу на доску'),
+        title: Text(context.l10n.addTaskToBoard),
         children: [
           for (final node in tasks)
             SimpleDialogOption(
@@ -1680,7 +1703,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось изменить размещение: $error')),
+        SnackBar(
+          content: Text(context.l10n.editPlacementError(error.toString())),
+        ),
       );
     }
   }
@@ -1690,7 +1715,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     final selected = await showDialog<GraphDisconnection>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Какую связь убрать?'),
+        title: Text(context.l10n.chooseLinkToRemove),
         children: [
           for (final option in options)
             SimpleDialogOption(
@@ -1702,14 +1727,14 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                 ),
                 subtitle: Text(
                   option.link.linkType == GraphLinkType.hierarchy
-                      ? 'Иерархия'
-                      : 'Последовательность',
+                      ? context.l10n.hierarchy
+                      : context.l10n.sequence,
                 ),
               ),
             ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Отмена'),
+            child: Text(context.l10n.cancel),
           ),
         ],
       ),
@@ -1720,7 +1745,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось убрать связь: $error')),
+        SnackBar(content: Text(context.l10n.removeLinkError(error.toString()))),
       );
     }
   }
@@ -1781,7 +1806,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Копия заметки сохранена: ${AndroidGraphFiles.displayPath(path)}',
+              context.l10n.graphNoteCopySaved(
+                AndroidGraphFiles.displayPath(path),
+              ),
             ),
           ),
         );
@@ -1809,8 +1836,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         SnackBar(
           content: Text(
             markdown
-                ? 'В выбранной папке Notes нет заметок.'
-                : 'В подключённом Obsidian нет заметок.',
+                ? context.l10n.noNotesInFolder
+                : context.l10n.noObsidianNotes,
           ),
         ),
       );
@@ -1821,7 +1848,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surfaceContainer,
-        title: Text(markdown ? 'Markdown-хранилище' : 'Obsidian Vault'),
+        title: Text(markdown ? context.l10n.markdownLibrary : 'Obsidian Vault'),
         content: SizedBox(
           width: 500,
           height: 400,
@@ -1829,7 +1856,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             child: HierarchyColumn(
               height: 1000,
               nodes: treeNodes,
-              emptyText: 'Заметки не найдены',
+              emptyText: context.l10n.noNotesFound,
               onNodeTap: (node) async {
                 if (node.type != NodeType.note || node.data is! VaultNote)
                   return;
@@ -1844,9 +1871,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                   if (context.mounted)
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(
-                          'Заметка «' + note.title + '» добавлена на граф!',
-                        ),
+                        content: Text(context.l10n.graphNoteAdded(note.title)),
                       ),
                     );
                 } catch (error) {
@@ -1854,7 +1879,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Не удалось добавить заметку: ' + error.toString(),
+                          context.l10n.graphNoteAddError(error.toString()),
                         ),
                       ),
                     );
@@ -1866,7 +1891,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Отмена'),
+            child: Text(context.l10n.cancel),
           ),
         ],
       ),
@@ -1945,9 +1970,7 @@ class _StatsChip extends StatelessWidget {
         ],
       ),
       child: Text(
-        '$nodes ${_plural(nodes, 'нода', 'ноды', 'нод')} · '
-        //'$links ${_plural(links, 'связь', 'связи', 'связей')} · '
-        'тап — изменить, «+» — добавить',
+        context.l10n.graphCountHint(context.l10n.sphereNodeCount(nodes)),
         style: const TextStyle(
           fontSize: 10.5,
           color: AppColors.onSurfaceVariant,
@@ -1955,14 +1978,6 @@ class _StatsChip extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _plural(int n, String one, String few, String many) {
-    final mod10 = n % 10;
-    final mod100 = n % 100;
-    if (mod10 == 1 && mod100 != 11) return one;
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-    return many;
   }
 }
 
@@ -1981,8 +1996,8 @@ class _EmptyState extends StatelessWidget {
             color: Colors.white38,
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Сфера пуста',
+          Text(
+            context.l10n.emptySphere,
             style: TextStyle(color: Colors.white70, fontSize: 18),
           ),
         ],
@@ -2034,8 +2049,8 @@ class _GraphSplashState extends State<_GraphSplash>
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Восстанавливаем граф…',
+          Text(
+            context.l10n.restoringGraph,
             style: TextStyle(
               fontSize: 12,
               letterSpacing: 0.5,
@@ -2110,10 +2125,10 @@ class _SaveBadge extends StatelessWidget {
           GraphSaveStatus.saved => const Color(0xFF4CAF50),
         };
         final label = switch (status) {
-          GraphSaveStatus.failed => 'ошибка сохранения',
-          GraphSaveStatus.draft => 'черновик',
-          GraphSaveStatus.saving => 'сохраняем…',
-          GraphSaveStatus.saved => 'сохранено',
+          GraphSaveStatus.failed => context.l10n.graphSaveFailed,
+          GraphSaveStatus.draft => context.l10n.graphDraft,
+          GraphSaveStatus.saving => context.l10n.graphSaving,
+          GraphSaveStatus.saved => context.l10n.graphSaved,
         };
         if (compact) {
           return Tooltip(
@@ -2194,7 +2209,9 @@ class _SelectionDeleteDialogState extends State<_SelectionDeleteDialog> {
       if (mounted) Navigator.pop(context);
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'Не удалось завершить удаление: $error');
+        setState(
+          () => _error = context.l10n.graphDeletionError(error.toString()),
+        );
       }
     } finally {
       if (mounted) setState(() => _deleting = false);
@@ -2207,33 +2224,33 @@ class _SelectionDeleteDialogState extends State<_SelectionDeleteDialog> {
     child: AlertDialog(
       title: Text(
         widget.onRemoveFromGraph != null
-            ? 'Что сделать с задачей?'
-            : 'Удалить объекты (${widget.count})?',
+            ? context.l10n.taskRemovalQuestion
+            : context.l10n.deleteObjectsTitle(widget.count),
       ),
       content: Text(
         _error ??
             (widget.onRemoveFromGraph != null
-                ? '«Убрать с графа» удалит карточку с доски и сохранит задачу в приложении.'
+                ? context.l10n.taskRemovalHelp
                 : widget.hasNodes
-                ? 'Выбранные сущности будут удалены из приложения. Что сделать с дочерними объектами? Стикеры удаляются только с доски, файлы .md сохраняются.'
-                : 'Стикеры будут удалены с доски. Связанные файлы .md сохраняются.'),
+                ? context.l10n.graphObjectsDeleteHelp
+                : context.l10n.stickersDeleteHelp),
       ),
       actions: [
         TextButton(
           onPressed: _deleting ? null : () => Navigator.pop(context),
-          child: const Text('Отмена'),
+          child: Text(context.l10n.cancel),
         ),
         if (widget.onRemoveFromGraph case final remove?)
           TextButton(
             onPressed: _deleting ? null : () => _run(remove),
-            child: const Text('Убрать с графа'),
+            child: Text(context.l10n.removeFromGraph),
           ),
         if (widget.onRemoveFromGraph == null && widget.hasNodes)
           TextButton(
             onPressed: _deleting
                 ? null
                 : () => _run(() => widget.onDelete!(false)),
-            child: const Text('Удалить всё поддерево'),
+            child: Text(context.l10n.deleteSubtree),
           ),
         if (widget.onDelete case final delete?)
           FilledButton(
@@ -2246,10 +2263,10 @@ class _SelectionDeleteDialogState extends State<_SelectionDeleteDialog> {
                 : null,
             child: Text(
               widget.onRemoveFromGraph != null
-                  ? 'Удалить задачу'
+                  ? context.l10n.deleteTask
                   : widget.hasNodes
-                  ? 'Сохранить детей (скрыть)'
-                  : 'Удалить с доски',
+                  ? context.l10n.keepChildren
+                  : context.l10n.removeFromBoard,
             ),
           ),
       ],

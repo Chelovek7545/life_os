@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:path/path.dart' as p;
@@ -65,15 +66,14 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Удалить заметку?'),
+          title: Text(context.l10n.deleteNoteQuestion),
           content: Text(
-            'Файл «${p.basename(note.absolutePath)}» будет удалён с диска. '
-            'Карточки на графах сохранятся, но файл станет недоступен.',
+            context.l10n.deleteNoteDescription(p.basename(note.absolutePath)),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Отмена'),
+              child: Text(context.l10n.cancel),
             ),
             TextButton(
               key: const ValueKey('markdown-delete-confirm'),
@@ -81,7 +81,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
               style: TextButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),
-              child: const Text('Удалить файл'),
+              child: Text(context.l10n.deleteFile),
             ),
           ],
         ),
@@ -96,7 +96,9 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось удалить заметку: $error')),
+          SnackBar(
+            content: Text(context.l10n.noteDeleteError(error.toString())),
+          ),
         );
       }
     } finally {
@@ -122,9 +124,11 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.noteCreateError(error.toString())),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _creating = false);
@@ -174,7 +178,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Markdown-заметки графа',
+                context.l10n.graphMarkdownNotes,
                 style: AppTypography.bodyMd.copyWith(
                   color: _ink,
                   fontSize: 18,
@@ -191,13 +195,13 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
           onChanged: (_) => setState(() {}),
           style: AppTypography.bodySm.copyWith(color: _ink),
           decoration: InputDecoration(
-            hintText: 'Поиск в заметках…',
+            hintText: context.l10n.searchNotesHint,
             hintStyle: const TextStyle(color: _muted),
             prefixIcon: const Icon(Icons.search, color: _muted, size: 22),
             suffixIcon: query.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: 'Очистить поиск',
+                    tooltip: context.l10n.clearSearch,
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () {
                       _search.clear();
@@ -223,8 +227,8 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
         );
         final create = Tooltip(
           message: widget.onCreate == null
-              ? 'Выберите папку Notes в настройках графа'
-              : 'Новая Markdown-заметка',
+              ? context.l10n.chooseNotesFolderHelp
+              : context.l10n.newMarkdownNote,
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -312,7 +316,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                 message: AndroidGraphFiles.displayPath(widget.state.vaultPath),
                 child: Text(
                   widget.state.vaultPath.isEmpty
-                      ? 'Папка Notes не выбрана'
+                      ? context.l10n.notesFolderNotSelected
                       : AndroidGraphFiles.displayPath(widget.state.vaultPath),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -337,7 +341,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: Text(
-                    widget.state.error!,
+                    context.l10n.markdownReadError(widget.state.error!),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -367,8 +371,8 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                         const SizedBox(height: 14),
                         Text(
                           query.isEmpty
-                              ? 'Пока нет Markdown-заметок'
-                              : 'Ничего не найдено',
+                              ? context.l10n.noMarkdownNotes
+                              : context.l10n.nothingFound,
                           style: const TextStyle(
                             color: _ink,
                             fontWeight: FontWeight.w600,
@@ -377,8 +381,8 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                         const SizedBox(height: 8),
                         Text(
                           query.isEmpty
-                              ? 'Создайте заметку кнопкой + или добавьте .md в папку Notes.'
-                              : 'Попробуйте другое название или слово из текста.',
+                              ? context.l10n.noMarkdownNotesHelp
+                              : context.l10n.searchMarkdownAgainHelp,
                           textAlign: TextAlign.center,
                           style: AppTypography.bodySm.copyWith(
                             color: _muted,
@@ -621,7 +625,7 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                       children: [
                         Expanded(
                           child: Text(
-                            _dateLabel(widget.note.modifiedAt),
+                            _dateLabel(context, widget.note.modifiedAt),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.bodySm.copyWith(
@@ -633,7 +637,7 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                         PopupMenuTheme(
                           data: AppMenuStyles.popup,
                           child: PopupMenuButton<String>(
-                            tooltip: 'Действия заметки',
+                            tooltip: context.l10n.noteActions,
                             position: PopupMenuPosition.under,
                             icon: const Icon(
                               Icons.more_horiz,
@@ -657,8 +661,8 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                                 );
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Путь скопирован'),
+                                    SnackBar(
+                                      content: Text(context.l10n.pathCopied),
                                     ),
                                   );
                                 }
@@ -668,18 +672,18 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                               _noteMenuItem(
                                 'open',
                                 Icons.code,
-                                'Редактировать',
+                                context.l10n.edit,
                               ),
                               if (widget.onRename != null)
                                 _noteMenuItem(
                                   'rename',
                                   Icons.edit_outlined,
-                                  'Переименовать',
+                                  context.l10n.rename,
                                 ),
                               _noteMenuItem(
                                 'path',
                                 Icons.content_copy_outlined,
-                                'Скопировать путь',
+                                context.l10n.copyPath,
                               ),
                               if (widget.onDelete != null) ...[
                                 PopupMenuDivider(
@@ -691,7 +695,7 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                                 _noteMenuItem(
                                   'delete',
                                   Icons.delete_outline,
-                                  'Удалить заметку',
+                                  context.l10n.deleteNote,
                                   danger: true,
                                 ),
                               ],
@@ -851,7 +855,7 @@ class _MarkdownPreview extends StatelessWidget {
           child: Text.rich(
             TextSpan(
               children: spans.isEmpty
-                  ? [const TextSpan(text: 'Пустая заметка')]
+                  ? [TextSpan(text: context.l10n.emptyNote)]
                   : spans,
             ),
             maxLines: maxLines,
@@ -864,21 +868,10 @@ class _MarkdownPreview extends StatelessWidget {
   );
 }
 
-String _dateLabel(DateTime date) {
-  const months = [
-    'янв.',
-    'февр.',
-    'мар.',
-    'апр.',
-    'мая',
-    'июн.',
-    'июл.',
-    'авг.',
-    'сент.',
-    'окт.',
-    'нояб.',
-    'дек.',
-  ];
+String _dateLabel(BuildContext context, DateTime date) {
   final local = date.toLocal();
-  return '${local.day} ${months[local.month - 1]} ${local.year}, ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  return context.l10n.noteModifiedDateTime(
+    MaterialLocalizations.of(context).formatShortDate(local),
+    TimeOfDay.fromDateTime(local).format(context),
+  );
 }

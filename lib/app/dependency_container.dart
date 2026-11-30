@@ -1,6 +1,8 @@
 import 'package:graph_api/graph_api.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/widgets.dart'
+    show WidgetsBinding, basicLocaleListResolution;
 import 'package:sync_plugin/sync_logic.dart';
 import 'package:sync_plugin/sync_native.dart';
 import 'package:life_os/features/sync/data/secure_sync_secrets.dart';
@@ -52,6 +54,8 @@ import 'package:life_os/features/lifegraph/data/graph_notes_repository.dart';
 import 'package:life_os/features/lifegraph/data/graph_storage_repository.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/l10n/app_localizations.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/features/projects/data/projects_dao.dart';
 import 'package:life_os/features/projects/data/projects_repository.dart';
 import 'package:life_os/features/spheres/data/spheres_dao.dart';
@@ -133,7 +137,15 @@ class DependencyContainer {
     workLogsRepository = WorkLogsRepository(workLogsDao);
     final graphFiles =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-        ? const AndroidGraphFiles()
+        ? AndroidGraphFiles(
+            languageCode: () =>
+                (SettingsService.locale.value ??
+                        basicLocaleListResolution(
+                          WidgetsBinding.instance.platformDispatcher.locales,
+                          AppLocalizations.supportedLocales,
+                        ))
+                    .languageCode,
+          )
         : const LocalVaultFiles();
     obsidianRepository = enableObsidian
         ? ObsidianVault(files: graphFiles)
@@ -335,6 +347,7 @@ class DependencyContainer {
               PluginSettingsContribution(
                 id: 'database.storage.settings',
                 title: 'База данных',
+                localizedTitle: (context) => context.l10n.databaseSettings,
                 builder: (_) =>
                     DatabaseStorageSettings(storage: databaseStorage),
               ),

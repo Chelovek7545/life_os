@@ -4,6 +4,8 @@ import 'package:graph_api/graph_api.dart';
 import 'package:plugin_runtime/plugin_runtime.dart';
 import 'src/editors.dart';
 export 'src/editors.dart';
+export 'src/labels.dart';
+import 'src/labels.dart';
 
 class GraphNodeInteraction {
   /// Devices that drag cards. Trackpad gestures belong to the canvas camera.
@@ -277,24 +279,24 @@ class GraphNodeView extends StatelessWidget {
                   interaction.remove != null)
                 PopupMenuButton<String>(
                   key: ValueKey('graph-actions:${node.id}'),
-                  tooltip: 'Действия с узлом',
+                  tooltip: GraphUiLabel.actionMenu.text(context),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   itemBuilder: (_) => [
                     if (interaction.edit != null)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'edit',
-                        child: Text('Изменить'),
+                        child: Text(GraphUiLabel.edit.text(context)),
                       ),
                     if (interaction.addChild != null)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'add',
-                        child: Text('Добавить элемент'),
+                        child: Text(GraphUiLabel.addChild.text(context)),
                       ),
                     if (interaction.remove != null)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'remove',
-                        child: Text('Удалить'),
+                        child: Text(GraphUiLabel.delete.text(context)),
                       ),
                   ],
                   onSelected: (value) {

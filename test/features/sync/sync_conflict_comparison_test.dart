@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/sync/presentation/sync_conflict_comparison.dart';
 import 'package:life_os/features/sync/presentation/sync_text_difference.dart';
+import 'package:life_os/l10n/app_localizations_ru.dart';
 import 'package:sync_plugin/sync_logic.dart';
 import 'package:tasks_api/tasks_api.dart';
 
@@ -22,7 +23,7 @@ void main() {
       version('local', 4, ['first']),
       version('remote', 10, ['first', 'second']),
     ];
-    final field = compareSyncVersions(versions, {
+    final field = compareSyncVersions(AppLocalizationsRu(), versions, {
       'first': 'Подготовка',
       'second': 'Проверка',
     }).single.fields.single;
@@ -60,7 +61,7 @@ void main() {
     }
 
     final versions = [version('local', 10, 'b'), version('tablet', 40, 'c')];
-    final sections = compareSyncVersions(versions, {});
+    final sections = compareSyncVersions(AppLocalizationsRu(), versions, {});
 
     expect(sections.map((section) => section.title), [
       'Карточка «Заголовок»',

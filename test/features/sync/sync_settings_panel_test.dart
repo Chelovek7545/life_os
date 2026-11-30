@@ -10,6 +10,7 @@ import 'package:life_os/features/sync/presentation/sync_quick_action.dart';
 import 'package:life_os/features/sync/presentation/sync_pairing_qr.dart';
 import 'package:life_os/features/sync/presentation/sync_radar.dart';
 import 'package:life_os/features/sync/presentation/sync_settings_panel.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 import 'package:sync_plugin/sync_logic.dart';
 import 'package:tasks_api/tasks_api.dart';
 
@@ -114,6 +115,14 @@ class _Control implements LocalSyncControl {
     await exchange?.call(id);
   }
 
+  Future<void> Function()? cancelExchange;
+
+  @override
+  Future<void> cancelSynchronization() async {
+    calls.add('cancel');
+    await cancelExchange?.call();
+  }
+
   @override
   Future<void> revoke(String id) async {
     calls.add('revoke:$id');
@@ -152,6 +161,132 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   }
+
+  Widget localizedPanel(ValueNotifier<Locale> locale, Widget child) =>
+      ValueListenableBuilder(
+        valueListenable: locale,
+        child: child,
+        builder: (_, language, child) => MaterialApp(
+          locale: language,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(body: child),
+        ),
+      );
+
+  testWidgets('quick panel cancels a running exchange and allows retry', (
+    tester,
+  ) async {
+    reduceMotion(tester);
+    const peer = LocalSyncPeer(
+      id: 'phone',
+      name: 'Phone',
+      endpoint: 'https://192.168.1.3:48766/',
+      fingerprint: 'fingerprint',
+    );
+    control.state = LocalSyncState(enrolled: true, peers: [peer]);
+    final locale = ValueNotifier(const Locale('ru'));
+    addTearDown(locale.dispose);
+    final gate = Completer<void>();
+    control.cancelExchange = () async {
+      control.emit(
+        LocalSyncState(
+          enrolled: true,
+          busy: true,
+          cancelling: true,
+          peers: [peer],
+          run: const LocalSyncRun('phone', LocalSyncPhase.transferring),
+        ),
+      );
+      await gate.future;
+      control.emit(
+        LocalSyncState(
+          enrolled: true,
+          peers: [peer],
+          run: const LocalSyncRun('phone', LocalSyncPhase.cancelled),
+        ),
+      );
+    };
+    await tester.pumpWidget(
+      localizedPanel(locale, SyncQuickAction(control: control)),
+    );
+    await tester.tap(find.byTooltip('Локальная синхронизация'));
+    await tester.pumpAndSettle();
+    control.emit(
+      LocalSyncState(
+        enrolled: true,
+        busy: true,
+        canCancel: true,
+        peers: [peer],
+        run: const LocalSyncRun('phone', LocalSyncPhase.transferring),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final cancel = find.widgetWithText(
+      OutlinedButton,
+      'Прервать синхронизацию',
+    );
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Прерываем синхронизацию…'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(control.calls, ['cancel']);
+    locale.value = const Locale('en');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Cancelling sync…'), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Sync cancelled'), findsOneWidget);
+    expect(find.text('Sync completed successfully.'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Retry sync'));
+    await tester.pumpAndSettle();
+    expect(control.calls, ['cancel', 'sync:phone']);
+  });
+
+  testWidgets('an old settings panel cannot cancel a restarted module', (
+    tester,
+  ) async {
+    final running = LocalSyncState(
+      enrolled: true,
+      busy: true,
+      canCancel: true,
+      run: const LocalSyncRun('phone', LocalSyncPhase.transferring),
+    );
+    control.state = running;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SyncSettingsPanel(control: control),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final button = find.widgetWithText(
+      OutlinedButton,
+      'Прервать синхронизацию',
+    );
+    final previousCallback = tester.widget<OutlinedButton>(button).onPressed!;
+    control.generation++;
+    control.emit(running);
+    await tester.pump();
+    await tester.pump();
+    expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+    previousCallback();
+    await tester.pump();
+    expect(control.calls, isEmpty);
+  });
 
   testWidgets('quick sync handles progress and retry on a narrow screen', (
     tester,
@@ -207,7 +342,7 @@ void main() {
           LocalSyncState(
             enrolled: true,
             peers: [peer],
-            error: error.message,
+            failure: error,
             run: LocalSyncRun(peer.id, LocalSyncPhase.failed),
           ),
         );
@@ -216,13 +351,14 @@ void main() {
     };
     await tester.binding.setSurfaceSize(const Size(320, 600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    final locale = ValueNotifier(const Locale('ru'));
+    addTearDown(locale.dispose);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Align(
-            alignment: Alignment.topRight,
-            child: SyncQuickAction(control: control),
-          ),
+      localizedPanel(
+        locale,
+        Align(
+          alignment: Alignment.topRight,
+          child: SyncQuickAction(control: control),
         ),
       ),
     );
@@ -256,19 +392,24 @@ void main() {
     expect(find.text('Заметки'), findsOneWidget);
     expect(find.text('Привычки'), findsOneWidget);
     expect(tester.widget<FilledButton>(sync).onPressed, isNull);
+    locale.value = const Locale('en');
+    await tester.pump();
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('Transferring changes…'), findsOneWidget);
+    expect(checks, hasLength(1));
     checks.single.completeError(
-      const LocalSyncException('Устройство недоступно.'),
+      const LocalSyncException.forReason(LocalSyncFailure.deviceNotPaired),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Устройство недоступно.'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Повторить обмен'));
+    expect(find.text('The device is not paired.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Retry sync'));
     await tester.pump();
     checks.last.complete();
     await tester.pumpAndSettle();
-    expect(find.textContaining('Последний обмен:'), findsOneWidget);
-    expect(find.text('Конфликты: 1'), findsOneWidget);
+    expect(find.textContaining('Last sync: 11/19/2026'), findsOneWidget);
+    expect(find.text('Conflicts: 1'), findsOneWidget);
     expect(find.text('100%'), findsOneWidget);
-    expect(find.text('Устройство недоступно.'), findsNothing);
+    expect(find.text('The device is not paired.'), findsNothing);
     expect(tester.takeException(), isNull);
     expect(control.calls, ['sync:phone', 'sync:phone']);
   });
@@ -422,10 +563,10 @@ void main() {
         listening: true,
         nearby: [tablet],
       );
+      final locale = ValueNotifier(const Locale('ru'));
+      addTearDown(locale.dispose);
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(body: SyncQuickAction(control: control)),
-        ),
+        localizedPanel(locale, SyncQuickAction(control: control)),
       );
       await tester.tap(find.byTooltip('Локальная синхронизация'));
       await tester.pumpAndSettle();
@@ -453,14 +594,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SyncPairCode), findsOneWidget);
       expect(find.text('Синхронизировать'), findsNothing);
-      await tester.ensureVisible(find.text('Коды совпадают'));
-      await tester.tap(find.text('Коды совпадают'));
+      locale.value = const Locale('en');
+      await tester.pumpAndSettle();
+      expect(find.text('Compare the code on both screens'), findsOneWidget);
+      await tester.ensureVisible(find.text('Codes match'));
+      await tester.tap(find.text('Codes match'));
       expect(control.calls.last, 'confirm-nearby:true');
 
       control.emit(LocalSyncState(enrolled: true, localAddress: '192.168.1.2'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Показать QR'));
-      await tester.tap(find.text('Показать QR'));
+      await tester.ensureVisible(find.text('Show QR code'));
+      await tester.tap(find.text('Show QR code'));
       await tester.pumpAndSettle();
       expect(control.calls.last, 'invite:192.168.1.2');
       control.emit(
@@ -472,7 +616,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(SyncInvitationQr), findsOneWidget);
-      await tester.tap(find.byTooltip('Закрыть'));
+      expect(find.text('Scan the QR code on the other device'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(control.visibility, [true, false]);
     },
@@ -676,18 +821,19 @@ void main() {
     tester,
   ) async {
     var open = false;
+    final locale = ValueNotifier(const Locale('ru'));
+    addTearDown(locale.dispose);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Stack(
-            children: [
-              SyncQuickAction(
-                control: control,
-                onVisibilityChanged: (value) => open = value,
-              ),
-              SyncCompletionNotice(control: control, isPanelOpen: () => open),
-            ],
-          ),
+      localizedPanel(
+        locale,
+        Stack(
+          children: [
+            SyncQuickAction(
+              control: control,
+              onVisibilityChanged: (value) => open = value,
+            ),
+            SyncCompletionNotice(control: control, isPanelOpen: () => open),
+          ],
         ),
       ),
     );
@@ -697,7 +843,7 @@ void main() {
       endpoint: 'https://192.168.1.8:48766/',
       fingerprint: 'fingerprint',
     );
-    final done = find.text('Синхронизация завершена успешно.');
+    final done = find.text('Sync completed successfully.');
     control.emit(LocalSyncState(enrolled: true, peers: [tablet]));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Локальная синхронизация'));
@@ -711,8 +857,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('100%'), findsOneWidget);
-    expect(done, findsNothing);
+    expect(find.text('Синхронизация завершена успешно.'), findsNothing);
     await tester.tap(find.byTooltip('Закрыть'));
+    await tester.pumpAndSettle();
+    locale.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(done, findsNothing);
 
@@ -873,10 +1021,10 @@ void main() {
       deviceId: 'a',
       conflictCount: 2,
     );
+    final locale = ValueNotifier(const Locale('ru'));
+    addTearDown(locale.dispose);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: SyncQuickAction(control: control)),
-      ),
+      localizedPanel(locale, SyncQuickAction(control: control)),
     );
     await tester.tap(find.byType(IconButton).first);
     await tester.pumpAndSettle();
@@ -905,12 +1053,19 @@ void main() {
     expect(find.byTooltip('Выбрать версию: Другое устройство'), findsNothing);
     await tester.tap(remote);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Сохранить объединение'));
+    locale.value = const Locale('en');
+    await tester.pumpAndSettle();
+    expect(find.text('Conflicting records'), findsOneWidget);
+    expect(find.text('Description'), findsOneWidget);
+    expect(find.text('Not started'), findsOneWidget);
+    await tester.tap(find.text('Save merge'));
     await tester.pumpAndSettle();
     final merged = TaskSyncCodec.decode(control.resolvedPayload!);
     expect(merged.description, '${second.title} · b');
     expect(merged.status, TaskStatus.inProgress);
     expect(control.resolvedBasis, {'${second.id}:a', '${second.id}:b'});
+    locale.value = const Locale('ru');
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Выбрать версию: Это устройство'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Выбрать версию: Другое устройство'));
@@ -1013,7 +1168,17 @@ void main() {
       LocalSyncPending(r, {'pending-tag'}),
     ];
     control.state = LocalSyncState(enrolled: true, pendingCount: 1);
-    await show(tester);
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final locale = ValueNotifier(const Locale('ru'));
+    addTearDown(locale.dispose);
+    await tester.pumpWidget(
+      localizedPanel(
+        locale,
+        SingleChildScrollView(child: SyncSettingsPanel(control: control)),
+      ),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Просмотреть ожидающие изменения'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Исправить'));
@@ -1022,7 +1187,19 @@ void main() {
       find.widgetWithText(TextFormField, 'Новое имя тега'),
       'Different',
     );
-    await tester.tap(find.text('Сохранить исправление'));
+    locale.value = const Locale('en');
+    await tester.pumpAndSettle();
+    final tagField = find.widgetWithText(TextFormField, 'New tag name');
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(of: tagField, matching: find.byType(EditableText)),
+          )
+          .controller
+          .text,
+      'Different',
+    );
+    await tester.tap(find.text('Save repair'));
     await tester.pumpAndSettle();
     expect(control.calls, ['repair:pending-tag']);
     expect(control.resolvedBasis, {'pending-tag'});

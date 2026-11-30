@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:projects_api/projects_api.dart';
@@ -28,7 +29,7 @@ class _WorkspaceHierarchyState extends State<WorkspaceHierarchy> {
       stream: _projects,
       builder: (context, projects) {
         if (tasks.hasError || projects.hasError) {
-          return const Center(child: Text('Не удалось загрузить иерархию'));
+          return Center(child: Text(context.l10n.hierarchyLoadError));
         }
         if (!tasks.hasData || !projects.hasData) {
           return const Center(child: CircularProgressIndicator());

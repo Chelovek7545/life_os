@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'widgets/existing_task_picker_dialog.dart';
@@ -9,13 +10,13 @@ GraphFormBuilder tasksGraphAttachForm(
 }) =>
     (_, actions) => StreamBuilder<List<Task>>(
       stream: watchTasks(),
-      builder: (_, snapshot) => ExistingTaskPickerDialog(
+      builder: (context, snapshot) => ExistingTaskPickerDialog(
         title: subtask
-            ? 'Добавить существующую подзадачу'
-            : 'Добавить существующую задачу',
+            ? context.l10n.taskAttachExistingSubtask
+            : context.l10n.taskAttachExisting,
         emptyText: subtask
-            ? 'Нет доступных задач для подзадачи'
-            : 'Нет задач без проекта',
+            ? context.l10n.taskNoSubtaskCandidates
+            : context.l10n.taskNoUnassignedToAttach,
         tasks: (snapshot.data ?? const <Task>[])
             .where(
               (task) => subtask

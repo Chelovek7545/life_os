@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/resources/presentation/widgets/markdown_notes_panel.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 
@@ -55,7 +56,11 @@ void main() {
   Widget panel({
     required Future<void> Function(VaultNote, {required bool editing}) onOpen,
     double scale = 1,
+    Locale locale = const Locale('ru'),
   }) => MaterialApp(
+    locale: locale,
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
     home: MediaQuery(
       data: MediaQueryData(textScaler: TextScaler.linear(scale)),
       child: Scaffold(
@@ -129,16 +134,20 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       String? opened;
       bool? openedForEditing;
-      await tester.pumpWidget(
-        panel(
-          onOpen: (note, {required editing}) async {
-            opened = note.absolutePath;
-            openedForEditing = editing;
-          },
-        ),
+      Widget gallery(Locale locale) => panel(
+        locale: locale,
+        onOpen: (note, {required editing}) async {
+          opened = note.absolutePath;
+          openedForEditing = editing;
+        },
       );
+      await tester.pumpWidget(gallery(const Locale('en')));
       await tester.pumpAndSettle();
-      expect(find.text('9 нояб. 2026, 21:37'), findsOneWidget);
+      expect(find.text('Nov 9, 2026, 9:37 PM'), findsOneWidget);
+      await tester.pumpWidget(gallery(const Locale('ru')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('9 нояб. 2026'), findsOneWidget);
+      expect(find.textContaining('21:37'), findsNWidgets(6));
       expect(find.text('Идеи'), findsOneWidget);
       final first = tester.getRect(find.text('Some thoughts'));
       final second = tester.getRect(find.text('Pulse: идеи'));

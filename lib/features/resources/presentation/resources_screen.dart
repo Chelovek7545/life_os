@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/hierarchy/heirarchy_view.dart';
 import 'package:life_os/core/ui/hierarchy/build_note_hierarchy.dart';
@@ -33,10 +34,10 @@ class ResourcesScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Ресурсы и Заметки',
-                          style: TextStyle(
+                          context.l10n.resourceNotes,
+                          style: const TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.bold,
                           ),
@@ -44,7 +45,7 @@ class ResourcesScreen extends StatelessWidget {
                       ),
                       IconButton(
                         icon: const Icon(Icons.refresh),
-                        tooltip: 'Обновить заметки',
+                        tooltip: context.l10n.refreshNotes,
                         onPressed: !viewModel.hasVault
                             ? null
                             : () async {
@@ -53,9 +54,9 @@ class ResourcesScreen extends StatelessWidget {
                                 } catch (_) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
+                                      SnackBar(
                                         content: Text(
-                                          'Не удалось обновить хранилище.',
+                                          context.l10n.vaultRefreshError,
                                         ),
                                       ),
                                     );
@@ -66,9 +67,9 @@ class ResourcesScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Заметки Obsidian, Markdown-файлы и стикеры графа.',
-                    style: TextStyle(color: Colors.white70),
+                  Text(
+                    context.l10n.librarySubtitle,
+                    style: const TextStyle(color: Colors.white70),
                   ),
                   const SizedBox(height: 24),
                   LayoutBuilder(
@@ -106,20 +107,23 @@ class ResourcesScreen extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 32),
-                  const Text(
-                    'Стикеры графа (Все сферы)',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  Text(
+                    context.l10n.graphStickersAllSpheres,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],
               ),
             ),
             if (stickers.isEmpty)
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                 child: Card(
                   child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Нет локальных стикеров на графах.'),
+                    padding: const EdgeInsets.all(16),
+                    child: Text(context.l10n.noGraphStickers),
                   ),
                 ),
               )
@@ -236,22 +240,20 @@ class _ObsidianNotesPanel extends StatelessWidget {
     final state = viewModel.obsidianState;
     final Widget content;
     if (state == null) {
-      content = _panelMessage('Интеграция с хранилищем отключена.');
+      content = _panelMessage(context.l10n.vaultIntegrationDisabled);
     } else if (state.vaultPath.isEmpty) {
-      content = _panelMessage(
-        'Укажите путь к Obsidian Vault в настройках Obsidian.',
-      );
+      content = _panelMessage(context.l10n.chooseObsidianVaultHelp);
     } else if (state.isLoading) {
       content = const Center(child: CircularProgressIndicator());
     } else if (state.error != null) {
-      content = _panelMessage(state.error!);
+      content = _panelMessage(context.l10n.obsidianReadError(state.error!));
     } else if (state.notes.isEmpty) {
-      content = _panelMessage('В Obsidian Vault не найдено .md файлов.');
+      content = _panelMessage(context.l10n.noMarkdownInObsidian);
     } else {
       content = HierarchyColumn(
         height: 360,
         nodes: buildVaultHierarchy(state.notes),
-        emptyText: 'Хранилище пусто',
+        emptyText: context.l10n.emptyVault,
         onNodeTap: (node) {
           if (node.data case final VaultNote note) {
             _openFileNoteEditor(
@@ -265,7 +267,7 @@ class _ObsidianNotesPanel extends StatelessWidget {
       );
     }
     return _NotesPanel(
-      title: 'Obsidian Vault',
+      title: context.l10n.obsidianVault,
       icon: Icons.account_tree_outlined,
       path: state?.vaultPath ?? '',
       child: content,
@@ -320,7 +322,7 @@ Future<void> _openFileNoteEditor(
     if (!context.mounted) return;
     if (cachedContent == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось открыть заметку: $error')),
+        SnackBar(content: Text(context.l10n.noteOpenError(error.toString()))),
       );
       return;
     }

@@ -1,40 +1,38 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/utils/color_format.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/features/projects/presentation/widgets/project_color_picker.dart';
 import 'package:projects_api/projects_api.dart';
 
 enum _ProjectTemplate {
-  blank('Пустой', Icons.insert_drive_file_outlined, ''),
-  study(
-    'Учёба',
-    Icons.menu_book_outlined,
-    'Цель обучения\n\nТемы и материалы\n\nПлан занятий',
-  ),
-  research(
-    'Исследование',
-    Icons.science_outlined,
-    'Исследовательский вопрос\n\nМетод\n\nРезультаты',
-  ),
-  development(
-    'Разработка',
-    Icons.code,
-    'Цель\n\nТребования\n\nПлан реализации',
-  ),
-  clinical(
-    'Клиника',
-    Icons.medical_services_outlined,
-    'Цель\n\nНаблюдения\n\nПлан и следующие шаги',
-  );
+  blank(Icons.insert_drive_file_outlined),
+  study(Icons.menu_book_outlined),
+  research(Icons.science_outlined),
+  development(Icons.code),
+  clinical(Icons.medical_services_outlined);
 
-  const _ProjectTemplate(this.label, this.icon, this.description);
-  final String label;
+  const _ProjectTemplate(this.icon);
   final IconData icon;
-  final String description;
+
+  String label(BuildContext context) => switch (this) {
+    blank => context.l10n.projectTemplateBlank,
+    study => context.l10n.projectTemplateStudy,
+    research => context.l10n.projectTemplateResearch,
+    development => context.l10n.projectTemplateDevelopment,
+    clinical => context.l10n.projectTemplateClinical,
+  };
+
+  String description(BuildContext context) => switch (this) {
+    blank => '',
+    study => context.l10n.projectTemplateStudyText,
+    research => context.l10n.projectTemplateResearchText,
+    development => context.l10n.projectTemplateDevelopmentText,
+    clinical => context.l10n.projectTemplateClinicalText,
+  };
 }
 
 class EditProjectCard extends StatefulWidget {
@@ -70,8 +68,9 @@ class _EditProjectCardState extends State<EditProjectCard> {
   late DateTime? _dueDate = widget.project?.dueDate;
   late bool _archived = widget.project?.isArchived ?? false;
   _ProjectTemplate? _template = _ProjectTemplate.blank;
+  String? _appliedTemplateText;
   bool _saving = false;
-  String? _error;
+  bool _saveFailed = false;
 
   @override
   void dispose() {
@@ -84,7 +83,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
     if (_saving || !_formKey.currentState!.validate()) return;
     setState(() {
       _saving = true;
-      _error = null;
+      _saveFailed = false;
     });
     final original = widget.project;
     final name = _name.text.trim();
@@ -101,9 +100,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
       await widget.onSave(project);
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Не удалось сохранить проект. Повторите попытку.',
-        );
+        setState(() => _saveFailed = true);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -121,8 +118,12 @@ class _EditProjectCardState extends State<EditProjectCard> {
   }
 
   void _selectTemplate(_ProjectTemplate template) {
-    _description.text = template.description;
-    setState(() => _template = template);
+    final text = template.description(context);
+    _description.text = text;
+    setState(() {
+      _template = template;
+      _appliedTemplateText = text;
+    });
   }
 
   InputDecoration _input(String label, {IconData? icon}) {
@@ -185,19 +186,25 @@ class _EditProjectCardState extends State<EditProjectCard> {
           readOnly: _saving,
           cursorColor: _orange,
           textInputAction: TextInputAction.next,
-          decoration: _input('Название проекта'),
-          validator: (value) =>
-              value == null || value.trim().isEmpty ? 'Введите название' : null,
+          decoration: _input(context.l10n.projectName),
+          validator: (value) => value == null || value.trim().isEmpty
+              ? context.l10n.nameRequired
+              : null,
         ),
         TextFormField(
           controller: _description,
           readOnly: _saving,
           cursorColor: _orange,
-          decoration: _input('Описание').copyWith(alignLabelWithHint: true),
+          decoration: _input(
+            context.l10n.taskDescription,
+          ).copyWith(alignLabelWithHint: true),
           minLines: 3,
           maxLines: 5,
           onChanged: widget.project == null
-              ? (_) => setState(() => _template = null)
+              ? (_) => setState(() {
+                  _template = null;
+                  _appliedTemplateText = null;
+                })
               : null,
         ),
       ],
@@ -224,12 +231,19 @@ class _EditProjectCardState extends State<EditProjectCard> {
             onTap: _saving ? null : _pickDate,
             borderRadius: BorderRadius.circular(15),
             child: InputDecorator(
-              decoration: _input('Срок', icon: Icons.calendar_today_outlined),
+              decoration: _input(
+                context.l10n.projectDeadline,
+                icon: Icons.calendar_today_outlined,
+              ),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
-                      date == null ? 'Не задан' : formatDate(date),
+                      date == null
+                          ? context.l10n.projectDeadlineUnset
+                          : MaterialLocalizations.of(
+                              context,
+                            ).formatCompactDate(date),
                       style: theme.textTheme.bodyLarge,
                     ),
                   ),
@@ -241,7 +255,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
         ),
         if (date != null)
           IconButton(
-            tooltip: 'Убрать срок',
+            tooltip: context.l10n.clearProjectDeadline,
             onPressed: _saving ? null : () => setState(() => _dueDate = null),
             icon: const Icon(Icons.close, size: 19),
           ),
@@ -249,7 +263,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
     );
     final statusSelector = DropdownButtonFormField<bool>(
       initialValue: _archived,
-      decoration: _input('Статус', icon: Icons.layers_outlined),
+      decoration: _input(context.l10n.taskStatus, icon: Icons.layers_outlined),
       isExpanded: true,
       icon: const Icon(Icons.expand_more, size: 20),
       borderRadius: AppMenuStyles.radius,
@@ -257,9 +271,16 @@ class _EditProjectCardState extends State<EditProjectCard> {
       items: [
         DropdownMenuItem(
           value: false,
-          child: Text(widget.isCompleted ? 'Завершён' : 'Активный'),
+          child: Text(
+            widget.isCompleted
+                ? context.l10n.projectCompleted
+                : context.l10n.projectActive,
+          ),
         ),
-        const DropdownMenuItem(value: true, child: Text('В архиве')),
+        DropdownMenuItem(
+          value: true,
+          child: Text(context.l10n.projectArchived),
+        ),
       ],
       onChanged: _saving ? null : (value) => setState(() => _archived = value!),
     );
@@ -280,19 +301,25 @@ class _EditProjectCardState extends State<EditProjectCard> {
     final enabled =
         !_saving &&
         (_description.text.isEmpty ||
-            _description.text == _template?.description);
+            _description.text == _appliedTemplateText);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        Text('Шаблон описания', style: theme.textTheme.titleSmall),
+        Text(
+          context.l10n.projectDescriptionTemplate,
+          style: theme.textTheme.titleSmall,
+        ),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             for (final template in _ProjectTemplate.values)
               ChoiceChip(
-                label: Text(template.label, overflow: TextOverflow.ellipsis),
+                label: Text(
+                  template.label(context),
+                  overflow: TextOverflow.ellipsis,
+                ),
                 labelStyle: TextStyle(
                   color: enabled ? AppColors.onSurface : theme.disabledColor,
                   fontWeight: FontWeight.w600,
@@ -361,7 +388,9 @@ class _EditProjectCardState extends State<EditProjectCard> {
                         ),
                         Expanded(
                           child: Text(
-                            creating ? 'Новый проект' : 'Редактировать проект',
+                            creating
+                                ? context.l10n.newProjectOption
+                                : context.l10n.editProject,
                             style:
                                 (wide
                                         ? theme.textTheme.headlineMedium
@@ -370,7 +399,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Закрыть',
+                          tooltip: context.l10n.close,
                           onPressed: _saving ? null : widget.onCancel,
                           icon: const Icon(Icons.close),
                         ),
@@ -387,9 +416,9 @@ class _EditProjectCardState extends State<EditProjectCard> {
                     ),
                     _settings(wide),
                     if (creating) _templates(),
-                    if (_error case final error?)
+                    if (_saveFailed)
                       Text(
-                        error,
+                        context.l10n.projectSaveError,
                         style: TextStyle(color: theme.colorScheme.error),
                       ),
                     Wrap(
@@ -400,7 +429,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
                       children: [
                         TextButton(
                           onPressed: _saving ? null : widget.onCancel,
-                          child: const Text('Отмена'),
+                          child: Text(context.l10n.cancel),
                         ),
                         FilledButton(
                           onPressed: _saving ? null : _save,
@@ -419,10 +448,10 @@ class _EditProjectCardState extends State<EditProjectCard> {
                               Flexible(
                                 child: Text(
                                   _saving
-                                      ? 'Сохранение…'
+                                      ? context.l10n.savingInProgress
                                       : creating
-                                      ? 'Создать проект'
-                                      : 'Сохранить изменения',
+                                      ? context.l10n.createProject
+                                      : context.l10n.saveChanges,
                                 ),
                               ),
                               if (!_saving)

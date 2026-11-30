@@ -86,7 +86,10 @@ void main() {
           .viewModel;
       final primaryDate = app.habitsViewModel.selectedDate;
       await tester.tap(
-        find.descendant(of: workspace, matching: find.byTooltip('Toggle')),
+        find.descendant(
+          of: workspace,
+          matching: find.byTooltip('Mark complete'),
+        ),
       );
       await pumpStorage(tester);
       expect(
@@ -99,27 +102,21 @@ void main() {
         isTrue,
       );
       await tester.tap(
-        find.descendant(
-          of: workspace,
-          matching: find.byTooltip('Редактировать привычки'),
-        ),
+        find.descendant(of: workspace, matching: find.byTooltip('Edit habits')),
       );
       await pumpStorage(tester);
       expect(find.byTooltip('New habit'), findsOneWidget);
       await tester.tap(find.byTooltip('Close'));
       await pumpStorage(tester);
       await tester.tap(
-        find.descendant(
-          of: workspace,
-          matching: find.byTooltip('Карта выполненных дней'),
-        ),
+        find.descendant(of: workspace, matching: find.byTooltip('Habit map')),
       );
       await pumpStorage(tester);
       expect(find.byType(HabitsCalendarPanel), findsOneWidget);
       final mapHeader = find.byType(HabitsMapHeader);
       final mapTop = tester.getTopLeft(mapHeader).dy;
       expect(tester.getSize(mapHeader).width, HabitsMapOverlay.maxWidth);
-      await tester.tap(find.byTooltip('Закрыть карту привычек'));
+      await tester.tap(find.byTooltip('Close habit map'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.getTopLeft(mapHeader).dy, greaterThan(mapTop));
@@ -296,10 +293,7 @@ void main() {
       expect(dayTimeline().events.single.task.id, task.id);
       final weekFilter = calendar.viewModel.currentFilterValue;
       await tester.tap(
-        find.descendant(
-          of: dayPanel,
-          matching: find.byTooltip('Следующий день'),
-        ),
+        find.descendant(of: dayPanel, matching: find.byTooltip('Next day')),
       );
       await pumpStorage(tester);
       expect(

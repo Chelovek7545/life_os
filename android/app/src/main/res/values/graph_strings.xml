@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="graph_folder_picker_busy">The folder picker is already open.</string>
+    <string name="graph_folder_picker_failed">Could not open the folder picker.</string>
+    <string name="graph_folder_permission_lost">Access to the folder was lost. Select it again in the graph settings.</string>
+    <string name="graph_folder_operation_failed">Could not complete the operation in the selected folder.</string>
+    <string name="graph_export_picker_busy">The save dialog is already open.</string>
+    <string name="graph_export_picker_failed">Could not open the save dialog.</string>
+    <string name="graph_export_write_failed">Could not write the export file.</string>
+    <string name="graph_export_invalid_name">Invalid file name.</string>
+    <string name="graph_export_open_failed">Could not open the selected file.</string>
+    <string name="graph_folder_permission_required">This folder requires read and write access.</string>
+    <string name="graph_picked_folder">Selected folder</string>
+    <string name="graph_file_exists">The file “%1$s” already exists.</string>
+    <string name="graph_invalid_relative_path">Invalid path inside the folder.</string>
+    <string name="graph_delete_failed">Could not delete the file “%1$s”.</string>
+    <string name="graph_unknown_operation">Unknown document operation.</string>
+    <string name="graph_open_folder_failed">Could not open the selected folder.</string>
+    <string name="graph_duplicate_name">The folder contains multiple files named “%1$s”.</string>
+    <string name="graph_folder_unavailable">The selected folder is unavailable.</string>
+    <string name="graph_expected_folder">“%1$s” is not a folder.</string>
+    <string name="graph_entry_unavailable">The file or folder “%1$s” is unavailable.</string>
+    <string name="graph_create_folder_failed">Could not create the folder “%1$s”.</string>
+    <string name="graph_folder_name_changed">The folder name “%1$s” is already in use or was changed by the system.</string>
+    <string name="graph_expected_file">“%1$s” is not a file.</string>
+    <string name="graph_read_failed">Could not read the file “%1$s”.</string>
+    <string name="graph_open_for_write_failed">Could not open the file for writing.</string>
+    <string name="graph_temp_file_failed">Could not create a temporary file for “%1$s”.</string>
+    <string name="graph_save_failed">Could not save the file “%1$s”.</string>
+    <string name="graph_file_name_changed">The system changed the file name “%1$s”.</string>
+    <string name="graph_write_interrupted">Writing “%1$s” was interrupted. Previous version: %2$s.</string>
+</resources>

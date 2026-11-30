@@ -1,4 +1,5 @@
-import 'package:life_os/core/utils/date_format.dart';
+import 'package:life_os/l10n/l10n.dart';
+import '../habit_labels.dart';
 import 'package:habits_plugin/habits_logic.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
@@ -6,7 +7,7 @@ import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:habits_plugin/habits_panels.dart'
-    show habitIconFor, habitColorFor, HabitTypePresentation;
+    show habitIconFor, habitColorFor, HabitTimePresentation;
 
 class HabitCard extends StatelessWidget {
   const HabitCard({
@@ -24,41 +25,12 @@ class HabitCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
 
-  String get _scheduleLabel {
-    final habit = item.habit;
-    final days = habit.schedule.daysOfWeek.toSet();
-
-    String daysLabel;
-    if (days.length == 7) {
-      daysLabel = 'Every day';
-    } else if (days.length == 5 && days.containsAll({1, 2, 3, 4, 5})) {
-      daysLabel = 'Weekdays';
-    } else if (days.length == 2 && days.containsAll({6, 7})) {
-      daysLabel = 'Weekends';
-    } else {
-      final sorted = days.toList()..sort();
-      daysLabel = sorted.map((d) => getWeekDayName(d)).join(' · ');
-    }
-
-    final duration = habit.schedule.durationWeeks;
-    final durationLabel = duration == null
-        ? 'ongoing'
-        : duration == 1
-        ? '1 week'
-        : '$duration weeks';
-
-    return '$daysLabel · $durationLabel';
-  }
-
-  String get _typeLabel {
-    final type = item.habit.type;
-    final time = type.timeLabel;
-    return time == null ? type.label : '${type.label} · $time';
-  }
-
   @override
   Widget build(BuildContext context) {
     final habit = item.habit;
+    final l10n = context.l10n;
+    final typeLabel = habitTypeLabel(context, habit.type.kind);
+    final time = habit.type.time?.toTimeOfDay().format(context);
     final accent = habitColorFor(habit.colorHex);
 
     return GlassPanel(
@@ -104,7 +76,7 @@ class HabitCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _typeLabel,
+                    time == null ? typeLabel : '$typeLabel · $time',
                     style: AppTypography.codeLabel.copyWith(fontSize: 10),
                   ),
                   const SizedBox(height: 2),
@@ -114,7 +86,7 @@ class HabitCard extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            _scheduleLabel,
+                            habitScheduleLabel(context, habit.schedule),
                             style: AppTypography.codeLabel.copyWith(
                               fontSize: 10,
                               color: AppColors.onSurfaceVariant.withValues(
@@ -154,7 +126,7 @@ class HabitCard extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.sm),
             IconButton(
-              tooltip: 'Skip',
+              tooltip: item.isSkipped ? l10n.habitUndoSkip : l10n.habitSkip,
               // Всегда активна: повторный тап снимает пропуск.
               onPressed: onSkip,
               icon: Icon(
@@ -166,7 +138,7 @@ class HabitCard extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Toggle',
+              tooltip: item.isCompleted ? l10n.habitUndoDone : l10n.habitDone,
               onPressed: onToggle,
               icon: Icon(
                 item.isCompleted

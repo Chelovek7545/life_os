@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:notes_api/notes_api.dart';
 
 typedef MarkdownNoteInput = ({String title, String text});
@@ -112,7 +113,7 @@ class _MarkdownNoteDialogState<T extends Object>
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _saveError = 'Не удалось сохранить заметку. $error';
+        _saveError = context.l10n.noteSaveError(error.toString());
       });
     }
   }
@@ -124,10 +125,10 @@ class _MarkdownNoteDialogState<T extends Object>
       scrollable: true,
       title: Text(
         widget.savingCopy
-            ? 'Сохранить копию .md'
+            ? context.l10n.saveMdCopy
             : widget.converting
-            ? 'Преобразовать в Markdown'
-            : 'Новая Markdown-заметка',
+            ? context.l10n.convertToMarkdown
+            : context.l10n.newMarkdownNote,
       ),
       content: SizedBox(
         width: 480,
@@ -140,10 +141,8 @@ class _MarkdownNoteDialogState<T extends Object>
               autofocus: true,
               enabled: !_saving,
               decoration: InputDecoration(
-                labelText: 'Название файла',
-                errorText: _nameTaken
-                    ? const MarkdownNoteNameConflict().toString()
-                    : null,
+                labelText: context.l10n.fileName,
+                errorText: _nameTaken ? context.l10n.noteNameConflict : null,
                 errorMaxLines: 2,
               ),
               onChanged: _checkTitle,
@@ -155,7 +154,7 @@ class _MarkdownNoteDialogState<T extends Object>
                 enabled: !_saving,
                 minLines: 4,
                 maxLines: 8,
-                decoration: const InputDecoration(labelText: 'Текст заметки'),
+                decoration: InputDecoration(labelText: context.l10n.noteText),
               ),
             if (_saveError case final error?)
               Padding(
@@ -171,16 +170,16 @@ class _MarkdownNoteDialogState<T extends Object>
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Отмена'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: _canSave ? _save : null,
           child: Text(
             widget.savingCopy
-                ? 'Сохранить копию'
+                ? context.l10n.saveCopy
                 : widget.converting
-                ? 'Преобразовать'
-                : 'Создать .md',
+                ? context.l10n.convert
+                : context.l10n.createMarkdown,
           ),
         ),
       ],

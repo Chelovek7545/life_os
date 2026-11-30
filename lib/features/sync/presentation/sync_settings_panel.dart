@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:sync_plugin/sync_logic.dart';
 import 'package:tasks_api/tasks_api.dart' show Wrapped;
 import 'sync_address_field.dart';
+import 'sync_cancel_button.dart';
+import 'sync_failure_label.dart';
 import 'sync_conflict_comparison.dart';
 import 'sync_pairing_qr.dart';
 import 'sync_progress.dart';
@@ -24,7 +27,7 @@ class SyncSettingsPanel extends StatefulWidget {
 class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
   final _host = TextEditingController();
   final _invitation = TextEditingController();
-  String? _error;
+  String Function(BuildContext)? _error;
   bool _ipMissing = false;
   late final int _generation;
   @override
@@ -51,9 +54,9 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
     } catch (error) {
       if (mounted) {
         setState(
-          () => _error = error is LocalSyncException
-              ? error.message
-              : 'Не удалось завершить действие. Данные сохранены локально.',
+          () => _error = (context) => error is LocalSyncException
+              ? labelSyncFailure(context, error)
+              : context.l10n.syncActionFailed,
         );
       }
     }
@@ -81,30 +84,28 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
     final selected = await showDialog<LocalSyncPending>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Ожидающие изменения'),
+        title: Text(context.l10n.syncPendingChanges),
         content: SizedBox(
           width: 560,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Неполные группы завершатся после повторного обмена. Конфликт имени или связей можно исправить явно.',
-                ),
+                Text(context.l10n.syncPendingHelp),
                 for (final item in items)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(syncRevisionTitle(item.revision)),
+                    title: Text(syncRevisionTitle(context.l10n, item.revision)),
                     subtitle: Text(
                       item.revision.deleted
-                          ? 'Ожидает завершения группы удаления'
-                          : 'Сохранённый вариант',
+                          ? context.l10n.syncPendingDeletionGroup
+                          : context.l10n.syncSavedVersion,
                     ),
                     trailing: item.revision.deleted
                         ? null
                         : TextButton(
                             onPressed: () => Navigator.pop(dialogContext, item),
-                            child: const Text('Исправить'),
+                            child: Text(context.l10n.syncRepair),
                           ),
                   ),
               ],
@@ -114,7 +115,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Закрыть'),
+            child: Text(context.l10n.close),
           ),
         ],
       ),
@@ -132,26 +133,6 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
     final form = GlobalKey<FormState>();
     final cleared = <String>{};
     String? taskId;
-    final fields = <String, String>{
-      if (revision.entityType == 'task') ...{
-        if (m['predecessorTaskId'] != null || m['predecessorTaskIds'] != null)
-          'predecessorTaskIds': m['predecessorTaskIds'] == null
-              ? 'Убрать предшествующую задачу'
-              : 'Убрать связи с предыдущими задачами',
-        if (m['parentTaskId'] != null)
-          'parentTaskId': 'Убрать связь с родительской задачей',
-        if (m['projectId'] != null) 'projectId': 'Отвязать от проекта',
-        if (m['tagIds'] is List && (m['tagIds'] as List).isNotEmpty)
-          'tagIds': 'Снять теги с этой задачи',
-      },
-      if (revision.entityType == 'project') ...{
-        if (m['parentProjectId'] != null)
-          'parentProjectId': 'Убрать связь с родительским проектом',
-        if (m['goalId'] != null) 'goalId': 'Отвязать от цели',
-      },
-      if (revision.entityType == 'goal' && m['sphereId'] != '')
-        'sphereId': 'Отвязать от сферы',
-    };
     String payload() {
       switch (revision.entityType) {
         case 'tag':
@@ -204,12 +185,34 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
+          final fields = <String, String>{
+            if (revision.entityType == 'task') ...{
+              if (m['predecessorTaskId'] != null ||
+                  m['predecessorTaskIds'] != null)
+                'predecessorTaskIds': m['predecessorTaskIds'] == null
+                    ? context.l10n.syncRemovePredecessor
+                    : context.l10n.syncRemovePredecessors,
+              if (m['parentTaskId'] != null)
+                'parentTaskId': context.l10n.syncRemoveParentTask,
+              if (m['projectId'] != null)
+                'projectId': context.l10n.syncUnlinkProject,
+              if (m['tagIds'] is List && (m['tagIds'] as List).isNotEmpty)
+                'tagIds': context.l10n.syncClearTaskTags,
+            },
+            if (revision.entityType == 'project') ...{
+              if (m['parentProjectId'] != null)
+                'parentProjectId': context.l10n.syncRemoveParentProject,
+              if (m['goalId'] != null) 'goalId': context.l10n.syncUnlinkGoal,
+            },
+            if (revision.entityType == 'goal' && m['sphereId'] != '')
+              'sphereId': context.l10n.syncUnlinkSphere,
+          };
           final enabled =
               revision.entityType == 'tag' ||
               taskId != null ||
               cleared.isNotEmpty;
           return AlertDialog(
-            title: const Text('Исправить сохранённый вариант'),
+            title: Text(context.l10n.syncRepairSavedVersion),
             content: SizedBox(
               width: 480,
               child: SingleChildScrollView(
@@ -218,21 +221,19 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Исходная версия останется в истории. Если не хватает частей группы, сначала повторите обмен.',
-                      ),
+                      Text(context.l10n.syncRepairHelp),
                       if (revision.entityType == 'tag')
                         TextFormField(
                           initialValue: tagName,
                           onChanged: (value) => tagName = value,
-                          decoration: const InputDecoration(
-                            labelText: 'Новое имя тега',
+                          decoration: InputDecoration(
+                            labelText: context.l10n.syncNewTagName,
                           ),
                           validator: (s) =>
                               s == null ||
                                   s.trim().isEmpty ||
                                   s.trim().length > 20
-                              ? 'Введите имя от 1 до 20 символов'
+                              ? context.l10n.syncTagNameLength
                               : null,
                         ),
                       for (final field in fields.entries)
@@ -254,8 +255,8 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                           dropdownColor: AppMenuStyles.surface,
                           borderRadius: AppMenuStyles.radius,
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Перенести запись времени в задачу',
+                          decoration: InputDecoration(
+                            labelText: context.l10n.syncMoveWorkLog,
                           ),
                           items: [
                             for (final e in live.entries)
@@ -275,9 +276,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                           fields.isEmpty &&
                           revision.entityType != 'tag' &&
                           revision.entityType != 'workLog')
-                        const Text(
-                          'Для этой записи сначала нужен повторный обмен.',
-                        ),
+                        Text(context.l10n.syncRetryBeforeRepair),
                     ],
                   ),
                 ),
@@ -286,7 +285,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Отмена'),
+                child: Text(context.l10n.cancel),
               ),
               FilledButton(
                 onPressed: !enabled
@@ -296,7 +295,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                           Navigator.pop(dialogContext, payload());
                         }
                       },
-                child: const Text('Сохранить исправление'),
+                child: Text(context.l10n.syncSaveRepair),
               ),
             ],
           );
@@ -320,9 +319,14 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Обмен в одной сети передаёт задачи, проекты, сферы, цели, привычки, доски Canvas и Markdown из папки Notes.',
-            ),
+            Text(context.l10n.syncSettingsHelp),
+            if (s.canCancel || s.cancelling)
+              SyncCancelButton(
+                control: widget.control,
+                state: s,
+                isCurrent: () =>
+                    mounted && _generation == widget.control.generation,
+              ),
             if (s.run case final run?)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -332,26 +336,20 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                 ),
               ),
             if (s.joining)
-              const Text(
-                'Завершаем сопряжение. Подтвердите запрос на втором устройстве.',
-              )
+              Text(context.l10n.syncConfirmOnOtherDevice)
             else if (s.confirmingDevice case final name?)
-              Text('Ожидаем завершения подключения от «$name».')
+              Text(context.l10n.syncWaitingForDevice(name))
             else if (s.peers.isEmpty &&
                 s.awaitingApproval == null &&
                 s.unverifiedPeers.isEmpty)
-              const Text('Подключённых устройств пока нет.'),
+              Text(context.l10n.syncNoDevices),
             if (s.notesNeedFolder)
-              const Text(
-                'Выберите папку Notes в настройках графа на устройствах.',
-              ),
+              Text(context.l10n.syncChooseNotesInGraphSettings),
             if (control is ConflictModeControl && s.enrolled)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Решать конфликты на каждом устройстве отдельно',
-                ),
-                subtitle: const Text('Применяется со следующей синхронизации.'),
+                title: Text(context.l10n.syncResolveIndependently),
+                subtitle: Text(context.l10n.syncApplyNextTime),
                 value: s.separateConflicts,
                 onChanged: s.busy
                     ? null
@@ -367,7 +365,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
               enabled: !s.busy,
               onChanged: _clearIpError,
               errorText: _ipMissing
-                  ? LocalSyncException.missingLocalIp.message
+                  ? context.l10n.syncFailureMissingLocalIp
                   : null,
             ),
             const SizedBox(height: 12),
@@ -376,15 +374,15 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                 onPressed: s.busy
                     ? null
                     : () => _run(widget.control.createSpace),
-                child: const Text('Создать пространство на этом устройстве'),
+                child: Text(context.l10n.syncCreateSpace),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _invitation,
                 enabled: !s.busy,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Приглашение с другого устройства',
+                decoration: InputDecoration(
+                  labelText: context.l10n.syncInvitationFromDevice,
                 ),
               ),
               TextButton(
@@ -394,7 +392,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                         (host) =>
                             widget.control.join(_invitation.text.trim(), host),
                       ),
-                child: const Text('Присоединиться с пустой базой'),
+                child: Text(context.l10n.syncJoinEmptyDatabase),
               ),
             ] else ...[
               if (s.endpoint != null)
@@ -403,14 +401,14 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ExpansionTile(
-                title: const Text('Подключить приглашение в этом пространстве'),
+                title: Text(context.l10n.syncUseInvitationInThisSpace),
                 children: [
                   TextField(
                     controller: _invitation,
                     enabled: !s.busy,
                     maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Приглашение с другого устройства',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.syncInvitationFromDevice,
                     ),
                   ),
                   TextButton(
@@ -422,7 +420,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                               host,
                             ),
                           ),
-                    child: const Text('Подключить устройство'),
+                    child: Text(context.l10n.syncPairDevice),
                   ),
                 ],
               ),
@@ -434,7 +432,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                     ? null
                     : () => _withHost(widget.control.invite),
                 icon: const Icon(Icons.person_add_alt),
-                label: const Text('Пригласить устройство'),
+                label: Text(context.l10n.syncInviteDevice),
               ),
             ],
             if (s.invitation != null)
@@ -450,7 +448,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                           ClipboardData(text: s.invitation!),
                         ),
                         icon: const Icon(Icons.copy),
-                        label: const Text('Скопировать приглашение'),
+                        label: Text(context.l10n.syncCopyInvitation),
                       ),
                     ],
                   ),
@@ -464,14 +462,14 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Подключается: ${peer.name}',
+                        context.l10n.syncPairingWithDevice(peer.name),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       if (s.pairingCode case final code?) ...[
-                        const Text('Сверьте код на обоих экранах'),
+                        Text(context.l10n.syncCompareCode),
                         SyncPairCode(code),
                       ] else ...[
-                        const Text('Подтвердите, если это ваше устройство.'),
+                        Text(context.l10n.syncConfirmOwnDevice),
                         SelectableText(
                           peer.fingerprint,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -488,8 +486,8 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                                   ),
                             child: Text(
                               s.pairingCode == null
-                                  ? 'Подтвердить'
-                                  : 'Коды совпадают',
+                                  ? context.l10n.syncConfirm
+                                  : context.l10n.syncCodesMatch,
                             ),
                           ),
                           TextButton(
@@ -498,7 +496,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                                 : () => _run(
                                     () => widget.control.reject(peer.id),
                                   ),
-                            child: const Text('Отклонить'),
+                            child: Text(context.l10n.syncReject),
                           ),
                         ],
                       ),
@@ -530,7 +528,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                                 : () => _run(
                                     () => widget.control.verifyPair(peer.id),
                                   ),
-                            child: const Text('Проверить сопряжение'),
+                            child: Text(context.l10n.syncVerifyPairing),
                           )
                         else
                           FilledButton.icon(
@@ -540,14 +538,14 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                                     () => widget.control.synchronize(peer.id),
                                   ),
                             icon: const Icon(Icons.sync),
-                            label: const Text('Синхронизировать'),
+                            label: Text(context.l10n.syncNow),
                           ),
                         TextButton(
                           onPressed: s.busy
                               ? null
                               : () =>
                                     _run(() => widget.control.revoke(peer.id)),
-                          child: const Text('Отозвать доступ'),
+                          child: Text(context.l10n.syncRevokeAccess),
                         ),
                       ],
                     ),
@@ -559,26 +557,28 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                 padding: EdgeInsets.all(8),
                 child: LinearProgressIndicator(),
               ),
-            if (s.lastSync != null)
+            if (s.lastSync?.toLocal() case final lastSync?)
               Text(
-                'Последний обмен: ${s.lastSync!.toLocal()}',
+                context.l10n.syncLastExchange(
+                  MaterialLocalizations.of(context).formatCompactDate(lastSync),
+                  TimeOfDay.fromDateTime(lastSync).format(context),
+                ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             if (s.pendingCount > 0) ...[
-              Text(
-                'Ожидают завершения или исправления связей: ${s.pendingCount}. Повторите обмен, если соединение было прервано.',
-              ),
+              Text(context.l10n.syncPendingCountHelp(s.pendingCount)),
               TextButton(
                 onPressed: s.busy ? null : () => _run(_pending),
-                child: const Text('Просмотреть ожидающие изменения'),
+                child: Text(context.l10n.syncViewPending),
               ),
             ],
             if (s.enrolled &&
                 !s.busy &&
                 s.conflictCount == 0 &&
                 s.pendingCount == 0)
-              const Text('Нет ожидающих разрешения конфликтов.'),
-            if (_error ?? s.error case final error?)
+              Text(context.l10n.syncNoUnresolvedConflicts),
+            if (_error?.call(context) ?? labelSyncStateError(context, s)
+                case final error?)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(

@@ -2,23 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:habits_api/habits_api.dart';
 import 'package:habits_plugin/habits_panels.dart'
     show habitColorFor, habitIconFor;
-import 'package:life_os/core/utils/date_format.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/features/habits/presentation/widgets/habit_panel_style.dart';
-
-const _monthNames = [
-  'Январь',
-  'Февраль',
-  'Март',
-  'Апрель',
-  'Май',
-  'Июнь',
-  'Июль',
-  'Август',
-  'Сентябрь',
-  'Октябрь',
-  'Ноябрь',
-  'Декабрь',
-];
 
 class HabitCalendarMap extends StatelessWidget {
   const HabitCalendarMap({
@@ -76,7 +61,7 @@ class HabitCalendarMap extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
-                  '${completedDateKeys.length} дн.',
+                  context.l10n.habitCompletedDays(completedDateKeys.length),
                   style: TextStyle(
                     color: accent,
                     fontSize: 13,
@@ -127,6 +112,8 @@ class _HabitMonthGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    final weekdays = context.dateFormat('E').dateSymbols.SHORTWEEKDAYS;
+    final monthLabel = context.dateFormat('yMMMM').format(month);
     final leadingBlanks = month.weekday - DateTime.monday;
     final weeks = ((leadingBlanks + daysInMonth) / DateTime.daysPerWeek).ceil();
 
@@ -138,7 +125,7 @@ class _HabitMonthGrid extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 6, bottom: 8),
             child: Text(
-              '${_monthNames[month.month - 1]} ${month.year}',
+              monthLabel,
               style: const TextStyle(
                 color: habitPanelLabel,
                 fontSize: 16,
@@ -156,10 +143,14 @@ class _HabitMonthGrid extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        for (final name in habitWeekdays)
+                        for (
+                          var day = DateTime.monday;
+                          day <= DateTime.sunday;
+                          day++
+                        )
                           Expanded(
                             child: Text(
-                              name,
+                              weekdays[day % DateTime.daysPerWeek],
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: habitPanelLabel,
@@ -184,6 +175,7 @@ class _HabitMonthGrid extends StatelessWidget {
                             )
                               Expanded(
                                 child: _buildCell(
+                                  context,
                                   week * DateTime.daysPerWeek +
                                       weekday +
                                       1 -
@@ -204,7 +196,7 @@ class _HabitMonthGrid extends StatelessWidget {
     );
   }
 
-  Widget _buildCell(int day, int daysInMonth) {
+  Widget _buildCell(BuildContext context, int day, int daysInMonth) {
     if (day < 1 || day > daysInMonth) return const SizedBox.shrink();
 
     final date = DateTime(month.year, month.month, day);
@@ -214,10 +206,10 @@ class _HabitMonthGrid extends StatelessWidget {
     final ringColor = habit.schedule.isScheduledOn(date)
         ? accent.withValues(alpha: date.isAfter(today) ? .36 : .60)
         : Colors.white24;
-    final label = formatDate(date);
+    final label = MaterialLocalizations.of(context).formatCompactDate(date);
 
     return Semantics(
-      label: isToday ? 'Сегодня, $label' : label,
+      label: isToday ? context.l10n.habitTodayDate(label) : label,
       selected: completed,
       button: onToggleDay != null,
       child: Tooltip(

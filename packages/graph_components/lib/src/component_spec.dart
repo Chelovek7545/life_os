@@ -24,6 +24,7 @@ class GraphNodeComponentSpec {
     this.createDescription = true,
     this.editFields,
     this.validateEdit,
+    this.validateLocalizedEdit,
     this.createFields,
     this.badge,
     this.details,
@@ -35,6 +36,17 @@ class GraphNodeComponentSpec {
   final Size size;
   final String editTitle;
   final String createTitle;
+
+  String labelFor(BuildContext context) =>
+      _text(context, GraphNodeText.label, label);
+  String editTitleFor(BuildContext context) =>
+      _text(context, GraphNodeText.editTitle, editTitle);
+  String createTitleFor(BuildContext context) =>
+      _text(context, GraphNodeText.createTitle, createTitle);
+
+  String _text(BuildContext context, GraphNodeText text, String fallback) =>
+      GraphUiLabels.maybeOf(context)?.nodeText(kind, text) ?? fallback;
+
   final bool round;
   final bool editColor;
   final String? Function(GraphNodeData)? descriptionForEdit;
@@ -43,6 +55,12 @@ class GraphNodeComponentSpec {
   final GraphAttributesBuilder? editFields;
   final String? Function(GraphNodeData original, GraphNodeData updated)?
   validateEdit;
+  final String? Function(
+    BuildContext,
+    GraphNodeData original,
+    GraphNodeData updated,
+  )?
+  validateLocalizedEdit;
   final GraphAttributesBuilder? createFields;
   final Widget? Function(BuildContext, GraphNodeData)? badge;
   final Widget? Function(BuildContext, GraphNodeData, GraphNodeInteraction)?

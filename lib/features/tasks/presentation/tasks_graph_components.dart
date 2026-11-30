@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_api/graph_api.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:graph_ui/graph_ui.dart';
@@ -47,20 +48,25 @@ GraphNodeComponentSpec taskGraphComponent({
           projects: subtask ? null : projects,
           sequence: sequence,
         ),
-  validateEdit: _validateSchedule,
+  validateLocalizedEdit: _validateSchedule,
   createFields: subtask
       ? null
       : (_, _, onChanged) => GraphTaskScheduleFields(onChanged: onChanged),
 );
 
-String _statusLabel(TaskStatus status) => switch (status) {
-  TaskStatus.done => 'Выполнено',
-  TaskStatus.inProgress => 'В работе',
-  TaskStatus.notStarted => 'Не начато',
-  TaskStatus.open => 'Открыто',
-};
+String _statusLabel(BuildContext context, TaskStatus status) =>
+    switch (status) {
+      TaskStatus.done => context.l10n.graphTaskDone,
+      TaskStatus.inProgress => context.l10n.taskStatusInProgress,
+      TaskStatus.notStarted => context.l10n.graphTaskNotStarted,
+      TaskStatus.open => context.l10n.graphTaskOpen,
+    };
 
-String? _validateSchedule(GraphNodeData original, GraphNodeData updated) {
+String? _validateSchedule(
+  BuildContext context,
+  GraphNodeData original,
+  GraphNodeData updated,
+) {
   final start = updated.attributes['startsAt'] as DateTime?;
   final end = updated.attributes['endsAt'] as DateTime?;
   if ((start != original.attributes['startsAt'] ||
@@ -68,7 +74,7 @@ String? _validateSchedule(GraphNodeData original, GraphNodeData updated) {
       start != null &&
       end != null &&
       end.isBefore(start)) {
-    return 'Окончание должно быть не раньше начала.';
+    return context.l10n.invalidTaskSchedule;
   }
   return null;
 }
@@ -97,17 +103,17 @@ class _TaskCanvasFields extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpacing.xs,
           children: [
-            Text('Статус', style: AppTypography.bodySm),
-            _taskStatusSwitcher(attributes, onChanged),
+            Text(context.l10n.taskStatus, style: AppTypography.bodySm),
+            _taskStatusSwitcher(context, attributes, onChanged),
           ],
         ),
         graphEditSelect(
-          label: 'Приоритет',
+          label: context.l10n.priority,
           value: priority,
           options: {
-            0: 'Низкий',
-            1: 'Обычный',
-            2: 'Высокий',
+            0: context.l10n.priorityLow,
+            1: context.l10n.priorityNormal,
+            2: context.l10n.priorityHigh,
             if (priority < 0 || priority > 2) priority: '$priority',
           },
           onChanged: (value) => onChanged({'priority': value}),
@@ -122,17 +128,17 @@ class _TaskCanvasFields extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: Text(
-            'Планирование',
+            context.l10n.planning,
             style: AppTypography.bodyMd.copyWith(
               color: AppColors.onSurface,
               fontWeight: FontWeight.w600,
             ),
           ),
         ),
-        for (final (key, label, withTime) in const [
-          ('startsAt', 'Начало', true),
-          ('endsAt', 'Окончание', true),
-          ('dueDate', 'Дедлайн', false),
+        for (final (key, label, withTime) in [
+          ('startsAt', context.l10n.taskStartsAt, true),
+          ('endsAt', context.l10n.taskEndsAt, true),
+          ('dueDate', context.l10n.taskDueDate, false),
         ])
           GraphEditDateField(
             label: label,
@@ -168,26 +174,23 @@ class _TaskProjectFieldState extends State<_TaskProjectField> {
     stream: _projects,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
-        return Text(
-          'Не удалось загрузить проекты.',
-          style: AppTypography.bodySm,
-        );
+        return Text(context.l10n.projectLoadError, style: AppTypography.bodySm);
       }
       if (!snapshot.hasData) {
-        return const LinearProgressIndicator(
-          semanticsLabel: 'Загрузка проектов',
+        return LinearProgressIndicator(
+          semanticsLabel: context.l10n.loadingProjects,
         );
       }
       final options = {
-        '': 'Без проекта',
+        '': context.l10n.noProject,
         for (final project in snapshot.data!)
           if (!project.isArchived || project.id == widget.value)
             project.id: project.name,
       };
       final selected = widget.value ?? '';
-      options.putIfAbsent(selected, () => 'Недоступный проект');
+      options.putIfAbsent(selected, () => context.l10n.unavailableProject);
       return graphEditSelect(
-        label: 'Проект',
+        label: context.l10n.graphProject,
         value: selected,
         options: options,
         onChanged: (id) => widget.onChanged(id.isEmpty ? null : id),
@@ -200,7 +203,10 @@ Widget? _statusBadge(BuildContext context, GraphNodeData node) {
   final value = node.attributes['taskStatus'];
   if (value is! String) return null;
   final status = taskStatusFromStorage(value);
-  return GraphNodeMetaChip(label: _statusLabel(status), accent: status.color);
+  return GraphNodeMetaChip(
+    label: _statusLabel(context, status),
+    accent: status.color,
+  );
 }
 
 class _GraphTaskCheckbox extends StatefulWidget {
@@ -229,7 +235,7 @@ class _GraphTaskCheckboxState extends State<_GraphTaskCheckbox> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось изменить статус задачи.')),
+        SnackBar(content: Text(context.l10n.graphTaskStatusError)),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -239,8 +245,8 @@ class _GraphTaskCheckboxState extends State<_GraphTaskCheckbox> {
   @override
   Widget build(BuildContext context) {
     final label = widget.completed
-        ? 'Вернуть в работу'
-        : 'Отметить выполненной';
+        ? context.l10n.reopenTask
+        : context.l10n.graphMarkTaskDone;
     final palette = GraphComponentPalette.of(context);
     return Tooltip(
       message: label,
@@ -273,8 +279,8 @@ Widget? _taskDuration(
   final hours = minutes ~/ 60;
   final rest = minutes % 60;
   final label = [
-    if (hours > 0) '$hours ч',
-    if (rest > 0) '$rest мин',
+    if (hours > 0) context.l10n.graphDurationHours(hours),
+    if (rest > 0) context.l10n.graphDurationMinutes(rest),
   ].join(' ');
   return GraphNodeMetaChip(icon: Icons.schedule_outlined, label: label);
 }
@@ -287,13 +293,17 @@ Widget _statusFields(
   mainAxisSize: MainAxisSize.min,
   children: [
     const SizedBox(height: 12),
-    const Text('Status:', style: TextStyle(color: AppColors.onSurface)),
+    Text(
+      context.l10n.taskStatus,
+      style: const TextStyle(color: AppColors.onSurface),
+    ),
     const SizedBox(height: 8),
-    _taskStatusSwitcher(attributes, onChanged),
+    _taskStatusSwitcher(context, attributes, onChanged),
   ],
 );
 
 Widget _taskStatusSwitcher(
+  BuildContext context,
   Map<String, Object?> attributes,
   ValueChanged<Map<String, Object?>> onChanged,
 ) {
@@ -307,7 +317,7 @@ Widget _taskStatusSwitcher(
         Semantics(
           selected: option == status,
           child: Tooltip(
-            message: _statusLabel(option),
+            message: _statusLabel(context, option),
             child: Icon(
               option.icon,
               size: 20,

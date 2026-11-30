@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, SemanticsRole, clampDouble;
 
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
@@ -293,7 +294,7 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
   return showGeneralDialog<CanvasNodeMenuSelection>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Закрыть меню карточки',
+    barrierLabel: context.l10n.closeCardMenu,
     barrierColor: Colors.transparent,
     transitionDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -423,20 +424,20 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
                               action(
                                 CanvasNodeAction.edit,
                                 Icons.edit_outlined,
-                                'Редактировать карточку',
+                                context.l10n.editCard,
                                 color: AppColors.primary,
                                 enabled: canEdit,
                               ),
                               action(
                                 CanvasNodeAction.link,
                                 Icons.link_outlined,
-                                'Связать с карточкой',
+                                context.l10n.linkCard,
                                 enabled: canLink,
                               ),
                               action(
                                 CanvasNodeAction.copy,
                                 Icons.content_copy_outlined,
-                                'Дублировать как стикер',
+                                context.l10n.duplicateSticker,
                               ),
                               Center(
                                 child: SizedBox(
@@ -450,13 +451,13 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
                               action(
                                 CanvasNodeAction.delete,
                                 Icons.delete_outline,
-                                'Убрать с канваса',
+                                context.l10n.removeFromCanvas,
                                 color: error,
                               ),
                               action(
                                 CanvasNodeAction.more,
                                 Icons.more_horiz,
-                                'Другие действия',
+                                context.l10n.moreActions,
                               ),
                             ],
                           ),

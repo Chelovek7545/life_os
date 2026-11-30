@@ -1,5 +1,7 @@
-import 'package:lifegraph_plugin/lifegraph_plugin.dart' show PulseScreenViewModel;
+import 'package:lifegraph_plugin/lifegraph_plugin.dart'
+    show PulseScreenViewModel;
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 
 /// Диалог создания сферы. Владеет собственным [TextEditingController] и
@@ -28,16 +30,17 @@ class _CreateSphereDialogState extends State<CreateSphereDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.surfaceContainer,
-      title: const Text('Новая сфера жизни'),
+      title: Text(context.l10n.newSphere),
       content: TextField(
         controller: _controller,
         autofocus: true,
-        decoration: const InputDecoration(
-          hintText: 'Название (например: Работа, Семья, Здоровье)',
-        ),
+        decoration: InputDecoration(hintText: context.l10n.sphereNameHint),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.l10n.cancel),
+        ),
         FilledButton(
           onPressed: () {
             if (!(widget.isActive?.call() ?? true)) return;
@@ -47,7 +50,7 @@ class _CreateSphereDialogState extends State<CreateSphereDialog> {
               Navigator.pop(context);
             }
           },
-          child: const Text('Создать'),
+          child: Text(context.l10n.create),
         ),
       ],
     );

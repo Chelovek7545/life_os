@@ -8,7 +8,7 @@ import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/ui/task_drag.dart';
 import 'package:life_os/core/utils/color_format.dart';
-import 'package:life_os/core/utils/date_format.dart';
+import 'package:life_os/l10n/l10n.dart';
 import '../workspace_layout.dart';
 
 class WorkspaceProjectTasks extends StatefulWidget {
@@ -47,9 +47,9 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
       await widget.model.toggleTask(task);
     } catch (_) {
       if (mounted && widget.isActive()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Не удалось обновить задачу')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.taskUpdateError)));
       }
     } finally {
       _pending.remove(task.id);
@@ -72,6 +72,7 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
     if (!widget.isActive()) return;
     final from = widget.pane.dateFrom;
     final to = widget.pane.dateTo;
+    final l10n = context.l10n;
     final result = await showDateRangePicker(
       context: context,
       firstDate: from != null && from.year < 2000 ? from : DateTime(2000),
@@ -79,12 +80,12 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
       initialDateRange: from == null
           ? null
           : DateTimeRange(start: from, end: to!),
-      helpText: 'Период задач',
-      saveText: 'Применить',
-      confirmText: 'Применить',
-      cancelText: 'Отмена',
-      fieldStartLabelText: 'Начало периода',
-      fieldEndLabelText: 'Конец периода',
+      helpText: l10n.projectTaskDateRange,
+      saveText: l10n.apply,
+      confirmText: l10n.apply,
+      cancelText: l10n.cancel,
+      fieldStartLabelText: l10n.dateRangeStart,
+      fieldEndLabelText: l10n.dateRangeEnd,
     );
     if (result != null && mounted && widget.isActive()) {
       widget.onDatesChanged(result.start, result.end);
@@ -110,10 +111,10 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
     builder: (context, projectsSnapshot) => StreamBuilder<List<Task>>(
       stream: _tasks,
       builder: (context, tasksSnapshot) {
+        final l10n = context.l10n;
+        final formatDate = MaterialLocalizations.of(context).formatCompactDate;
         if (projectsSnapshot.hasError || tasksSnapshot.hasError) {
-          return const Center(
-            child: Text('Не удалось загрузить задачи проектов'),
-          );
+          return Center(child: Text(l10n.projectTasksLoadError));
         }
         if (!projectsSnapshot.hasData || !tasksSnapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -143,7 +144,7 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
                 TextButton.icon(
                   onPressed: () => _chooseProjects(projects),
                   icon: const Icon(Icons.filter_list, size: 18),
-                  label: Text('Выбрать проекты (${columns.length})'),
+                  label: Text(l10n.chooseProjects(columns.length)),
                 ),
                 TextButton.icon(
                   key: const ValueKey('project-tasks.dates'),
@@ -151,7 +152,7 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
                   icon: const Icon(Icons.date_range_outlined, size: 18),
                   label: Text(
                     widget.pane.dateFrom == null
-                        ? 'Все даты'
+                        ? l10n.allDates
                         : '${formatDate(widget.pane.dateFrom!)} — ${formatDate(widget.pane.dateTo!)}',
                   ),
                 ),
@@ -162,11 +163,11 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
                     final today = DateUtils.dateOnly(DateTime.now());
                     widget.onDatesChanged(today, today);
                   },
-                  child: const Text('Сегодня'),
+                  child: Text(l10n.today),
                 ),
                 if (widget.pane.dateFrom != null)
                   IconButton(
-                    tooltip: 'Сбросить период',
+                    tooltip: l10n.clearDateRange,
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () {
                       if (widget.isActive()) widget.onDatesChanged(null, null);
@@ -177,9 +178,7 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
             const SizedBox(height: 8),
             Expanded(
               child: columns.isEmpty
-                  ? const Center(
-                      child: Text('Выберите проекты для отображения'),
-                    )
+                  ? Center(child: Text(l10n.selectProjectsPrompt))
                   : LayoutBuilder(
                       builder: (context, constraints) {
                         final width = math.max(
@@ -219,7 +218,7 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
     final color = project == null
         ? AppColors.onSurfaceVariant
         : parseHexColor(project.color);
-    final title = project?.name ?? 'Без проекта';
+    final title = project?.name ?? context.l10n.noProject;
     return Container(
       key: ValueKey('project-tasks.column:${project?.id ?? 'unassigned'}'),
       decoration: BoxDecoration(
@@ -250,7 +249,7 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
           ),
           Expanded(
             child: tasks.isEmpty
-                ? const Center(child: Text('Нет задач'))
+                ? Center(child: Text(context.l10n.noTasks))
                 : ScrollConfiguration(
                     behavior: const AppScrollBehavior(
                       fadeColor: AppColors.surfaceContainerLow,
@@ -319,22 +318,22 @@ class _ProjectPickerState extends State<_ProjectPicker> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Проекты в панели'),
+    title: Text(context.l10n.panelProjects),
     content: SizedBox(
       width: 420,
       height: 400,
       child: Column(
         children: [
           TextField(
-            decoration: const InputDecoration(
-              hintText: 'Поиск проектов',
-              prefixIcon: Icon(Icons.search),
+            decoration: InputDecoration(
+              hintText: context.l10n.searchProjects,
+              prefixIcon: const Icon(Icons.search),
             ),
             onChanged: (value) => setState(() => _query = value.toLowerCase()),
           ),
           CheckboxListTile(
-            title: const Text('Все проекты'),
-            subtitle: const Text('Включая новые проекты'),
+            title: Text(context.l10n.allProjects),
+            subtitle: Text(context.l10n.includeNewProjects),
             value: _all,
             onChanged: (value) => setState(() {
               _all = value!;
@@ -363,15 +362,15 @@ class _ProjectPickerState extends State<_ProjectPicker> {
                       }),
                     ),
                 if (widget.projects.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Проектов пока нет'),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(context.l10n.noProjects),
                   ),
               ],
             ),
           ),
           CheckboxListTile(
-            title: const Text('Без проекта'),
+            title: Text(context.l10n.noProject),
             value: _unassigned,
             onChanged: (value) => setState(() => _unassigned = value!),
           ),
@@ -381,14 +380,14 @@ class _ProjectPickerState extends State<_ProjectPicker> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Отмена'),
+        child: Text(context.l10n.cancel),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, (
           ids: _all ? null : _selected.toList(),
           unassigned: _unassigned,
         )),
-        child: const Text('Применить'),
+        child: Text(context.l10n.apply),
       ),
     ],
   );

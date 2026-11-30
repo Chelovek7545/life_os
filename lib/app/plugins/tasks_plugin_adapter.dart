@@ -5,6 +5,7 @@ import 'package:plugin_ui/plugin_ui.dart';
 import 'package:graph_api/graph_api.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'package:life_os/features/tasks/presentation/tasks_screen.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/features/tasks/presentation/components/task_editor_overlay.dart';
 import 'package:life_os/features/tasks/presentation/components/task_sequence_section.dart';
 import 'package:life_os/features/tasks/presentation/tasks_graph_ui.dart';
@@ -69,6 +70,7 @@ TasksPlugin createTasksPlugin({
           ? null
           : GraphStandaloneForm(
               label: 'Создать задачу',
+              localizedLabel: (context) => context.l10n.addTask,
               builder: (_, create) =>
                   GraphChildCreateDialog(spec: spec, onSave: create),
             ),
@@ -82,6 +84,7 @@ TasksPlugin createTasksPlugin({
     projects: projects,
     workLogs: workLogs,
     ui: ui,
+    screenLabel: (context) => context.l10n.navTasks,
     contributors: contributors,
     presentations: presentations,
     editors: editors,

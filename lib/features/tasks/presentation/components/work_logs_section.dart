@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:tasks_api/tasks_api.dart' show WorkLogsApi, WorkLog, Wrapped;
 import 'package:tasks_plugin/tasks_plugin.dart' show WorkLogsViewModel;
 
@@ -55,7 +56,7 @@ class _WorkLogsSectionState extends State<WorkLogsSection> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Не удалось сохранить изменения.')),
+          SnackBar(content: Text(context.l10n.workLogUpdateFailed)),
         );
       }
     }
@@ -72,16 +73,19 @@ class _WorkLogsSectionState extends State<WorkLogsSection> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Ворклоги (Этапы выполнения)',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    context.l10n.workLogsHeading,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline),
                   onPressed: () => _showAddDialog(),
-                  tooltip: 'Добавить ворклог',
+                  tooltip: context.l10n.workLogAdd,
                 ),
               ],
             ),
@@ -89,11 +93,11 @@ class _WorkLogsSectionState extends State<WorkLogsSection> {
             if (_viewModel.isLoading)
               const Center(child: CircularProgressIndicator())
             else if (_viewModel.workLogs.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8.0),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0),
                 child: Text(
-                  'Нет ворклогов для этой задачи',
-                  style: TextStyle(color: Colors.grey),
+                  context.l10n.workLogsEmpty,
+                  style: const TextStyle(color: Colors.grey),
                 ),
               )
             else
@@ -103,12 +107,18 @@ class _WorkLogsSectionState extends State<WorkLogsSection> {
                 itemCount: _viewModel.workLogs.length,
                 itemBuilder: (context, index) {
                   final log = _viewModel.workLogs[index];
+                  final date = log.date.toLocal();
                   return Card(
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
                       title: Text(log.description),
                       subtitle: Text(
-                        'Дата: ${log.date.toLocal().toString().split('.').first}',
+                        context.l10n.workLogDateLabel(
+                          MaterialLocalizations.of(
+                            context,
+                          ).formatCompactDate(date),
+                          TimeOfDay.fromDateTime(date).format(context),
+                        ),
                         style: const TextStyle(fontSize: 12),
                       ),
                       trailing: Row(
@@ -128,6 +138,7 @@ class _WorkLogsSectionState extends State<WorkLogsSection> {
                           ),
                           IconButton(
                             icon: const Icon(Icons.edit, size: 18),
+                            tooltip: context.l10n.workLogEdit,
                             onPressed: () => _showAddDialog(existing: log),
                           ),
                           IconButton(
@@ -136,6 +147,7 @@ class _WorkLogsSectionState extends State<WorkLogsSection> {
                               size: 18,
                               color: Colors.red,
                             ),
+                            tooltip: context.l10n.workLogRemove,
                             onPressed: () {
                               final model = _viewModel;
                               _run(() => model.deleteWorkLog(log.id));
@@ -162,6 +174,8 @@ class _WorkLogEditor extends StatefulWidget {
   State<_WorkLogEditor> createState() => _WorkLogEditorState();
 }
 
+enum _WorkLogError { incompleteTime, saveFailed }
+
 class _WorkLogEditorState extends State<_WorkLogEditor> {
   late DateTime _day = widget.existing?.date.toLocal() ?? DateTime.now();
   late DateTime? _start = widget.existing?.startedAt?.toLocal();
@@ -170,13 +184,13 @@ class _WorkLogEditorState extends State<_WorkLogEditor> {
     text: widget.existing?.description ?? '',
   );
   bool _saving = false;
-  String? _error;
+  _WorkLogError? _error;
   Future<void> _save() async {
     if (_saving) return;
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     if ((_start == null) != (_end == null)) {
-      setState(() => _error = 'Укажите начало и конец или уберите время.');
+      setState(() => _error = _WorkLogError.incompleteTime);
       return;
     }
     setState(() {
@@ -204,9 +218,7 @@ class _WorkLogEditorState extends State<_WorkLogEditor> {
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Не удалось сохранить запись. Попробуйте ещё раз.',
-        );
+        setState(() => _error = _WorkLogError.saveFailed);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -222,7 +234,9 @@ class _WorkLogEditorState extends State<_WorkLogEditor> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(
-      widget.existing == null ? 'Добавить ворклог' : 'Редактировать ворклог',
+      widget.existing == null
+          ? context.l10n.workLogAdd
+          : context.l10n.workLogEdit,
     ),
     content: SingleChildScrollView(
       child: Column(
@@ -233,15 +247,22 @@ class _WorkLogEditorState extends State<_WorkLogEditor> {
             enabled: !_saving,
             maxLines: 3,
             decoration: InputDecoration(
-              labelText: 'Описание этапа',
-              hintText: 'Что было сделано...',
-              errorText: _error,
+              labelText: context.l10n.workLogDescription,
+              hintText: context.l10n.workLogDescriptionHint,
+              errorText: switch (_error) {
+                _WorkLogError.incompleteTime => context.l10n.workLogTimePair,
+                _WorkLogError.saveFailed => context.l10n.workLogSaveFailed,
+                null => null,
+              },
+              errorMaxLines: 4,
             ),
           ),
           const SizedBox(height: 8),
           TextButton.icon(
             icon: const Icon(Icons.calendar_today, size: 18),
-            label: Text('${_day.day}.${_day.month}.${_day.year}'),
+            label: Text(
+              MaterialLocalizations.of(context).formatCompactDate(_day),
+            ),
             onPressed: _saving
                 ? null
                 : () async {
@@ -286,16 +307,20 @@ class _WorkLogEditorState extends State<_WorkLogEditor> {
                 onPressed: _saving ? null : () => _pickTime(true),
                 child: Text(
                   _start == null
-                      ? 'Начало'
-                      : 'Начало: ${TimeOfDay.fromDateTime(_start!).format(context)}',
+                      ? context.l10n.taskStartsAt
+                      : context.l10n.workLogStartTime(
+                          TimeOfDay.fromDateTime(_start!).format(context),
+                        ),
                 ),
               ),
               TextButton(
                 onPressed: _saving ? null : () => _pickTime(false),
                 child: Text(
                   _end == null
-                      ? 'Конец'
-                      : 'Конец: ${TimeOfDay.fromDateTime(_end!).format(context)}',
+                      ? context.l10n.workLogEnd
+                      : context.l10n.workLogEndTime(
+                          TimeOfDay.fromDateTime(_end!).format(context),
+                        ),
                 ),
               ),
               if (_start != null || _end != null)
@@ -306,7 +331,7 @@ class _WorkLogEditorState extends State<_WorkLogEditor> {
                           _start = null;
                           _end = null;
                         }),
-                  child: const Text('Без времени'),
+                  child: Text(context.l10n.workLogWithoutTime),
                 ),
             ],
           ),
@@ -316,11 +341,11 @@ class _WorkLogEditorState extends State<_WorkLogEditor> {
     actions: [
       TextButton(
         onPressed: _saving ? null : () => Navigator.of(context).pop(),
-        child: const Text('Отмена'),
+        child: Text(context.l10n.cancel),
       ),
       ElevatedButton(
         onPressed: _saving ? null : _save,
-        child: const Text('Сохранить'),
+        child: Text(context.l10n.save),
       ),
     ],
   );

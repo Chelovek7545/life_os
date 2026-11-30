@@ -7,7 +7,9 @@ import 'package:obsidian_plugin/obsidian_plugin.dart';
 import 'package:path/path.dart' as p;
 
 class AndroidGraphFiles extends LocalVaultFiles {
-  const AndroidGraphFiles();
+  const AndroidGraphFiles({this.languageCode});
+
+  final String? Function()? languageCode;
 
   static const _picker = MethodChannel('pulse/graph_folder_picker');
   static const _channel = MethodChannel('pulse/graph_files');
@@ -26,8 +28,10 @@ class AndroidGraphFiles extends LocalVaultFiles {
     }
   }
 
-  static Future<GraphStorageTarget?> pickFolder() async {
-    final folder = await _picker.invokeMapMethod<String, String>('pickFolder');
+  static Future<GraphStorageTarget?> pickFolder({String? languageCode}) async {
+    final folder = await _picker.invokeMapMethod<String, String>('pickFolder', {
+      'languageCode': ?languageCode,
+    });
     if (folder == null) return null;
     final id = base64Url.encode(utf8.encode(folder['uri']!));
     return GraphStorageTarget(
@@ -49,13 +53,11 @@ class AndroidGraphFiles extends LocalVaultFiles {
       return await _channel.invokeMethod<T>(method, {
         'tree': utf8.decode(base64Url.decode(parts.first)),
         'parts': parts.sublist(1),
+        'languageCode': ?languageCode?.call(),
         ...?arguments,
       });
     } on PlatformException catch (error) {
-      throw FileSystemException(
-        error.message ?? 'Ошибка доступа к выбранной папке',
-        path,
-      );
+      throw FileSystemException(error.message ?? error.code, path);
     }
   }
 

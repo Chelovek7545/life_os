@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_api/graph_api.dart';
 import 'package:lifegraph_plugin/canvas_board.dart';
 
@@ -11,13 +12,13 @@ const canvasIcon = Icons.space_dashboard_outlined;
 const canvasStroke = Color(0x26FFFFFF);
 const canvasMuted = Color(0xFFB8ADAC);
 
-String canvasKindLabel(String kind) => switch (kind) {
-  'sphere' => 'Сфера',
-  'goal' => 'Цель',
-  'project' => 'Проект',
-  'task' || 'subTask' => 'Задача',
-  'note' => 'Заметка',
-  _ => 'Карточка',
+String canvasKindLabel(BuildContext context, String kind) => switch (kind) {
+  'sphere' => context.l10n.graphSphere,
+  'goal' => context.l10n.graphGoal,
+  'project' => context.l10n.graphProject,
+  'task' || 'subTask' => context.l10n.graphTask,
+  'note' => context.l10n.graphNote,
+  _ => context.l10n.graphCard,
 };
 
 IconData canvasKindIcon(String kind) => switch (kind) {
@@ -37,17 +38,6 @@ Color canvasKindColor(String kind) => switch (kind) {
   'note' => const Color(0xFFE6BD78),
   _ => canvasMuted,
 };
-
-String canvasCardCount(int count) {
-  final last = count % 10;
-  final noun = switch (count % 100) {
-    >= 11 && <= 14 => 'карточек',
-    _ when last == 1 => 'карточка',
-    _ when last >= 2 && last <= 4 => 'карточки',
-    _ => 'карточек',
-  };
-  return '$count $noun';
-}
 
 class CanvasBadge extends StatelessWidget {
   const CanvasBadge({super.key, this.size = 41});
@@ -283,13 +273,9 @@ class _CanvasPreviewPainter extends CustomPainter {
 }
 
 class CanvasEntityPicker extends StatefulWidget {
-  const CanvasEntityPicker({
-    super.key,
-    required this.entities,
-    this.title = 'Добавить карточку',
-  });
+  const CanvasEntityPicker({super.key, required this.entities, this.title});
   final List<GraphNodeData> entities;
-  final String title;
+  final String? title;
 
   @override
   State<CanvasEntityPicker> createState() => _CanvasEntityPickerState();
@@ -304,7 +290,7 @@ class _CanvasEntityPickerState extends State<CanvasEntityPicker> {
         .where((entity) => entity.title.toLowerCase().contains(_search))
         .toList();
     return AlertDialog(
-      title: Text(widget.title),
+      title: Text(widget.title ?? context.l10n.addCard),
       content: SizedBox(
         width: 410,
         height: 350,
@@ -313,15 +299,15 @@ class _CanvasEntityPickerState extends State<CanvasEntityPicker> {
             TextField(
               onChanged: (text) =>
                   setState(() => _search = text.toLowerCase().trim()),
-              decoration: const InputDecoration(
-                hintText: 'Поиск по названию',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                hintText: context.l10n.searchByName,
+                prefixIcon: const Icon(Icons.search),
               ),
             ),
             const SizedBox(height: 8),
             Expanded(
               child: entities.isEmpty
-                  ? const Center(child: Text('Нет доступных карточек'))
+                  ? Center(child: Text(context.l10n.noAvailableCards))
                   : ListView.builder(
                       itemCount: entities.length,
                       itemBuilder: (context, i) {
@@ -332,7 +318,7 @@ class _CanvasEntityPickerState extends State<CanvasEntityPicker> {
                             color: canvasKindColor(entity.kind),
                           ),
                           title: Text(entity.title),
-                          subtitle: Text(canvasKindLabel(entity.kind)),
+                          subtitle: Text(canvasKindLabel(context, entity.kind)),
                           onTap: () => Navigator.pop(context, entity),
                         );
                       },
@@ -344,7 +330,7 @@ class _CanvasEntityPickerState extends State<CanvasEntityPicker> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Отмена'),
+          child: Text(context.l10n.cancel),
         ),
       ],
     );

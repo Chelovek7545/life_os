@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'package:projects_plugin/projects_plugin.dart';
 import 'package:graph_api/graph_api.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/ui/graph_edit_fields.dart';
 import 'package:life_os/core/ui/graph_task_progress.dart';
@@ -30,14 +30,17 @@ Widget _projectFields(
         spacing: AppSpacing.md,
         children: [
           GraphEditDateField(
-            label: 'Дедлайн',
+            label: context.l10n.taskDueDate,
             value: attributes['dueDate'] as DateTime?,
             onChanged: (date) => onChanged({'dueDate': date}),
           ),
           graphEditSelect(
-            label: 'Состояние',
+            label: context.l10n.projectState,
             value: attributes['isArchived'] == true,
-            options: const {false: 'Активный', true: 'В архиве'},
+            options: {
+              false: context.l10n.projectActive,
+              true: context.l10n.projectArchived,
+            },
             onChanged: (value) => onChanged({'isArchived': value}),
           ),
         ],
@@ -52,7 +55,9 @@ Widget? _projectDetails(
   final deadline = date is DateTime
       ? GraphNodeMetaChip(
           icon: Icons.calendar_today_outlined,
-          label: 'До ${formatDate(date.toLocal())}',
+          label: context.l10n.dueBefore(
+            MaterialLocalizations.of(context).formatCompactDate(date.toLocal()),
+          ),
         )
       : null;
   final progress = state.descendantProgress;

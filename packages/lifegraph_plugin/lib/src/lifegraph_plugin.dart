@@ -46,6 +46,8 @@ class LifeGraphPlugin {
     required this._commands,
     required PluginUiRegistry ui,
     required PulseScreenBuilder screen,
+    String Function(BuildContext context)? screenLabel,
+    String Function(BuildContext context)? storageSettingsTitle,
     required Future<void> Function(Task) completeTask,
     this._vault,
     this.rootKind = 'sphere',
@@ -63,6 +65,7 @@ class LifeGraphPlugin {
             PluginSettingsContribution(
               id: 'lifegraph.storage.settings',
               title: 'Граф',
+              localizedTitle: storageSettingsTitle,
               builder: (context) {
                 final model = _model;
                 return storageSettingsBuilder(
@@ -76,6 +79,7 @@ class LifeGraphPlugin {
           PluginScreenContribution(
             id: 'pulse',
             label: 'PULSE',
+            localizedLabel: screenLabel,
             icon: Icons.bolt_rounded,
             ownsAppBar: true,
             builder: (context, controls) => screen(

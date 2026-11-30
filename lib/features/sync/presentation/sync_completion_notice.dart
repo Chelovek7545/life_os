@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/ui/app_notifiacations.dart';
 import 'package:sync_plugin/sync_logic.dart';
 
@@ -40,15 +41,9 @@ class _SyncCompletionNoticeState extends State<SyncCompletionNotice> {
       if (state.notesNeedFolder ||
           state.conflictCount > 0 ||
           state.pendingCount > 0) {
-        AppNotification.showInfo(
-          context,
-          'Обмен завершён. Откройте настройки синхронизации, чтобы проверить изменения.',
-        );
+        AppNotification.showInfo(context, context.l10n.syncCompleteReview);
       } else {
-        AppNotification.showSuccess(
-          context,
-          'Синхронизация завершена успешно.',
-        );
+        AppNotification.showSuccess(context, context.l10n.syncCompleteNotice);
       }
     });
   }

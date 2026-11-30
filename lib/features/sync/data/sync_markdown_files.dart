@@ -24,13 +24,13 @@ class SyncMarkdownFiles {
           final note = MarkdownSyncNote(entry.key, entry.value);
           if (utf8.encode(note.encode()).length >
               SyncRevision.maxPayloadBytes) {
-            throw const LocalSyncException(
-              'Одна из Markdown-заметок превышает лимит синхронизации в 1 МБ.',
+            throw const LocalSyncException.forReason(
+              LocalSyncFailure.noteTooLarge,
             );
           }
           if (files.containsKey(note.id)) {
-            throw const LocalSyncException(
-              'В папке Notes есть имена, различающиеся только регистром.',
+            throw const LocalSyncException.forReason(
+              LocalSyncFailure.notesDifferOnlyByCase,
             );
           }
           files[note.id] = note;
@@ -58,8 +58,8 @@ class SyncMarkdownFiles {
         }
       });
     } on FileSystemException {
-      throw const LocalSyncException(
-        'Папка Notes недоступна или её содержимое изменилось. Повторите обмен.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.notesFolderChanged,
       );
     }
   }

@@ -85,7 +85,7 @@ void main() {
     await tester.pumpWidget(MyApp(diContainer: app));
     await pumpShell(tester);
 
-    final canvases = find.text('Канвасы');
+    final canvases = find.text('Canvases');
     expect(canvases, findsOneWidget);
     expect(find.text('Hierarchy'), findsNothing);
 
@@ -102,9 +102,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(create);
     await tester.pumpAndSettle();
-    expect(find.text('Пустой канвас'), findsOneWidget);
-    expect(find.text('Из структуры'), findsOneWidget);
-    await tester.tap(find.text('Отмена'));
+    expect(find.text('Blank canvas'), findsOneWidget);
+    expect(find.text('From structure'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
     tester.view.physicalSize = const Size(1400, 1000);
@@ -222,7 +222,7 @@ void main() {
           .widget<TodaysHabitsPanel>(find.byType(TodaysHabitsPanel))
           .onOpenCalendar;
       final header = find.byType(HabitsMapHeader);
-      final close = find.byTooltip('Закрыть карту привычек');
+      final close = find.byTooltip('Close habit map');
 
       open();
       await tester.pump();
@@ -256,7 +256,7 @@ void main() {
       await pumpShell(tester);
       expect(find.byType(TodaysHabitsPanel), findsNothing);
       expect(find.byType(HabitsCalendarPanel), findsNothing);
-      expect(find.byTooltip('Habits'), findsNothing);
+      expect(find.byTooltip('Habit map'), findsNothing);
       open();
       await tester.pump();
       expect(app.navigation.selectedId, 'pulse');

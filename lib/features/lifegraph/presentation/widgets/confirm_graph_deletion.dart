@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 Future<void> confirmGraphDeletion(
   BuildContext context, {
@@ -15,7 +16,7 @@ Future<void> confirmGraphDeletion(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Отмена'),
+          child: Text(dialogContext.l10n.cancel),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -23,7 +24,7 @@ Future<void> confirmGraphDeletion(
             foregroundColor: Theme.of(dialogContext).colorScheme.onError,
           ),
           onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text('Удалить'),
+          child: Text(dialogContext.l10n.delete),
         ),
       ],
     ),

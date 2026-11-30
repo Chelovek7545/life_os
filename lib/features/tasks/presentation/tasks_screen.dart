@@ -20,8 +20,8 @@ import 'components/task_hierarchy.dart';
 import 'package:life_os/core/ui/task_work_logs.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/core/utils/color_format.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:life_os/features/settings/settings_screen.dart';
 import 'package:life_os/features/tasks/presentation/components/collapsible_task_form.dart';
@@ -31,7 +31,11 @@ import 'package:life_os/features/tasks/presentation/components/task_calendar.dar
 import 'package:life_os/features/tasks/presentation/components/calendar_task_hint.dart';
 import 'package:life_os/features/tasks/presentation/components/task_kanban_board.dart';
 
-Widget? _taskRangeIndicator(Task task, {double size = 18}) {
+Widget? _taskRangeIndicator(
+  BuildContext context,
+  Task task, {
+  double size = 18,
+}) {
   final start = task.startsAt;
   final end = task.endsAt;
   if (start == null ||
@@ -40,8 +44,9 @@ Widget? _taskRangeIndicator(Task task, {double size = 18}) {
       DateUtils.isSameDay(start, end)) {
     return null;
   }
+  final formatDate = MaterialLocalizations.of(context).formatCompactDate;
   return CalendarTaskHint(
-    message: 'Период: ${formatDate(start)} — ${formatDate(end)}',
+    message: context.l10n.taskDateRange(formatDate(start), formatDate(end)),
     child: Icon(
       Icons.date_range_outlined,
       size: size,
@@ -99,9 +104,9 @@ class TasksScreenState extends State<TasksScreen> {
       await action();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Не удалось перенести задачу')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.taskMoveError)));
       }
     }
   }
@@ -162,17 +167,22 @@ class TasksScreenState extends State<TasksScreen> {
                           ),
                           child: Row(
                             children: [
-                              Text(
-                                hovering ? 'Drop to unschedule' : 'Unscheduled',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                  color: hovering ? AppColors.primary : null,
+                              Expanded(
+                                child: Text(
+                                  hovering
+                                      ? context.l10n.dropToUnschedule
+                                      : context.l10n.unscheduledTasks,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    color: hovering ? AppColors.primary : null,
+                                  ),
                                 ),
                               ),
-                              const Spacer(),
                               IconButton(
-                                tooltip: 'Скрыть задачи без дня',
+                                tooltip: context.l10n.hideUnscheduledTasks,
                                 icon: const Icon(Icons.close),
                                 onPressed: _toggleUnscheduledOverlay,
                               ),
@@ -193,9 +203,9 @@ class TasksScreenState extends State<TasksScreen> {
                                 ) ??
                                 const <TaskWithProject>[];
                             if (items.isEmpty) {
-                              return const Padding(
-                                padding: EdgeInsets.all(12),
-                                child: Text('No tasks'),
+                              return Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Text(context.l10n.noTasks),
                               );
                             }
                             return ListView.builder(
@@ -236,7 +246,7 @@ class TasksScreenState extends State<TasksScreen> {
     return TaskCard(
       workLogs: widget.workLogs,
       task: item.task,
-      indicator: _taskRangeIndicator(item.task),
+      indicator: _taskRangeIndicator(context, item.task),
       projectTitle: item.project?.name,
       leftBorderColor: item.project != null
           ? parseHexColor(item.project!.color)
@@ -282,9 +292,9 @@ class TasksScreenState extends State<TasksScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Text(
-                          'Hierarchy',
-                          style: TextStyle(
+                        Text(
+                          context.l10n.hierarchy,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
@@ -349,9 +359,7 @@ class TasksScreenState extends State<TasksScreen> {
               } catch (_) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Не удалось изменить статус задачи'),
-                    ),
+                    SnackBar(content: Text(context.l10n.taskStatusError)),
                   );
                 }
               }
@@ -360,7 +368,7 @@ class TasksScreenState extends State<TasksScreen> {
           return (snapshot.data ?? const TasksLoading()).when(
             loading: () => const Center(child: CircularProgressIndicator()),
             empty: (_, _) => board(const []),
-            error: (message) => Center(child: Text(message)),
+            error: (_) => Center(child: Text(context.l10n.taskLoadError)),
             loaded: (items, _, _, _, unscheduled) => board(
               widget.viewModel.currentFilterValue.period == DatePeriod.day
                   ? items
@@ -382,7 +390,7 @@ class TasksScreenState extends State<TasksScreen> {
               widget.viewModel.currentFilterValue.period == DatePeriod.week
               ? _buildWeekTasks(const [], const {}, overlayHeight)
               : const EmptyPlaceholder(),
-          error: (message) => Center(child: Text(message)),
+          error: (_) => Center(child: Text(context.l10n.taskLoadError)),
           loaded: (items, selectedTasks, _, _, _) {
             if (items.isEmpty &&
                 widget.viewModel.currentFilterValue.period != DatePeriod.week) {
@@ -532,7 +540,11 @@ class TasksScreenState extends State<TasksScreen> {
                       children: [
                         Flexible(
                           child: SegmentedPillControl(
-                            tabs: const ['Day', 'Week', 'Month'],
+                            tabs: [
+                              context.l10n.dayView,
+                              context.l10n.weekView,
+                              context.l10n.monthView,
+                            ],
                             currentIdx: currentFilter.period.index,
                             onTabChanged: _onPeriodChanged,
                           ),
@@ -542,8 +554,8 @@ class TasksScreenState extends State<TasksScreen> {
                           IconButton(
                             key: const ValueKey('tasks.week-layout'),
                             tooltip: _weekHorizontal
-                                ? 'Дни по вертикали'
-                                : 'Дни по горизонтали',
+                                ? context.l10n.verticalWeekDays
+                                : context.l10n.horizontalWeekDays,
                             onPressed: () => setState(
                               () => _weekHorizontal = !_weekHorizontal,
                             ),
@@ -1034,7 +1046,7 @@ class _TaskListState extends State<_TaskList>
         key: ValueKey(item.task.id),
         workLogs: widget.workLogs,
         task: item.task,
-        indicator: _taskRangeIndicator(item.task),
+        indicator: _taskRangeIndicator(context, item.task),
         leftBorderColor: item.project != null
             ? parseHexColor(item.project!.color)
             : null,
@@ -1189,7 +1201,7 @@ class _WeekDaySection extends StatelessWidget {
   final WorkLogsApi? workLogs;
 
   Widget _card(TaskWithProject item) => LayoutBuilder(
-    builder: (_, constraints) => TaskWorkLogsBuilder(
+    builder: (context, constraints) => TaskWorkLogsBuilder(
       taskId: item.task.id,
       repository: workLogs,
       compact: horizontal,
@@ -1199,7 +1211,11 @@ class _WeekDaySection extends StatelessWidget {
           compact: horizontal,
           footer: footer,
           task: item.task,
-          indicator: _taskRangeIndicator(item.task, size: horizontal ? 13 : 18),
+          indicator: _taskRangeIndicator(
+            context,
+            item.task,
+            size: horizontal ? 13 : 18,
+          ),
           leftBorderColor: item.project == null
               ? null
               : parseHexColor(item.project!.color),
@@ -1249,6 +1265,9 @@ class _WeekDaySection extends StatelessWidget {
     ),
     onAcceptWithDetails: (details) => onMove(details.data, date),
     builder: (context, candidates, _) {
+      final dateLabel = MaterialLocalizations.of(
+        context,
+      ).formatMediumDate(date);
       final color = candidates.isNotEmpty
           ? taskDropFill(AppColors.surfaceContainerLow)
           : AppColors.surfaceContainerLow;
@@ -1273,7 +1292,7 @@ class _WeekDaySection extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  '${getWeekDayName(date.weekday)} ${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}',
+                  dateLabel.replaceRange(0, 1, dateLabel[0].toUpperCase()),
                   style: AppTypography.headlineLgMobile.copyWith(
                     fontSize: horizontal ? 16 : null,
                     color: isToday
@@ -1290,7 +1309,7 @@ class _WeekDaySection extends StatelessWidget {
       final empty = Padding(
         padding: const EdgeInsets.fromLTRB(8, 36, 8, 8),
         child: Text(
-          'No tasks',
+          context.l10n.noTasks,
           style: AppTypography.bodySm.copyWith(
             color: AppColors.onSurfaceVariant.withValues(alpha: .5),
           ),
@@ -1384,6 +1403,7 @@ class _TasksHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasPanelToggle = onToggleDateOnlyPanel != null;
+    final l10n = context.l10n;
     final compact = hasPanelToggle && tasksScreenWidth < 400;
     final density = compact ? VisualDensity.compact : null;
     return Padding(
@@ -1394,15 +1414,11 @@ class _TasksHeader extends StatelessWidget {
           // Внутри TasksScreen (в AppBar или любой кнопке)
           IconButton(
             visualDensity: density,
+            tooltip: l10n.settings,
             icon: const Icon(Icons.settings_outlined),
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => SettingsScreen(
-                    // Если настройкам нужен доступ к DI, передаем его или viewModel
-                    // viewModel: widget.viewModel.settingsViewModel,
-                  ),
-                ),
+                MaterialPageRoute(builder: (context) => const SettingsScreen()),
               );
             },
           ),
@@ -1424,7 +1440,7 @@ class _TasksHeader extends StatelessWidget {
             ),
             child: IconButton(
               visualDensity: density,
-              tooltip: 'Задачи без дня',
+              tooltip: l10n.unscheduledTasks,
               onPressed: onToggleUnscheduled,
               icon: const Icon(Icons.inbox_rounded, color: Colors.white),
             ),
@@ -1433,8 +1449,8 @@ class _TasksHeader extends StatelessWidget {
             IconButton(
               visualDensity: density,
               tooltip: isDateOnlyPanelVisible
-                  ? 'Скрыть задачи без времени'
-                  : 'Показать задачи без времени',
+                  ? l10n.hideTasksWithoutTime
+                  : l10n.showTasksWithoutTime,
               icon: const Icon(Icons.event_note_outlined, size: 20),
               selectedIcon: const Icon(Icons.event_note, size: 20),
               isSelected: isDateOnlyPanelVisible,
@@ -1442,7 +1458,7 @@ class _TasksHeader extends StatelessWidget {
             ),
           if (tasksScreenWidth > (hasPanelToggle ? 450 : 410))
             IconButton(
-              tooltip: 'Hierarchy',
+              tooltip: l10n.hierarchy,
               onPressed: onToggleHierarchy,
               icon: const Icon(Icons.account_tree_rounded, color: Colors.white),
             ),
@@ -1454,12 +1470,18 @@ class _TasksHeader extends StatelessWidget {
               outerPadding: 1,
               paddingBetweenOptions: 1,
               innerPadding: 1,
-              options: const [
-                Tooltip(message: 'Список', child: Icon(Icons.check_box)),
-                Tooltip(message: 'Календарь', child: Icon(Icons.event)),
+              options: [
                 Tooltip(
-                  message: 'Канбан',
-                  child: Icon(Icons.view_kanban_outlined),
+                  message: l10n.taskListView,
+                  child: const Icon(Icons.check_box),
+                ),
+                Tooltip(
+                  message: l10n.taskCalendarView,
+                  child: const Icon(Icons.event),
+                ),
+                Tooltip(
+                  message: l10n.taskKanbanView,
+                  child: const Icon(Icons.view_kanban_outlined),
                 ),
               ],
               onSelectionChanged: onModeChanged,
@@ -1494,19 +1516,19 @@ class _TasksHeader extends StatelessWidget {
                           final actions = [
                             PopUpMenuAction(
                               icon: Icons.clear,
-                              label: 'Clear selection',
+                              label: l10n.clearSelection,
                               onTap: () => vm.clearTaskSelection(),
                             ),
                             PopUpMenuAction(
                               icon: Icons.delete_forever,
-                              label: 'Delete',
+                              label: l10n.delete,
                               onTap: () => vm.deleteSelectedTask().then(
                                 (_) => vm.clearTaskSelection(),
                               ),
                             ),
                             PopUpMenuAction(
                               icon: Icons.done_all,
-                              label: "mark Done",
+                              label: l10n.markDone,
                               onTap: () => vm.markSelectedAsDone().then(
                                 (_) => vm.clearTaskSelection(),
                               ),
@@ -1535,6 +1557,7 @@ class _TasksHeader extends StatelessWidget {
                                     visualDensity: VisualDensity.compact,
                                   ),
                                   onPressed: action.onTap,
+                                  tooltip: action.label,
                                   icon: Icon(action.icon),
                                 ),
                               ),
@@ -1578,7 +1601,10 @@ class _TasksHeader extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                   ),
                   onPressed: onAddPressed,
-                  child: const Icon(Icons.add),
+                  child: Tooltip(
+                    message: l10n.addTask,
+                    child: const Icon(Icons.add),
+                  ),
                 ),
               ],
             ),
@@ -1701,6 +1727,7 @@ class _CalendarRowState extends State<CalendarRow> {
   @override
   Widget build(BuildContext context) {
     final weekDates = getDatesForWeek(widget.selectedDate);
+    final weekdayFormat = context.dateFormat('E');
 
     // The date cells blur the task list behind this overlay. Viewport effects
     // isolate that backdrop in an offscreen layer, so keep this strip unfiltered.
@@ -1729,7 +1756,7 @@ class _CalendarRowState extends State<CalendarRow> {
                 );
 
                 return DateTimelineCard(
-                  weekday: getWeekDayName(date.weekday),
+                  weekday: weekdayFormat.format(date).toUpperCase(),
                   day: '${date.day}',
                   isSelected: isSelected,
                   onTap: () => widget.onDaySelected(date),

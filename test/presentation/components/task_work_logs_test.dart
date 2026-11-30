@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/ui/task_work_logs.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 import '../../features/tasks/support/memory_tasks.dart';
 import '../../test_helpers.dart';
 
@@ -36,6 +37,63 @@ void main() {
       isNull,
     );
   });
+  testWidgets(
+    'expanded work log dates and times follow the selected language',
+    (tester) async {
+      final logs = MemoryWorkLogs();
+      await logs.addWorkLog(
+        WorkLog(
+          id: 'review',
+          taskId: 'task',
+          status: 1,
+          date: DateTime(2024, 3, 5),
+          description: 'Разбор · Review',
+          startedAt: DateTime(2024, 3, 5, 14, 10),
+          endedAt: DateTime(2024, 3, 5, 15, 30),
+        ),
+      );
+      final locale = ValueNotifier(const Locale('ru'));
+      addTearDown(locale.dispose);
+      await tester.pumpWidget(
+        ValueListenableBuilder(
+          valueListenable: locale,
+          child: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 600,
+                child: TaskWorkLogsBuilder(
+                  taskId: 'task',
+                  repository: logs,
+                  builder: (footer) => footer ?? const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+          builder: (_, language, child) => MaterialApp(
+            locale: language,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: child,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('task.worklogs.toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('05.03.2024'), findsOneWidget);
+      expect(find.text('14:10 – 15:30'), findsOneWidget);
+
+      locale.value = const Locale('en');
+      await tester.pumpAndSettle();
+      expect(find.text('3/5/2024'), findsOneWidget);
+      expect(find.text('2:10 PM – 3:30 PM'), findsOneWidget);
+      expect(find.text('1 h 20 min'), findsNWidgets(2));
+      expect(find.text('Разбор · Review'), findsOneWidget);
+      expect(logs.watches, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'card work logs update live, expand without opening task and dispose their stream',
     (tester) async {

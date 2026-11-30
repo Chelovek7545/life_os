@@ -7,6 +7,7 @@ class PluginScreenContribution {
     required this.label,
     required this.icon,
     required this.builder,
+    this.localizedLabel,
     this.order = 0,
     this.ownsAppBar = false,
     this.resizeToAvoidBottomInset = true,
@@ -14,6 +15,9 @@ class PluginScreenContribution {
   });
   final String id;
   final String label;
+  final String Function(BuildContext context)? localizedLabel;
+  String labelFor(BuildContext context) =>
+      localizedLabel?.call(context) ?? label;
   final IconData icon;
   final int order;
   final bool ownsAppBar;

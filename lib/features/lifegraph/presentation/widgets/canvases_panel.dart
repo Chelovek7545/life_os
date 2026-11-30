@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart';
 import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/utils/date_format.dart';
 
 import '../life_graph_screen.dart';
 import 'canvas_visuals.dart';
@@ -11,20 +11,25 @@ import 'create_canvas_dialog.dart';
 enum _CanvasAction { open, delete }
 
 enum _CanvasFilter {
-  all('Все канвасы'),
-  structured('Из структуры'),
-  free('Свободные');
+  all,
+  structured,
+  free;
 
-  const _CanvasFilter(this.label);
-  final String label;
+  String label(BuildContext context) => switch (this) {
+    all => context.l10n.allCanvases,
+    structured => context.l10n.canvasFromStructure,
+    free => context.l10n.freeCanvases,
+  };
 }
 
 enum _CanvasSort {
-  recent('Сначала недавние'),
-  name('По названию');
+  recent,
+  name;
 
-  const _CanvasSort(this.label);
-  final String label;
+  String label(BuildContext context) => switch (this) {
+    recent => context.l10n.recentCanvasesFirst,
+    name => context.l10n.sortCanvasesByName,
+  };
 }
 
 class CanvasesPanel extends StatefulWidget {
@@ -92,7 +97,7 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                     child: OutlinedButton.icon(
                       onPressed: widget.model.retryCanvasCatalog,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Повторить загрузку канвасов'),
+                      label: Text(context.l10n.retryCanvases),
                     ),
                   ),
                 ),
@@ -115,16 +120,16 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                         const SizedBox(height: 9),
                         Text(
                           all.isEmpty
-                              ? 'Пока нет канвасов'
-                              : 'Канвасы не найдены',
+                              ? context.l10n.noCanvases
+                              : context.l10n.noMatchingCanvases,
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 5),
                         Text(
                           all.isEmpty
-                              ? 'Начните с пустой доски или выберите структуру.'
-                              : 'Измените запрос или фильтр.',
+                              ? context.l10n.noCanvasesHelp
+                              : context.l10n.noMatchingCanvasesHelp,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 12,
@@ -153,12 +158,9 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                           openCanvasBoard(context, widget.model, boards[i]),
                       onDelete: () => confirmGraphDeletion(
                         this.context,
-                        title: 'Удалить канвас «${boards[i].title}»?',
-                        description:
-                            'Будет удалена доска с её раскладкой и '
-                            'стикерами. Задачи, проекты, цели, сферы и файлы '
-                            'Markdown сохранятся.',
-                        failureMessage: 'Не удалось удалить канвас.',
+                        title: context.l10n.deleteCanvasTitle(boards[i].title),
+                        description: context.l10n.deleteCanvasDescription,
+                        failureMessage: context.l10n.deleteCanvasError,
                         delete: () => widget.model.deleteCanvas(boards[i]),
                       ),
                     ),
@@ -179,17 +181,17 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
       children: [
         const CanvasBadge(size: 34),
         const SizedBox(width: 9),
-        const Expanded(
+        Expanded(
           child: Text(
-            'Канвасы',
+            context.l10n.canvases,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
           ),
         ),
         const SizedBox(width: 8),
         if (compact)
           Tooltip(
-            message: 'Новый канвас',
+            message: context.l10n.newCanvas,
             child: FilledButton(
               key: const ValueKey('canvas-create'),
               onPressed: create,
@@ -206,7 +208,7 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
             onPressed: create,
             style: canvasPrimaryButton(),
             icon: const Icon(Icons.add, size: 19),
-            label: const Text('Новый канвас'),
+            label: Text(context.l10n.newCanvas),
           ),
       ],
     );
@@ -219,17 +221,17 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
           onChanged: (text) =>
               setState(() => _query = text.trim().toLowerCase()),
           style: const TextStyle(fontSize: 13),
-          decoration: const InputDecoration(
-            hintText: 'Поиск канвасов',
-            prefixIcon: Icon(Icons.search, size: 18),
+          decoration: InputDecoration(
+            hintText: context.l10n.searchCanvases,
+            prefixIcon: const Icon(Icons.search, size: 18),
             isDense: true,
-            contentPadding: EdgeInsets.symmetric(vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(vertical: 10),
           ),
         ),
       ),
       const SizedBox(width: 4),
       PopupMenuButton<_CanvasFilter>(
-        tooltip: 'Фильтр: ${_filter.label}',
+        tooltip: context.l10n.canvasFilterTooltip(_filter.label(context)),
         icon: Icon(
           Icons.filter_alt_outlined,
           color: _filter == _CanvasFilter.all ? canvasMuted : AppColors.primary,
@@ -238,17 +240,17 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
         onSelected: (value) => setState(() => _filter = value),
         itemBuilder: (_) => [
           for (final value in _CanvasFilter.values)
-            PopupMenuItem(value: value, child: Text(value.label)),
+            PopupMenuItem(value: value, child: Text(value.label(context))),
         ],
       ),
       PopupMenuButton<_CanvasSort>(
-        tooltip: 'Сортировка: ${_sort.label}',
+        tooltip: context.l10n.canvasSortTooltip(_sort.label(context)),
         icon: const Icon(Icons.sort, color: canvasMuted),
         initialValue: _sort,
         onSelected: (value) => setState(() => _sort = value),
         itemBuilder: (_) => [
           for (final value in _CanvasSort.values)
-            PopupMenuItem(value: value, child: Text(value.label)),
+            PopupMenuItem(value: value, child: Text(value.label(context))),
         ],
       ),
     ],
@@ -319,9 +321,13 @@ class _CanvasTile extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 [
-                                  canvasCardCount(canvas.cardCount),
+                                  context.l10n.canvasCardCount(
+                                    canvas.cardCount,
+                                  ),
                                   if (canvas.updatedAt case final date?)
-                                    formatDate(date.toLocal()),
+                                    MaterialLocalizations.of(
+                                      context,
+                                    ).formatCompactDate(date.toLocal()),
                                 ].join(' · '),
                                 style: const TextStyle(
                                   fontSize: 12,
@@ -338,7 +344,7 @@ class _CanvasTile extends StatelessWidget {
                     ),
                   ),
                   PopupMenuButton<_CanvasAction>(
-                    tooltip: 'Действия канваса',
+                    tooltip: context.l10n.canvasActions,
                     icon: const Icon(
                       Icons.more_horiz,
                       size: 19,
@@ -348,14 +354,14 @@ class _CanvasTile extends StatelessWidget {
                       _CanvasAction.open => onOpen(),
                       _CanvasAction.delete => onDelete(),
                     },
-                    itemBuilder: (_) => const [
+                    itemBuilder: (context) => [
                       PopupMenuItem(
                         value: _CanvasAction.open,
-                        child: Text('Открыть канвас'),
+                        child: Text(context.l10n.openCanvas),
                       ),
                       PopupMenuItem(
                         value: _CanvasAction.delete,
-                        child: Text('Удалить канвас'),
+                        child: Text(context.l10n.deleteCanvas),
                       ),
                     ],
                   ),
@@ -411,7 +417,7 @@ Future<void> openCanvasBoard(
   } catch (error) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось открыть канвас. $error')),
+        SnackBar(content: Text(context.l10n.openCanvasError(error.toString()))),
       );
     }
   }
@@ -432,7 +438,7 @@ Future<void> showRelatedCanvases(
         (canvas) => canvas.sourceId == sourceId,
       );
       return SimpleDialog(
-        title: Text('Канвасы · $title'),
+        title: Text(context.l10n.relatedCanvasesTitle(title)),
         children: [
           for (final canvas in related)
             SimpleDialogOption(
@@ -442,10 +448,10 @@ Future<void> showRelatedCanvases(
           SimpleDialogOption(
             onPressed: () =>
                 Navigator.pop(context, _RelatedCanvasAction.create),
-            child: const ListTile(
+            child: ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.add),
-              title: Text('Новый канвас'),
+              leading: const Icon(Icons.add),
+              title: Text(context.l10n.newCanvas),
             ),
           ),
         ],

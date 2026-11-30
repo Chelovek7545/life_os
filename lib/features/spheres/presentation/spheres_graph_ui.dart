@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'package:graph_api/graph_api.dart';
@@ -24,15 +25,8 @@ Widget? _sphereTaskCount(
 ) {
   final count = state.descendantProgress?.total;
   if (count == null) return null;
-  final word = count % 100 >= 11 && count % 100 <= 14
-      ? 'задач'
-      : switch (count % 10) {
-          1 => 'задача',
-          2 || 3 || 4 => 'задачи',
-          _ => 'задач',
-        };
   return Text(
-    '$count $word',
+    context.l10n.graphTaskCount(count),
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
     style: TextStyle(

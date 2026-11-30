@@ -5,6 +5,9 @@ import 'package:life_os/app/dependency_container.dart';
 import 'package:life_os/core/theme/app_theme.dart';
 import 'package:life_os/main_screen.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/l10n/app_localizations.dart';
+import 'package:life_os/l10n/graph_ui_delegate.dart';
 
 class MyApp extends StatelessWidget {
   final DependencyContainer diContainer;
@@ -12,10 +15,19 @@ class MyApp extends StatelessWidget {
   const MyApp({super.key, required this.diContainer});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<Locale?>(
+    valueListenable: SettingsService.locale,
+    child: MainScreen(diContainer: diContainer),
+    builder: (context, locale, home) => MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Life OS',
+      locale: locale,
+      localizationsDelegates: const [
+        ...AppLocalizations.localizationsDelegates,
+        AppGraphUiDelegate(),
+        AppGraphCanvasDelegate(),
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
       scrollBehavior: const AppScrollBehavior(),
       //      themeMode: ThemeMode.dark,
       theme: AppTheme.darkTheme,
@@ -34,7 +46,7 @@ class MyApp extends StatelessWidget {
       // ),
       builder: (context, child) =>
           PluginUiScope(registry: diContainer.ui, child: child!),
-      home: MainScreen(diContainer: diContainer),
-    );
-  }
+      home: home,
+    ),
+  );
 }

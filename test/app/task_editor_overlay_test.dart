@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/app.dart';
+import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/features/lifegraph/presentation/pulse_screen.dart';
 import 'package:life_os/features/tasks/presentation/components/task_form_content.dart';
 import 'package:life_os/features/tasks/presentation/components/collapsible_task_form.dart';
@@ -22,6 +23,7 @@ void main() {
         () => createTestApp(enableObsidian: false),
       ))!;
       try {
+        await SettingsService.setLocale(const Locale('ru'));
         final previous = Task.blank().copyWith(
           title: 'Подготовить материалы',
           status: TaskStatus.done,
@@ -76,7 +78,7 @@ void main() {
         final current = textInSequence('Текущая задача');
         expect(
           tester.getTopLeft(sequence).dy,
-          greaterThan(tester.getBottomLeft(textInEditor('DueDate')).dy),
+          greaterThan(tester.getBottomLeft(textInEditor('Дедлайн')).dy),
         );
         expect(current, findsOneWidget);
         expect(textInSequence('Предыдущая задача'), findsOneWidget);
@@ -100,7 +102,27 @@ void main() {
           child.title,
         );
         await tester.pumpAndSettle();
+        await SettingsService.setLocale(const Locale('en'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: picker, matching: find.text('Previous task')),
+          findsOneWidget,
+        );
+        final query = find.descendant(
+          of: picker,
+          matching: find.byType(TextField),
+        );
+        expect(
+          tester
+              .widget<EditableText>(
+                find.descendant(of: query, matching: find.byType(EditableText)),
+              )
+              .controller
+              .text,
+          child.title,
+        );
         await tester.tap(find.widgetWithText(ListTile, child.title));
+        await SettingsService.setLocale(const Locale('ru'));
         await pumpStorage(tester);
         expect(textInSequence(child.title), findsOneWidget);
         expect(textInSequence(previous.title), findsNothing);
@@ -198,6 +220,7 @@ void main() {
         );
         expect(tester.takeException(), isNull);
       } finally {
+        await SettingsService.setLocale(null);
         await disposeTestApp(tester, app);
       }
     },
@@ -319,7 +342,7 @@ void main() {
         app.navigation.open(id);
         await pumpStorage(tester);
         final appBar = find.byType(AppBar);
-        final quickTask = find.byTooltip('Быстрый ввод');
+        final quickTask = find.byTooltip('Quick entry');
         expect(find.byType(TelegramBotToggleButton), findsNothing);
         if (id == 'pulse') {
           expect(appBar, findsOneWidget);

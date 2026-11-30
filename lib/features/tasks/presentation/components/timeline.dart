@@ -10,12 +10,12 @@ import 'package:flutter/services.dart';
 
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/ui/fixed_fade_mask.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/ui/task_drag.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:tasks_api/tasks_api.dart' show Task;
 
@@ -34,7 +34,6 @@ const _maxHourHeight = 240.0;
 
 const _leftLabelWidth = 52.0;
 const _minDayWidth = 150.0;
-const _weekDayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const _weekGridLine = Color(0x17FFFFFF);
 const _weekGridSurface = Color(0xFF191717);
 const _weekPanelTint = Color(0xB3211E1E);
@@ -249,8 +248,8 @@ class _TimelineBodyState extends State<TimelineBody>
     borderRadius: 999,
     child: IconButton(
       tooltip: _dateOnlyPanelVisible
-          ? 'Скрыть задачи без времени'
-          : 'Показать задачи без времени',
+          ? context.l10n.hideTasksWithoutTime
+          : context.l10n.showTasksWithoutTime,
       isSelected: _dateOnlyPanelVisible,
       icon: const Icon(Icons.event_note_outlined, size: 20),
       selectedIcon: const Icon(Icons.event_note, size: 20),
@@ -315,15 +314,18 @@ class _TimelineBodyState extends State<TimelineBody>
         padding: EdgeInsets.zero,
         child: Column(
           children: [
-            const SizedBox(
+            SizedBox(
               height: 28,
               child: Padding(
-                padding: EdgeInsets.only(left: 12),
+                padding: const EdgeInsets.only(left: 12),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'Задачи на день',
-                    style: TextStyle(fontSize: 12, color: AppColors.onSurface),
+                    context.l10n.tasksForDay,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.onSurface,
+                    ),
                   ),
                 ),
               ),
@@ -417,7 +419,9 @@ class _TimelineBodyState extends State<TimelineBody>
         child: Row(
           children: [
             CalendarTaskHint(
-              message: task.isCompleted ? 'Вернуть в работу' : 'Выполнить',
+              message: task.isCompleted
+                  ? context.l10n.reopenTask
+                  : context.l10n.markDone,
               child: IconButton(
                 constraints: BoxConstraints.tightFor(
                   width: compact ? 30 : 34,
@@ -457,8 +461,14 @@ class _TimelineBodyState extends State<TimelineBody>
             ),
             if (isCalendarRange(task))
               CalendarTaskHint(
-                message:
-                    'Период: ${formatDate(task.startsAt!)} — ${formatDate(task.endsAt!)}',
+                message: context.l10n.taskDateRange(
+                  MaterialLocalizations.of(
+                    context,
+                  ).formatCompactDate(task.startsAt!),
+                  MaterialLocalizations.of(
+                    context,
+                  ).formatCompactDate(task.endsAt!),
+                ),
                 child: const Padding(
                   padding: EdgeInsets.only(left: 4),
                   child: Icon(
@@ -497,9 +507,9 @@ class _TimelineBodyState extends State<TimelineBody>
             Row(
               children: [
                 const SizedBox(width: 8),
-                const Expanded(child: Text('Задачи без дня')),
+                Expanded(child: Text(context.l10n.unscheduledTasks)),
                 IconButton(
-                  tooltip: 'Скрыть задачи без дня',
+                  tooltip: context.l10n.hideUnscheduledTasks,
                   onPressed: _toggleUnscheduled,
                   icon: const Icon(Icons.close, size: 18),
                 ),
@@ -509,16 +519,16 @@ class _TimelineBodyState extends State<TimelineBody>
               stream: stream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Text('Не удалось загрузить задачи');
+                  return Text(context.l10n.taskLoadError);
                 }
                 if (!snapshot.hasData) {
                   return const LinearProgressIndicator();
                 }
                 final tasks = snapshot.data!;
                 if (tasks.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Text('Нет задач без дня'),
+                  return Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(context.l10n.noUnscheduledTasks),
                   );
                 }
                 return ConstrainedBox(
@@ -997,6 +1007,7 @@ class _TimelineBodyState extends State<TimelineBody>
       minute: endMinutes % 60,
     );
     return Positioned(
+      key: const ValueKey('timeline.drop-preview'),
       left: left,
       top: top + 2,
       width: width,
@@ -1017,7 +1028,7 @@ class _TimelineBodyState extends State<TimelineBody>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '${_formatTime(start)} – ${_formatTime(end)}',
+                    '${start.format(context)} – ${end.format(context)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white70, fontSize: 11),
@@ -1070,7 +1081,7 @@ class _TimelineBodyState extends State<TimelineBody>
             child: Align(
               alignment: Alignment.topLeft,
               child: Text(
-                '${_formatTime(start)} – ${_formatTime(end)}',
+                '${start.format(context)} – ${end.format(context)}',
                 style: const TextStyle(color: Colors.white70, fontSize: 11),
               ),
             ),
@@ -2313,7 +2324,7 @@ class _EventTile extends StatelessWidget {
   final int? ghostDuration;
   final bool compact;
 
-  Widget _compactTile(TimeOfDay start, TimeOfDay end) {
+  Widget _compactTile(BuildContext context, TimeOfDay start, TimeOfDay end) {
     final accent = event.accentColor;
     final strength = event.isCompleted ? .35 : .85;
     final radius = BorderRadius.circular(10);
@@ -2345,7 +2356,9 @@ class _EventTile extends StatelessWidget {
               ),
               if (constraints.maxWidth >= 65)
                 IconButton(
-                  tooltip: event.isCompleted ? 'Вернуть в работу' : 'Выполнить',
+                  tooltip: event.isCompleted
+                      ? context.l10n.reopenTask
+                      : context.l10n.markDone,
                   constraints: const BoxConstraints.tightFor(
                     width: 27,
                     height: 28,
@@ -2387,7 +2400,7 @@ class _EventTile extends StatelessWidget {
                             ),
                             if (height >= 24)
                               Text(
-                                '${_formatWeekTime(start)} – ${_formatWeekTime(end)}',
+                                '${start.format(context)} – ${end.format(context)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -2435,7 +2448,7 @@ class _EventTile extends StatelessWidget {
     return Stack(
       children: [
         if (compact)
-          Positioned.fill(child: _compactTile(start, end))
+          Positioned.fill(child: _compactTile(context, start, end))
         else
           ClipRRect(
             borderRadius: borderRadius,
@@ -2526,7 +2539,7 @@ class _EventTile extends StatelessWidget {
                               if (showTime) ...[
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${_formatTime(start)} - ${_formatTime(end)}',
+                                  '${start.format(context)} - ${end.format(context)}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -2798,6 +2811,8 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
   }
 
   Widget _buildHeader(BuildContext context) {
+    final l10n = context.l10n;
+    final formatDate = context.dateFormat('Md');
     final displayedWeek = _highlightedWeek.value;
     final today = _dateOnly(DateTime.now());
     final weekEnd = _addDays(displayedWeek, 6);
@@ -2832,7 +2847,7 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                           children: [
                             _glassIconButton(
                               Icons.chevron_left,
-                              'Previous week',
+                              l10n.previousWeek,
                               () => widget.onWeekChange!(
                                 _addDays(displayedWeek, -7),
                               ),
@@ -2871,7 +2886,7 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                                               },
                                           child: isCurrentWeek
                                               ? Text(
-                                                  'THIS WEEK',
+                                                  l10n.thisWeek.toUpperCase(),
                                                   key: const ValueKey(
                                                     'this_week_text',
                                                   ),
@@ -2884,7 +2899,7 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          '${_twoDigit(displayedWeek.day)}.${_twoDigit(displayedWeek.month)} – ${_twoDigit(weekEnd.day)}.${_twoDigit(weekEnd.month)}',
+                                          '${formatDate.format(displayedWeek)} – ${formatDate.format(weekEnd)}',
                                           style: const TextStyle(
                                             color: Colors.white,
                                             fontSize: 16,
@@ -2900,7 +2915,7 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                             const SizedBox(width: 10),
                             _glassIconButton(
                               Icons.chevron_right,
-                              'Next week',
+                              l10n.nextWeek,
                               () => widget.onWeekChange!(
                                 _addDays(displayedWeek, 7),
                               ),
@@ -2908,12 +2923,12 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                             const SizedBox(width: 10),
                             _glassIconButton(
                               Icons.remove,
-                              'Zoom out',
+                              l10n.zoomOut,
                               widget.onZoomOut,
                             ),
                             _glassIconButton(
                               Icons.add,
-                              'Zoom in',
+                              l10n.zoomIn,
                               widget.onZoomIn,
                             ),
                           ],
@@ -2928,8 +2943,8 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                         ? Icons.visibility_off_outlined
                         : Icons.inbox_outlined,
                     widget.isUnscheduledVisible
-                        ? 'Скрыть панель задач без дня'
-                        : 'Показать задачи без дня',
+                        ? l10n.hideUnscheduledPanel
+                        : l10n.showUnscheduledTasks,
                     widget.onToggleUnscheduled!,
                   ),
                 if (widget.dateOnlyPanelToggle case final toggle?) ...[
@@ -3052,7 +3067,7 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          _weekDayNames[date.weekday - 1],
+                          context.dateFormat('E').format(date),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -3404,11 +3419,5 @@ DateTime _visibleStart(DateTime weekStart) =>
     _addDays(_dateOnly(weekStart), -_weekBufferDays);
 DateTime _visibleEnd(DateTime weekStart) =>
     _addDays(_visibleStart(weekStart), _weekTotalDays - 1);
-String _formatTime(TimeOfDay time) =>
-    '${time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod}:${time.minute.toString().padLeft(2, '0')} ${time.period == DayPeriod.am ? 'AM' : 'PM'}';
 bool _isSameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
-String _twoDigit(int value) => value.toString().padLeft(2, '0');
-
-String _formatWeekTime(TimeOfDay time) =>
-    '${_twoDigit(time.hour)}:${_twoDigit(time.minute)}';

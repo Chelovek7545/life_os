@@ -104,6 +104,7 @@ class TasksPlugin {
     required GraphCommandRegistry commands,
     required GraphDeleteHandler delete,
     required TasksUiBindings visuals,
+    String Function(BuildContext context)? screenLabel,
   }) {
     GraphNodePresentation presentation(String kind, TasksNodeUi node) =>
         GraphNodePresentation(
@@ -154,6 +155,7 @@ class TasksPlugin {
         PluginScreenContribution(
           id: 'tasks',
           label: 'TASKS',
+          localizedLabel: screenLabel,
           icon: Icons.format_list_bulleted_rounded,
           order: 10,
           onOpen: (argument) {

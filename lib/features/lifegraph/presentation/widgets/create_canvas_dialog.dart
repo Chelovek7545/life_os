@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_api/graph_api.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart';
 import 'package:life_os/core/theme/app_colors.dart';
@@ -58,7 +59,9 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
         }
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'Не удалось загрузить структуру.');
+      if (mounted) {
+        setState(() => _error = context.l10n.canvasStructureLoadError);
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -103,7 +106,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'Не удалось создать канвас. $error';
+        _error = context.l10n.createCanvasError(error.toString());
       });
     }
   }
@@ -150,19 +153,19 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                           children: [
                             const CanvasBadge(),
                             const SizedBox(width: 12),
-                            const Expanded(
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Новый канвас',
+                                    context.l10n.newCanvas,
                                     style: TextStyle(
                                       fontSize: 21,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   Text(
-                                    'Выберите, с чего начать',
+                                    context.l10n.canvasChooseStart,
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: canvasMuted,
@@ -172,7 +175,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Закрыть',
+                              tooltip: context.l10n.close,
                               onPressed: _saving
                                   ? null
                                   : () => Navigator.of(context).pop(),
@@ -183,7 +186,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                         const SizedBox(height: 18),
                         _modes(),
                         const SizedBox(height: 16),
-                        const _Label('Название'),
+                        _Label(context.l10n.name),
                         TextField(
                           controller: _name,
                           key: const ValueKey('canvas-name'),
@@ -193,10 +196,10 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                           onSubmitted: (_) {
                             if (canSave) _save();
                           },
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             counterText: '',
                             isDense: true,
-                            hintText: 'Например, Идеи на месяц',
+                            hintText: context.l10n.canvasNameExample,
                           ),
                         ),
                         if (_structured) ..._structureFields(),
@@ -224,7 +227,9 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                     children: [
                       if (_structured && _structure != null)
                         Text(
-                          'Будет добавлено: ${canvasCardCount(_selectedIds.length)}',
+                          context.l10n.canvasWillAdd(
+                            context.l10n.canvasCardCount(_selectedIds.length),
+                          ),
                           style: const TextStyle(
                             fontSize: 12,
                             color: canvasMuted,
@@ -234,7 +239,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                         onPressed: _saving
                             ? null
                             : () => Navigator.of(context).pop(),
-                        child: const Text('Отмена'),
+                        child: Text(context.l10n.cancel),
                       ),
                       FilledButton(
                         onPressed: canSave ? _save : null,
@@ -246,7 +251,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Text('Создать канвас'),
+                            : Text(context.l10n.createCanvas),
                       ),
                     ],
                   ),
@@ -266,15 +271,15 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
           MediaQuery.textScalerOf(context).scale(13) <= 17;
       final tiles = [
         _ModeTile(
-          title: 'Пустой канвас',
-          subtitle: 'Добавьте карточки вручную',
+          title: context.l10n.blankCanvas,
+          subtitle: context.l10n.blankCanvasHelp,
           icon: canvasIcon,
           selected: !_structured,
           onTap: _saving ? null : () => _setMode(false),
         ),
         _ModeTile(
-          title: 'Из структуры',
-          subtitle: 'Выберите ветки для импорта',
+          title: context.l10n.canvasFromStructure,
+          subtitle: context.l10n.canvasImportHelp,
           icon: Icons.account_tree_outlined,
           selected: _structured,
           onTap: _saving ? null : () => _setMode(true),
@@ -299,18 +304,13 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
     final structure = _structure;
     return [
       const SizedBox(height: 16),
-      const _Label('Источник'),
+      _Label(context.l10n.source),
       if (_loading)
         const LinearProgressIndicator()
       else if (!_loaded)
-        OutlinedButton(
-          onPressed: _loadSources,
-          child: const Text('Повторить загрузку'),
-        )
+        OutlinedButton(onPressed: _loadSources, child: Text(context.l10n.retry))
       else if (_sources.isEmpty)
-        const Text(
-          'Создайте сферу, цель или проект, чтобы импортировать структуру.',
-        )
+        Text(context.l10n.canvasEmptySourceHelp)
       else
         InputDecorator(
           decoration: const InputDecoration(
@@ -323,7 +323,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
               dropdownColor: AppMenuStyles.surface,
               borderRadius: AppMenuStyles.radius,
               isExpanded: true,
-              hint: const Text('Сфера, цель или проект'),
+              hint: Text(context.l10n.canvasSourceKinds),
               onChanged: _saving
                   ? null
                   : (id) {
@@ -334,7 +334,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                   DropdownMenuItem(
                     value: node.id,
                     child: Text(
-                      '${canvasKindLabel(node.kind)} · ${node.title}',
+                      '${canvasKindLabel(context, node.kind)} · ${node.title}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -393,7 +393,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Label('Что добавить'),
+        _Label(context.l10n.canvasItemsToAdd),
         Container(
           height: height,
           decoration: BoxDecoration(
@@ -445,8 +445,8 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                           padding: EdgeInsets.zero,
                           visualDensity: VisualDensity.compact,
                           tooltip: _collapsed.contains(node.id)
-                              ? 'Развернуть'
-                              : 'Свернуть',
+                              ? context.l10n.expand
+                              : context.l10n.collapse,
                           icon: Icon(
                             _collapsed.contains(node.id)
                                 ? Icons.chevron_right
@@ -508,7 +508,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Label('Предпросмотр'),
+        _Label(context.l10n.preview),
         ClipRRect(
           borderRadius: BorderRadius.circular(11),
           child: SizedBox(
@@ -529,7 +529,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                       text: '● ',
                       style: TextStyle(color: canvasKindColor(kind)),
                     ),
-                    TextSpan(text: canvasKindLabel(kind)),
+                    TextSpan(text: canvasKindLabel(context, kind)),
                   ],
                 ),
                 style: const TextStyle(fontSize: 10, color: canvasMuted),

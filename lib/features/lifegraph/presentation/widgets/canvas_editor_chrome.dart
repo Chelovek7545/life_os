@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 
 import 'graph_theme.dart';
@@ -32,7 +33,7 @@ class CanvasToolSurface extends StatelessWidget {
         ],
       ),
       child: Material(
-        color: theme.controlsBg ,
+        color: theme.controlsBg,
         clipBehavior: Clip.antiAlias,
         shape: circular
             ? CircleBorder(side: side)
@@ -57,7 +58,7 @@ class CanvasBreadcrumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CanvasToolSurface(
     child: Tooltip(
-      message: onPressed == null ? title : 'Переключить канвас',
+      message: onPressed == null ? title : context.l10n.switchCanvas,
       child: InkWell(
         onTap: onPressed,
         child: Padding(
@@ -72,7 +73,10 @@ class CanvasBreadcrumb extends StatelessWidget {
               ),
               if (!compact) ...[
                 const SizedBox(width: 8),
-                const Text('Граф', style: TextStyle(color: canvasToolInk)),
+                Text(
+                  context.l10n.graphSettings,
+                  style: const TextStyle(color: canvasToolInk),
+                ),
               ],
               const SizedBox(width: 6),
               const Icon(Icons.chevron_right, size: 17, color: canvasToolInk),

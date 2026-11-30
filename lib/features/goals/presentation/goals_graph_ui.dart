@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'package:goals_plugin/goals_plugin.dart' show goalsChildAction;
@@ -24,7 +25,7 @@ Widget _goalFields(
 ) => GraphNodeEditLayout.maybeOf(context) == null
     ? const SizedBox.shrink()
     : GraphEditDateField(
-        label: 'Дедлайн',
+        label: context.l10n.taskDueDate,
         value: attributes['dueDate'] as DateTime?,
         onChanged: (date) => onChanged({'dueDate': date}),
       );

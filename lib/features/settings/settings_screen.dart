@@ -1,6 +1,7 @@
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -13,21 +14,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Локальные состояния настроек
   bool _isDarkMode = false;
   bool _notificationsEnabled = true;
-  String _selectedLanguage = 'Русский';
+  bool _changingLanguage = false;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: const Text('Настройки'), centerTitle: true),
+      appBar: AppBar(title: Text(l10n.settings), centerTitle: true),
       body: ListView(
         children: [
           // --- СЕКЦИЯ: ВНЕШНИЙ ВИД И УВЕДОМЛЕНИЯ ---
-          _buildSectionHeader(context, 'Основные'),
+          _buildSectionHeader(context, l10n.generalSettings),
 
           SwitchListTile(
             secondary: const Icon(Icons.dark_mode_outlined),
-            title: const Text('Тёмная тема'),
-            subtitle: const Text('Включить ночное оформление'),
+            title: Text(l10n.darkTheme),
+            subtitle: Text(l10n.darkThemeHelp),
             value: _isDarkMode,
             onChanged: (bool value) {
               // setState(() {
@@ -39,8 +41,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           SwitchListTile(
             secondary: const Icon(Icons.notifications_active_outlined),
-            title: const Text('Уведомления'),
-            subtitle: const Text('Получать push-уведомления'),
+            title: Text(l10n.notifications),
+            subtitle: Text(l10n.notificationsHelp),
             value: _notificationsEnabled,
             onChanged: (bool value) {
               // setState(() {
@@ -52,23 +54,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(),
 
           // --- СЕКЦИЯ: ЯЗЫК И РЕГИОН ---
-          _buildSectionHeader(context, 'Предпочтения'),
+          _buildSectionHeader(context, l10n.preferences),
 
           ListTile(
             leading: const Icon(Icons.language_outlined),
-            title: const Text('Язык приложения'),
+            title: Text(l10n.appLanguage),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  _selectedLanguage,
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-                ),
+                Text(switch (SettingsService.locale.value?.languageCode) {
+                  'ru' => 'Русский',
+                  'en' => 'English',
+                  _ => l10n.systemLanguage,
+                }, style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
                 const Icon(Icons.chevron_right),
               ],
             ),
-            onTap: () {},
-            //() => _showLanguageDialog(context),
+            onTap: _changingLanguage ? null : _showLanguageDialog,
           ),
 
           const Divider(),
@@ -76,7 +78,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           for (final contribution
               in PluginUiScope.maybeOf(context)?.settings ??
                   <PluginSettingsContribution>[]) ...[
-            _buildSectionHeader(context, contribution.title),
+            _buildSectionHeader(context, contribution.titleFor(context)),
             KeyedSubtree(
               key: ValueKey(contribution.id),
               child: contribution.builder(context),
@@ -89,10 +91,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             builder: (context, isBlurEnabled, child) {
               return SwitchListTile(
                 secondary: const Icon(Icons.blur_on),
-                title: const Text('Эффект размытия (Blur)'),
-                subtitle: const Text(
-                  'Включить размытие для элементов GlassPanel',
-                ),
+                title: Text(l10n.blurEffect),
+                subtitle: Text(l10n.blurEffectHelp),
                 value: isBlurEnabled,
                 onChanged: (bool value) {
                   SettingsService.setHasBlur(value);
@@ -103,11 +103,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(),
 
           // --- СЕКЦИЯ: О ПРИЛОЖЕНИИ ---
-          _buildSectionHeader(context, 'О системе'),
+          _buildSectionHeader(context, l10n.aboutSystem),
 
           ListTile(
             leading: const Icon(Icons.info_outline),
-            title: const Text('О программе'),
+            title: Text(l10n.aboutApp),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               showAboutDialog(
@@ -138,38 +138,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // Диалог выбора языка
-  void _showLanguageDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Выберите язык'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RadioListTile<String>(
-                title: const Text('Русский'),
-                value: 'Русский',
-                groupValue: _selectedLanguage,
-                onChanged: (String? value) {
-                  setState(() => _selectedLanguage = value!);
-                  Navigator.pop(context);
-                },
+  Future<void> _showLanguageDialog() async {
+    setState(() => _changingLanguage = true);
+    try {
+      final code = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text(context.l10n.appLanguage),
+          children: [
+            for (final (code, label) in [
+              ('system', context.l10n.systemLanguage),
+              ('ru', 'Русский'),
+              ('en', 'English'),
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, code),
+                child: Text(label),
               ),
-              RadioListTile<String>(
-                title: const Text('English'),
-                value: 'English',
-                groupValue: _selectedLanguage,
-                onChanged: (String? value) {
-                  setState(() => _selectedLanguage = value!);
-                  Navigator.pop(context);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
+          ],
+        ),
+      );
+      if (code != null) {
+        await SettingsService.setLocale(code == 'system' ? null : Locale(code));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.languageSaveError)));
+      }
+    } finally {
+      if (mounted) setState(() => _changingLanguage = false);
+    }
   }
 }

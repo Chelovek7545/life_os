@@ -9,8 +9,8 @@ import 'package:life_os/core/ui/base_container.dart';
 import 'package:life_os/core/ui/app_dropdown_menu.dart';
 import 'package:life_os/core/ui/date_and_time_pick_button.dart';
 import 'package:life_os/core/utils/color_format.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:life_os/features/tasks/presentation/components/work_logs_section.dart';
 import 'task_sequence_section.dart';
@@ -236,6 +236,8 @@ class TaskFormContentState extends State<TaskFormContent> {
   }
 
   Widget _buildFormContent(double midProgress, double maxProgress) {
+    final l10n = context.l10n;
+    final formatDate = MaterialLocalizations.of(context).formatCompactDate;
     return Material(
       type: MaterialType.transparency,
       child: Column(
@@ -250,11 +252,11 @@ class TaskFormContentState extends State<TaskFormContent> {
                   (0.05 * midProgress), // Слегка увеличивается при открытии
               child: TextField(
                 controller: _titleController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   //fillColor: AppColors.surfaceContainer,
-                  labelText: 'Название задачи',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.task_alt),
+                  labelText: l10n.taskTitle,
+                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.task_alt),
                 ),
               ),
             ),
@@ -273,7 +275,7 @@ class TaskFormContentState extends State<TaskFormContent> {
                       _QuickActionChip(
                         Icons.calendar_month,
                         _startsAt == null
-                            ? "Set day"
+                            ? l10n.taskSetDay
                             : '${formatDate(_startsAt!)} ${_endsAt != null && _startsAt!.startOfDay != _endsAt!.startOfDay ? "- ${formatDate(_endsAt!)}" : ""}',
                         isActive: _startsAt != null,
                         onPressed: () async {
@@ -309,8 +311,8 @@ class TaskFormContentState extends State<TaskFormContent> {
                       _QuickActionChip(
                         Icons.access_time,
                         _startsAt != null && !_startsAt!.isDateOnly
-                            ? formatTimeOfDate(_startsAt!)
-                            : "Set start time",
+                            ? TimeOfDay.fromDateTime(_startsAt!).format(context)
+                            : l10n.taskSetStartTime,
                         isActive: _startsAt != null && !_startsAt!.isDateOnly,
                         onPressed: () async {
                           if (_startsAt == null) return;
@@ -333,8 +335,8 @@ class TaskFormContentState extends State<TaskFormContent> {
                       _QuickActionChip(
                         Icons.access_time,
                         _endsAt != null && !_endsAt!.isDateOnly
-                            ? formatTimeOfDate(_endsAt!)
-                            : "Set end time",
+                            ? TimeOfDay.fromDateTime(_endsAt!).format(context)
+                            : l10n.taskSetEndTime,
                         isActive: _endsAt != null && !_endsAt!.isDateOnly,
                         onPressed: () async {
                           if (_endsAt == null && _startsAt == null) return;
@@ -370,7 +372,7 @@ class TaskFormContentState extends State<TaskFormContent> {
                   decoration: InputDecoration(
                     fillColor: AppColors.surface,
                     hoverColor: AppColors.surfaceBright,
-                    labelText: 'Description',
+                    labelText: l10n.taskDescription,
                     prefixIcon: const Icon(Icons.description),
                   ),
                 ),
@@ -380,7 +382,7 @@ class TaskFormContentState extends State<TaskFormContent> {
                     Expanded(
                       child: dateAndTimePickButton(
                         context,
-                        label: "Starts at",
+                        label: l10n.taskStartsAt,
                         date: _startsAt,
                         onDateChange: _onStartsAtChange,
                         validate: _validateStartsAt,
@@ -395,7 +397,7 @@ class TaskFormContentState extends State<TaskFormContent> {
                         children: [
                           dateAndTimePickButton(
                             context,
-                            label: "Ends at",
+                            label: l10n.taskEndsAt,
                             date: _endsAt,
                             onDateChange: _onEndsAtChange,
                             validate: _validateEndsAt,
@@ -414,13 +416,14 @@ class TaskFormContentState extends State<TaskFormContent> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Status',
+                            l10n.taskStatus,
                             style: AppTypography.codeLabel.copyWith(
                               color: Colors.white,
                             ),
                           ),
                           Flexible(
                             child: AppDropdownMenu<TaskStatus>(
+                              key: ValueKey(l10n.localeName),
                               width: 180,
                               selectOnly: true,
                               onSelected: _onTaskStatusChange,
@@ -429,7 +432,7 @@ class TaskFormContentState extends State<TaskFormContent> {
                                 ...TaskStatus.values.map((e) {
                                   return DropdownMenuEntry(
                                     value: e,
-                                    label: e.title,
+                                    label: e.localizedTitle(context),
                                   );
                                 }),
                               ],
@@ -442,7 +445,7 @@ class TaskFormContentState extends State<TaskFormContent> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Projects',
+                            l10n.projects,
                             style: AppTypography.codeLabel.copyWith(
                               color: Colors.white,
                             ),
@@ -458,11 +461,11 @@ class TaskFormContentState extends State<TaskFormContent> {
                                     'project_${_selectedProjectId}_${projectsAsync?.length ?? 0}',
                                   ),
                                   initialSelection: _selectedProjectId,
-                                  hintText: "Choose project",
+                                  hintText: l10n.chooseProject,
                                   width: 180,
                                   dropdownMenuEntries: [
                                     DropdownMenuEntry<String?>(
-                                      label: "No project",
+                                      label: l10n.noProject,
                                       value: null,
                                       style: AppButtonStyles.menuButtonStyle(),
                                     ),
@@ -513,7 +516,7 @@ class TaskFormContentState extends State<TaskFormContent> {
                         children: [
                           Expanded(
                             child: Text(
-                              'DueDate',
+                              l10n.taskDueDate,
                               style: AppTypography.codeLabel.copyWith(
                                 color: Colors.white,
                               ),
@@ -544,7 +547,7 @@ class TaskFormContentState extends State<TaskFormContent> {
                                 children: [
                                   Text(
                                     _dueDate == null
-                                        ? "Choose"
+                                        ? l10n.choose
                                         : formatDate(_dueDate!),
                                     style: AppTypography.codeLabel.copyWith(
                                       color: AppColors.primary,
@@ -608,7 +611,7 @@ class TaskFormContentState extends State<TaskFormContent> {
                         ),
                       ),
                       icon: const Icon(Icons.delete_outline_rounded),
-                      label: const Text('Удалить задачу'),
+                      label: Text(l10n.deleteTask),
                     ),
                   ),
                 ],

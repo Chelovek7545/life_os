@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/date_pick_button.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 
 class GraphTaskScheduleFields extends StatefulWidget {
@@ -23,76 +23,79 @@ class _GraphTaskScheduleFieldsState extends State<GraphTaskScheduleFields> {
     'endsAt': _endsAt,
   });
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const Text(
-        'Начало — конец:',
-        style: TextStyle(color: AppColors.onSurface),
-      ),
-      const SizedBox(height: 8),
-      GlassPanel(
-        blurLevel: 0,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _TimeChip(
-                icon: Icons.calendar_month,
-                label: _startsAt == null
-                    ? 'Set day'
-                    : '${formatDate(_startsAt!)}${_endsAt != null && _startsAt!.startOfDay != _endsAt!.startOfDay ? " - ${formatDate(_endsAt!)}" : ""}',
-                isActive: _startsAt != null,
-                onPressed: _pickDay,
-                onCancel: _clearTimes,
-              ),
-              const SizedBox(width: 8),
-              _TimeChip(
-                icon: Icons.access_time,
-                label: _startsAt != null && !_startsAt!.isDateOnly
-                    ? formatTimeOfDate(_startsAt!)
-                    : 'Set start time',
-                isActive: _startsAt != null && !_startsAt!.isDateOnly,
-                onPressed: _pickStartTime,
-                onCancel: _clearStartTime,
-              ),
-              const SizedBox(width: 6),
-              const Text('-', style: TextStyle(color: Colors.white70)),
-              const SizedBox(width: 6),
-              _TimeChip(
-                icon: Icons.access_time,
-                label: _endsAt != null && !_endsAt!.isDateOnly
-                    ? formatTimeOfDate(_endsAt!)
-                    : 'Set end time',
-                isActive: _endsAt != null && !_endsAt!.isDateOnly,
-                onPressed: _pickEndTime,
-                onCancel: _clearEndTime,
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final formatDate = MaterialLocalizations.of(context).formatCompactDate;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          context.l10n.taskStartEnd,
+          style: TextStyle(color: AppColors.onSurface),
+        ),
+        const SizedBox(height: 8),
+        GlassPanel(
+          blurLevel: 0,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _TimeChip(
+                  icon: Icons.calendar_month,
+                  label: _startsAt == null
+                      ? context.l10n.taskSetDay
+                      : '${formatDate(_startsAt!)}${_endsAt != null && _startsAt!.startOfDay != _endsAt!.startOfDay ? " - ${formatDate(_endsAt!)}" : ""}',
+                  isActive: _startsAt != null,
+                  onPressed: _pickDay,
+                  onCancel: _clearTimes,
+                ),
+                const SizedBox(width: 8),
+                _TimeChip(
+                  icon: Icons.access_time,
+                  label: _startsAt != null && !_startsAt!.isDateOnly
+                      ? TimeOfDay.fromDateTime(_startsAt!).format(context)
+                      : context.l10n.taskSetStartTime,
+                  isActive: _startsAt != null && !_startsAt!.isDateOnly,
+                  onPressed: _pickStartTime,
+                  onCancel: _clearStartTime,
+                ),
+                const SizedBox(width: 6),
+                const Text('-', style: TextStyle(color: Colors.white70)),
+                const SizedBox(width: 6),
+                _TimeChip(
+                  icon: Icons.access_time,
+                  label: _endsAt != null && !_endsAt!.isDateOnly
+                      ? TimeOfDay.fromDateTime(_endsAt!).format(context)
+                      : context.l10n.taskSetEndTime,
+                  isActive: _endsAt != null && !_endsAt!.isDateOnly,
+                  onPressed: _pickEndTime,
+                  onCancel: _clearEndTime,
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-      const SizedBox(height: 12),
-      const Text(
-        'Срок выполнения:',
-        style: TextStyle(color: AppColors.onSurface),
-      ),
-      const SizedBox(height: 8),
-      ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 200),
-        child: datePickButton(
-          context,
-          label: 'Выбрать дату',
-          date: _dueDate,
-          onDateChange: (d) {
-            if (!mounted) return;
-            setState(() => _dueDate = d);
-            _emit();
-          },
+        const SizedBox(height: 12),
+        Text(
+          context.l10n.graphTaskDeadline,
+          style: TextStyle(color: AppColors.onSurface),
         ),
-      ),
-    ],
-  );
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 200),
+          child: datePickButton(
+            context,
+            label: context.l10n.pickDate,
+            date: _dueDate,
+            onDateChange: (d) {
+              if (!mounted) return;
+              setState(() => _dueDate = d);
+              _emit();
+            },
+          ),
+        ),
+      ],
+    );
+  }
   // ── Начало / конец (чипы, как в собранной форме задачи) ─────────────────
 
   Future<void> _pickDay() async {

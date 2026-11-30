@@ -109,7 +109,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Task A'), findsNothing);
-      await tester.tap(find.text('0 / 2 задач'));
+      await tester.tap(find.text('0 / 2 задачи'));
       await tester.pumpAndSettle();
       expect(find.text('Task A'), findsOneWidget);
       expect(find.text('Task B'), findsOneWidget);
@@ -204,7 +204,7 @@ void main() {
       when(viewModel.updateTask(any)).thenAnswer((_) async {});
       await tester.pumpWidget(createWidget());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('0 / 1 задач'));
+      await tester.tap(find.text('0 / 1 задача'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();

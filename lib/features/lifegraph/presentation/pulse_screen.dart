@@ -12,7 +12,7 @@ import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/core/ui/layout/split_view.dart';
 import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/utils/color_format.dart';
-import 'package:life_os/core/utils/date_format.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:goals_api/goals_api.dart' show Goal;
 import 'widgets/canvases_panel.dart';
@@ -257,7 +257,7 @@ class _GoalTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  sphereName.isEmpty ? 'Без сферы' : sphereName,
+                  sphereName.isEmpty ? context.l10n.noSphere : sphereName,
                   style: const TextStyle(
                     color: AppColors.onSurfaceVariant,
                     fontSize: 11.5,
@@ -328,13 +328,13 @@ class SpheresPanel extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             const Spacer(),
-            Text("Spheres", style: AppTypography.headlineLg),
+            Text(context.l10n.spheres, style: AppTypography.headlineLg),
             const Spacer(),
             IconButton(
               visualDensity: VisualDensity.compact,
               style: AppButtonStyles.menuButtonStyle(),
               icon: const Icon(Icons.add, color: Colors.white),
-              tooltip: 'Новая сфера',
+              tooltip: context.l10n.newSphere,
               onPressed: onCreate,
             ),
             const SizedBox(width: AppMargins.md),
@@ -377,11 +377,11 @@ class _GoalsSection extends StatelessWidget {
           builder: (context, goalSnapshot) {
             final goals = goalSnapshot.data ?? const <Goal>[];
             if (goals.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Center(
                   child: Text(
-                    'Нет целей',
+                    context.l10n.noGoals,
                     style: TextStyle(color: Colors.white38),
                   ),
                 ),
@@ -415,7 +415,7 @@ class _GoalsSection extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             const Spacer(),
-            Text("Goals", style: AppTypography.headlineLg),
+            Text(context.l10n.goals, style: AppTypography.headlineLg),
             const Spacer(),
             const SizedBox(width: AppMargins.md),
           ],
@@ -463,9 +463,9 @@ class StatsPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (activeTask != null) ...[
-                const Text(
-                  'Сейчас',
-                  style: TextStyle(
+                Text(
+                  context.l10n.statsNow,
+                  style: const TextStyle(
                     color: AppColors.onSurfaceVariant,
                     fontSize: 11.5,
                     letterSpacing: 0.8,
@@ -479,9 +479,9 @@ class StatsPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
               ],
-              const Text(
-                'Сегодня',
-                style: TextStyle(
+              Text(
+                context.l10n.today,
+                style: const TextStyle(
                   color: AppColors.onSurfaceVariant,
                   fontSize: 11.5,
                   letterSpacing: 0.8,
@@ -507,7 +507,7 @@ class StatsPanel extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             const Spacer(),
-            Text("Stats", style: AppTypography.headlineLg),
+            Text(context.l10n.statistics, style: AppTypography.headlineLg),
             const Spacer(),
             const SizedBox(width: AppMargins.md),
           ],
@@ -540,8 +540,8 @@ class _ActiveTaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = task.status;
-    final start = formatTimeOfDate(task.startsAt!);
-    final end = formatTimeOfDate(task.endsAt!);
+    final start = TimeOfDay.fromDateTime(task.startsAt!).format(context);
+    final end = TimeOfDay.fromDateTime(task.endsAt!).format(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -617,7 +617,7 @@ class _ActiveTaskCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      status.title,
+                      status.localizedTitle(context),
                       style: TextStyle(color: status.color, fontSize: 10.5),
                     ),
                   ),
@@ -658,11 +658,14 @@ class _TodayTimeline extends StatelessWidget {
           ..sort((a, b) => a.startsAt!.compareTo(b.startsAt!));
 
     if (todayTasks.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 4),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Text(
-          'На сегодня задач нет',
-          style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
+          context.l10n.noTasksToday,
+          style: const TextStyle(
+            color: AppColors.onSurfaceVariant,
+            fontSize: 13,
+          ),
         ),
       );
     }
@@ -721,7 +724,7 @@ class _TimelineRow extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(top: 7),
               child: Text(
-                formatTimeOfDate(task.startsAt!),
+                TimeOfDay.fromDateTime(task.startsAt!).format(context),
                 textAlign: TextAlign.right,
                 style: TextStyle(
                   color: active ? accent : AppColors.onSurfaceVariant,
@@ -803,7 +806,7 @@ class _TimelineRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          'сейчас',
+                          context.l10n.statsNow,
                           style: TextStyle(color: accent, fontSize: 10),
                         ),
                       ),
@@ -818,7 +821,7 @@ class _TimelineRow extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              tooltip: done ? 'Вернуть в работу' : 'Завершить задачу',
+              tooltip: done ? context.l10n.reopenTask : context.l10n.markDone,
               icon: Icon(
                 done ? Icons.check_circle : Icons.check_circle_outline,
                 color: done ? task.status.color : AppColors.onSurfaceVariant,
@@ -888,10 +891,10 @@ class _WeekBarsState extends State<_WeekBars> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'ВЫПОЛНЕНО ЗА 7 ДНЕЙ',
-                  style: TextStyle(
+                  context.l10n.statsWeeklyCompleted.toUpperCase(),
+                  style: const TextStyle(
                     color: AppColors.onSurfaceVariant,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -906,7 +909,7 @@ class _WeekBarsState extends State<_WeekBars> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  'Avg: ${_formatAvg(avg)}/day',
+                  context.l10n.statsDailyAverage(avg),
                   style: const TextStyle(
                     color: AppColors.primary,
                     fontSize: 11,
@@ -1047,7 +1050,7 @@ class _WeekBarsState extends State<_WeekBars> {
           const SizedBox(height: 6),
           // Подпись дня
           Text(
-            getWeekDayName(day.weekday),
+            context.dateFormat('E').format(day).toUpperCase(),
             style: TextStyle(
               color: isToday ? AppColors.primary : AppColors.onSurfaceVariant,
               fontSize: 9.5,
@@ -1077,11 +1080,6 @@ class _WeekBarsState extends State<_WeekBars> {
         ],
       ),
     );
-  }
-
-  String _formatAvg(double value) {
-    final fixed = value.toStringAsFixed(1);
-    return fixed.endsWith('.0') ? fixed.substring(0, fixed.length - 2) : fixed;
   }
 }
 
@@ -1142,7 +1140,11 @@ class _SphereTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${formatDate(sphere.createdAt)} · создана',
+                      context.l10n.sphereCreated(
+                        MaterialLocalizations.of(
+                          context,
+                        ).formatCompactDate(sphere.createdAt),
+                      ),
                       style: const TextStyle(
                         color: AppColors.onSurfaceVariant,
                         fontSize: 11.5,
@@ -1155,19 +1157,20 @@ class _SphereTile extends StatelessWidget {
               _SphereNodeCount(viewModel: viewModel, sphereId: sphere.id),
               const SizedBox(width: 6),
               PopupMenuButton<String>(
-                tooltip: 'Действия сферы',
+                tooltip: context.l10n.sphereActions,
                 icon: const Icon(Icons.more_horiz, size: 20),
                 onSelected: (_) => confirmGraphDeletion(
                   context,
-                  title: 'Удалить сферу «${sphere.name}»?',
-                  description:
-                      'Цели будут отвязаны от сферы. Цели, проекты, '
-                      'задачи и канвасы сохранятся.',
-                  failureMessage: 'Не удалось удалить сферу.',
+                  title: context.l10n.deleteSphereTitle(sphere.name),
+                  description: context.l10n.deleteSphereDescription,
+                  failureMessage: context.l10n.deleteSphereError,
                   delete: () => viewModel.deleteSphere(sphere),
                 ),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'delete', child: Text('Удалить сферу')),
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(context.l10n.deleteSphere),
+                  ),
                 ],
               ),
             ],
@@ -1191,9 +1194,7 @@ class _SphereNodeCount extends StatelessWidget {
       stream: viewModel.graphBuilder.watchGraph(sphereId),
       builder: (context, snapshot) {
         final content = (snapshot.data?.length ?? 0) - 1;
-        final text = content <= 0
-            ? 'пусто'
-            : '$content ${_plural(content, 'нода', 'ноды', 'нод')}';
+        final text = context.l10n.sphereNodeCount(content < 0 ? 0 : content);
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
@@ -1226,31 +1227,23 @@ class _EmptyState extends StatelessWidget {
         children: [
           const Icon(Icons.public_rounded, size: 64, color: Colors.white38),
           const SizedBox(height: 16),
-          const Text(
-            'Нет сфер жизни',
-            style: TextStyle(color: Colors.white70, fontSize: 18),
+          Text(
+            context.l10n.noSpheres,
+            style: const TextStyle(color: Colors.white70, fontSize: 18),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Создайте первую сферу',
-            style: TextStyle(color: Colors.white38),
+          Text(
+            context.l10n.createFirstSphere,
+            style: const TextStyle(color: Colors.white38),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
             icon: const Icon(Icons.add),
-            label: const Text('Создать сферу'),
+            label: Text(context.l10n.createSphere),
             onPressed: onCreate,
           ),
         ],
       ),
     );
   }
-}
-
-String _plural(int n, String one, String few, String many) {
-  final mod10 = n % 10;
-  final mod100 = n % 100;
-  if (mod10 == 1 && mod100 != 11) return one;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-  return many;
 }

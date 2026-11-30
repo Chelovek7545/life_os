@@ -183,7 +183,7 @@ void main() {
         final top =
             tester.getTopLeft(list).dy - tester.getTopLeft(find.byKey(key)).dy;
         final titleBottom =
-            tester.getBottomLeft(find.text('Habits')).dy -
+            tester.getBottomLeft(find.text('Привычки')).dy -
             tester.getTopLeft(find.byKey(key)).dy;
         expect(top - titleBottom, greaterThanOrEqualTo(8));
         Future<List<int>> headerPixels() async =>
@@ -348,7 +348,7 @@ void main() {
       await tester.pumpWidget(createWidget());
       await tester.pump();
 
-      await tester.tap(find.byTooltip('Toggle'));
+      await tester.tap(find.byTooltip('Отметить выполнение'));
       await tester.pump();
 
       expect(viewModel.toggledHabitIds, [habit.id]);
@@ -360,7 +360,7 @@ void main() {
       await tester.pumpWidget(createWidget());
       await tester.pump();
 
-      await tester.tap(find.byTooltip('Skip'));
+      await tester.tap(find.byTooltip('Пропустить'));
       await tester.pump();
 
       expect(viewModel.skippedHabitIds, [habit.id]);

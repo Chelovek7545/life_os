@@ -78,6 +78,8 @@ class LanSyncService
   @override
   Future<void> synchronize(String id) async => _unsupported();
   @override
+  Future<void> cancelSynchronization() async => _unsupported();
+  @override
   Future<void> setSeparateConflicts(bool enabled) async => _unsupported();
   @override
   Future<void> revoke(String id) async => _unsupported();

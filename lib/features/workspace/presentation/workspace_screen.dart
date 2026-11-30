@@ -6,6 +6,7 @@ import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/ui/app_dropdown_menu.dart';
 import 'package:life_os/core/ui/glassPopUpMenuButton.dart';
+import 'package:life_os/l10n/l10n.dart';
 import '../workspace_controller.dart';
 import '../workspace_layout.dart';
 import '../workspace_geometry.dart';
@@ -40,6 +41,7 @@ class WorkspaceScreen extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
+      final l10n = context.l10n;
       final panes = controller.layout.root.panes.toList();
       final byId = {for (final editor in editors) editor.id: editor};
       return Padding(
@@ -63,7 +65,10 @@ class WorkspaceScreen extends StatelessWidget {
                           DropdownMenuItem(
                             value: panes[i].id,
                             child: Text(
-                              'Область ${i + 1} · ${byId[panes[i].editorId]!.label}',
+                              l10n.workspaceArea(
+                                i + 1,
+                                byId[panes[i].editorId]!.label,
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -83,18 +88,23 @@ class WorkspaceScreen extends StatelessWidget {
                 TextButton.icon(
                   key: const ValueKey('workspace-edit-toggle'),
                   onPressed: () => controller.setEditing(!controller.isEditing),
-                  icon: Icon(controller.isEditing ? Icons.done : Icons.edit_outlined, size: 18),
-                  label: Text(controller.isEditing ? 'Готово' : 'Изменить'),
-                ),
-                if (controller.isEditing) Tooltip(
-                  message:
-                      'Выберите содержимое в заголовке области. В меню ⋮ можно разделить область или закрыть её. Границы можно перетаскивать.',
-                  triggerMode: TooltipTriggerMode.tap,
-                  child: const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Icon(Icons.help_outline, size: 20),
+                  icon: Icon(
+                    controller.isEditing ? Icons.done : Icons.edit_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    controller.isEditing ? l10n.layoutDone : l10n.layoutEdit,
                   ),
                 ),
+                if (controller.isEditing)
+                  Tooltip(
+                    message: l10n.workspaceEditHelp,
+                    triggerMode: TooltipTriggerMode.tap,
+                    child: const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Icon(Icons.help_outline, size: 20),
+                    ),
+                  ),
               ],
             ),
             Expanded(
@@ -128,12 +138,16 @@ class WorkspaceScreen extends StatelessWidget {
                           key: ValueKey('workspace-divider:${split.id}'),
                           rect: divider.divider,
                           child: Semantics(
-                            label: 'Размер областей',
+                            label: l10n.workspacePaneSize,
                             onIncrease: () => controller.moveDivider(
-                              split.id, divider.extent * .05, bounds.size,
+                              split.id,
+                              divider.extent * .05,
+                              bounds.size,
                             ),
                             onDecrease: () => controller.moveDivider(
-                              split.id, -divider.extent * .05, bounds.size,
+                              split.id,
+                              -divider.extent * .05,
+                              bounds.size,
                             ),
                             child: MouseRegion(
                               cursor: horizontal
@@ -141,13 +155,19 @@ class WorkspaceScreen extends StatelessWidget {
                                   : SystemMouseCursors.resizeUpDown,
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
-                                onHorizontalDragUpdate: horizontal ? resize : null,
-                                onVerticalDragUpdate: horizontal ? null : resize,
+                                onHorizontalDragUpdate: horizontal
+                                    ? resize
+                                    : null,
+                                onVerticalDragUpdate: horizontal
+                                    ? null
+                                    : resize,
                                 child: Center(
                                   child: Container(
                                     width: horizontal ? 2 : 32,
                                     height: horizontal ? 32 : 2,
-                                    color: Theme.of(context).colorScheme.outlineVariant,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.outlineVariant,
                                   ),
                                 ),
                               ),
@@ -198,6 +218,7 @@ class WorkspaceScreen extends StatelessWidget {
     Rect rect,
     int count,
   ) {
+    final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final editor = editors[pane.editorId]!;
     return SingleChildScrollView(
@@ -218,117 +239,123 @@ class WorkspaceScreen extends StatelessWidget {
             ),
             child: Column(
               children: [
-                if (controller.isEditing) SizedBox(
-                  height: 44,
-                  child: Container(
-                    padding: EdgeInsets.all(2.0),
-                    color: controller.selectedId == pane.id
-                        ? colors.surfaceContainerLow
-                        : colors.surfaceDim,
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: SizedBox(
-                              width: 200,
-                              child: AppDropdownMenu<String>(
+                if (controller.isEditing)
+                  SizedBox(
+                    height: 44,
+                    child: Container(
+                      padding: EdgeInsets.all(2.0),
+                      color: controller.selectedId == pane.id
+                          ? colors.surfaceContainerLow
+                          : colors.surfaceDim,
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: SizedBox(
                                 key: ValueKey('workspace-editor:${pane.id}'),
-                                initialSelection: pane.editorId,
-                                selectOnly: true,
-                                width: null,
-                                expandedInsets: EdgeInsets.zero,
-                                leadingIcon: Icon(
-                                  editor.icon,
-                                  size: 18,
-                                ),
-                                inputDecorationTheme: AppButtonStyles
-                                    .baseInputDecoration
-                                    .copyWith(
-                                      isDense: true,
-                                      contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
+                                width: 200,
+                                child: AppDropdownMenu<String>(
+                                  key: ValueKey(l10n.localeName),
+                                  initialSelection: pane.editorId,
+                                  selectOnly: true,
+                                  width: null,
+                                  expandedInsets: EdgeInsets.zero,
+                                  leadingIcon: Icon(editor.icon, size: 18),
+                                  inputDecorationTheme: AppButtonStyles
+                                      .baseInputDecoration
+                                      .copyWith(
+                                        isDense: true,
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 8,
+                                            ),
+                                        constraints: const BoxConstraints(
+                                          maxHeight: 40,
+                                        ),
                                       ),
-                                      constraints: const BoxConstraints(
-                                        maxHeight: 40,
+                                  dropdownMenuEntries: [
+                                    for (final editor in editors.values)
+                                      DropdownMenuEntry(
+                                        value: editor.id,
+                                        label: editor.label,
+                                        style: AppButtonStyles.baseButtonStyle
+                                            .copyWith(
+                                              padding: WidgetStatePropertyAll(
+                                                EdgeInsets.all(AppSpacing.md),
+                                              ),
+                                            ),
+                                        leadingIcon: Icon(
+                                          editor.icon,
+                                          size: 18,
+                                        ),
+                                        labelWidget: Text(
+                                          editor.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                    ),
-                                dropdownMenuEntries: [
-                                  for (final editor in editors.values)
-                                    DropdownMenuEntry(
-                                      value: editor.id,
-                                      label: editor.label,
-                                      style: AppButtonStyles.baseButtonStyle.copyWith(
-                                        padding: WidgetStatePropertyAll(EdgeInsets.all(AppSpacing.md))
-                                      ),
-                                      leadingIcon: Icon(editor.icon, size: 18),
-                                      labelWidget: Text(
-                                        editor.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                ],
+                                  ],
 
-                                onSelected: (editor) {
-                                  if (editor != null) {
-                                    controller.changeEditor(pane.id, editor);
-                                  }
-                                },
+                                  onSelected: (editor) {
+                                    if (editor != null) {
+                                      controller.changeEditor(pane.id, editor);
+                                    }
+                                  },
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        GlassPopUpMenuButton(
-                          key: ValueKey('workspace-menu:${pane.id}'),
-                          tooltip: 'Действия области',
-                          overflowActions: [
-                            PopUpMenuAction(
-                              icon: Icons.vertical_split_outlined,
-                              label: 'Разделить горизонтально',
-                              onTap: () => controller.split(
-                                pane.id,
-                                WorkspaceAxis.horizontal,
+                          GlassPopUpMenuButton(
+                            key: ValueKey('workspace-menu:${pane.id}'),
+                            tooltip: l10n.workspacePaneActions,
+                            overflowActions: [
+                              PopUpMenuAction(
+                                icon: Icons.vertical_split_outlined,
+                                label: l10n.workspaceSplitHorizontal,
+                                onTap: () => controller.split(
+                                  pane.id,
+                                  WorkspaceAxis.horizontal,
+                                ),
+                                enabled:
+                                    count < WorkspaceLayout.maxPanes &&
+                                    rect.width >= _paneSize.width * 2 + _gap,
                               ),
-                              enabled:
-                                  count < WorkspaceLayout.maxPanes &&
-                                  rect.width >= _paneSize.width * 2 + _gap,
-                            ),
-                            PopUpMenuAction(
-                              icon: Icons.horizontal_split_outlined,
-                              label: 'Разделить вертикально',
-                              onTap: () => controller.split(
-                                pane.id,
-                                WorkspaceAxis.vertical,
+                              PopUpMenuAction(
+                                icon: Icons.horizontal_split_outlined,
+                                label: l10n.workspaceSplitVertical,
+                                onTap: () => controller.split(
+                                  pane.id,
+                                  WorkspaceAxis.vertical,
+                                ),
+                                enabled:
+                                    count < WorkspaceLayout.maxPanes &&
+                                    rect.height >= _paneSize.height * 2 + _gap,
                               ),
-                              enabled:
-                                  count < WorkspaceLayout.maxPanes &&
-                                  rect.height >= _paneSize.height * 2 + _gap,
-                            ),
-                            PopUpMenuAction(
-                              icon: controller.maximizedId == pane.id
-                                  ? Icons.fullscreen_exit
-                                  : Icons.fullscreen,
-                              onTap: () => controller.toggleMaximize(pane.id),
-                              label: controller.maximizedId == pane.id
-                                  ? 'Вернуть раскладку'
-                                  : 'Развернуть область',
-                            ),
-                            PopUpMenuAction(
-                              icon: Icons.close,
-                              label: 'Закрыть область',
-                              onTap: () => controller.closePane(pane.id),
-                              enabled: count > 1,
-                            ),
-                          ],
-                        ),
-                        SizedBox(width: 2,)
-                      ],
+                              PopUpMenuAction(
+                                icon: controller.maximizedId == pane.id
+                                    ? Icons.fullscreen_exit
+                                    : Icons.fullscreen,
+                                onTap: () => controller.toggleMaximize(pane.id),
+                                label: controller.maximizedId == pane.id
+                                    ? l10n.workspaceRestoreLayout
+                                    : l10n.workspaceMaximizePane,
+                              ),
+                              PopUpMenuAction(
+                                icon: Icons.close,
+                                label: l10n.workspaceClosePane,
+                                onTap: () => controller.closePane(pane.id),
+                                enabled: count > 1,
+                              ),
+                            ],
+                          ),
+                          SizedBox(width: 2),
+                        ],
+                      ),
                     ),
                   ),
-                ),
                 Expanded(
                   key: ValueKey('workspace-content:${pane.id}'),
                   child: KeyedSubtree(

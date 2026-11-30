@@ -57,8 +57,8 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
     required bool requireEmpty,
   }) => db.transaction(() async {
     if (requireEmpty && !await canJoin()) {
-      throw const LocalSyncException(
-        'Для подключения нужна пустая база. Существующие данные не изменены.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.requiresEmptyDatabase,
       );
     }
     await initialize(datasetId, deviceId: deviceId);
@@ -966,8 +966,8 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
     if (versions.length < 2 ||
         versions.any((revision) => revision.deleted) ||
         !versions.any((revision) => revision.encode() == base.encode())) {
-      throw const LocalSyncException(
-        'Эти версии нельзя объединить. Обновите список конфликтов.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.cannotMergeVersions,
       );
     }
   }

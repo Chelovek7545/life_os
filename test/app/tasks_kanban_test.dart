@@ -41,7 +41,7 @@ void main() {
     expect(app.tasksViewModel.currentFilterValue.period, DatePeriod.week);
     final panel = find.byKey(const ValueKey('timeline.date-only'));
     expect(panel, findsOneWidget);
-    final withoutTime = find.byTooltip('Скрыть задачи без времени');
+    final withoutTime = find.byTooltip('Hide tasks without a time');
     final toggleRect = tester.getRect(withoutTime);
     expect(
       toggleRect.center.dy,
@@ -51,7 +51,7 @@ void main() {
     await tester.tap(withoutTime);
     await tester.pumpAndSettle();
     expect(panel, findsNothing);
-    final showWithoutTime = find.byTooltip('Показать задачи без времени');
+    final showWithoutTime = find.byTooltip('Show tasks without a time');
     expect(tester.getRect(showWithoutTime), toggleRect);
     await tester.tap(showWithoutTime);
     await tester.pumpAndSettle();
@@ -108,11 +108,11 @@ void main() {
       await pumpStorage(tester);
       final displayedDay = app.tasksViewModel.currentFilterValue.anchorDate;
       expect(displayedDay, isNot(chosen));
-      await tester.tap(find.byTooltip('Список'));
+      await tester.tap(find.byTooltip('List'));
       await pumpStorage(tester);
       await tester.tap(find.text('Day'));
       await pumpStorage(tester);
-      await tester.tap(find.byTooltip('Календарь'));
+      await tester.tap(find.byTooltip('Calendar'));
       await pumpStorage(tester);
       await tester.tap(find.byIcon(Icons.add));
       await pumpStorage(tester);

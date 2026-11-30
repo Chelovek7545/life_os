@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/segmented_pill_controller.dart';
@@ -10,13 +11,17 @@ import 'package:projects_plugin/projects_logic.dart';
 import 'package:tasks_api/tasks_api.dart';
 
 enum _ProjectFilter {
-  all('Все'),
-  active('Активные'),
-  completed('Завершённые'),
-  archived('Архив');
+  all,
+  active,
+  completed,
+  archived;
 
-  const _ProjectFilter(this.label);
-  final String label;
+  String label(BuildContext context) => switch (this) {
+    all => context.l10n.all,
+    active => context.l10n.activeProjects,
+    completed => context.l10n.completedProjects,
+    archived => context.l10n.archivedProjects,
+  };
 }
 
 class ProjectsScreen extends StatefulWidget {
@@ -115,7 +120,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             width: 640,
             child: SegmentedPillControl(
               tabs: _ProjectFilter.values
-                  .map((filter) => filter.label)
+                  .map((filter) => filter.label(context))
                   .toList(),
               currentIdx: _filter.index,
               onTabChanged: (index) =>
@@ -133,8 +138,12 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _viewButton(Icons.grid_view_rounded, 'Сетка', true),
-              _viewButton(Icons.view_list_rounded, 'Список', false),
+              _viewButton(Icons.grid_view_rounded, context.l10n.grid, true),
+              _viewButton(
+                Icons.view_list_rounded,
+                context.l10n.taskListView,
+                false,
+              ),
             ],
           ),
         );
@@ -178,9 +187,9 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       stream: _tasks,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const SliverFillRemaining(
+          return SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(child: Text('Не удалось загрузить задачи проектов.')),
+            child: Center(child: Text(context.l10n.projectTasksReadError)),
           );
         }
         if (!snapshot.hasData) {
@@ -244,16 +253,16 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                         const SizedBox(height: 18),
                         Text(
                           projects.isEmpty
-                              ? 'Здесь будут ваши проекты'
-                              : 'В этой категории пока нет проектов',
+                              ? context.l10n.noProjectsTitle
+                              : context.l10n.noProjectsInCategory,
                           style: Theme.of(context).textTheme.titleMedium,
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 8),
                         Text(
                           projects.isEmpty
-                              ? 'Создайте первый проект и соберите в нём задачи.'
-                              : 'Выберите другую категорию или создайте новый проект.',
+                              ? context.l10n.firstProjectHelp
+                              : context.l10n.projectCategoryHelp,
                           style: const TextStyle(color: Color(0xFFAAA5A2)),
                           textAlign: TextAlign.center,
                         ),
@@ -347,9 +356,9 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               if (state == null) return loading;
               return state.when(
                 loading: () => loading,
-                error: (error) => SliverFillRemaining(
+                error: (_) => SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(child: Text(error)),
+                  child: Center(child: Text(context.l10n.projectLoadError)),
                 ),
                 loaded: (projects, _, _) =>
                     _buildProjects(projects, constraints.maxWidth),
@@ -372,7 +381,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Проекты',
+                  context.l10n.projects,
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -393,7 +402,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                   ),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('Новый проект'),
+                label: Text(context.l10n.newProjectOption),
               ),
             ],
           ),

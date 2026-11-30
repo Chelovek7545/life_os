@@ -26,7 +26,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Read'), findsOneWidget);
-    await tester.tap(find.byTooltip('Toggle').first);
+    await tester.tap(find.byTooltip('Mark complete').first);
     await tester.pump();
     await tester.runAsync(
       () => container.habitsViewModel.state.firstWhere(

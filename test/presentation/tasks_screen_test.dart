@@ -16,6 +16,7 @@ import 'package:life_os/features/tasks/presentation/components/collapsible_task_
 import 'package:life_os/features/tasks/presentation/components/day_calendar.dart';
 import 'package:life_os/features/tasks/presentation/components/task_calendar.dart';
 import 'package:life_os/features/tasks/presentation/tasks_screen.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 
 import '../test_helpers.dart';
 
@@ -193,6 +194,9 @@ void main() {
 
     Widget createWidgetUnderTest() {
       return MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         scrollBehavior: const AppScrollBehavior(),
         theme: ThemeData.dark().copyWith(
           scaffoldBackgroundColor: AppColors.surfaceDim,
@@ -217,7 +221,7 @@ void main() {
 
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Календарь'));
+      await tester.tap(find.byTooltip('Calendar'));
       await tester.pumpAndSettle();
       TaskCalendar calendar() =>
           tester.widget<TaskCalendar>(find.byType(TaskCalendar));
@@ -225,27 +229,27 @@ void main() {
       expect(viewModel.currentFilterValue.period, DatePeriod.week);
       expect(find.byTooltip('Календарь на день'), findsNothing);
 
-      await tester.tap(find.byTooltip('Список'));
+      await tester.tap(find.byTooltip('List'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Day'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Календарь'));
+      await tester.tap(find.byTooltip('Calendar'));
       await tester.pumpAndSettle();
       expect(calendar().isWeek, isFalse);
       expect(viewModel.currentFilterValue.period, DatePeriod.day);
       expect(viewModel.currentFilterValue.anchorDate, today);
       expect(find.byTooltip('Календарь на неделю'), findsNothing);
 
-      await tester.tap(find.byTooltip('Следующий день'));
+      await tester.tap(find.byTooltip('Next day'));
       await tester.pumpAndSettle();
       final tomorrow = DateUtils.addDaysToDate(today, 1);
       expect(viewModel.currentFilterValue.anchorDate, tomorrow);
 
-      await tester.tap(find.byTooltip('Список'));
+      await tester.tap(find.byTooltip('List'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Календарь'));
+      await tester.tap(find.byTooltip('Calendar'));
       await tester.pumpAndSettle();
       expect(calendar().isWeek, isTrue);
       expect(viewModel.currentFilterValue.period, DatePeriod.week);
@@ -284,7 +288,7 @@ void main() {
         await tester.pumpWidget(createWidgetUnderTest());
         await tester.pump();
 
-        expect(find.text('Failed to load tasks'), findsOneWidget);
+        expect(find.text('Could not load tasks'), findsOneWidget);
       });
     });
 
@@ -818,7 +822,9 @@ void main() {
 
         viewModel._stateController.add(const TasksEmpty());
         viewModel._shouldRenderForm = true;
-        viewModel._uiFlagsController.add(const TasksUiFlags(isFormVisible: true));
+        viewModel._uiFlagsController.add(
+          const TasksUiFlags(isFormVisible: true),
+        );
         await tester.pumpWidget(createWidgetUnderTest());
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
@@ -835,14 +841,18 @@ void main() {
         addTearDown(() => FlutterError.onError = oldHandler);
         viewModel._stateController.add(const TasksEmpty());
         viewModel._shouldRenderForm = true;
-        viewModel._uiFlagsController.add(const TasksUiFlags(isFormVisible: true));
+        viewModel._uiFlagsController.add(
+          const TasksUiFlags(isFormVisible: true),
+        );
         await tester.pumpWidget(createWidgetUnderTest());
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
 
         expect(find.byType(CollapsibleTaskForm), findsOneWidget);
 
-        viewModel._uiFlagsController.add(const TasksUiFlags(isFormVisible: false));
+        viewModel._uiFlagsController.add(
+          const TasksUiFlags(isFormVisible: false),
+        );
         await tester.pump();
         await tester.pumpAndSettle();
 

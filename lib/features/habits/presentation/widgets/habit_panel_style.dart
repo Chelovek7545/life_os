@@ -7,7 +7,6 @@ const habitPanelAccent = Color(0xFFFF9B63);
 const habitPanelLabel = Color(0xFFEED0C3);
 const habitPanelRadius = 22.0;
 const habitPanelMaxWidth = 640.0;
-const habitWeekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 BoxDecoration habitPanelCard({double radius = 16}) => BoxDecoration(
   gradient: const LinearGradient(

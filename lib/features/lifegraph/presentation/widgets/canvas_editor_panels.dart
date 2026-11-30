@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_api/graph_api.dart';
 
 import 'canvas_visuals.dart';
 
-const _taskStatuses = {
-  'open': 'Открыто',
-  'notStarted': 'Не начато',
-  'inProgress': 'В работе',
-  'done': 'Выполнено',
+Map<String, String> _taskStatuses(BuildContext context) => {
+  'open': context.l10n.graphTaskOpen,
+  'notStarted': context.l10n.graphTaskNotStarted,
+  'inProgress': context.l10n.taskStatusInProgress,
+  'done': context.l10n.graphTaskDone,
 };
 
 String canvasTaskKind(String kind) => kind == 'subTask' ? 'task' : kind;
@@ -100,7 +101,9 @@ class _CanvasSearchState extends State<_CanvasSearch> {
         )
         .toList();
     return AlertDialog(
-      title: Text(widget.notesOnly ? 'Заметки канваса' : 'Поиск по канвасу'),
+      title: Text(
+        widget.notesOnly ? context.l10n.canvasNotes : context.l10n.searchCanvas,
+      ),
       content: SizedBox(
         width: 430,
         height: 320,
@@ -111,8 +114,8 @@ class _CanvasSearchState extends State<_CanvasSearch> {
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
                 hintText: widget.notesOnly
-                    ? 'Поиск заметок'
-                    : 'Название или текст',
+                    ? context.l10n.searchNotes
+                    : context.l10n.titleOrText,
               ),
               onChanged: (text) =>
                   setState(() => _query = text.trim().toLowerCase()),
@@ -123,7 +126,7 @@ class _CanvasSearchState extends State<_CanvasSearch> {
             const SizedBox(height: 8),
             Expanded(
               child: matches.isEmpty
-                  ? const Center(child: Text('Ничего не найдено'))
+                  ? Center(child: Text(context.l10n.nothingFound))
                   : ListView.builder(
                       itemCount: matches.length,
                       itemBuilder: (context, index) {
@@ -138,7 +141,7 @@ class _CanvasSearchState extends State<_CanvasSearch> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text(canvasKindLabel(card.kind)),
+                          subtitle: Text(canvasKindLabel(context, card.kind)),
                           onTap: () => Navigator.pop(context, card),
                         );
                       },
@@ -150,7 +153,7 @@ class _CanvasSearchState extends State<_CanvasSearch> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Закрыть'),
+          child: Text(context.l10n.close),
         ),
       ],
     );
@@ -205,23 +208,27 @@ Future<CanvasFilters?> showCanvasFilters(
           ),
         );
         return AlertDialog(
-          title: const Text('Фильтры канваса'),
+          title: Text(context.l10n.canvasFilters),
           scrollable: true,
           content: SizedBox(
             width: 460,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                group('Типы карточек', {
+                group(context.l10n.cardTypes, {
                   for (final kind in {...availableKinds, ...kinds})
-                    kind: canvasKindLabel(kind),
+                    kind: canvasKindLabel(context, kind),
                 }, kinds),
                 if (availableKinds.contains('task') || statuses.isNotEmpty)
-                  group('Статусы задач', _taskStatuses, statuses),
+                  group(
+                    context.l10n.taskStatuses,
+                    _taskStatuses(context),
+                    statuses,
+                  ),
                 if (availableProjects.isNotEmpty)
-                  group('Проекты', availableProjects, projects),
+                  group(context.l10n.projects, availableProjects, projects),
                 if (availableTags.isNotEmpty)
-                  group('Теги задач', {
+                  group(context.l10n.taskTags, {
                     for (final tag in availableTags) tag: tag,
                   }, tags),
               ],
@@ -230,7 +237,7 @@ Future<CanvasFilters?> showCanvasFilters(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, const CanvasFilters()),
-              child: const Text('Сбросить'),
+              child: Text(context.l10n.reset),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(
@@ -242,7 +249,7 @@ Future<CanvasFilters?> showCanvasFilters(
                   tags: tags,
                 ),
               ),
-              child: const Text('Применить'),
+              child: Text(context.l10n.apply),
             ),
           ],
         );
@@ -277,14 +284,14 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
               onChanged: (value) => setState(() => change(value)),
             );
         return AlertDialog(
-          title: const Text('Настройки отображения'),
+          title: Text(context.l10n.displaySettings),
           scrollable: true,
           content: SizedBox(
             width: 390,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Размер узлов · ${(nodeScale * 100).round()}%'),
+                Text(context.l10n.nodeSizePercent((nodeScale * 100).round())),
                 Slider(
                   min: .8,
                   max: 1.4,
@@ -292,22 +299,34 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
                   value: nodeScale,
                   onChanged: (value) => setState(() => nodeScale = value),
                 ),
-                toggle('Прямые связи', straight, (value) => straight = value),
-                toggle('Сетка', grid, (value) => grid = value),
-                toggle('Анимации', animations, (value) => animations = value),
-                toggle('Подписи карточек', labels, (value) => labels = value),
                 toggle(
-                  'Подробности карточек',
+                  context.l10n.straightConnections,
+                  straight,
+                  (value) => straight = value,
+                ),
+                toggle(context.l10n.grid, grid, (value) => grid = value),
+                toggle(
+                  context.l10n.animations,
+                  animations,
+                  (value) => animations = value,
+                ),
+                toggle(
+                  context.l10n.cardLabels,
+                  labels,
+                  (value) => labels = value,
+                ),
+                toggle(
+                  context.l10n.cardDetails,
                   details,
                   (value) => details = value,
                 ),
                 toggle(
-                  'Прогресс задач в проектах',
+                  context.l10n.projectTaskProgress,
                   projectProgress,
                   (value) => projectProgress = value,
                 ),
                 toggle(
-                  'Прогресс задач в целях',
+                  context.l10n.goalTaskProgress,
                   goalProgress,
                   (value) => goalProgress = value,
                 ),
@@ -317,7 +336,7 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
                       await resetSizes();
                       if (context.mounted) Navigator.pop(context);
                     },
-                    child: const Text('Сбросить сохранённые размеры'),
+                    child: Text(context.l10n.resetSavedSizes),
                   ),
               ],
             ),
@@ -326,7 +345,7 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
             TextButton(
               onPressed: () =>
                   Navigator.pop(context, const CanvasDisplayOptions()),
-              child: const Text('Сбросить'),
+              child: Text(context.l10n.reset),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(
@@ -342,7 +361,7 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
                   goalProgress: goalProgress,
                 ),
               ),
-              child: const Text('Применить'),
+              child: Text(context.l10n.apply),
             ),
           ],
         );

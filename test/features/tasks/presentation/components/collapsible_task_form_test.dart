@@ -49,14 +49,14 @@ void main() {
       await tester.pump();
 
       expect(find.byType(CollapsibleTaskForm), findsOneWidget);
-      expect(find.text('New task'), findsOneWidget);
+      expect(find.text('Новая задача'), findsOneWidget);
     });
 
-    testWidgets('shows Edit task title in edit mode', (tester) async {
+    testWidgets('shows the editing title in edit mode', (tester) async {
       await tester.pumpWidget(createForm(isEditMode: true));
       await tester.pump();
 
-      expect(find.text('Edit task'), findsOneWidget);
+      expect(find.text('Редактирование задачи'), findsOneWidget);
     });
 
     testWidgets('shows cancel button', (tester) async {
@@ -70,14 +70,14 @@ void main() {
       await tester.pumpWidget(createForm());
       await tester.pump();
 
-      expect(find.text('Save'), findsOneWidget);
+      expect(find.text('Сохранить'), findsOneWidget);
     });
 
     testWidgets('save button submits task', (tester) async {
       await tester.pumpWidget(createForm());
       await tester.pump();
 
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Сохранить'));
       await tester.pump();
 
       expect(submitted, isTrue);

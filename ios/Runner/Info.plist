@@ -8,6 +8,11 @@
 	<string>Pulse находит и синхронизирует ваши устройства в локальной сети.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ru</string>
+		<string>en</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Pulse</string>
 	<key>CFBundleExecutable</key>

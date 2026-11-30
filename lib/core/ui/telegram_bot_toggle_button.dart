@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 class TelegramBotToggleButton extends StatelessWidget {
   const TelegramBotToggleButton({
@@ -19,7 +20,9 @@ class TelegramBotToggleButton extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: isRunning,
     builder: (context, running, child) => Tooltip(
-      message: running ? 'Остановить Telegram-бота' : 'Запустить Telegram-бота',
+      message: running
+          ? context.l10n.stopTelegramBot
+          : context.l10n.startTelegramBot,
       child: TextButton(
         key: const ValueKey('telegram_bot_toggle'),
         style:

@@ -51,8 +51,8 @@ void main() {
     );
     expect(evening.startsAt, DateTime(2026, 11, 19, 19));
     expect(evening.endsAt, DateTime(2026, 11, 19, 21));
-    expect(invalid.issues.single, contains('окончания'));
-    expect(repeated.issues.single, contains('несколько раз'));
+    expect(invalid.issues, [QuickTaskIssue.timeOrder]);
+    expect(repeated.issues, [QuickTaskIssue.duplicateParameter]);
     expect(parseQuickTasks('Встреча в 18:70', now).single.issues, isNotEmpty);
     expect(parseQuickTasks('Встреча на 31.02', now).single.issues, isNotEmpty);
   });
@@ -92,6 +92,65 @@ void main() {
     expect(cleaning.startsAt, isNull);
   });
 
+  group('English syntax', () {
+    test('reads scheduling, an independent deadline, priority and project', () {
+      final [draft] = parseQuickTasks(
+        'Audit release tomorrow at 7am, due Monday, priority high, '
+        'project: "Study; notes" @study-id',
+        now,
+      );
+      expect(draft.title, 'Audit release');
+      expect(draft.startsAt, DateTime(2026, 11, 20, 7));
+      expect(draft.endsAt, isNull);
+      expect(draft.deadline, DateTime(2026, 11, 23));
+      expect(draft.priority, 2);
+      expect(draft.projectName, 'Study; notes');
+      expect(draft.projectId, 'study-id');
+      expect(draft.issues, isEmpty);
+    });
+
+    test('reads ISO and slash dates, PM ranges and chained tasks', () {
+      final [review, inspect, send] = parseQuickTasks(
+        'Review on 2026-12-01 from 7 to 9 p.m. '
+        'and then on 12/2 at 8 inspect logs\n'
+        'Send report by the day after tomorrow',
+        now,
+      );
+      expect(review.title, 'Review');
+      expect(review.startsAt, DateTime(2026, 12, 1, 19));
+      expect(review.endsAt, DateTime(2026, 12, 1, 21));
+      expect(inspect.title, 'inspect logs');
+      expect(inspect.startsAt, DateTime(2026, 12, 2, 8));
+      expect(send.title, 'Send report');
+      expect(send.startsAt, isNull);
+      expect(send.deadline, DateTime(2026, 11, 21));
+      expect([review, inspect, send].expand((draft) => draft.issues), isEmpty);
+    });
+
+    test('reports invalid dates and times without guessing', () {
+      final [badDate, badTime, badRange] = parseQuickTasks(
+        'Review on 02/30; call at 23 AM; meet from 8 PM to 7 PM',
+        now,
+      );
+      expect(badDate.issues, [QuickTaskIssue.invalidDate]);
+      expect(badTime.issues, [QuickTaskIssue.invalidTime]);
+      expect(badRange.issues, [QuickTaskIssue.timeOrder]);
+    });
+
+    test('keeps literal titles and fields written in both languages', () {
+      const title = '"Read Tomorrow; project: examples"';
+      final [read, review] = parseQuickTasks(
+        '$title завтра at 8 pm\nPrepare project rollout в понедельник',
+        now,
+      );
+      expect(read.title, 'Read Tomorrow; project: examples');
+      expect(read.startsAt, DateTime(2026, 11, 20, 20));
+      expect(review.title, 'Prepare project rollout');
+      expect(review.startsAt, DateTime(2026, 11, 23));
+      expect(review.projectName, isNull);
+    });
+  });
+
   test('reads explicit project names and quoted separators per task', () {
     const input =
         'Завтра сделать дз, проект: Учёба; '
@@ -116,7 +175,7 @@ void main() {
     expect(assigned.projectId, 'some-project-id');
     expect(
       parseQuickTasks('Сделать дз, проект:', now).single.issues,
-      contains('Укажите название проекта.'),
+      contains(QuickTaskIssue.missingProjectName),
     );
   });
 }

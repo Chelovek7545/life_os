@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="graph_folder_picker_busy">Диалог выбора папки уже открыт.</string>
+    <string name="graph_folder_picker_failed">Не удалось открыть диалог выбора папки.</string>
+    <string name="graph_folder_permission_lost">Нет доступа к папке. Выберите её снова в настройках графа.</string>
+    <string name="graph_folder_operation_failed">Не удалось выполнить операцию в выбранной папке.</string>
+    <string name="graph_export_picker_busy">Диалог сохранения уже открыт.</string>
+    <string name="graph_export_picker_failed">Не удалось открыть диалог сохранения файла.</string>
+    <string name="graph_export_write_failed">Не удалось записать файл экспорта.</string>
+    <string name="graph_export_invalid_name">Недопустимое имя файла.</string>
+    <string name="graph_export_open_failed">Не удалось открыть выбранный файл.</string>
+    <string name="graph_folder_permission_required">Для этой папки требуется доступ на чтение и запись.</string>
+    <string name="graph_picked_folder">Выбранная папка</string>
+    <string name="graph_file_exists">Файл «%1$s» уже существует.</string>
+    <string name="graph_invalid_relative_path">Недопустимый путь внутри папки.</string>
+    <string name="graph_delete_failed">Не удалось удалить файл «%1$s».</string>
+    <string name="graph_unknown_operation">Неизвестная операция с документом.</string>
+    <string name="graph_open_folder_failed">Не удалось открыть выбранную папку.</string>
+    <string name="graph_duplicate_name">В папке несколько файлов с именем «%1$s».</string>
+    <string name="graph_folder_unavailable">Выбранная папка недоступна.</string>
+    <string name="graph_expected_folder">«%1$s» не является папкой.</string>
+    <string name="graph_entry_unavailable">Файл или папка «%1$s» недоступны.</string>
+    <string name="graph_create_folder_failed">Не удалось создать папку «%1$s».</string>
+    <string name="graph_folder_name_changed">Имя папки «%1$s» занято или было изменено системой.</string>
+    <string name="graph_expected_file">«%1$s» не является файлом.</string>
+    <string name="graph_read_failed">Не удалось прочитать файл «%1$s».</string>
+    <string name="graph_open_for_write_failed">Не удалось открыть файл на запись.</string>
+    <string name="graph_temp_file_failed">Не удалось создать временный файл для «%1$s».</string>
+    <string name="graph_save_failed">Не удалось сохранить файл «%1$s».</string>
+    <string name="graph_file_name_changed">Система изменила имя файла «%1$s».</string>
+    <string name="graph_write_interrupted">Запись «%1$s» прервалась. Предыдущая версия: %2$s.</string>
+</resources>

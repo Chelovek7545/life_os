@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:habits_api/habits_api.dart';
 import 'package:habits_plugin/habits_logic.dart';
 import 'package:life_os/core/ui/collapsible_sheet.dart';
@@ -35,13 +36,14 @@ class HabitsCalendarPanel extends StatelessWidget {
                   return state.when(
                     loading: () =>
                         const Center(child: CircularProgressIndicator()),
-                    error: (message) => Center(child: Text(message)),
+                    error: (_) =>
+                        Center(child: Text(context.l10n.habitsLoadError)),
                     loaded: (items) {
                       if (items.isEmpty) {
-                        return const Center(
+                        return Center(
                           child: Text(
-                            'Привычек пока нет',
-                            style: TextStyle(color: habitPanelLabel),
+                            context.l10n.noHabits,
+                            style: const TextStyle(color: habitPanelLabel),
                           ),
                         );
                       }
@@ -56,11 +58,11 @@ class HabitsCalendarPanel extends StatelessWidget {
                                 constraints: const BoxConstraints(
                                   maxHeight: 56,
                                 ),
-                                child: const Text(
-                                  'Тап по дню — отметить или снять выполнение',
+                                child: Text(
+                                  context.l10n.habitMapHelp,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     color: habitPanelLabel,
                                     fontSize: 13,
                                   ),
@@ -228,15 +230,15 @@ class HabitsMapHeader extends StatelessWidget {
         child: Row(
           children: [
             IconButton(
-              tooltip: 'Закрыть карту привычек',
+              tooltip: context.l10n.closeHabitMap,
               onPressed: onClose,
               color: habitPanelLabel,
               icon: const Icon(Icons.close_rounded, size: 22),
             ),
             const SizedBox(width: 4),
-            const Expanded(
+            Expanded(
               child: Text(
-                'HABIT MAP',
+                context.l10n.habitMap.toUpperCase(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

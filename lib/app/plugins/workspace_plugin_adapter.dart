@@ -4,6 +4,7 @@ import 'package:plugin_runtime/plugin_runtime.dart';
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:tasks_plugin/tasks_panels.dart';
@@ -41,10 +42,12 @@ AppPlugin createWorkspacePlugin({
       PluginScreenContribution(
         id: 'workspace',
         label: 'ПРОСТРАНСТВО',
+        localizedLabel: (context) => context.l10n.navWorkspace,
         icon: Icons.dashboard_customize_outlined,
         order: 8,
         ownsAppBar: true,
-        builder: (_, screen) {
+        builder: (context, screen) {
+          final l10n = context.l10n;
           final controller = lifecycle.controller!;
           final pulseModel = lifecycle.pulseModel!;
           bool active() =>
@@ -62,7 +65,7 @@ AppPlugin createWorkspacePlugin({
             editors: [
               WorkspaceEditor(
                 id: 'projectTasks',
-                label: 'Задачи по проектам',
+                label: l10n.workspaceProjectTasks,
                 icon: Icons.view_column_outlined,
                 builder: (_, id) => !active()
                     ? const SizedBox.shrink()
@@ -87,7 +90,7 @@ AppPlugin createWorkspacePlugin({
               ),
               WorkspaceEditor(
                 id: 'tasks',
-                label: 'Задачи',
+                label: l10n.tasks,
                 icon: Icons.checklist_outlined,
                 builder: (_, id) => !active()
                     ? const SizedBox.shrink()
@@ -95,6 +98,16 @@ AppPlugin createWorkspacePlugin({
                         primary: false,
                         child: TasksPanel(
                           viewModel: lifecycle.models[id]!,
+                          labels: (
+                            title: l10n.tasks,
+                            incomplete: l10n.incompleteTasks,
+                            all: l10n.all,
+                            completed: l10n.completedTasks,
+                            loadError: l10n.taskLoadError,
+                            emptyDay: l10n.noTasksOnSelectedDay,
+                            withoutSchedule: l10n.unscheduled,
+                            updateError: l10n.taskUpdateError,
+                          ),
                           onOpenTask: open,
                           taskBuilder: (_, item, onToggle, onOpen) => Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -125,7 +138,7 @@ AppPlugin createWorkspacePlugin({
               ),
               WorkspaceEditor(
                 id: 'hierarchy',
-                label: 'Иерархия',
+                label: l10n.hierarchy,
                 icon: Icons.account_tree_outlined,
                 builder: (_, id) => !active()
                     ? const SizedBox.shrink()
@@ -137,7 +150,7 @@ AppPlugin createWorkspacePlugin({
               ),
               WorkspaceEditor(
                 id: 'habits',
-                label: 'Привычки',
+                label: l10n.habits,
                 icon: Icons.autorenew,
                 builder: (_, id) => !active()
                     ? const SizedBox.shrink()
@@ -148,7 +161,7 @@ AppPlugin createWorkspacePlugin({
               ),
               WorkspaceEditor(
                 id: 'stats',
-                label: 'Статистика',
+                label: l10n.statistics,
                 icon: Icons.bar_chart_outlined,
                 builder: (_, id) => !active()
                     ? const SizedBox.shrink()
@@ -164,6 +177,7 @@ AppPlugin createWorkspacePlugin({
                               ui.notify(
                                 const PluginNotice(
                                   'Не удалось обновить задачу',
+                                  localizedMessage: _taskUpdateError,
                                   isError: true,
                                 ),
                               );
@@ -174,7 +188,7 @@ AppPlugin createWorkspacePlugin({
               ),
               WorkspaceEditor(
                 id: 'spheres',
-                label: 'Сферы',
+                label: l10n.spheres,
                 icon: Icons.public_outlined,
                 builder: (context, id) => !active()
                     ? const SizedBox.shrink()
@@ -208,7 +222,7 @@ AppPlugin createWorkspacePlugin({
               ),
               WorkspaceEditor(
                 id: 'calendar',
-                label: 'Календарь',
+                label: l10n.taskCalendarView,
                 icon: Icons.calendar_view_week_outlined,
                 builder: (_, id) => !active()
                     ? const SizedBox.shrink()
@@ -222,7 +236,7 @@ AppPlugin createWorkspacePlugin({
               ),
               WorkspaceEditor(
                 id: 'dayCalendar',
-                label: 'Календарь на день',
+                label: l10n.workspaceDayCalendar,
                 icon: Icons.calendar_view_day_outlined,
                 backgroundColor: AppColors.surfaceDim,
                 builder: (_, id) => !active()
@@ -242,6 +256,14 @@ AppPlugin createWorkspacePlugin({
     ],
   );
 }
+
+String _taskUpdateError(BuildContext context) => context.l10n.taskUpdateError;
+String _layoutSaveError(BuildContext context) =>
+    context.l10n.workspaceSaveError;
+String _layoutRestoreError(BuildContext context) =>
+    context.l10n.workspaceRestoreError;
+String _paneCloseError(BuildContext context) =>
+    context.l10n.workspaceCloseError;
 
 class _WorkspaceLifecycle implements AppPlugin {
   _WorkspaceLifecycle(
@@ -297,6 +319,7 @@ class _WorkspaceLifecycle implements AppPlugin {
       onSaveError: (_, _) => ui.notify(
         const PluginNotice(
           'Не удалось сохранить раскладку рабочего пространства',
+          localizedMessage: _layoutSaveError,
           isError: true,
         ),
       ),
@@ -307,6 +330,7 @@ class _WorkspaceLifecycle implements AppPlugin {
       ui.notify(
         const PluginNotice(
           'Сохранённая раскладка недоступна. Открыта стандартная раскладка.',
+          localizedMessage: _layoutRestoreError,
         ),
       );
     }
@@ -334,6 +358,7 @@ class _WorkspaceLifecycle implements AppPlugin {
           ui.notify(
             const PluginNotice(
               'Не удалось закрыть ресурсы области',
+              localizedMessage: _paneCloseError,
               isError: true,
             ),
           );

@@ -3,6 +3,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/resources/presentation/resources_screen.dart';
 import 'package:life_os/features/resources/presentation/widgets/markdown_note_editor.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:path/path.dart' as p;
 import 'package:resources_plugin/resources_plugin.dart' show ResourcesViewModel;
@@ -99,69 +100,95 @@ VaultNote _note(String path, String title) => VaultNote(
 );
 
 void main() {
-  testWidgets('split Markdown preview follows the draft and adapts on resize', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(1440, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetViewInsets);
-    final note = _note('/Pulse/Notes/Original.md', 'Original');
-    final files = _Library()
-      ..graphMarkdownState = VaultState(
-        vaultPath: '/Pulse/Notes',
-        notes: [note],
-      )
-      ..files[note.absolutePath] = '# Original text';
-    final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: ResourcesScreen(viewModel: vm)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Действия заметки'));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.content_copy_outlined), findsOneWidget);
-    expect(find.byType(PopupMenuDivider), findsOneWidget);
-    await tester.tap(find.text('Редактировать'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'split Markdown preview keeps the draft on locale changes and resize',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final note = _note('/Pulse/Notes/Original.md', 'Original');
+      final files = _Library()
+        ..graphMarkdownState = VaultState(
+          vaultPath: '/Pulse/Notes',
+          notes: [note],
+        )
+        ..files[note.absolutePath] = '# Original text';
+      final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
+      final locale = ValueNotifier(const Locale('ru'));
+      addTearDown(locale.dispose);
+      await tester.pumpWidget(
+        ValueListenableBuilder(
+          valueListenable: locale,
+          child: Scaffold(body: ResourcesScreen(viewModel: vm)),
+          builder: (_, selectedLocale, child) => MaterialApp(
+            locale: selectedLocale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: child,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Действия заметки'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.content_copy_outlined), findsOneWidget);
+      expect(find.byType(PopupMenuDivider), findsOneWidget);
+      await tester.tap(find.text('Редактировать'));
+      await tester.pumpAndSettle();
 
-    final field = find.byKey(const ValueKey('resource-note-body'));
-    final preview = find.byType(Markdown);
-    expect(tester.getRect(field).right, lessThan(tester.getRect(preview).left));
-    expect(tester.widget<TextField>(field).style!.fontFamily, 'JetBrainsMono');
-    const draft = '# Edited live\n\n- [ ] A new item';
-    await tester.enterText(field, draft);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Markdown>(preview).data, draft);
-    expect(find.text('Изменения не сохранены'), findsOneWidget);
-    expect(files.files[note.absolutePath], '# Original text');
+      final field = find.byKey(const ValueKey('resource-note-body'));
+      final preview = find.byType(Markdown);
+      expect(
+        tester.getRect(field).right,
+        lessThan(tester.getRect(preview).left),
+      );
+      expect(
+        tester.widget<TextField>(field).style!.fontFamily,
+        'JetBrainsMono',
+      );
+      const draft = '# Edited live\n\n- [ ] A new item';
+      await tester.enterText(field, draft);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Markdown>(preview).data, draft);
+      expect(find.text('Изменения не сохранены'), findsOneWidget);
+      expect(files.files[note.absolutePath], '# Original text');
 
-    await tester.binding.setSurfaceSize(const Size(360, 680));
-    await tester.pumpAndSettle();
-    expect(find.text('Две панели'), findsNothing);
-    expect(preview, findsNothing);
-    expect(tester.widget<TextField>(field).controller!.text, draft);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 360);
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
-    expect(tester.getSize(field).height, greaterThan(64));
-    expect(tester.takeException(), isNull);
-    tester.view.resetViewInsets();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Предпросмотр'));
-    await tester.pumpAndSettle();
-    expect(field, findsNothing);
-    expect(tester.widget<Markdown>(preview).data, draft);
-    expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Сохранить'));
-    await tester.pumpAndSettle();
-    expect(files.files[note.absolutePath], draft);
-    await tester.pumpWidget(const SizedBox());
-    await vm.close();
-  });
+      locale.value = const Locale('en');
+      await tester.pumpAndSettle();
+      expect(find.text('Split view'), findsOneWidget);
+      expect(find.text('Unsaved changes'), findsOneWidget);
+      expect(tester.widget<TextField>(field).controller!.text, draft);
+      expect(tester.widget<Markdown>(preview).data, draft);
+      expect(files.files[note.absolutePath], '# Original text');
+      locale.value = const Locale('ru');
+      await tester.pumpAndSettle();
+
+      await tester.binding.setSurfaceSize(const Size(360, 680));
+      await tester.pumpAndSettle();
+      expect(find.text('Две панели'), findsNothing);
+      expect(preview, findsNothing);
+      expect(tester.widget<TextField>(field).controller!.text, draft);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 360);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+      expect(tester.getSize(field).height, greaterThan(64));
+      expect(tester.takeException(), isNull);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Предпросмотр'));
+      await tester.pumpAndSettle();
+      expect(field, findsNothing);
+      expect(tester.widget<Markdown>(preview).data, draft);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Сохранить'));
+      await tester.pumpAndSettle();
+      expect(files.files[note.absolutePath], draft);
+      await tester.pumpWidget(const SizedBox());
+      await vm.close();
+    },
+  );
 
   testWidgets('renaming from the gallery can be cancelled or retried', (
     tester,
@@ -420,7 +447,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Ресурсы и Заметки'), findsOneWidget);
+      expect(find.text('Ресурсы и заметки'), findsOneWidget);
       expect(find.text('Интеграция с хранилищем отключена.'), findsOneWidget);
       expect(find.text('Markdown-заметки графа'), findsOneWidget);
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
@@ -594,7 +621,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Vault unavailable'), findsOneWidget);
+      expect(find.textContaining('Vault unavailable'), findsOneWidget);
       final added = _note('/Pulse/Notes/New markdown.md', 'New markdown');
       files.graphMarkdownState = VaultState(
         vaultPath: '/Pulse/Notes',
@@ -603,7 +630,7 @@ void main() {
       files.source.emit(VaultState(vaultPath: '/Pulse', notes: [added]));
       await tester.pumpAndSettle();
       expect(find.text('New markdown'), findsOneWidget);
-      expect(find.text('Vault unavailable'), findsOneWidget);
+      expect(find.textContaining('Vault unavailable'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await vm.close();
     },

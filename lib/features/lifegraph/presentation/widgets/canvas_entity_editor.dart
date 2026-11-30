@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:graph_ui/graph_ui.dart' show GraphPresentedForm;
@@ -188,7 +189,7 @@ class _CanvasEntityEditor extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   IconButton(
-                    tooltip: 'Закрыть редактор',
+                    tooltip: context.l10n.closeEditor,
                     onPressed: content.onClose,
                     style: IconButton.styleFrom(
                       backgroundColor: AppColors.surfaceBright,
@@ -244,7 +245,7 @@ class _CanvasEntityEditor extends StatelessWidget {
                             textStyle: buttonText,
                             shape: const StadiumBorder(),
                           ),
-                          child: const Text('Отмена'),
+                          child: Text(context.l10n.cancel),
                         ),
                         FilledButton(
                           onPressed: content.onSave,
@@ -260,14 +261,14 @@ class _CanvasEntityEditor extends StatelessWidget {
                             shape: const StadiumBorder(),
                           ),
                           child: content.saving
-                              ? const SizedBox.square(
+                              ? SizedBox.square(
                                   dimension: 20,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    semanticsLabel: 'Сохранение',
+                                    semanticsLabel: context.l10n.saving,
                                   ),
                                 )
-                              : const Text('Сохранить'),
+                              : Text(context.l10n.save),
                         ),
                       ],
                     ),

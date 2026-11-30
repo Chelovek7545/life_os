@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:sync_plugin/sync_logic.dart';
 
 String syncAddressOf(LocalSyncState state) =>
@@ -52,15 +53,15 @@ class _SyncAddressFieldState extends State<SyncAddressField> {
     enabled: widget.enabled,
     onChanged: widget.onChanged,
     decoration: InputDecoration(
-      labelText: 'IP этого устройства',
-      helperText: 'Адрес Wi-Fi или Ethernet в локальной сети',
+      labelText: context.l10n.syncLocalIp,
+      helperText: context.l10n.syncLocalIpHelp,
       helperMaxLines: 2,
       errorText: widget.errorText,
       errorMaxLines: 3,
       suffixIcon: _addresses.length > 1
           ? PopupMenuButton<String>(
               enabled: widget.enabled,
-              tooltip: 'Выбрать локальный IP',
+              tooltip: context.l10n.syncChooseLocalIp,
               onSelected: _select,
               itemBuilder: (_) => [
                 for (final address in _addresses)

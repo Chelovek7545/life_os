@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:tasks_api/tasks_api.dart';
@@ -64,7 +65,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
           return _sequenceStep(
             icon: previous ? Icons.arrow_upward : Icons.arrow_downward,
             child: _sequenceField(
-              previous ? 'Предыдущая задача' : 'Следующая задача',
+              previous ? context.l10n.taskPrevious : context.l10n.taskNext,
               tasks[linkedId]?.title,
               onPick: canChange
                   ? () => _pickSequenceTask(tasks, task, direction, linkedId)
@@ -88,11 +89,8 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Связанные задачи', style: _sectionTitle),
-                        Text(
-                          'Последовательность выполнения',
-                          style: _secondaryText,
-                        ),
+                        Text(context.l10n.taskLinks, style: _sectionTitle),
+                        Text(context.l10n.taskSequence, style: _secondaryText),
                       ],
                     ),
                   ),
@@ -140,7 +138,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
                                         null,
                                       ),
                                 icon: const Icon(Icons.add, size: 18),
-                                label: const Text('Добавить предыдущую задачу'),
+                                label: Text(context.l10n.taskAddPrevious),
                               ),
                             ),
                           ),
@@ -157,14 +155,14 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
                                 color: AppColors.primary.withValues(alpha: .11),
                                 borderRadius: BorderRadius.circular(20),
                               ),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
                                   vertical: 5,
                                 ),
                                 child: Text(
-                                  'Текущая задача',
-                                  style: TextStyle(
+                                  context.l10n.taskCurrent,
+                                  style: const TextStyle(
                                     color: AppColors.primary,
                                     fontWeight: FontWeight.w600,
                                     fontSize: 12,
@@ -256,7 +254,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           Text(
-                            title ?? 'Без связи',
+                            title ?? context.l10n.taskNoLink,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: _secondaryText,
@@ -279,7 +277,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
           ),
           if (onRemove != null)
             IconButton(
-              tooltip: 'Убрать связь',
+              tooltip: context.l10n.taskUnlink,
               onPressed: onRemove,
               icon: const Icon(Icons.close, size: 18),
             ),
@@ -304,9 +302,9 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
       );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Не удалось убрать связь.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.taskUnlinkFailed)));
       }
     } finally {
       if (mounted) setState(() => _removingSequenceLink = false);
@@ -355,10 +353,10 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
     showDialog<void>(
       context: context,
       builder: (context) => ExistingTaskPickerDialog(
-        title: previous ? 'Предыдущая задача' : 'Следующая задача',
+        title: previous ? context.l10n.taskPrevious : context.l10n.taskNext,
         tasks: candidates,
-        emptyText: 'Нет доступных задач',
-        errorText: 'Не удалось изменить связь. Откройте список задач заново.',
+        emptyText: context.l10n.taskNoLinkCandidates,
+        errorText: context.l10n.taskLinkChangeFailed,
         onSelect: apply,
         onRemove: oldTaskId == null ? null : () => apply(null),
       ),

@@ -124,7 +124,7 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
               top: 0,
               left: 0,
               child: IconButton(
-                tooltip: 'Отсоединить узел',
+                tooltip: GraphUiLabel.disconnect.text(context),
                 onPressed: s.disconnect,
                 icon: const Icon(Icons.link_off, size: 15),
                 style: IconButton.styleFrom(
@@ -171,10 +171,10 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
               top: size.height / 2 - 16,
               child: Tooltip(
                 message: startConnection == null
-                    ? 'Добавить элемент'
+                    ? GraphUiLabel.addChild.text(context)
                     : widget.onAddChild == null
-                    ? 'Протянуть связь'
-                    : 'Добавить элемент или протянуть связь',
+                    ? GraphUiLabel.dragLink.text(context)
+                    : GraphUiLabel.addOrLink.text(context),
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
                   onEnter: (_) => setState(() => _plusHovered = true),
@@ -234,7 +234,9 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
               left: s.size.width / 2 - 11,
               bottom: -12,
               child: Tooltip(
-                message: s.collapsed ? 'Развернуть ветку' : 'Свернуть ветку',
+                message: s.collapsed
+                    ? GraphUiLabel.expand.text(context)
+                    : GraphUiLabel.collapse.text(context),
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
                   child: GestureDetector(
@@ -425,16 +427,16 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
             final showLabel =
                 state.showLabels &&
                 space.maxHeight >=
-                labelHeight +
-                    titleBudget +
-                    4 +
-                    (showFooter ? footerHeight + 4 : 0);
+                    labelHeight +
+                        titleBudget +
+                        4 +
+                        (showFooter ? footerHeight + 4 : 0);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (showLabel) ...[
                   Text(
-                    widget.spec.label,
+                    widget.spec.labelFor(context),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

@@ -148,7 +148,7 @@ void main() {
       emitLoaded(const []);
       await openSheet(tester);
 
-      await tester.tap(find.byTooltip('New habit'));
+      await tester.tap(find.byTooltip('Новая привычка'));
       await tester.pumpAndSettle();
 
       expect(find.text('Новая привычка'), findsOneWidget);
@@ -176,7 +176,7 @@ void main() {
       emitLoaded(const []);
       await openSheet(tester);
 
-      await tester.tap(find.byTooltip('New habit'));
+      await tester.tap(find.byTooltip('Новая привычка'));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), 'Drink water');
@@ -204,7 +204,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await select(find.text('2 нед'));
+      await select(find.text('2 недели'));
       await select(find.byType(Switch));
       await select(find.byTooltip('Вода'));
       await select(find.byTooltip('Голубой'));

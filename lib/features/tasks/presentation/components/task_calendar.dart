@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:life_os/core/theme/app_colors.dart';
@@ -77,11 +78,9 @@ class _TaskCalendarState extends State<TaskCalendar> {
       await action();
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Не удалось сохранить изменения задачи'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.taskSaveError)));
       }
       if (propagateError) rethrow;
     }
@@ -95,7 +94,7 @@ class _TaskCalendarState extends State<TaskCalendar> {
     ),
     builder: (context, snapshot) {
       if (snapshot.hasError) {
-        return const Center(child: Text('Не удалось загрузить календарь'));
+        return Center(child: Text(context.l10n.calendarLoadError));
       }
       final items = snapshot.data ?? <TaskWithProject>[];
       final date = widget.viewModel.currentFilterValue.anchorDate;

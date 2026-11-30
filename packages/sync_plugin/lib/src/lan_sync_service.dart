@@ -77,9 +77,7 @@ String _requireLocalIp(String input) {
   final host = input.trim();
   if (host.isEmpty) throw LocalSyncException.missingLocalIp;
   if (!_isLan(host)) {
-    throw const LocalSyncException(
-      'Выберите локальный IP-адрес этого устройства.',
-    );
+    throw const LocalSyncException.forReason(LocalSyncFailure.invalidLocalIp);
   }
   return host;
 }
@@ -87,9 +85,7 @@ String _requireLocalIp(String input) {
 Uri _endpoint(String text) {
   final u = Uri.parse(text);
   if (u.host.isEmpty && (text.trim().isEmpty || u.hasAuthority)) {
-    throw const LocalSyncException(
-      'Не указан IP второго устройства. Укажите его в Pulse и создайте новое приглашение.',
-    );
+    throw const LocalSyncException.forReason(LocalSyncFailure.missingPeerIp);
   }
   if (u.scheme != 'https' ||
       !_isLan(u.host) ||
@@ -99,9 +95,7 @@ Uri _endpoint(String text) {
       (u.path != '/' && u.path.isNotEmpty) ||
       u.port < 1 ||
       u.port > 65535) {
-    throw const LocalSyncException(
-      'Нужен HTTPS-адрес устройства в локальной сети.',
-    );
+    throw const LocalSyncException.forReason(LocalSyncFailure.invalidEndpoint);
   }
   return u.replace(path: '/');
 }
@@ -195,6 +189,25 @@ class _SyncInUse implements Exception {
   const _SyncInUse();
 }
 
+class _OutgoingSync {
+  final clients = <HttpClient>{};
+  final finished = Completer<void>();
+  bool cancelled = false;
+
+  void check() {
+    if (cancelled) {
+      throw const LocalSyncException.forReason(LocalSyncFailure.cancelled);
+    }
+  }
+
+  void cancel() {
+    cancelled = true;
+    for (final client in clients.toList()) {
+      client.close(force: true);
+    }
+  }
+}
+
 class LanSyncService
     implements AppPlugin, LocalSyncControl, ConflictModeControl {
   LanSyncService({
@@ -240,11 +253,16 @@ class LanSyncService
   final _inflight = <Future<void>>{};
   StreamController<LocalSyncState> _states = StreamController.broadcast();
   LocalSyncState _state = LocalSyncState();
-  String? _advertised, _invitation, _inviteHash, _error;
+  String? _advertised, _invitation, _inviteHash;
+  LocalSyncException? _error;
   String? _localAddress;
   DateTime? _inviteDeadline, _lastSync;
   LocalSyncRun? _run;
+  _OutgoingSync? _outgoing;
   ({String id, String peerId})? _incoming;
+  final _incomingOperations = <Future<void>>{};
+  bool _incomingCancelling = false;
+  bool _conflictDeliveryPaused = false;
   Timer? _incomingTimeout;
   bool _notesNeedFolder = false;
   _Peer? _pending;
@@ -280,6 +298,8 @@ class LanSyncService
     _state = LocalSyncState(
       listening: _server != null,
       busy: _busy || _incoming != null,
+      canCancel: _outgoing != null && !_outgoing!.cancelled,
+      cancelling: _outgoing?.cancelled == true || _incomingCancelling,
       enrolled: _enrolled,
       endpoint: _advertised,
       localAddress: _localAddress,
@@ -294,7 +314,7 @@ class LanSyncService
               endpoint: _pending!.endpoint,
               fingerprint: _pending!.pin,
             ),
-      error: _error,
+      failure: _error,
       lastSync: _lastSync,
       run: _run,
       notesNeedFolder: _notesNeedFolder,
@@ -338,7 +358,7 @@ class LanSyncService
 
   void _live(int generation) {
     if (!_active || generation != _generation) {
-      throw const LocalSyncException('Синхронизация остановлена.');
+      throw const LocalSyncException.forReason(LocalSyncFailure.stopped);
     }
   }
 
@@ -452,7 +472,7 @@ class LanSyncService
       });
     }
     if (busy && (_busy || _incoming != null)) {
-      throw const LocalSyncException('Дождитесь завершения текущего обмена.');
+      throw const LocalSyncException.forReason(LocalSyncFailure.busy);
     }
     if (busy) _busy = true;
     if (reportError) _error = null;
@@ -467,8 +487,10 @@ class LanSyncService
         .catchError((Object error, StackTrace stack) {
           if (reportError && _active && generation == _generation) {
             _error = error is LocalSyncException
-                ? error.message
-                : 'Обмен не завершён. Проверьте адрес, соединение и доверие устройства.';
+                ? error
+                : const LocalSyncException.forReason(
+                    LocalSyncFailure.exchangeFailed,
+                  );
           }
           Error.throwWithStackTrace(error, stack);
         })
@@ -520,15 +542,18 @@ class LanSyncService
       await _load(generation);
     } catch (_) {
       if (!_active || generation != _generation) return;
-      _error =
-          'Не удалось открыть защищённое хранилище. Сетевой обмен отключён.';
+      _error = const LocalSyncException.forReason(
+        LocalSyncFailure.secretStorageUnavailable,
+      );
     }
     if (!_active || generation != _generation) return;
     try {
       await _restoreNetwork(generation);
     } catch (_) {
       if (!_active || generation != _generation) return;
-      _error ??= 'Не удалось восстановить приём по локальной сети.';
+      _error ??= const LocalSyncException.forReason(
+        LocalSyncFailure.restoreReceiveFailed,
+      );
       _emit();
     }
   }
@@ -557,8 +582,8 @@ class LanSyncService
           }
           final id = _id(m['deviceId']);
           if (existing != null && existing.deviceId != id) {
-            throw const LocalSyncException(
-              'Ключ устройства не соответствует базе. Требуется повторная настройка.',
+            throw const LocalSyncException.forReason(
+              LocalSyncFailure.deviceKeyMismatch,
             );
           }
           _material = SyncTlsMaterial(
@@ -656,7 +681,7 @@ class LanSyncService
     final address = _localAddress;
     if (preferred?.listening == true && _enrolled && _material != null) {
       if (address == null) {
-        _error = LocalSyncException.missingLocalIp.message;
+        _error = LocalSyncException.missingLocalIp;
         _emit();
       } else {
         await _listen(address, generation);
@@ -717,7 +742,9 @@ class LanSyncService
           _inflight.add(tracked);
         },
         onError: (Object _) {
-          _error = 'Не удалось принять соединение.';
+          _error = const LocalSyncException.forReason(
+            LocalSyncFailure.acceptFailed,
+          );
           _emit();
         },
       );
@@ -752,7 +779,7 @@ class LanSyncService
     _inviteDeadline = null;
     if (_approval != null && !_approval!.isCompleted) {
       _approval!.completeError(
-        const LocalSyncException('Приглашение закрыто.'),
+        const LocalSyncException.forReason(LocalSyncFailure.invitationClosed),
       );
     }
     _pending = null;
@@ -801,16 +828,16 @@ class LanSyncService
   Future<void> invite(String host) => _accept((g) async {
     final localIp = _requireLocalIp(host);
     if (await data.existingIdentity() == null) {
-      throw const LocalSyncException(
-        'Сначала создайте пространство синхронизации.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.createSpaceFirst,
       );
     }
     _live(g);
     await _listen(localIp, g);
     await _saveNetwork(listening: true);
     if (_pending != null || _approvedPeer != null) {
-      throw const LocalSyncException(
-        'Сначала подтвердите или отклоните запрос устройства.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.decidePendingPairing,
       );
     }
     await _pairingName(g);
@@ -843,12 +870,12 @@ class LanSyncService
     g,
   ) async {
     if (_peers[peerId]?.confirmed == true) {
-      throw const LocalSyncException('Это устройство уже подключено.');
+      throw const LocalSyncException.forReason(LocalSyncFailure.alreadyPaired);
     }
     final device = _nearby[peerId];
     if (device == null || !device.expires.isAfter(DateTime.now())) {
-      throw const LocalSyncException(
-        'Устройство исчезло с радара. Откройте на нём окно синхронизации или используйте QR.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.nearbyDeviceGone,
       );
     }
     await _pairWith(
@@ -889,8 +916,8 @@ class LanSyncService
             as Map<String, dynamic>;
     if (m['protocol'] != 1 ||
         !DateTime.parse(m['expires'] as String).isAfter(DateTime.now())) {
-      throw const LocalSyncException(
-        'Приглашение истекло или не поддерживается.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.invalidInvitation,
       );
     }
     final uri = _endpoint(m['endpoint'] as String? ?? '');
@@ -902,8 +929,8 @@ class LanSyncService
       throw const FormatException('Invalid invitation.');
     }
     if (m['confirmPairing'] != true) {
-      throw const LocalSyncException(
-        'Обновите Pulse на обоих устройствах для сопряжения.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.updateBothDevices,
       );
     }
     await _pairWith(
@@ -930,20 +957,20 @@ class LanSyncService
     final g = generation;
     final existing = await data.existingIdentity();
     if (existing != null && existing.datasetId != dataset) {
-      throw const LocalSyncException(
-        'Устройство уже принадлежит другому пространству. Данные не изменены.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.belongsToAnotherSpace,
       );
     }
     if (existing == null && !await data.canJoin()) {
-      throw const LocalSyncException(
-        'Для подключения нужна пустая база. Существующие данные не изменены.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.requiresEmptyDatabase,
       );
     }
     _live(g);
     await _listen(localIp, g);
     if (remoteId == _material!.deviceId) {
-      throw const LocalSyncException(
-        'Нельзя подключить устройство к самому себе.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.cannotPairWithSelf,
       );
     }
     final nonce = nearby == null ? null : _randomNonce();
@@ -986,8 +1013,8 @@ class LanSyncService
         throw const FormatException('Pairing identity mismatch.');
       }
       if (response['confirmPairing'] != true) {
-        throw const LocalSyncException(
-          'Обновите Pulse на обоих устройствах для сопряжения.',
+        throw const LocalSyncException.forReason(
+          LocalSyncFailure.updateBothDevices,
         );
       }
       peer = _Peer.fromJson({
@@ -1023,8 +1050,8 @@ class LanSyncService
       }
     } on _PeerNotAuthorized {
       await _save(Map.of(_peers)..remove(peer.id), g);
-      throw const LocalSyncException(
-        'Подтверждение истекло. Создайте новое приглашение.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.confirmationExpired,
       );
     }
     await _save({..._peers, peer.id: peer.confirm()}, g);
@@ -1057,7 +1084,7 @@ class LanSyncService
     } catch (_) {
       // The receiver also expires an approved pairing that never completes.
     }
-    throw const LocalSyncException('Сопряжение отменено.');
+    throw const LocalSyncException.forReason(LocalSyncFailure.pairingCancelled);
   }
 
   @override
@@ -1066,7 +1093,7 @@ class LanSyncService
     final decision = _pairDecision;
     final review = _pairReview;
     if (review == null || decision == null || decision.isCompleted) {
-      throw const LocalSyncException('Запрос уже закрыт.');
+      throw const LocalSyncException.forReason(LocalSyncFailure.requestClosed);
     }
     _pairReview = (peer: review.peer, code: review.code, canConfirm: false);
     decision.complete(accepted);
@@ -1081,15 +1108,16 @@ class LanSyncService
         _approvalId != id ||
         approval == null ||
         approval.isCompleted) {
-      throw const LocalSyncException('Запрос уже закрыт.');
+      throw const LocalSyncException.forReason(LocalSyncFailure.requestClosed);
     }
     _live(g);
     _approvedPeer = pending;
     _confirmationTimer = Timer(options.pairingTimeout, () {
       if (!identical(_approvedPeer, pending)) return;
       _clearApprovedPeer();
-      _error =
-          'Второе устройство не завершило подключение. Создайте новое приглашение.';
+      _error = const LocalSyncException.forReason(
+        LocalSyncFailure.pairingDidNotComplete,
+      );
       _emit();
     });
     approval.complete(pending.token);
@@ -1097,11 +1125,11 @@ class LanSyncService
   @override
   Future<void> reject(String id) => _accept((_) async {
     if (_pending == null || _approvalId != id) {
-      throw const LocalSyncException('Запрос уже закрыт.');
+      throw const LocalSyncException.forReason(LocalSyncFailure.requestClosed);
     }
     if (_approval != null && !_approval!.isCompleted) {
       _approval!.completeError(
-        const LocalSyncException('Подключение отклонено.'),
+        const LocalSyncException.forReason(LocalSyncFailure.pairingDeclined),
       );
     }
   });
@@ -1133,7 +1161,7 @@ class LanSyncService
     _live(generation);
     final saved = _peers[peer.id];
     if (saved == null || !saved.confirmed || saved.token != peer.token) {
-      throw const LocalSyncException('Доступ устройства отозван.');
+      throw const LocalSyncException.forReason(LocalSyncFailure.accessRevoked);
     }
   }
 
@@ -1142,7 +1170,9 @@ class LanSyncService
     await _load(g);
     final peer = _peers[id];
     if (peer == null || !peer.confirmed) {
-      throw const LocalSyncException('Устройство не подключено.');
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.deviceNotPaired,
+      );
     }
     if (peer.verified) return;
     final identity = await _syncIdentity();
@@ -1159,8 +1189,8 @@ class LanSyncService
   Future<SyncIdentity> _syncIdentity() async {
     final identity = await data.existingIdentity();
     if (identity == null || identity.deviceId != _material!.deviceId) {
-      throw const LocalSyncException(
-        'Сначала завершите подключение пространства.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.finishSpaceSetup,
       );
     }
     return identity;
@@ -1169,32 +1199,40 @@ class LanSyncService
   Future<Never> _removeUntrustedPeer(String id, int generation) async {
     await _save(Map.of(_peers)..remove(id), generation);
     await _forgetConflictPeer(id);
-    throw const LocalSyncException(
-      'Второе устройство не подтвердило доступ. Выполните сопряжение заново.',
+    throw const LocalSyncException.forReason(
+      LocalSyncFailure.accessNotConfirmed,
     );
   }
 
   @override
-  Future<void> synchronize(String id) => _accept((g) => _synchronize(id, g));
+  Future<void> synchronize(String id) {
+    return _accept((g) {
+      _conflictDeliveryPaused = false;
+      return _synchronize(id, g);
+    });
+  }
+
+  @override
+  Future<void> cancelSynchronization() async {
+    _live(_generation);
+    final outgoing = _outgoing;
+    if (outgoing == null) return;
+    _conflictDeliveryPaused = true;
+    _conflictDelivery?.cancel();
+    _conflictDelivery = null;
+    outgoing.cancel();
+    _emit();
+    await outgoing.finished.future;
+  }
 
   Future<void> _synchronize(
     String id,
     int g, {
     bool preserveOwner = false,
   }) async {
-    await _load(g);
-    final peer = _peers[id];
-    if (peer == null || !peer.verified) {
-      throw const LocalSyncException('Устройство не подключено.');
-    }
-    final identity = await _syncIdentity();
-    final remote = _RemoteStore(
-      this,
-      peer,
-      g,
-      identity,
-      runId: const Uuid().v4(),
-    );
+    final outgoing = _OutgoingSync();
+    _outgoing = outgoing;
+    _RemoteStore? remote;
     void update(LocalSyncPhase phase, [SyncTransferProgress? transfer]) {
       if (!_active || g != _generation) return;
       _run = LocalSyncRun(id, phase, transfer ?? _run?.transfer);
@@ -1205,25 +1243,50 @@ class LanSyncService
     _notesNeedFolder = false;
     _emit();
     try {
+      await _load(g);
+      outgoing.check();
+      final peer = _peers[id];
+      if (peer == null || !peer.verified) {
+        throw const LocalSyncException.forReason(
+          LocalSyncFailure.deviceNotPaired,
+        );
+      }
+      final identity = await _syncIdentity();
+      outgoing.check();
+      void check() {
+        _trusted(peer, g);
+        outgoing.check();
+      }
+
+      remote = _RemoteStore(
+        this,
+        peer,
+        g,
+        identity,
+        runId: const Uuid().v4(),
+        outgoing: outgoing,
+      );
       await remote.hello(preserveConflictOwner: preserveOwner);
-      _trusted(peer, g);
+      check();
       await reconcileNotes?.call();
-      _trusted(peer, g);
+      check();
       await SyncEngine().exchange(
-        _GuardedStore(data.store, () => _trusted(peer, g)),
+        _GuardedStore(data.store, check),
         remote,
         onProgress: (progress) async {
+          check();
           update(LocalSyncPhase.transferring, progress);
-          await remote.progress(progress);
+          await remote!.progress(progress);
         },
       );
-      _trusted(peer, g);
+      check();
       update(LocalSyncPhase.applying);
       await remote.applying();
       final localNotesReady =
           await (applyNotes ?? reconcileNotes)?.call() ?? true;
+      check();
       final remoteNotesReady = await remote.finish(localNotesReady);
-      _trusted(peer, g);
+      check();
       if (!preserveOwner) {
         await _setConflictOwner(
           remote.initiatorResolves
@@ -1233,16 +1296,31 @@ class LanSyncService
       }
       _notesNeedFolder = !localNotesReady || !remoteNotesReady;
       await _finishConflictDelivery(id);
-      _lastSync = DateTime.now();
+      check();
       await _refresh();
+      check();
+      _lastSync = DateTime.now();
       update(LocalSyncPhase.complete);
+    } on LocalSyncException {
+      if (outgoing.cancelled) {
+        update(LocalSyncPhase.cancelled);
+      } else {
+        update(LocalSyncPhase.failed);
+      }
+      await remote?.abort(cancelled: outgoing.cancelled);
+      if (!outgoing.cancelled) rethrow;
     } on _PeerNotAuthorized {
       update(LocalSyncPhase.failed);
       await _removeUntrustedPeer(id, g);
     } catch (_) {
-      update(LocalSyncPhase.failed);
-      await remote.abort();
-      rethrow;
+      update(
+        outgoing.cancelled ? LocalSyncPhase.cancelled : LocalSyncPhase.failed,
+      );
+      await remote?.abort(cancelled: outgoing.cancelled);
+      if (!outgoing.cancelled) rethrow;
+    } finally {
+      if (identical(_outgoing, outgoing)) _outgoing = null;
+      outgoing.finished.complete();
     }
   }
 
@@ -1272,8 +1350,8 @@ class LanSyncService
     _live(g);
     final owner = _conflictSession.owner;
     if (owner != null && owner.deviceId != _material?.deviceId) {
-      throw const LocalSyncException(
-        'Этот конфликт решает устройство, начавшее обмен.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.conflictOwnerOnly,
       );
     }
     if (SyncPayload.externalEntities.contains(chosen.entityType)) {
@@ -1340,6 +1418,7 @@ class LanSyncService
   void _scheduleConflictDelivery() {
     final peer = _conflictSession.deliveryPeerId;
     if (!_active ||
+        _conflictDeliveryPaused ||
         _busy ||
         _incoming != null ||
         _sendingConflict ||
@@ -1392,18 +1471,22 @@ class LanSyncService
     String? token,
     String? deviceId,
     Duration? timeout,
+    _OutgoingSync? outgoing,
   }) async {
     _live(generation);
+    outgoing?.check();
     final client = HttpClient(context: SecurityContext(withTrustedRoots: false))
       ..connectionTimeout = options.timeout
       ..autoUncompress = false
       ..badCertificateCallback = (cert, _, _) =>
           sha256.convert(cert.der).toString() == pin;
     _clients.add(client);
+    outgoing?.clients.add(client);
     try {
       return await (() async {
         final request = await client.postUrl(uri.replace(path: path));
         _live(generation);
+        outgoing?.check();
         request.followRedirects = false;
         request.headers.contentType = ContentType.json;
         if (token != null) {
@@ -1412,42 +1495,50 @@ class LanSyncService
         }
         request.write(jsonEncode(body));
         final response = await request.close();
+        outgoing?.check();
         final cert = response.certificate;
         if (cert == null || sha256.convert(cert.der).toString() != pin) {
-          throw const LocalSyncException('Сертификат устройства изменился.');
+          throw const LocalSyncException.forReason(
+            LocalSyncFailure.certificateChanged,
+          );
         }
         if (response.statusCode == 403 && token != null) {
           throw const _PeerNotAuthorized();
         }
         if (response.statusCode == 423) {
-          throw const LocalSyncException(
-            'На втором устройстве уже идёт обмен.',
-          );
+          throw const LocalSyncException.forReason(LocalSyncFailure.peerBusy);
         }
         if (response.statusCode == 409 &&
             (path == '/v1/plan' || path == '/v1/finish')) {
-          throw const LocalSyncException(
-            'Не удалось прочитать или сохранить заметки или Canvas на втором устройстве.',
+          throw const LocalSyncException.forReason(
+            LocalSyncFailure.peerStorageFailed,
           );
         }
         if (response.statusCode != 200) {
-          throw const LocalSyncException(
-            'Устройство отклонило запрос. Проверьте приглашение и доступ.',
+          throw const LocalSyncException.forReason(
+            LocalSyncFailure.requestDenied,
           );
         }
         return await _read(response);
       }()).timeout(timeout ?? options.timeout);
     } on SocketException {
+      outgoing?.check();
       throw LocalSyncException(
         'Не удалось подключиться к ${uri.host}:${uri.port}. Проверьте адрес, '
         'приём в Pulse и доступ к локальной сети в VPN.',
+        reason: LocalSyncFailure.unreachable,
+        endpoint: '${uri.host}:${uri.port}',
       );
     } on TimeoutException {
+      outgoing?.check();
       throw LocalSyncException(
         'Устройство ${uri.host}:${uri.port} не ответило вовремя. Проверьте '
         'приём в Pulse и доступ к локальной сети в VPN.',
+        reason: LocalSyncFailure.timeout,
+        endpoint: '${uri.host}:${uri.port}',
       );
     } finally {
+      outgoing?.clients.remove(client);
       _clients.remove(client);
       client.close(force: true);
     }
@@ -1463,10 +1554,13 @@ class LanSyncService
   }) async {
     if (_busy || _incoming != null) throw const _SyncInUse();
     _incoming = (id: id, peerId: peer.id);
+    _incomingCancelling = false;
     _run = LocalSyncRun(peer.id, LocalSyncPhase.connecting);
     _error = null;
     _notesNeedFolder = false;
     _touchIncoming();
+    final operation = Completer<void>();
+    _incomingOperations.add(operation.future);
     try {
       if (!peer.verified || (endpoint != null && endpoint != peer.endpoint)) {
         await _save({
@@ -1485,18 +1579,23 @@ class LanSyncService
         _endIncoming(LocalSyncPhase.failed);
       }
       rethrow;
+    } finally {
+      operation.complete();
+      _incomingOperations.remove(operation.future);
     }
     _emit();
   }
 
   void _touchIncoming() {
     _incomingTimeout?.cancel();
+    if (_incomingCancelling) return;
     _incomingTimeout = Timer(options.timeout * 2, () {
       _endIncoming(LocalSyncPhase.failed);
     });
   }
 
   void _updateIncoming(LocalSyncPhase phase, [SyncTransferProgress? progress]) {
+    if (_incomingCancelling) return;
     final incoming = _incoming!;
     _run = LocalSyncRun(incoming.peerId, phase, progress ?? _run?.transfer);
     _emit();
@@ -1506,6 +1605,7 @@ class LanSyncService
     final incoming = _incoming;
     if (incoming == null) return;
     _incoming = null;
+    _incomingCancelling = false;
     _incomingTimeout?.cancel();
     _incomingTimeout = null;
     _run = LocalSyncRun(incoming.peerId, phase, _run?.transfer);
@@ -1513,6 +1613,7 @@ class LanSyncService
   }
 
   Future<void> _handle(HttpRequest request, int generation) async {
+    Completer<void>? operation;
     try {
       _live(generation);
       if (request.method != 'POST' ||
@@ -1527,7 +1628,7 @@ class LanSyncService
       final identity = await data.existingIdentity();
       _live(generation);
       if (identity == null) {
-        throw const LocalSyncException('Пространство не настроено.');
+        throw const LocalSyncException.forReason(LocalSyncFailure.spaceNotSet);
       }
       Map<String, Object?> result;
       if (request.uri.path == '/v1/pair') {
@@ -1550,13 +1651,15 @@ class LanSyncService
             body['datasetId'] != identity.datasetId ||
             _pending != null ||
             _approvedPeer != null) {
-          throw const LocalSyncException(
-            'Приглашение истекло или уже использовано.',
+          throw const LocalSyncException.forReason(
+            LocalSyncFailure.invitationUsed,
           );
         }
         final peerId = _id(body['deviceId']);
         if (peerId == identity.deviceId || _peers.containsKey(peerId)) {
-          throw const LocalSyncException('Это устройство уже подключено.');
+          throw const LocalSyncException.forReason(
+            LocalSyncFailure.alreadyPaired,
+          );
         }
         final endpoint = _endpoint(body['endpoint'] as String);
         final pending = _Peer.fromJson({
@@ -1615,12 +1718,14 @@ class LanSyncService
             auth == null ||
             _hash(auth) != _hash('Bearer ${peer.token}')) {
           if (auth != null && id != null) throw const _PeerNotAuthorized();
-          throw const LocalSyncException('Устройство не авторизовано.');
+          throw const LocalSyncException.forReason(
+            LocalSyncFailure.notAuthorized,
+          );
         }
         if (!completing) _trusted(peer, generation);
         if (body['datasetId'] != identity.datasetId) {
-          throw const LocalSyncException(
-            'Устройства принадлежат разным пространствам.',
+          throw const LocalSyncException.forReason(
+            LocalSyncFailure.differentSpaces,
           );
         }
         final runId = body['runId'] == null ? null : _id(body['runId']);
@@ -1629,8 +1734,15 @@ class LanSyncService
         if (path != '/v1/hello' && !completing) {
           if (runId != null || _incoming != null) {
             if (!inSession) throw const _SyncInUse();
+            if (_incomingCancelling && path != '/v1/abort') {
+              throw const _SyncInUse();
+            }
             _touchIncoming();
           }
+        }
+        if (inSession && path != '/v1/abort') {
+          operation = Completer<void>();
+          _incomingOperations.add(operation.future);
         }
         switch (path) {
           case '/v1/pair/confirm':
@@ -1686,7 +1798,22 @@ class LanSyncService
             if (!inSession) {
               throw const FormatException('Unknown sync session.');
             }
-            _endIncoming(LocalSyncPhase.failed);
+            _incomingCancelling = true;
+            if (body['cancelled'] == true) {
+              _conflictDeliveryPaused = true;
+              _conflictDelivery?.cancel();
+              _conflictDelivery = null;
+            }
+            _incomingTimeout?.cancel();
+            _emit();
+            await Future.wait(_incomingOperations.toList());
+            if (_incoming == (id: runId, peerId: peer.id)) {
+              _endIncoming(
+                body['cancelled'] == true
+                    ? LocalSyncPhase.cancelled
+                    : LocalSyncPhase.failed,
+              );
+            }
             result = {};
           case '/v1/cursor':
             if (body['deviceId'] != peer.id) {
@@ -1695,6 +1822,7 @@ class LanSyncService
             result = {'cursor': await data.store.receivedCursor(peer.id)};
           case '/v1/plan':
             await _reconcilePeerNotes(request, peer, generation);
+            if (_incomingCancelling) throw const _SyncInUse();
             final plan = await data.store.planFeed(after: body['after'] as int);
             result = {
               'through': plan.through,
@@ -1724,7 +1852,8 @@ class LanSyncService
               generation,
               apply: true,
             );
-            if (!inSession || _incoming == (id: runId, peerId: peer.id)) {
+            if (!_incomingCancelling &&
+                (!inSession || _incoming == (id: runId, peerId: peer.id))) {
               _notesNeedFolder = !ready || body['notesReady'] == false;
               if (inSession) await _finishConflictDelivery(peer.id);
               _lastSync = DateTime.now();
@@ -1754,6 +1883,11 @@ class LanSyncService
         request.response.write('{"error":"request_rejected"}');
         await request.response.close();
       } catch (_) {}
+    } finally {
+      if (operation != null) {
+        operation.complete();
+        _incomingOperations.remove(operation.future);
+      }
     }
   }
 
@@ -1909,20 +2043,24 @@ class _RemoteStore implements SyncStore {
     this.generation,
     this.local, {
     this.runId,
+    this.outgoing,
   });
   final LanSyncService service;
   final _Peer peer;
   final int generation;
   final SyncIdentity local;
   final String? runId;
+  final _OutgoingSync? outgoing;
   bool _mirrorsProgress = false;
   bool initiatorResolves = false;
   Future<Map<String, dynamic>> _call(
     String path,
     Map<String, Object?> body, {
     Duration? timeout,
+    bool aborting = false,
   }) {
     service._trusted(peer, generation);
+    if (!aborting) outgoing?.check();
     return service._post(
       _endpoint(peer.endpoint),
       peer.pin,
@@ -1937,6 +2075,7 @@ class _RemoteStore implements SyncStore {
       token: peer.token,
       deviceId: local.deviceId,
       timeout: timeout,
+      outgoing: aborting ? null : outgoing,
     );
   }
 
@@ -1952,9 +2091,7 @@ class _RemoteStore implements SyncStore {
     if (result['deviceId'] != peer.id ||
         result['datasetId'] != local.datasetId ||
         result['schema'] != SyncRevision.supportedSchema) {
-      throw const LocalSyncException(
-        'Установите одинаковую версию Pulse на обоих устройствах.',
-      );
+      throw const LocalSyncException.forReason(LocalSyncFailure.matchVersions);
     }
     _mirrorsProgress = result['progress'] == true;
     initiatorResolves =
@@ -1978,10 +2115,15 @@ class _RemoteStore implements SyncStore {
     if (_mirrorsProgress) await _call('/v1/progress', {'applying': true});
   }
 
-  Future<void> abort() async {
-    if (!_mirrorsProgress) return;
+  Future<void> abort({bool cancelled = false}) async {
+    if (!_mirrorsProgress && runId == null) return;
     try {
-      await _call('/v1/abort', {}, timeout: const Duration(seconds: 2));
+      await _call(
+        '/v1/abort',
+        {'cancelled': cancelled},
+        timeout: const Duration(seconds: 2),
+        aborting: true,
+      );
     } catch (_) {
       // The receiver also clears an interrupted session after a timeout.
     }

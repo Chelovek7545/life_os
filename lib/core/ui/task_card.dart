@@ -4,7 +4,6 @@ import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/semantic_tag.dart';
-import 'package:life_os/core/utils/date_format.dart';
 import 'package:core_contracts/core_contracts.dart' show Wrapped;
 import 'package:tasks_api/tasks_api.dart'
     show Tag, Task, TaskStatus, WorkLogsApi;
@@ -223,7 +222,9 @@ class _TaskCardState extends State<TaskCard>
                         children: [
                           if (dueDate != null)
                             TextSpan(
-                              text: formatDate(dueDate),
+                              text: MaterialLocalizations.of(
+                                context,
+                              ).formatCompactDate(dueDate),
                               style: AppTypography.codeLabel.copyWith(
                                 fontSize: 10,
                                 color: metadataColor,
@@ -355,7 +356,9 @@ class _TaskCardState extends State<TaskCard>
                                               const SizedBox(width: 4),
 
                                               Text(
-                                                formatDate(
+                                                MaterialLocalizations.of(
+                                                  context,
+                                                ).formatCompactDate(
                                                   widget.task.dueDate!,
                                                 ),
                                                 style: AppTypography.codeLabel

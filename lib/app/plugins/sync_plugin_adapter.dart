@@ -5,6 +5,7 @@ import 'package:sync_plugin/sync_logic.dart';
 import 'package:life_os/features/sync/presentation/sync_completion_notice.dart';
 import 'package:life_os/features/sync/presentation/sync_quick_action.dart';
 import 'package:life_os/features/sync/presentation/sync_settings_panel.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 AppPlugin registerSyncUi(
   AppPlugin plugin,
@@ -38,6 +39,7 @@ AppPlugin registerSyncUi(
       PluginSettingsContribution(
         id: 'sync.local.settings',
         title: 'Локальная синхронизация',
+        localizedTitle: (context) => context.l10n.syncSettings,
         builder: (_) => SyncSettingsPanel(
           control: control,
           onVisibilityChanged: changeVisibility,

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/graph_folders_form.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:lifegraph_plugin/graph_storage_settings.dart';
@@ -143,9 +144,12 @@ void main() {
     'folder browser selects a directory and form saves each category',
     (tester) async {
       VaultFolders? saved;
+      final locale = ValueNotifier(const Locale('ru'));
+      addTearDown(locale.dispose);
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
+        ValueListenableBuilder(
+          valueListenable: locale,
+          child: Scaffold(
             body: SingleChildScrollView(
               child: GraphFoldersForm(
                 initial: const VaultFolders(),
@@ -156,19 +160,31 @@ void main() {
               ),
             ),
           ),
+          builder: (_, language, child) => MaterialApp(
+            locale: language,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: child,
+          ),
         ),
       );
       await tester.tap(find.byTooltip('Выбрать папку').first);
       await tester.pumpAndSettle();
+      expect(find.text('Папка внутри vault'), findsOneWidget);
+      locale.value = const Locale('en');
+      await tester.pumpAndSettle();
+      expect(find.text('Folder inside the vault'), findsOneWidget);
+      expect(find.text('Vault root'), findsOneWidget);
       await tester.tap(find.text('Life/Boards'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('graph-folder-1')),
         'Notes',
       );
-      await tester.ensureVisible(find.text('Сохранить папки'));
-      await tester.tap(find.text('Сохранить папки'));
+      await tester.ensureVisible(find.text('Save folders'));
+      await tester.tap(find.text('Save folders'));
       await tester.pumpAndSettle();
+      expect(find.text('Folders saved'), findsOneWidget);
       expect(saved!.boards, 'Life/Boards');
       expect(saved!.notes, 'Notes');
       expect(saved!.backups, 'Pulse/Backups');

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/utils/color_format.dart';
 
@@ -156,7 +157,7 @@ class _ProjectColorPickerState extends State<ProjectColorPicker> {
             overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
           ),
           child: Semantics(
-            label: 'Оттенок',
+            label: context.l10n.colorHue,
             child: Slider(
               value: _hsv.hue,
               max: 360,
@@ -188,7 +189,7 @@ class _ProjectColorPickerState extends State<ProjectColorPicker> {
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
           children: [
-            const Text('Цвет'),
+            Text(context.l10n.habitColor),
             Container(
               width: 32,
               height: 32,
@@ -217,8 +218,9 @@ class _ProjectColorPickerState extends State<ProjectColorPicker> {
           ),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(11)),
         ),
-        validator: (value) =>
-            _hexPattern.hasMatch(value?.trim() ?? '') ? null : 'Неверный HEX',
+        validator: (value) => _hexPattern.hasMatch(value?.trim() ?? '')
+            ? null
+            : context.l10n.invalidHex,
         onChanged: (value) {
           final hex = value.trim();
           if (_hexPattern.hasMatch(hex)) {

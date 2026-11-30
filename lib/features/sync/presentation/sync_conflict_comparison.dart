@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
+import 'package:intl/intl.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 import 'package:sync_plugin/sync_logic.dart';
 
 typedef SyncFieldDifference = ({
@@ -17,39 +19,42 @@ typedef SyncDifferenceSection = ({
 
 const _equals = DeepCollectionEquality();
 
-String syncEntityKind(String type) => switch (type) {
-  'task' => 'Задача',
-  'workLog' => 'Запись времени',
-  'project' => 'Проект',
-  'goal' => 'Цель',
-  'sphere' => 'Сфера',
-  'tag' => 'Тег',
-  'habit' => 'Привычка',
-  'habitEntry' => 'Отметка привычки',
-  'note' => 'Заметка Markdown',
-  'sticker' => 'Стикер',
-  'canvasNode' => 'Положение узла',
-  'canvasBoard' => 'Доска Canvas',
-  _ => 'Запись',
+String syncEntityKind(AppLocalizations l10n, String type) => switch (type) {
+  'task' => l10n.graphTask,
+  'workLog' => l10n.syncWorkLog,
+  'project' => l10n.graphProject,
+  'goal' => l10n.graphGoal,
+  'sphere' => l10n.graphSphere,
+  'tag' => l10n.syncTag,
+  'habit' => l10n.syncHabit,
+  'habitEntry' => l10n.syncHabitEntry,
+  'note' => l10n.syncMarkdownNote,
+  'sticker' => l10n.syncSticker,
+  'canvasNode' => l10n.syncNodePosition,
+  'canvasBoard' => l10n.syncCanvasBoard,
+  _ => l10n.syncRecord,
 };
 
 String syncRevisionTitle(
+  AppLocalizations l10n,
   SyncRevision revision, [
   Map<String, String> names = const {},
 ]) {
   final data = _payload(revision);
-  if (data == null) return names[revision.key] ?? 'Удаление';
+  if (data == null) return names[revision.key] ?? l10n.syncDeletion;
   return switch (revision.entityType) {
     'canvasBoard' =>
       names['sphere/${data['sphereId']}'] ??
-          syncEntityKind(revision.entityType),
+          syncEntityKind(l10n, revision.entityType),
     'canvasNode' =>
-      _entityName(names, data['nodeId']) ?? syncEntityKind(revision.entityType),
+      _entityName(names, data['nodeId']) ??
+          syncEntityKind(l10n, revision.entityType),
     'habitEntry' => [
       names['habit/${data['habitId']}'],
       data['dateKey'],
     ].nonNulls.join(' · '),
-    'sticker' => _caption(data['markdownPath'] ?? data['text']) ?? 'Стикер',
+    'sticker' =>
+      _caption(data['markdownPath'] ?? data['text']) ?? l10n.syncSticker,
     _ =>
       _caption(
             data['title'] ??
@@ -58,11 +63,12 @@ String syncRevisionTitle(
                 data['description'],
           ) ??
           names[revision.key] ??
-          syncEntityKind(revision.entityType),
+          syncEntityKind(l10n, revision.entityType),
   };
 }
 
 List<SyncDifferenceSection> compareSyncVersions(
+  AppLocalizations l10n,
   List<SyncRevision> versions,
   Map<String, String> names, {
   bool includeUnchanged = false,
@@ -76,10 +82,10 @@ List<SyncDifferenceSection> compareSyncVersions(
       title: null,
       fields: [
         (
-          label: 'Состояние записи',
+          label: l10n.syncRecordState,
           values: [
             for (final version in versions)
-              version.deleted ? 'Удалена' : 'Сохранена',
+              version.deleted ? l10n.syncRecordDeleted : l10n.syncRecordSaved,
           ],
           text: false,
           changed: true,
@@ -89,9 +95,10 @@ List<SyncDifferenceSection> compareSyncVersions(
     ));
   }
   if (type == 'canvasBoard') {
-    sections.addAll(_boards(payloads, names));
+    sections.addAll(_boards(l10n, payloads, names));
   } else {
     final fields = _fields(
+      l10n,
       payloads,
       names,
       omit: const {'id', 'stickerId', 'nodeId'},
@@ -107,7 +114,7 @@ List<SyncDifferenceSection> compareSyncVersions(
       title: null,
       fields: [
         (
-          label: 'Данные версий',
+          label: l10n.syncVersionData,
           values: versions.map((version) => version.payload).toList(),
           text: true,
           changed: true,
@@ -132,8 +139,8 @@ String buildMergedSyncPayload(
       for (final key in ['nodes', 'edges']) {
         final entries = _byId(document[key]);
         if (entries.length != (document[key] as List).length) {
-          throw const LocalSyncException(
-            'Canvas содержит карточки или связи без уникальных ID.',
+          throw const LocalSyncException.forReason(
+            LocalSyncFailure.noUniqueCanvasIds,
           );
         }
         document[key] = {'entries': entries, 'order': entries.keys.toList()};
@@ -173,8 +180,8 @@ String buildMergedSyncPayload(
           !nodeIds.contains(edge['fromNode']) ||
           !nodeIds.contains(edge['toNode']),
     )) {
-      throw const LocalSyncException(
-        'На доске есть связь с отсутствующей карточкой. Включите карточку или уберите связь.',
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.missingLinkedCard,
       );
     }
     payload = SyncCanvasBoard(draft['sphereId'] as String, document).encode();
@@ -203,9 +210,7 @@ String buildMergedSyncPayload(
     payload = jsonEncode(draft);
   }
   if (SyncPayload.payloadId(base.entityType, payload) != base.entityId) {
-    throw const LocalSyncException(
-      'Выбранные поля меняют идентификатор записи.',
-    );
+    throw const LocalSyncException.forReason(LocalSyncFailure.recordIdChanged);
   }
   return payload;
 }
@@ -245,64 +250,65 @@ String? _entityName(Map<String, String> names, Object? id) {
   ].map((type) => names[SyncPayload.key(type, id)]).nonNulls.firstOrNull;
 }
 
-const _labels = {
-  'title': 'Название',
-  'name': 'Название',
-  'label': 'Подпись',
-  'description': 'Описание',
-  'text': 'Текст',
-  'status': 'Статус',
-  'createdAt': 'Создано',
-  'updatedAt': 'Обновлено',
-  'startsAt': 'Начало',
-  'endsAt': 'Окончание',
-  'dueDate': 'Срок',
-  'date': 'Дата',
-  'dateKey': 'День',
-  'startedAt': 'Начало работы',
-  'endedAt': 'Конец работы',
-  'completedAt': 'Отмечено',
-  'priority': 'Приоритет',
-  'space': 'Пространство',
-  'spaceId': 'Пространство (ID)',
-  'timerSeconds': 'Время таймера, с',
-  'effortWeight': 'Вес усилий',
-  'tagIds': 'Теги',
-  'isArchived': 'В архиве',
-  'taskId': 'Задача',
-  'parentTaskId': 'Родительская задача',
-  'predecessorTaskIds': 'Предыдущие задачи',
-  'projectId': 'Проект',
-  'parentProjectId': 'Родительский проект',
-  'goalId': 'Цель',
-  'sphereId': 'Сфера',
-  'habitId': 'Привычка',
-  'type': 'Тип',
-  'time': 'Время выполнения',
-  'days': 'Дни недели',
-  'durationWeeks': 'Длительность, нед.',
-  'reminderTime': 'Напоминание',
-  'icon': 'Значок',
-  'path': 'Путь к файлу',
-  'file': 'Файл карточки',
-  'subpath': 'Раздел файла',
-  'markdownPath': 'Файл Markdown',
-  'url': 'Адрес ссылки',
-  'color': 'Цвет',
-  'colorHex': 'Цвет',
-  'x': 'Положение по X',
-  'y': 'Положение по Y',
-  'width': 'Ширина',
-  'height': 'Высота',
-  'fromNode': 'Начальная карточка',
-  'toNode': 'Конечная карточка',
-  'fromSide': 'Сторона начала',
-  'toSide': 'Сторона конца',
-  'fromEnd': 'Маркер начала',
-  'toEnd': 'Маркер конца',
-  'background': 'Фон',
-  'backgroundStyle': 'Расположение фона',
-  'pulse': 'Свойства Pulse',
+String _fieldLabel(AppLocalizations l10n, String key) => switch (key) {
+  'title' => l10n.name,
+  'name' => l10n.name,
+  'label' => l10n.syncFieldLabel,
+  'description' => l10n.taskDescription,
+  'text' => l10n.syncFieldText,
+  'status' => l10n.taskStatus,
+  'createdAt' => l10n.syncFieldCreated,
+  'updatedAt' => l10n.syncFieldUpdated,
+  'startsAt' => l10n.taskStartsAt,
+  'endsAt' => l10n.syncFieldEnd,
+  'dueDate' => l10n.syncFieldDeadline,
+  'date' => l10n.syncFieldDate,
+  'dateKey' => l10n.dayView,
+  'startedAt' => l10n.syncFieldWorkStarted,
+  'endedAt' => l10n.syncFieldWorkEnded,
+  'completedAt' => l10n.syncFieldChecked,
+  'priority' => l10n.priority,
+  'space' => l10n.syncFieldSpace,
+  'spaceId' => l10n.syncFieldSpaceId,
+  'timerSeconds' => l10n.syncFieldTimer,
+  'effortWeight' => l10n.syncFieldEffort,
+  'tagIds' => l10n.syncFieldTags,
+  'isArchived' => l10n.projectArchived,
+  'taskId' => l10n.graphTask,
+  'parentTaskId' => l10n.syncFieldParentTask,
+  'predecessorTaskIds' => l10n.syncFieldPredecessors,
+  'projectId' => l10n.graphProject,
+  'parentProjectId' => l10n.syncFieldParentProject,
+  'goalId' => l10n.graphGoal,
+  'sphereId' => l10n.graphSphere,
+  'habitId' => l10n.syncHabit,
+  'type' => l10n.syncFieldType,
+  'time' => l10n.syncFieldTime,
+  'days' => l10n.habitDaysOfWeek,
+  'durationWeeks' => l10n.syncFieldDurationWeeks,
+  'reminderTime' => l10n.habitReminder,
+  'icon' => l10n.syncFieldIcon,
+  'path' => l10n.syncFieldPath,
+  'file' => l10n.syncFieldCardFile,
+  'subpath' => l10n.syncFieldFileSection,
+  'markdownPath' => l10n.syncFieldMarkdown,
+  'url' => l10n.syncFieldUrl,
+  'color' => l10n.habitColor,
+  'colorHex' => l10n.habitColor,
+  'x' => l10n.syncFieldX,
+  'y' => l10n.syncFieldY,
+  'width' => l10n.syncFieldWidth,
+  'height' => l10n.syncFieldHeight,
+  'fromNode' => l10n.syncFieldFromNode,
+  'toNode' => l10n.syncFieldToNode,
+  'fromSide' => l10n.syncFieldFromSide,
+  'toSide' => l10n.syncFieldToSide,
+  'fromEnd' => l10n.syncFieldFromEnd,
+  'toEnd' => l10n.syncFieldToEnd,
+  'background' => l10n.syncFieldBackground,
+  'backgroundStyle' => l10n.syncFieldBackgroundStyle,
+  'pulse' => l10n.syncFieldPulse,
+  _ => key,
 };
 
 const _relations = {
@@ -314,29 +320,30 @@ const _relations = {
   'sphereId': 'sphere',
   'habitId': 'habit',
 };
-const _statuses = {
-  0: 'Открыта',
-  1: 'Выполнена',
-  'open': 'Открыта',
-  'notStarted': 'Не начата',
-  'inProgress': 'В работе',
-  'done': 'Выполнена',
-  'completed': 'Выполнено',
-  'pending': 'Ожидает',
-  'skipped': 'Пропущено',
+String? _statusLabel(AppLocalizations l10n, Object? value) => switch (value) {
+  0 => l10n.syncStatusOpen,
+  1 => l10n.syncStatusDone,
+  'open' => l10n.syncStatusOpen,
+  'notStarted' => l10n.syncStatusNotStarted,
+  'inProgress' => l10n.syncInProgress,
+  'done' => l10n.syncStatusDone,
+  'completed' => l10n.graphTaskDone,
+  'pending' => l10n.syncStatusPending,
+  'skipped' => l10n.syncStatusSkipped,
+  _ => null,
 };
-const _types = {
-  'morning': 'Утром',
-  'lunch': 'Днём',
-  'evening': 'Вечером',
-  'time': 'По времени',
-  'anytime': 'В любое время',
-  'text': 'Текст',
-  'file': 'Файл',
-  'link': 'Ссылка',
-  'group': 'Группа',
+String? _typeLabel(AppLocalizations l10n, Object? value) => switch (value) {
+  'morning' => l10n.syncTypeMorning,
+  'lunch' => l10n.syncTypeAfternoon,
+  'evening' => l10n.syncTypeEvening,
+  'time' => l10n.syncTypeTimed,
+  'anytime' => l10n.habitAnytime,
+  'text' => l10n.syncFieldText,
+  'file' => l10n.syncTypeFile,
+  'link' => l10n.syncTypeLink,
+  'group' => l10n.syncTypeGroup,
+  _ => null,
 };
-const _weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const _textFields = {'text', 'description', 'title', 'name', 'label'};
 const _timestamps = {'createdAt', 'updatedAt'};
 const _dateFields = {
@@ -349,11 +356,15 @@ const _dateFields = {
   'endedAt',
   'completedAt',
 };
+String _dateLocale(AppLocalizations l10n) =>
+    DateFormat.localeExists(l10n.localeName) ? l10n.localeName : 'en';
+
 final _isoDate = RegExp(
   r'^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})?$',
 );
 
 List<SyncFieldDifference> _fields(
+  AppLocalizations l10n,
   List<Map<String, dynamic>?> maps,
   Map<String, String> names, {
   Set<String> omit = const {'id'},
@@ -369,10 +380,11 @@ List<SyncFieldDifference> _fields(
     final values = [for (final map in maps) map?[key]];
     final changed = !_same(values);
     if (!changed && (!includeUnchanged || values.first == null)) continue;
-    final label = [?prefix, _labels[key] ?? key].join(' · ');
+    final label = [?prefix, _fieldLabel(l10n, key)].join(' · ');
     final fieldPath = path == null ? null : [...path, key];
     if (values.every((value) => value is Map<String, dynamic>)) {
       final nested = _fields(
+        l10n,
         values.cast<Map<String, dynamic>?>(),
         names,
         omit: const {},
@@ -387,12 +399,12 @@ List<SyncFieldDifference> _fields(
       }
     }
     final rendered = values
-        .map((value) => _display(key, value, names, nodeNames))
+        .map((value) => _display(l10n, key, value, names, nodeNames))
         .toList();
     final field = (
       label: label,
       values: changed && _same(rendered)
-          ? values.map(_plain).toList()
+          ? values.map((value) => _plain(l10n, value)).toList()
           : rendered,
       text: changed && _textFields.contains(key),
       changed: changed,
@@ -407,6 +419,7 @@ bool _same(List<Object?> values) =>
     values.skip(1).every((value) => _equals.equals(value, values.first));
 
 String? _display(
+  AppLocalizations l10n,
   String key,
   Object? value,
   Map<String, String> names,
@@ -417,7 +430,17 @@ String? _display(
     final date = _isoDate.firstMatch(value);
     if (date != null) {
       final zone = date[5];
-      return '${date[3]}.${date[2]}.${date[1]} · ${date[4]}'
+      final clock = date[4]!.split(':').map(int.parse).toList();
+      final dateTime = DateTime.utc(
+        int.parse(date[1]!),
+        int.parse(date[2]!),
+        int.parse(date[3]!),
+        clock[0],
+        clock[1],
+        clock[2],
+      );
+      final locale = _dateLocale(l10n);
+      return '${DateFormat.yMd(locale).format(dateTime)} · ${DateFormat.jms(locale).format(dateTime)}'
           '${zone == null
               ? ''
               : zone == 'Z'
@@ -441,25 +464,29 @@ String? _display(
   if (key == 'days' && value is List) {
     return value
         .map(
-          (day) =>
-              day is int && day >= 1 && day <= 7 ? _weekdays[day - 1] : day,
+          (day) => day is int && day >= 1 && day <= 7
+              ? DateFormat.E(
+                  _dateLocale(l10n),
+                ).format(DateTime.utc(2024, 1, day))
+              : day,
         )
         .join(', ');
   }
-  if (key == 'status') return _statuses[value] ?? _plain(value);
-  if (key == 'type') return _types[value] ?? _plain(value);
-  return _plain(value);
+  if (key == 'status') return _statusLabel(l10n, value) ?? _plain(l10n, value);
+  if (key == 'type') return _typeLabel(l10n, value) ?? _plain(l10n, value);
+  return _plain(l10n, value);
 }
 
-String? _plain(Object? value) => switch (value) {
+String? _plain(AppLocalizations l10n, Object? value) => switch (value) {
   null => null,
-  true => 'Да',
-  false => 'Нет',
+  true => l10n.syncYes,
+  false => l10n.syncNo,
   Map() || List() => const JsonEncoder.withIndent('  ').convert(value),
   _ => value.toString(),
 };
 
 Iterable<SyncDifferenceSection> _boards(
+  AppLocalizations l10n,
   List<Map<String, dynamic>?> payloads,
   Map<String, String> names,
 ) sync* {
@@ -468,13 +495,14 @@ Iterable<SyncDifferenceSection> _boards(
       payload?['document'] as Map<String, dynamic>?,
   ];
   final boardFields = _fields(
+    l10n,
     documents,
     names,
     omit: const {'nodes', 'edges'},
     path: const ['document'],
   );
   if (boardFields.isNotEmpty) {
-    yield (title: 'Свойства доски', fields: boardFields);
+    yield (title: l10n.syncBoardProperties, fields: boardFields);
   }
 
   final nodes = documents.map((document) => _byId(document?['nodes'])).toList();
@@ -496,22 +524,27 @@ Iterable<SyncDifferenceSection> _boards(
       final presenceChanged = values.any((value) => value == null);
       final first = values.nonNulls.first;
       final title = group == 'nodes'
-          ? 'Карточка «${nodeNames[id]}»'
-          : 'Связь «${nodeNames[first['fromNode']] ?? first['fromNode'] ?? id}» → '
-                '«${nodeNames[first['toNode']] ?? first['toNode'] ?? id}»';
+          ? l10n.syncCardTitle(nodeNames[id] ?? id)
+          : l10n.syncEdgeTitle(
+              nodeNames[first['fromNode']] ??
+                  first['fromNode']?.toString() ??
+                  id,
+              nodeNames[first['toNode']] ?? first['toNode']?.toString() ?? id,
+            );
       final fields = <SyncFieldDifference>[
         if (presenceChanged)
           (
-            label: 'Наличие на доске',
+            label: l10n.syncOnBoard,
             values: [
               for (final value in values)
-                value == null ? 'Отсутствует' : 'Есть',
+                value == null ? l10n.syncAbsent : l10n.syncPresent,
             ],
             text: false,
             changed: true,
             path: path,
           ),
         ..._fields(
+          l10n,
           values,
           names,
           nodeNames: nodeNames,
@@ -531,7 +564,7 @@ Iterable<SyncDifferenceSection> _boards(
         title: null,
         fields: [
           (
-            label: group == 'nodes' ? 'Порядок карточек' : 'Порядок связей',
+            label: group == 'nodes' ? l10n.syncCardOrder : l10n.syncEdgeOrder,
             values: [
               for (final order in orders)
                 order.map((id) => nodeNames[id] ?? id).join('\n'),

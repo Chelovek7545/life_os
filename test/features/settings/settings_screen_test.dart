@@ -6,6 +6,7 @@ import 'package:life_os/features/settings/vault_settings_adapter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/settings/settings_screen.dart';
+import 'package:life_os/l10n/app_localizations.dart';
 
 void main() {
   group('SettingsScreen', () {
@@ -23,7 +24,10 @@ void main() {
       await vault.dispose();
       ui.dispose();
     });
-    Widget app() => MaterialApp(
+    Widget app([Locale locale = const Locale('ru')]) => MaterialApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       builder: (_, child) => PluginUiScope(registry: ui, child: child!),
       home: const SettingsScreen(),
     );
@@ -38,7 +42,7 @@ void main() {
 
       expect(find.text('ОСНОВНЫЕ'), findsOneWidget);
       expect(find.text('ПРЕДПОЧТЕНИЯ'), findsOneWidget);
-      expect(find.text('OBSIDIAN INTEGRATION'), findsOneWidget);
+      expect(find.text('ИНТЕГРАЦИЯ С OBSIDIAN'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('О СИСТЕМЕ'),
         200,
@@ -106,6 +110,37 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+      'Obsidian path editor follows the language and keeps its draft',
+      (tester) async {
+        await tester.pumpWidget(app());
+        await tester.tap(find.text('Путь к хранилищу Obsidian (Vault)'));
+        await tester.pumpAndSettle();
+        final field = find.byType(TextField);
+        await tester.enterText(field, 'Notes/Личное');
+
+        await tester.pumpWidget(app(const Locale('en')));
+        await tester.pumpAndSettle();
+        final dialog = find.byType(AlertDialog);
+        expect(
+          find.descendant(
+            of: dialog,
+            matching: find.text('Obsidian vault path'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<TextField>(field).controller!.text,
+          'Notes/Личное',
+        );
+        expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(dialog, findsNothing);
+        expect(find.text('Not set'), findsOneWidget);
+      },
+    );
 
     testWidgets('renders about section', (tester) async {
       await tester.pumpWidget(app());
