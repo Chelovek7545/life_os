@@ -2,8 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:graph_canvas/graph_canvas.dart';
+import 'package:life_os/features/lifegraph/presentation/widgets/canvas_note_preview.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/graph_theme.dart';
+import 'package:notes_api/notes_api.dart';
+import 'package:rxdart/rxdart.dart';
 
 Widget noteCard({
   required String title,
@@ -52,6 +56,148 @@ Widget host(Widget card) => MaterialApp(
 );
 
 void main() {
+  group('Markdown preview on the canvas', () {
+    late BehaviorSubject<List<GraphNote>> notes;
+    late List<GraphAction> actions;
+    late Map<String, NoteState> states;
+    const markdown = '# Заголовок\n\n- **Пункт**\n- [x] Готово\n\n> Цитата';
+
+    Future<void> mount(WidgetTester tester, {bool readOnly = false}) async {
+      notes = BehaviorSubject.seeded([
+        GraphNote(
+          id: 'markdown',
+          index: 0,
+          position: const Offset(100, 100),
+          size: const Size(320, 320),
+          text: markdown,
+          isReadOnly: readOnly,
+          source: const NoteReference(
+            sourceId: 'obsidian',
+            path: '/Notes/Note.md',
+          ),
+        ),
+      ]);
+      actions = [];
+      states = {};
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GraphView(
+              nodes: Stream.value(const <GraphNode>[]),
+              notes: notes,
+              showControls: false,
+              doubleTapCreatesRoot: false,
+              animateTransitions: false,
+              theme: AppGraphThemes.dark,
+              layout: const GraphLayout(worldSize: Size(1200, 900)),
+              onAction: (action) {
+                actions.add(action);
+                if (action is NoteTextChangedAction) {
+                  notes.add([notes.value.single.clone()..text = action.text]);
+                }
+              },
+              noteBuilder: (_, state) {
+                states[state.note.id] = state;
+                return DefaultNoteCard(
+                  state: state,
+                  theme: AppGraphThemes.dark,
+                  editOnTap: true,
+                  title: 'Note',
+                  preview: CanvasNotePreview(
+                    text: state.text,
+                    sourcePath: state.note.source?.path,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester
+              .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+              .transformationController!
+              .value =
+          Matrix4.identity();
+      await tester.pumpAndSettle();
+    }
+
+    tearDown(() => notes.close());
+
+    testWidgets('one tap edits the source and blur commits a new preview', (
+      tester,
+    ) async {
+      await mount(tester);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Заголовок', findRichText: true), findsOneWidget);
+      expect(find.text('# Заголовок', findRichText: true), findsNothing);
+      expect(find.text('Пункт', findRichText: true), findsOneWidget);
+      expect(find.byIcon(Icons.check_box), findsOneWidget);
+      await tester.tapAt(
+        tester.getCenter(find.text('Пункт', findRichText: true)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Markdown), findsNothing);
+      final field = find.byType(TextField);
+      expect(tester.widget<TextField>(field).controller!.text, markdown);
+      const edited = '## Изменено\n\n**Жирный** текст\n\n1. Первый';
+      await tester.enterText(field, edited);
+      expect(actions.whereType<NoteTextChangedAction>(), isEmpty);
+      await tester.tapAt(const Offset(680, 520));
+      await tester.pumpAndSettle();
+      expect(field, findsNothing);
+      expect(find.text('Изменено', findRichText: true), findsOneWidget);
+      expect(find.text('Жирный текст', findRichText: true), findsOneWidget);
+      expect(actions.whereType<NoteTextChangedAction>().single.text, edited);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('modifier selection and dragging keep the preview visible', (
+      tester,
+    ) async {
+      await mount(tester);
+      final card = find.byType(DefaultNoteCard);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tapAt(
+        tester.getCenter(find.text('Пункт', findRichText: true)),
+      );
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(states['markdown']!.selected, isTrue);
+      expect(states['markdown']!.editing, isFalse);
+      expect(find.byType(Markdown), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.tapAt(
+        tester.getCenter(find.text('Пункт', findRichText: true)),
+      );
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(states['markdown']!.selected, isFalse);
+      await tester.dragFrom(tester.getRect(card).center, const Offset(35, 25));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(actions.whereType<MoveNoteEndAction>(), isNotEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('an unavailable source stays readable after a tap', (
+      tester,
+    ) async {
+      await mount(tester, readOnly: true);
+      await tester.tapAt(
+        tester.getCenter(find.text('Пункт', findRichText: true)),
+      );
+      await tester.pumpAndSettle();
+      expect(states['markdown']!.selected, isTrue);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Заголовок', findRichText: true), findsOneWidget);
+      expect(actions.whereType<NoteTextChangedAction>(), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   final titleField = find.byKey(const ValueKey('note-title-editor'));
   testWidgets(
     'title edits inline only in edit mode, Enter submits without changing body',

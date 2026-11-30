@@ -744,7 +744,7 @@ void main() {
       await Directory(p.join(directory.path, 'Chosen')).create();
       final vm = await open();
       await vm.createNote();
-      await vm.updateNoteText(vm.notes.single.id, 'UI note');
+      await vm.updateNoteText(vm.notes.single.id, '# UI note\n\n- **Пункт**');
       await vm.flush();
       return vm;
     }))!;
@@ -760,6 +760,8 @@ void main() {
       await vm.refreshNotes();
     });
     await tester.pumpAndSettle();
+    expect(find.text('UI note', findRichText: true), findsOneWidget);
+    expect(find.text('# UI note', findRichText: true), findsNothing);
     expect(find.text('Converted UI'), findsNothing);
     expect(find.byTooltip('Действия заметки'), findsNothing);
     expect(find.byTooltip('Перечитать Canvas'), findsNothing);
@@ -829,9 +831,11 @@ void main() {
         tester.getTopLeft(find.byType(graph.DefaultNoteCard)) +
         const Offset(45, 65);
     await tester.tapAt(bodyPosition);
-    await tester.pump(const Duration(milliseconds: 80));
-    await tester.tapAt(bodyPosition);
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '# UI note\n\n- **Пункт**',
+    );
     await tester.enterText(
       find.byType(TextField),
       'UI note edited before rename',

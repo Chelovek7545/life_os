@@ -36,6 +36,7 @@ import 'widgets/canvas_add_dialog.dart';
 import 'widgets/canvas_context_menu.dart';
 import 'widgets/canvas_switch_menu.dart';
 import 'widgets/canvas_visuals.dart';
+import 'widgets/canvas_note_preview.dart';
 import 'widgets/canvas_editor_chrome.dart';
 import 'widgets/canvas_editor_panels.dart';
 import 'widgets/canvas_entity_editor.dart';
@@ -424,6 +425,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                   return graph.DefaultNoteCard(
                     state: state,
                     theme: AppGraphThemes.dark,
+                    editOnTap: true,
+                    preview: CanvasNotePreview(
+                      text: state.text,
+                      sourcePath: state.note.source?.path,
+                    ),
                     title: state.note.source == null
                         ? null
                         : p.basenameWithoutExtension(state.note.source!.path),

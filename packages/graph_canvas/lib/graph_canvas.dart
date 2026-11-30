@@ -2938,6 +2938,12 @@ class DefaultNoteCard extends StatefulWidget {
   final ValueChanged<Offset>? onContextMenu;
   final String? title;
   final Future<void> Function(String)? onTitleSubmitted;
+
+  /// Passive content shown while the note is not being edited.
+  final Widget? preview;
+
+  /// Whether a single tap opens the source text for editing.
+  final bool editOnTap;
   const DefaultNoteCard({
     super.key,
     required this.state,
@@ -2945,6 +2951,8 @@ class DefaultNoteCard extends StatefulWidget {
     this.onContextMenu,
     this.title,
     this.onTitleSubmitted,
+    this.preview,
+    this.editOnTap = false,
   });
 
   @override
@@ -3073,8 +3081,15 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         supportedDevices: _objectDragDevices,
-        onTap: s.select,
-        onDoubleTap: s.editing || _titleEditing ? null : s.beginEdit,
+        onTap: widget.editOnTap &&
+                !s.editing &&
+                !_titleEditing &&
+                !s.note.isReadOnly
+            ? s.beginEdit
+            : s.select,
+        onDoubleTap: widget.editOnTap || s.editing || _titleEditing
+            ? null
+            : s.beginEdit,
         onSecondaryTapDown: widget.onContextMenu == null
             ? null
             : (details) => widget.onContextMenu!(details.globalPosition),
@@ -3173,6 +3188,8 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                                       ),
                                     ),
                                   )
+                                : widget.preview != null
+                                ? IgnorePointer(child: widget.preview)
                                 : Align(
                                     alignment: Alignment.topLeft,
                                     child: s.text.isEmpty
