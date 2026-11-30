@@ -1880,6 +1880,12 @@ abstract class AppLocalizations {
   /// **'Прогресс задач в целях'**
   String get goalTaskProgress;
 
+  /// No description provided for @centerTaskWhenEditing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Центрировать задачу при редактировании'**
+  String get centerTaskWhenEditing;
+
   /// No description provided for @resetSavedSizes.
   ///
   /// In ru, this message translates to:
@@ -2089,6 +2095,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Показать в центре'**
   String get centerCard;
+
+  /// No description provided for @buildCanvasBranch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Достроить дерево'**
+  String get buildCanvasBranch;
+
+  /// No description provided for @canvasBranchUpToDate.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этой ветке нет новых карточек или связей'**
+  String get canvasBranchUpToDate;
 
   /// No description provided for @expandBranch.
   ///

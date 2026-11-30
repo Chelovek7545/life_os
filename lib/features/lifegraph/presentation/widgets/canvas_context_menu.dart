@@ -269,7 +269,7 @@ class _CanvasMenuBody<T> extends StatelessWidget {
   }
 }
 
-enum CanvasNodeAction { edit, link, copy, delete, more }
+enum CanvasNodeAction { edit, link, buildBranch, copy, delete, more }
 
 typedef CanvasNodeMenuSelection = ({CanvasNodeAction action, Rect button});
 
@@ -278,6 +278,7 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
   Rect bounds, {
   required bool canEdit,
   required bool canLink,
+  bool canBuildBranch = false,
 }) {
   final overlay =
       Navigator.of(
@@ -309,7 +310,7 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
           const margin = AppSpacing.sm;
           const height = 56 + _NodeMenuShape.tailHeight;
           final width = math.min(
-            264.0,
+            canBuildBranch ? 316.0 : 264.0,
             math.max(1.0, constraints.maxWidth - 2 * margin),
           );
           final left = clampDouble(
@@ -434,6 +435,12 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
                                 context.l10n.linkCard,
                                 enabled: canLink,
                               ),
+                              if (canBuildBranch)
+                                action(
+                                  CanvasNodeAction.buildBranch,
+                                  Icons.account_tree_outlined,
+                                  context.l10n.buildCanvasBranch,
+                                ),
                               action(
                                 CanvasNodeAction.copy,
                                 Icons.content_copy_outlined,

@@ -991,6 +991,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get goalTaskProgress => 'Прогресс задач в целях';
 
   @override
+  String get centerTaskWhenEditing => 'Центрировать задачу при редактировании';
+
+  @override
   String get resetSavedSizes => 'Сбросить сохранённые размеры';
 
   @override
@@ -1098,6 +1101,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get centerCard => 'Показать в центре';
+
+  @override
+  String get buildCanvasBranch => 'Достроить дерево';
+
+  @override
+  String get canvasBranchUpToDate =>
+      'В этой ветке нет новых карточек или связей';
 
   @override
   String get expandBranch => 'Развернуть ветку';

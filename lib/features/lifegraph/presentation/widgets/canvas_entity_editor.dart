@@ -12,10 +12,12 @@ class CanvasEntityEditorPanel extends StatelessWidget {
     super.key,
     required this.form,
     required this.onClose,
+    this.boundsKey,
   });
 
   final GraphPresentedForm? form;
   final VoidCallback onClose;
+  final Key? boundsKey;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -37,6 +39,7 @@ class CanvasEntityEditorPanel extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerRight,
             child: SizedBox(
+              key: boundsKey,
               width: width,
               height: double.infinity,
               child: AnimatedSwitcher(

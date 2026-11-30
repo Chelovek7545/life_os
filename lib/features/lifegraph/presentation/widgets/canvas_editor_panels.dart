@@ -57,10 +57,12 @@ class CanvasDisplayOptions {
     this.details = true,
     this.projectProgress = true,
     this.goalProgress = false,
+    this.centerEditedTask = true,
   });
   final double nodeScale;
   final bool grid, straight, animations, labels, details;
   final bool projectProgress, goalProgress;
+  final bool centerEditedTask;
 }
 
 typedef CanvasSearchResult = ({
@@ -271,6 +273,7 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
   var details = initial.details;
   var projectProgress = initial.projectProgress;
   var goalProgress = initial.goalProgress;
+  var centerEditedTask = initial.centerEditedTask;
   var nodeScale = initial.nodeScale;
   return showDialog<CanvasDisplayOptions>(
     context: context,
@@ -330,6 +333,11 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
                   goalProgress,
                   (value) => goalProgress = value,
                 ),
+                toggle(
+                  context.l10n.centerTaskWhenEditing,
+                  centerEditedTask,
+                  (value) => centerEditedTask = value,
+                ),
                 if (canResetSizes)
                   TextButton(
                     onPressed: () async {
@@ -359,6 +367,7 @@ Future<CanvasDisplayOptions?> showCanvasDisplayOptions(
                   details: details,
                   projectProgress: projectProgress,
                   goalProgress: goalProgress,
+                  centerEditedTask: centerEditedTask,
                 ),
               ),
               child: Text(context.l10n.apply),

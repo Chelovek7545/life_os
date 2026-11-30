@@ -16,6 +16,7 @@ import 'package:life_os/features/lifegraph/data/preferences_canvas_session.dart'
 import 'package:life_os/features/lifegraph/presentation/canvas_export.dart';
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvas_context_menu.dart';
+import 'package:life_os/features/lifegraph/presentation/widgets/canvas_entity_editor.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvases_panel.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/graph_note_context_menu.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/graph_theme.dart';
@@ -345,13 +346,14 @@ void main() {
             const {
               'Редактировать карточку',
               'Связать с карточкой',
+              'Достроить дерево',
               'Дублировать как стикер',
               'Убрать с канваса',
               'Другие действия',
             }.contains(widget.tooltip),
       ),
     );
-    expect(contextButtons, hasLength(5));
+    expect(contextButtons, hasLength(6));
     final toolbarFinder = find.byKey(const ValueKey('canvas-node-actions'));
     final toolbar = tester.getRect(toolbarFinder);
     expect(toolbar.bottom, lessThan(bounds.top));
@@ -636,6 +638,7 @@ void main() {
           .camera!;
       camera.revealNode(task.id);
       await tester.pumpAndSettle();
+      final scaleBeforeEditor = camera.scale.value;
       await tester.tapAt(
         camera.screenBoundsOfNode(task.id)!.center,
         kind: PointerDeviceKind.mouse,
@@ -653,6 +656,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(title).dx, lessThan(entering));
       expect(tester.getTopLeft(title).dx, greaterThan(690));
+      final panel = tester.widget<CanvasEntityEditorPanel>(
+        find.byType(CanvasEntityEditorPanel),
+      );
+      final viewport = camera.screenViewport!;
+      final panelLeft = tester.getTopLeft(find.byKey(panel.boundsKey!)).dx;
+      final taskCenter = camera.screenBoundsOfNode(task.id)!.center;
+      expect(taskCenter.dx, closeTo((viewport.left + panelLeft) / 2, .5));
+      expect(taskCenter.dy, closeTo(viewport.center.dy, .5));
+      expect(camera.scale.value, closeTo(scaleBeforeEditor, .001));
       expect(find.text('Предыдущая задача'), findsOneWidget);
       expect(find.text(previous.title), findsOneWidget);
       expect(find.text('Следующая задача'), findsOneWidget);
@@ -745,6 +757,128 @@ void main() {
       await disposeTestApp(tester, app);
     },
   );
+
+  testWidgets('compact task editor centers the card only when enabled', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 720);
+    addTearDown(tester.view.reset);
+    final task = Task.blank().copyWith(title: 'Задача на доске');
+    final (app, editor) = (await tester.runAsync(() async {
+      final app = await createTestApp(enableObsidian: false);
+      await app.tasksRepository.addTask(task);
+      final pulse = app.pulseScreenViewModel;
+      final canvas = await pulse.createCanvas(title: 'Канвас');
+      final editor = await pulse.openCanvas(canvas);
+      await editor.addCanvasEntity(task.id, const Offset(1200, 1000));
+      await editor.flush();
+      return (app, editor);
+    }))!;
+    addTearDown(() => disposeTestApp(tester, app));
+    await tester.pumpWidget(
+      MaterialApp(home: LifeGraphScreen(viewModel: editor)),
+    );
+    await _until(tester, find.text(task.title));
+    final camera = tester
+        .widget<graph.GraphView>(find.byType(graph.GraphView))
+        .camera!;
+    final position = editor.graph.single.position;
+    final close = find.byTooltip('Закрыть редактор');
+    Future<void> openEditor() async {
+      await tester.longPressAt(camera.screenBoundsOfNode(task.id)!.center);
+      await _until(tester, close);
+      await tester.pumpAndSettle();
+    }
+
+    camera.focusCard(task.id);
+    await tester.pumpAndSettle();
+    final originalScale = camera.scale.value;
+    await openEditor();
+
+    final panel = tester.widget<CanvasEntityEditorPanel>(
+      find.byType(CanvasEntityEditorPanel),
+    );
+    final panelBounds = tester.getRect(find.byKey(panel.boundsKey!));
+    final tools = tester.getRect(find.byKey(const ValueKey('canvas-tools')));
+    final viewport = camera.screenViewport!;
+    final fitted = camera.screenBoundsOfNode(task.id)!;
+    expect(
+      fitted.center.dx,
+      closeTo((viewport.left + panelBounds.left) / 2, .5),
+    );
+    expect(fitted.left, greaterThan(viewport.left));
+    expect(fitted.right, lessThan(panelBounds.left));
+    expect(fitted.overlaps(tools), isFalse);
+    expect(camera.scale.value, lessThan(originalScale));
+    expect(editor.graph.single.position, position);
+
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Настройки отображения'));
+    await tester.pumpAndSettle();
+    final toggle = find.widgetWithText(
+      SwitchListTile,
+      'Центрировать задачу при редактировании',
+    );
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.tap(find.text('Применить'));
+    await tester.pumpAndSettle();
+
+    camera.focusCard(task.id);
+    await tester.pumpAndSettle();
+    final before = camera.screenBoundsOfNode(task.id);
+    await openEditor();
+    expect(camera.screenBoundsOfNode(task.id), before);
+  });
+
+  testWidgets('the card context menu builds its descendants', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1000, 720);
+    addTearDown(tester.view.reset);
+    final task = Task.blank().copyWith(title: 'Задача');
+    final child = Task.blank().copyWith(
+      title: 'Добавленная подзадача',
+      parentTaskId: Wrapped(task.id),
+    );
+    final (app, editor) = (await tester.runAsync(() async {
+      final app = await createTestApp(enableObsidian: false);
+      await app.tasksRepository.addTask(task);
+      await app.tasksRepository.addTask(child);
+      final pulse = app.pulseScreenViewModel;
+      final canvas = await pulse.createCanvas(title: 'Достроить дерево');
+      final editor = await pulse.openCanvas(canvas);
+      await editor.addCanvasEntity(task.id, const Offset(1200, 1000));
+      await editor.flush();
+      return (app, editor);
+    }))!;
+    addTearDown(() => disposeTestApp(tester, app));
+    await tester.pumpWidget(
+      MaterialApp(home: LifeGraphScreen(viewModel: editor)),
+    );
+    await tester.pumpAndSettle();
+    final camera = tester
+        .widget<graph.GraphView>(find.byType(graph.GraphView))
+        .camera!;
+    camera.focusCard(task.id);
+    await tester.pumpAndSettle();
+    expect(editor.nodeById(child.id), isNull);
+    await tester.tapAt(
+      camera.screenBoundsOfNode(task.id)!.center,
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => tester.tap(find.byIcon(Icons.account_tree_outlined).hitTestable()),
+    );
+    await _until(tester, find.text(child.title));
+    await tester.pumpAndSettle();
+
+    expect(editor.nodeById(child.id)?.parentId, task.id);
+    expect(find.text(child.title), findsOneWidget);
+  });
 
   testWidgets(
     'trackpad pan over a card moves the canvas',

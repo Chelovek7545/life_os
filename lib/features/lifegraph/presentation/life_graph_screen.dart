@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 import 'package:life_os/core/ui/hierarchy/build_note_hierarchy.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
+import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
@@ -77,6 +78,8 @@ enum _CanvasTool { pointer, hand, frame }
 class _LifeGraphScreenState extends State<LifeGraphScreen> {
   final graph.GraphViewCamera _camera = graph.GraphViewCamera();
   final MenuController _canvasSwitchMenu = MenuController();
+  final _editorBoundsKey = GlobalKey();
+  final _toolsBoundsKey = GlobalKey();
   String? _syncedSphereId;
   bool _allowPop = false;
   bool _closing = false;
@@ -459,6 +462,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
               Positioned.fill(
                 child: CanvasEntityEditorPanel(
                   form: editor?.form,
+                  boundsKey: _editorBoundsKey,
                   onClose: () {
                     if (mounted &&
                         identical(_entityEditor?.form, editor?.form)) {
@@ -650,9 +654,10 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: GlassPanel(
-                key: const ValueKey('canvas-tools'),
+                key: _toolsBoundsKey,
                 padding: const EdgeInsets.all(4),
                 child: SingleChildScrollView(
+                  key: const ValueKey('canvas-tools'),
                   primary: false,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1517,9 +1522,77 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     await dialogs.edit(
       context,
       model.actionsFor(id),
-      present: (_, form) async =>
-          setState(() => _entityEditor = (id: id, form: form)),
+      present: (_, form) async {
+        setState(() => _entityEditor = (id: id, form: form));
+        final kind = model.nodeById(id)?.kind;
+        if (!_display.centerEditedTask ||
+            (kind != TasksGraphContributor.taskKind &&
+                kind != TasksGraphContributor.subTaskKind)) {
+          return;
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              widget.viewModel == model &&
+              _display.centerEditedTask &&
+              identical(_entityEditor?.form, form)) {
+            _centerTaskBesideEditor(id);
+          }
+        });
+      },
     );
+  }
+
+  void _centerTaskBesideEditor(String id) {
+    Rect? screenBounds(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return null;
+      return Rect.fromPoints(
+        box.localToGlobal(Offset.zero),
+        box.localToGlobal(box.size.bottomRight(Offset.zero)),
+      );
+    }
+
+    final viewport = _camera.screenViewport;
+    final panel = screenBounds(_editorBoundsKey);
+    final card = _camera.screenBoundsOfNode(id);
+    if (viewport == null || panel == null || panel.isEmpty || card == null) {
+      return;
+    }
+    final freeArea = Rect.fromLTRB(
+      viewport.left,
+      viewport.top,
+      math.min(panel.left, viewport.right),
+      viewport.bottom,
+    );
+    if (freeArea.isEmpty) return;
+    var target = freeArea.deflate(
+      math.min(AppSpacing.sm, freeArea.shortestSide / 4),
+    );
+
+    // On narrow screens the tool rail can cover the middle of the free strip.
+    final tools = screenBounds(_toolsBoundsKey);
+    final centeredCard = Rect.fromCenter(
+      center: target.center,
+      width: math.min(card.width, target.width),
+      height: math.min(card.height, target.height),
+    );
+    if (tools != null && tools.overlaps(centeredCard)) {
+      final above = Rect.fromLTRB(
+        target.left,
+        target.top,
+        target.right,
+        tools.top - AppSpacing.sm,
+      );
+      final below = Rect.fromLTRB(
+        target.left,
+        tools.bottom + AppSpacing.sm,
+        target.right,
+        target.bottom,
+      );
+      final clear = above.height > below.height ? above : below;
+      if (!clear.isEmpty) target = clear;
+    }
+    _camera.centerNodeIn(id, target);
   }
 
   Future<void> _showCanvasNodeMenu(String id, Offset pointer) async {
@@ -1535,6 +1608,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       _camera.screenBoundsOfNode(id) ??
           Rect.fromCenter(center: pointer, width: 1, height: 1),
       canEdit: model.canEditCanvasEntity(id) && dialogs.canEdit(node.kind),
+      canBuildBranch: model.canEditCanvasEntity(id),
       canLink: model.graph.any(
         (candidate) => model.canConnectCanvasCards(id, candidate.id),
       ),
@@ -1576,6 +1650,21 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             position: view.position + Offset(view.size.width + 26, 24),
           ),
         );
+      case CanvasNodeAction.buildBranch:
+        await _changeBoardPlacement(() async {
+          final changed = await model.extendCanvasBranch(
+            id,
+            nodeScale: _nodeScale.value,
+          );
+          if (!mounted || widget.viewModel != model) return;
+          if (!changed) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.l10n.canvasBranchUpToDate)),
+            );
+          } else if (_camera.isCollapsed(id)) {
+            _camera.toggleBranch(id);
+          }
+        });
       case CanvasNodeAction.delete:
         await _changeBoardPlacement(
           () => model.removeCanvasSelection([id], const []),

@@ -539,7 +539,9 @@ abstract class _CameraDelegate {
   void revealNodeById(String id);
   void editFrameLabel(String id);
   void focusCard(String id, {required bool note});
+  void centerNodeIn(String id, Rect screenArea);
   Rect? screenBoundsOfNode(String id);
+  Rect? get screenViewport;
   Offset? get viewportCenter;
   void setSelectionMode(bool enabled);
   bool isCollapsed(String id);
@@ -568,7 +570,12 @@ class GraphViewCamera {
   void focusCard(String id, {bool note = false}) =>
       _delegate?.focusCard(id, note: note);
 
+  /// Centers the node within a screen region, zooming out if it needs room.
+  void centerNodeIn(String id, Rect screenArea) =>
+      _delegate?.centerNodeIn(id, screenArea);
+
   Rect? screenBoundsOfNode(String id) => _delegate?.screenBoundsOfNode(id);
+  Rect? get screenViewport => _delegate?.screenViewport;
   Offset? get viewportCenter => _delegate?.viewportCenter;
   void setSelectionMode(bool enabled) => _delegate?.setSelectionMode(enabled);
   bool isCollapsed(String id) => _delegate?.isCollapsed(id) ?? false;
@@ -1924,10 +1931,48 @@ class _GraphViewState extends State<GraphView>
       point = (card.position & card.size).center;
       _setSelection({id}, {});
     }
-    final current = MatrixUtils.transformPoint(_ctrl.value, point);
-    final offset = box.size.center(Offset.zero) - current;
+    _centerCamera(point, box.size.center(Offset.zero));
+  }
+
+  @override
+  void centerNodeIn(String id, Rect screenArea) {
+    final node = _nodes[id];
+    final box = _viewerBox;
+    final viewport = screenViewport;
+    if (node == null || box == null || viewport == null) return;
+    final area = screenArea.intersect(viewport);
+    if (area.isEmpty) return;
+
+    final scale = _ctrl.value.getMaxScaleOnAxis();
+    final fit = math.min(
+      area.width / node.size.width,
+      area.height / node.size.height,
+    );
+    final factor = fit.clamp(math.min(_minScale, scale), scale) / scale;
+    _centerCamera(
+      (node.position & node.size).center,
+      box.globalToLocal(area.center),
+      factor: factor,
+    );
+  }
+
+  void _centerCamera(Offset scene, Offset target, {double factor = 1}) {
+    final current = MatrixUtils.transformPoint(_ctrl.value, scene);
     _flyTo(
-      Matrix4.translationValues(offset.dx, offset.dy, 0)..multiply(_ctrl.value),
+      Matrix4.translationValues(target.dx, target.dy, 0)
+        ..scaleByDouble(factor, factor, factor, 1)
+        ..translateByDouble(-current.dx, -current.dy, 0, 1)
+        ..multiply(_ctrl.value),
+    );
+  }
+
+  @override
+  Rect? get screenViewport {
+    final box = _viewerBox;
+    if (box == null || !box.hasSize) return null;
+    return Rect.fromPoints(
+      box.localToGlobal(Offset.zero),
+      box.localToGlobal(box.size.bottomRight(Offset.zero)),
     );
   }
 

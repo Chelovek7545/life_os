@@ -980,6 +980,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goalTaskProgress => 'Task progress in goals';
 
   @override
+  String get centerTaskWhenEditing => 'Center task when editing';
+
+  @override
   String get resetSavedSizes => 'Reset saved sizes';
 
   @override
@@ -1087,6 +1090,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get centerCard => 'Center card';
+
+  @override
+  String get buildCanvasBranch => 'Build out tree';
+
+  @override
+  String get canvasBranchUpToDate =>
+      'There are no new cards or links in this branch';
 
   @override
   String get expandBranch => 'Expand branch';

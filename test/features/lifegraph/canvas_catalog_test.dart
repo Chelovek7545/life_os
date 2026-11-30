@@ -168,6 +168,101 @@ void main() {
     },
   );
 
+  test('extending a branch adds descendants and preserves the board', () async {
+    final app = await createTestApp(enableObsidian: false);
+    addTearDown(app.dispose);
+    final sphere = Sphere.create(name: 'Сфера');
+    final goal = Goal.create(name: 'Цель', sphereId: sphere.id);
+    final project = Project.create(name: 'Проект', goalId: goal.id);
+    final nested = Project.create(
+      name: 'Подпроект',
+      parentProjectId: project.id,
+    );
+    final task = Task.blank().copyWith(
+      title: 'Задача',
+      projectId: Wrapped(nested.id),
+    );
+    final child = Task.blank().copyWith(
+      title: 'Подзадача',
+      parentTaskId: Wrapped(task.id),
+    );
+    final next = Task.blank().copyWith(
+      title: 'Следующая задача',
+      projectId: Wrapped(nested.id),
+      predecessorTaskIds: [task.id],
+    );
+    final standalone = Project.create(name: 'Отдельный проект');
+
+    await app.spheresRepository.addSphere(sphere);
+    await app.goalsRepository.addGoal(goal);
+    for (final item in [project, nested, standalone]) {
+      await app.projectsRepository.addProject(item);
+    }
+    for (final item in [task, child, next]) {
+      await app.tasksRepository.addTask(item);
+    }
+    final pulse = app.pulseScreenViewModel;
+    final board = await pulse.createCanvas(title: 'Достроить дерево');
+    final model = await pulse.openCanvas(board);
+    final originalPositions = {
+      goal.id: const Offset(-500, -100),
+      task.id: const Offset(620, -90),
+      next.id: const Offset(620, 150),
+      standalone.id: const Offset(300, 150),
+    };
+    for (final entry in originalPositions.entries) {
+      await model.addCanvasEntity(entry.key, entry.value);
+    }
+    await model.connectCanvasCards(standalone.id, next.id);
+    await model.createNote(position: const Offset(-252, -200));
+    final note = model.notes.single;
+
+    expect(await model.extendCanvasBranch(task.id), isTrue);
+    expect(model.nodeById(child.id)?.parentId, task.id);
+    expect(model.nodeById(project.id), isNull);
+
+    expect(await model.extendCanvasBranch(goal.id), isTrue);
+    expect(await model.extendCanvasBranch(goal.id), isFalse);
+    final cards = {for (final node in model.graph) node.id: node};
+    expect(
+      cards.keys,
+      unorderedEquals([
+        goal.id,
+        project.id,
+        nested.id,
+        task.id,
+        child.id,
+        next.id,
+        standalone.id,
+      ]),
+    );
+    expect(cards[project.id]?.parentId, goal.id);
+    expect(cards[nested.id]?.parentId, project.id);
+    expect(cards[task.id]?.parentId, nested.id);
+    expect(cards[next.id]?.parentId, standalone.id);
+    expect(cards[next.id]?.predecessorIds, [task.id]);
+    for (final entry in originalPositions.entries) {
+      expect(cards[entry.key]?.position, entry.value);
+    }
+    final placed = cards[project.id]!;
+    expect(placed.position.dx, greaterThan(cards[goal.id]!.position.dx));
+    expect(
+      (placed.position & placed.size).overlaps(note.position & note.size),
+      isFalse,
+    );
+    await model.dispose();
+
+    final reopened = await pulse.openCanvas(board);
+    expect(reopened.nodeById(nested.id)?.parentId, project.id);
+    expect(reopened.nodeById(child.id)?.parentId, task.id);
+    expect(
+      reopened.graph.singleWhere((node) => node.id == next.id).predecessorIds,
+      [task.id],
+    );
+    expect(await reopened.extendCanvasBranch(goal.id), isFalse);
+    await reopened.dispose();
+  });
+
   test('a board without entities saves stickers and can be reopened', () async {
     final app = await createTestApp(enableObsidian: false);
     addTearDown(app.dispose);

@@ -13,7 +13,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:spheres_api/spheres_api.dart';
-import 'package:tasks_api/tasks_api.dart' show TaskStatus;
+import 'package:tasks_api/tasks_api.dart'
+    show TaskStatus, wouldCreateSequenceCycle;
 import 'graph_node.dart';
 import 'graph_builder.dart';
 import 'canvas_catalog.dart';
@@ -483,6 +484,94 @@ class LifeGraphViewModel {
 
   bool canEditCanvasEntity(String id) =>
       !isIndependentCanvas || _liveCanvasEntities.containsKey(id);
+
+  Future<bool> extendCanvasBranch(String rootId, {double nodeScale = 1}) =>
+      _enqueue(() async {
+        final cards = _canvasCards;
+        if (cards == null || !cards.snapshots.containsKey(rootId)) return false;
+        final structure = CanvasStructure(
+          _liveCanvasEntities.values.toList(),
+          rootId,
+        );
+        if (structure.nodes.length < 2) return false;
+
+        final branch = structure.selected({
+          for (final node in structure.nodes) node.id,
+        });
+        final missing = [
+          for (final node in branch)
+            if (!cards.snapshots.containsKey(node.id)) node,
+        ];
+        _rememberCanvasPositions();
+        if (missing.isNotEmpty) {
+          final positions = _layoutCanvasBranch(branch, nodeScale);
+          for (final node in missing) {
+            cards.snapshots[node.id] = node;
+            _positions[node.id] = positions[node.id]!;
+          }
+        }
+
+        var changed = missing.isNotEmpty;
+        for (final node in branch) {
+          if (node.parentId case final parent?
+              when !cards.parents.containsKey(node.id) &&
+                  cards.canConnect(parent, node.id)) {
+            cards.parents[node.id] = parent;
+            changed = true;
+          }
+          for (final predecessor in graphPredecessorIds(node.attributes)) {
+            final incoming = cards.predecessors[node.id];
+            if ((incoming?.contains(predecessor) ?? false) ||
+                wouldCreateSequenceCycle(
+                  predecessor,
+                  node.id,
+                  (id) => cards.predecessors[id] ?? const <String>{},
+                )) {
+              continue;
+            }
+            (cards.predecessors[node.id] ??= {}).add(predecessor);
+            changed = true;
+          }
+        }
+        if (changed) {
+          _projectCanvas();
+          _scheduleBoard();
+        }
+        return changed;
+      });
+
+  Map<String, Offset> _layoutCanvasBranch(
+    List<GraphNodeData> branch,
+    double nodeScale,
+  ) {
+    final scale = math.max(1.0, nodeScale);
+    final occupied = [
+      for (final node in graph) _positions[node.id]! & (node.size * scale),
+      for (final note in notes) note.position & note.size,
+      for (final frame in canvasFrames.value) frame.bounds,
+    ]..sort((a, b) => a.top.compareTo(b.top));
+
+    return _layoutPositions(
+      branch.map(GraphNode.fromData).toList(),
+      nodeScale: scale,
+      placeUnsaved: (point, size) {
+        const gap = 12.0;
+        var bounds = point & size;
+        // Walk from top to bottom so moving past an obstacle cannot run into
+        // a previously cleared one.
+        for (final obstacle in occupied) {
+          if (bounds.overlaps(obstacle.inflate(gap))) {
+            bounds = bounds.shift(
+              Offset(0, obstacle.bottom + gap - bounds.top),
+            );
+          }
+        }
+        final next = occupied.indexWhere((rect) => rect.top > bounds.top);
+        occupied.insert(next == -1 ? occupied.length : next, bounds);
+        return bounds.topLeft;
+      },
+    );
+  }
 
   bool canConnectCanvasCards(String from, String to) =>
       _canvasCards?.canConnect(from, to) ?? false;
@@ -1584,6 +1673,8 @@ class LifeGraphViewModel {
   Map<String, Offset> _layoutPositions(
     List<GraphNode> nodes, {
     bool keepSaved = true,
+    double nodeScale = 1,
+    Offset Function(Offset, Size)? placeUnsaved,
   }) {
     if (nodes.isEmpty) return {};
     const rowGap = 28.0;
@@ -1592,7 +1683,9 @@ class LifeGraphViewModel {
     final children = <String, List<GraphNode>>{};
     final sizes = {
       for (final node in nodes)
-        node.id: _boardSizes[node.id] ?? nodePresentations.sizeFor(node.kind),
+        node.id:
+            (_boardSizes[node.id] ?? nodePresentations.sizeFor(node.kind)) *
+            nodeScale,
     };
     final depths = _depthsOf(nodes);
     final widths = <int, double>{};
@@ -1639,9 +1732,12 @@ class LifeGraphViewModel {
       final x = parentPosition.dx + widths[depths[parent.id] ?? 0]! + columnGap;
       for (final child in kids) {
         final band = bands[child.id]!;
+        final size = sizes[child.id]!;
+        final preferred = Offset(x, top + (band - size.height) / 2);
         positions[child.id] =
             (keepSaved ? _positions[child.id] : null) ??
-            Offset(x, top + (band - sizes[child.id]!.height) / 2);
+            placeUnsaved?.call(preferred, size) ??
+            preferred;
         top += band + rowGap;
       }
     }
