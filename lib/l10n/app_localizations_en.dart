@@ -3309,7 +3309,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectStructure => 'Structure';
 
   @override
+  String get projectTypeLabel => 'Project';
+
+  @override
+  String get projectProgressTitle => 'Project progress';
+
+  @override
+  String get projectTasksTotal => 'Total tasks';
+
+  @override
+  String get projectSubprojectsTotal => 'Subprojects';
+
+  @override
   String get projectDeadlines => 'Deadlines';
+
+  @override
+  String get projectFilters => 'Filters';
+
+  @override
+  String get projectSort => 'Sort';
+
+  @override
+  String get projectFilterCompletion => 'Completion';
+
+  @override
+  String get projectFilterOpen => 'Unfinished';
+
+  @override
+  String get projectFilterDeadline => 'Deadline';
+
+  @override
+  String get projectFilterScheduled => 'With deadline';
+
+  @override
+  String get projectFilterOverdue => 'Overdue';
+
+  @override
+  String get projectFilterNoDeadline => 'Without deadline';
+
+  @override
+  String get projectSortOriginal => 'Default order';
+
+  @override
+  String get projectSortDeadline => 'By deadline';
+
+  @override
+  String get projectSortProgress => 'By progress';
 
   @override
   String get projectExpand => 'Expand branch';

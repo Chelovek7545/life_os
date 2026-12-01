@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
@@ -11,6 +10,14 @@ import 'package:tasks_api/tasks_api.dart';
 
 import 'project_tree_row.dart';
 import 'project_task_menu.dart';
+import 'project_overview_header.dart';
+import 'project_tree_surface.dart';
+
+enum _CompletionFilter { all, open, completed }
+
+enum _DeadlineFilter { all, scheduled, overdue, none }
+
+enum _ProjectSort { original, name, deadline, progress }
 
 class ProjectDetailsPanel extends StatefulWidget {
   const ProjectDetailsPanel({
@@ -38,7 +45,78 @@ class ProjectDetailsPanel extends StatefulWidget {
 
 class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
   int _tab = 0;
-  late final _expanded = <String>{widget.projectId};
+  _CompletionFilter _completion = _CompletionFilter.all;
+  _DeadlineFilter _deadlineFilter = _DeadlineFilter.all;
+  _ProjectSort _sort = _ProjectSort.original;
+  bool get _filtered =>
+      _completion != _CompletionFilter.all ||
+      _deadlineFilter != _DeadlineFilter.all;
+
+  bool _matches(Object node) {
+    final done = node is Task
+        ? node.isCompleted
+        : widget.tree.progress((node as Project).id).isCompleted;
+    if (_completion == _CompletionFilter.open && done) return false;
+    if (_completion == _CompletionFilter.completed && !done) return false;
+    final due = node is Task ? node.dueDate : (node as Project).dueDate;
+    return switch (_deadlineFilter) {
+      _DeadlineFilter.all => true,
+      _DeadlineFilter.scheduled => due != null,
+      _DeadlineFilter.none => due == null,
+      _DeadlineFilter.overdue =>
+        !done &&
+            due != null &&
+            DateUtils.dateOnly(
+              due,
+            ).isBefore(DateUtils.dateOnly(DateTime.now())),
+    };
+  }
+
+  String _name(Object node) =>
+      node is Task ? node.title : (node as Project).name;
+  DateTime? _due(Object node) =>
+      node is Task ? node.dueDate : (node as Project).dueDate;
+  double _progress(Object node) => node is Task
+      ? (node.isCompleted ? 1 : 0)
+      : widget.tree.progress((node as Project).id).fraction;
+  int _compare(Object a, Object b) {
+    var result = 0;
+    if (_sort == _ProjectSort.deadline) {
+      final x = _due(a), y = _due(b);
+      result = x == null
+          ? (y == null ? 0 : 1)
+          : y == null
+          ? -1
+          : x.compareTo(y);
+    } else if (_sort == _ProjectSort.progress) {
+      result = _progress(b).compareTo(_progress(a));
+    }
+    return result != 0
+        ? result
+        : _name(a).toLowerCase().compareTo(_name(b).toLowerCase());
+  }
+
+  List<T> _ordered<T extends Object>(Iterable<T> nodes) {
+    final result = nodes.toList();
+    if (_sort != _ProjectSort.original) result.sort(_compare);
+    return result;
+  }
+
+  void _filter(Object value) => setState(() {
+    if (value is _CompletionFilter) _completion = value;
+    if (value is _DeadlineFilter) _deadlineFilter = value;
+    if (value == 'reset') {
+      _completion = _CompletionFilter.all;
+      _deadlineFilter = _DeadlineFilter.all;
+    }
+    if (_filtered) {
+      _expanded.addAll(
+        widget.tree.branchProjects(widget.projectId).map((p) => p.id),
+      );
+      _collapsedTasks.clear();
+    }
+  });
+  final _expanded = <String>{};
   final _collapsedTasks = <String>{};
   final _saving = <String>{};
 
@@ -117,197 +195,37 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
           clipBehavior: Clip.antiAlias,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final summaryContent = Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
-                  border: Border(
-                    bottom: BorderSide(color: AppColors.inputBorderGlass),
+              final summaryContent = ProjectOverviewHeader(
+                project: project,
+                progress: progress,
+                dense:
+                    constraints.maxHeight < 520 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 21,
+                onClose: widget.onClose,
+                onEdit: () => widget.onEdit(project),
+                onCreateTask: widget.onCreateTask == null
+                    ? null
+                    : () => _createTask(project.id),
+              );
+              final summary = KeyedSubtree(
+                key: const ValueKey('projects.details.header'),
+                child: _projectMenu(project.id, summaryContent),
+              );
+              final tabBar = _toolbar(tabs, constraints.maxWidth);
+              return Column(
+                children: [
+                  summary,
+                  tabBar,
+                  Expanded(
+                    child: CustomScrollView(
+                      key: PageStorageKey(
+                        'project.details.${project.id}.$_tab',
+                      ),
+                      primary: false,
+                      scrollBehavior: _scrollBehavior,
+                      slivers: [_content(project, constraints.maxWidth)],
+                    ),
                   ),
-                ),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryContainer.withValues(
-                              alpha: .12,
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.folder_outlined,
-                            size: 20,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            project.name,
-                            style: AppTypography.headlineLgMobile.copyWith(
-                              color: AppColors.onSurface,
-                              fontSize: 20,
-                              fontFamilyFallback: const ['Inter'],
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: context.l10n.edit,
-                          onPressed: () => widget.onEdit(project),
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                        IconButton(
-                          tooltip: context.l10n.close,
-                          onPressed: widget.onClose,
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                    if (project.description.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        project.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: LinearProgressIndicator(
-                            value: progress.fraction,
-                            minHeight: 6,
-                            color: AppColors.primaryContainer,
-                            backgroundColor: AppColors.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Text(
-                          '${(progress.fraction * 100).round()}%',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 16,
-                      runSpacing: 8,
-                      children: [
-                        _metric(
-                          Icons.check_box_outlined,
-                          context.l10n.projectTaskCount(
-                            progress.completed,
-                            progress.total,
-                          ),
-                        ),
-                        _metric(
-                          Icons.account_tree_outlined,
-                          context.l10n.projectSubprojectCount(
-                            progress.subprojects,
-                          ),
-                        ),
-                        if (project.dueDate != null)
-                          _metric(
-                            Icons.calendar_today_outlined,
-                            context.l10n.dueBefore(
-                              MaterialLocalizations.of(
-                                context,
-                              ).formatCompactDate(project.dueDate!),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-              final summary = _projectMenu(project.id, summaryContent);
-              final tabBar = Container(
-                key: const ValueKey('projects.details.tabs'),
-                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.borderGlass),
-                ),
-                child: Row(
-                  children: [
-                    for (var index = 0; index < tabs.length; index++)
-                      Expanded(
-                        child: TextButton(
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(0, 40),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 10,
-                            ),
-                            backgroundColor: _tab == index
-                                ? AppColors.primaryContainer.withValues(
-                                    alpha: .22,
-                                  )
-                                : Colors.transparent,
-                            foregroundColor: _tab == index
-                                ? AppColors.onSurface
-                                : AppColors.onSurfaceVariant,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          onPressed: () => setState(() => _tab = index),
-                          child: Text(tabs[index], textAlign: TextAlign.center),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-              if (constraints.maxHeight >= 700 &&
-                  MediaQuery.textScalerOf(context).scale(14) <= 21) {
-                return Column(
-                  children: [
-                    summary,
-                    tabBar,
-                    Expanded(
-                      child: CustomScrollView(
-                        key: PageStorageKey(
-                          'project.details.${project.id}.$_tab',
-                        ),
-                        primary: false,
-                        scrollBehavior: _scrollBehavior,
-                        slivers: [_content(project, constraints.maxWidth)],
-                      ),
-                    ),
-                  ],
-                );
-              }
-              return CustomScrollView(
-                key: PageStorageKey('project.details.${project.id}.$_tab'),
-                primary: false,
-                scrollBehavior: _scrollBehavior,
-                slivers: [
-                  SliverToBoxAdapter(child: summary),
-                  SliverToBoxAdapter(child: tabBar),
-                  _content(project, constraints.maxWidth),
                 ],
               );
             },
@@ -321,15 +239,57 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
     final tree = widget.tree;
     final rows = <Widget Function()>[];
     if (_tab == 0) {
-      final pending = <(Object, List<bool>)>[(project, const [])];
+      final projects = tree.branchProjects(project.id).toList();
+      final tasks = tree.branchTasks(project.id).toList();
+      final taskIds = tasks.map((t) => t.id).toSet();
+      final keptTasks = <String>{};
+      for (final task in tasks.where(_matches)) {
+        Task? current = task;
+        while (current != null &&
+            taskIds.contains(current.id) &&
+            keptTasks.add(current.id)) {
+          current = tree.tasks[current.parentTaskId];
+        }
+      }
+      final keptProjects = <String>{};
+      void includeProject(String? id) {
+        while (id != null && id != project.id && keptProjects.add(id)) {
+          id = tree.parentId(id);
+        }
+      }
+
+      for (final p in projects.where(_matches)) {
+        includeProject(p.id);
+      }
+      for (final id in keptTasks) {
+        includeProject(tree.projectForTask(id)?.id);
+      }
+      List<Object> projectChildren(String id) => _ordered<Object>([
+        ...tree.rootTasks(id).where((t) => keptTasks.contains(t.id)),
+        ...tree
+            .childIds(id)
+            .where(keptProjects.contains)
+            .map((id) => tree.projects[id]!),
+      ]);
+      List<Task> taskChildren(String id) => _ordered(
+        tree
+            .taskChildIds(id)
+            .where(keptTasks.contains)
+            .map((id) => tree.tasks[id]!),
+      );
+      final roots = projectChildren(project.id);
+      final pending = <(Object, List<bool>)>[
+        for (var index = roots.length - 1; index >= 0; index--)
+          (roots[index], [index < roots.length - 1]),
+      ];
       while (pending.isNotEmpty) {
         final (node, branch) = pending.removeLast();
         final List<Object> children;
         if (node is Project) {
           final id = node.id;
           final expanded = _expanded.contains(id);
-          final hasChildren =
-              tree.childIds(id).isNotEmpty || tree.progress(id).total > 0;
+          final descendants = projectChildren(id);
+          final hasChildren = descendants.isNotEmpty;
           rows.add(
             () => _projectMenu(
               id,
@@ -345,21 +305,21 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
               ),
             ),
           );
-          children = expanded
-              ? [
-                  ...tree.rootTasks(id),
-                  ...tree.childIds(id).map((id) => tree.projects[id]!),
-                ]
-              : const [];
+          children = expanded ? descendants : const [];
         } else {
           final task = node as Task;
-          rows.add(() => _taskRow(task, width, branch: branch));
+          rows.add(
+            () => _taskRow(
+              task,
+              width,
+              branch: branch,
+              inStructure: true,
+              hasVisibleChildren: taskChildren(task.id).isNotEmpty,
+            ),
+          );
           children = _collapsedTasks.contains(task.id)
               ? const []
-              : tree
-                    .taskChildIds(task.id)
-                    .map((id) => tree.tasks[id]!)
-                    .toList();
+              : taskChildren(task.id);
         }
         for (var index = children.length - 1; index >= 0; index--) {
           pending.add((
@@ -369,19 +329,28 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
         }
       }
     } else if (_tab == 1) {
-      for (final p in tree.branchProjects(project.id)) {
-        for (final task in tree.ownTasks(p.id)) {
-          rows.add(() => _taskRow(task, width, subtitle: p.name));
-        }
+      for (final task in _ordered(
+        tree.branchTasks(project.id).where(_matches),
+      )) {
+        rows.add(
+          () => _taskRow(
+            task,
+            width,
+            subtitle: tree.projectForTask(task.id)?.name,
+          ),
+        );
       }
     } else {
       final deadlines =
           <(DateTime, Project?, Task?)>[
             for (final p in tree.branchProjects(project.id))
-              if (p.dueDate != null) (p.dueDate!, p, null),
+              if (p.dueDate != null && _matches(p)) (p.dueDate!, p, null),
             for (final t in tree.branchTasks(project.id))
-              if (t.dueDate != null) (t.dueDate!, null, t),
+              if (t.dueDate != null && _matches(t)) (t.dueDate!, null, t),
           ]..sort((a, b) {
+            if (_sort != _ProjectSort.original) {
+              return _compare(a.$2 ?? a.$3!, b.$2 ?? b.$3!);
+            }
             final aDone =
                 a.$3?.isCompleted ?? tree.progress(a.$2!.id).isCompleted;
             final bDone =
@@ -422,15 +391,37 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       return SliverFillRemaining(
         hasScrollBody: false,
         child: Center(
-          child: Text(
-            _tab == 2 ? context.l10n.projectNoDeadlines : context.l10n.noTasks,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _filtered
+                    ? context.l10n.nothingFound
+                    : _tab == 2
+                    ? context.l10n.projectNoDeadlines
+                    : context.l10n.noTasks,
+              ),
+              if (_filtered)
+                TextButton(
+                  onPressed: () => _filter('reset'),
+                  child: Text(context.l10n.reset),
+                ),
+              if (_tab != 2 && widget.onCreateTask != null) ...[
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed: () => _createTask(project.id),
+                  icon: const Icon(Icons.add),
+                  label: Text(context.l10n.addTask),
+                ),
+              ],
+            ],
           ),
         ),
       );
     }
     return SliverPadding(
       padding: _tab == 0
-          ? const EdgeInsets.only(bottom: 16)
+          ? const EdgeInsets.fromLTRB(8, 4, 4, 16)
           : const EdgeInsets.fromLTRB(16, 8, 16, 16),
       sliver: SliverList.builder(
         itemCount: rows.length,
@@ -444,9 +435,13 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
     double width, {
     String? subtitle,
     List<bool> branch = const [],
+    bool inStructure = false,
+    bool? hasVisibleChildren,
   }) {
-    final inTree = branch.isNotEmpty;
-    final hasChildren = inTree && widget.tree.taskChildIds(task.id).isNotEmpty;
+    final inTree = inStructure;
+    final hasChildren =
+        inTree &&
+        (hasVisibleChildren ?? widget.tree.taskChildIds(task.id).isNotEmpty);
     final inlineDate =
         width >= 480 &&
         task.dueDate != null &&
@@ -455,7 +450,6 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       key: ValueKey('project.task.${task.id}'),
       branch: branch,
       width: width,
-      divider: !inTree,
       rootIndent: inTree ? 32 : 0,
       expanded: !_collapsedTasks.contains(task.id),
       onToggle: hasChildren
@@ -465,8 +459,9 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
               }
             })
           : null,
-      child: Material(
-        type: MaterialType.transparency,
+      child: ProjectTreeSurface(
+        onTap: () => widget.onOpenTask(task),
+        muted: task.isCompleted,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 40),
           child: Row(
@@ -489,55 +484,51 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                 ),
               ),
               Expanded(
-                child: InkWell(
-                  onTap: () => widget.onOpenTask(task),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Tooltip(
-                          message: task.title,
-                          triggerMode: widget.onCreateTask == null
-                              ? null
-                              : TooltipTriggerMode.manual,
-                          child: Text(
-                            task.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 14,
-                              height: 1.35,
-                              fontWeight: task.isCompleted
-                                  ? FontWeight.w400
-                                  : FontWeight.w500,
-                              color: task.isCompleted
-                                  ? AppColors.onSurface.withValues(alpha: .6)
-                                  : AppColors.onSurface,
-                              decoration: task.isCompleted
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                            ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Tooltip(
+                        message: task.title,
+                        triggerMode: widget.onCreateTask == null
+                            ? null
+                            : TooltipTriggerMode.manual,
+                        child: Text(
+                          task.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 14,
+                            height: 1.35,
+                            fontWeight: task.isCompleted
+                                ? FontWeight.w400
+                                : FontWeight.w500,
+                            color: task.isCompleted
+                                ? AppColors.onSurface.withValues(alpha: .6)
+                                : AppColors.onSurface,
+                            decoration: task.isCompleted
+                                ? TextDecoration.lineThrough
+                                : null,
                           ),
                         ),
-                        if (subtitle != null)
-                          Text(
-                            subtitle,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.onSurfaceVariant,
-                            ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.onSurfaceVariant,
                           ),
-                        if (task.dueDate != null && !inlineDate)
-                          _deadline(
-                            task.dueDate!,
-                            completed: task.isCompleted,
-                            compact: inTree,
-                          ),
-                      ],
-                    ),
+                        ),
+                      if (task.dueDate != null && !inlineDate)
+                        _deadline(
+                          task.dueDate!,
+                          completed: task.isCompleted,
+                          compact: inTree,
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -583,21 +574,268 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
     );
   }
 
-  Widget _metric(IconData icon, String label) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
-      const SizedBox(width: 8),
-      Text(
-        label,
-        style: const TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 13,
-          color: AppColors.onSurfaceVariant,
+  Widget _toolbar(List<String> labels, double width) {
+    final compact = width < 600;
+    final side = compact ? 8.0 : 12.0;
+    final actionSize = compact ? 36.0 : 44.0;
+    final gap = compact ? 4.0 : 8.0;
+    final tabsWidth =
+        width - side * 2 - actionSize * 2 - gap - (compact ? 6 : 16);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(side, 0, side, compact ? 8 : 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: compact
+                      ? tabsWidth
+                      : (width * .74).clamp(0, tabsWidth),
+                ),
+                child: _tabs(
+                  labels,
+                  compact ? tabsWidth : (width * .74).clamp(0, tabsWidth),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: compact ? 6 : 16),
+          _filterButton(size: actionSize),
+          SizedBox(width: gap),
+          _sortButton(size: actionSize),
+        ],
+      ),
+    );
+  }
+
+  Widget _actionFrame(Widget child, {bool active = false, double size = 44}) =>
+      Container(
+        width: size,
+        height: size < 44 ? 40 : 44,
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.primary.withValues(alpha: .08)
+              : AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: active
+                ? AppColors.primary.withValues(alpha: .35)
+                : AppColors.inputBorderGlass,
+          ),
+        ),
+        child: child,
+      );
+
+  Widget _filterButton({double size = 44}) => _actionFrame(
+    PopupMenuButton<Object>(
+      key: const ValueKey('projects.details.filters'),
+      padding: const EdgeInsets.all(4),
+      tooltip: context.l10n.projectFilters,
+      icon: Badge(
+        backgroundColor: AppColors.primaryContainer,
+        textColor: AppColors.surfaceDim,
+        isLabelVisible: _filtered,
+        label: Text(
+          '${(_completion == _CompletionFilter.all ? 0 : 1) + (_deadlineFilter == _DeadlineFilter.all ? 0 : 1)}',
+        ),
+        child: Icon(
+          Icons.filter_alt_outlined,
+          size: size < 44 ? 18 : 22,
+          color: _filtered ? AppColors.primary : AppColors.onSurface,
         ),
       ),
-    ],
+      onSelected: _filter,
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          enabled: false,
+          height: 32,
+          child: Text(context.l10n.projectFilterCompletion),
+        ),
+        for (final value in _CompletionFilter.values)
+          CheckedPopupMenuItem(
+            value: value,
+            checked: _completion == value,
+            child: Text(switch (value) {
+              _CompletionFilter.all => context.l10n.all,
+              _CompletionFilter.open => context.l10n.projectFilterOpen,
+              _CompletionFilter.completed => context.l10n.completedProjects,
+            }),
+          ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          enabled: false,
+          height: 32,
+          child: Text(context.l10n.projectFilterDeadline),
+        ),
+        for (final value in _DeadlineFilter.values)
+          CheckedPopupMenuItem(
+            value: value,
+            checked: _deadlineFilter == value,
+            child: Text(switch (value) {
+              _DeadlineFilter.all => context.l10n.allDates,
+              _DeadlineFilter.scheduled => context.l10n.projectFilterScheduled,
+              _DeadlineFilter.overdue => context.l10n.projectFilterOverdue,
+              _DeadlineFilter.none => context.l10n.projectFilterNoDeadline,
+            }),
+          ),
+        const PopupMenuDivider(),
+        PopupMenuItem(value: 'reset', child: Text(context.l10n.reset)),
+      ],
+    ),
+    active: _filtered,
+    size: size,
   );
+
+  Widget _sortButton({double size = 44}) => _actionFrame(
+    PopupMenuButton<_ProjectSort>(
+      key: const ValueKey('projects.details.sort'),
+      padding: const EdgeInsets.all(4),
+      tooltip: context.l10n.projectSort,
+      icon: Icon(
+        Icons.swap_vert_rounded,
+        size: size < 44 ? 18 : 22,
+        color: _sort == _ProjectSort.original
+            ? AppColors.onSurface
+            : AppColors.primary,
+      ),
+      onSelected: (value) => setState(() => _sort = value),
+      itemBuilder: (_) => [
+        for (final value in _ProjectSort.values)
+          CheckedPopupMenuItem(
+            value: value,
+            checked: _sort == value,
+            child: Text(switch (value) {
+              _ProjectSort.original => context.l10n.projectSortOriginal,
+              _ProjectSort.name => context.l10n.sortCanvasesByName,
+              _ProjectSort.deadline => context.l10n.projectSortDeadline,
+              _ProjectSort.progress => context.l10n.projectSortProgress,
+            }),
+          ),
+      ],
+    ),
+    active: _sort != _ProjectSort.original,
+    size: size,
+  );
+
+  Widget _tabs(List<String> labels, double width) {
+    const icons = [
+      Icons.layers_outlined,
+      Icons.check_box_outlined,
+      Icons.calendar_today_outlined,
+    ];
+    final compact = width < 360;
+    final fontSize = width < 260
+        ? 11.0
+        : compact
+        ? 12.0
+        : 14.0;
+    final iconsOnly =
+        compact &&
+        MediaQuery.textScalerOf(context).scale(fontSize) > fontSize * 1.4;
+    final inline =
+        width >= 400 && MediaQuery.textScalerOf(context).scale(14) <= 21;
+    return Container(
+      key: const ValueKey('projects.details.tabs'),
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceGlass,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.inputBorderGlass),
+      ),
+      child: Row(
+        children: [
+          for (var index = 0; index < labels.length; index++) ...[
+            if (index > 0)
+              Container(
+                width: 1,
+                height: 24,
+                color: _tab == index || _tab == index - 1
+                    ? Colors.transparent
+                    : AppColors.inputBorderGlass,
+              ),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _tab == index
+                      ? AppColors.primaryContainer.withValues(alpha: .10)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _tab == index
+                        ? AppColors.primary.withValues(alpha: .18)
+                        : Colors.transparent,
+                  ),
+                  boxShadow: [
+                    if (_tab == index)
+                      BoxShadow(
+                        color: AppColors.primaryContainer.withValues(
+                          alpha: .045,
+                        ),
+                        blurRadius: 16,
+                        spreadRadius: -7,
+                      ),
+                  ],
+                ),
+                child: TextButton(
+                  key: ValueKey('projects.details.tab.$index'),
+                  style: TextButton.styleFrom(
+                    minimumSize: Size(0, compact ? 36 : 44),
+                    backgroundColor: Colors.transparent,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 2 : 4,
+                      vertical: compact ? 8 : 12,
+                    ),
+                    foregroundColor: _tab == index
+                        ? AppColors.onSurface
+                        : AppColors.onSurfaceVariant,
+                    textStyle: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: fontSize,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: () => setState(() => _tab = index),
+                  child: Tooltip(
+                    message: labels[index],
+                    child: iconsOnly
+                        ? Icon(icons[index], size: 20)
+                        : inline
+                        ? Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(icons[index], size: 18),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  labels[index],
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          )
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              labels[index],
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _deadline(
     DateTime date, {

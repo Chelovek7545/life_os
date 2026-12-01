@@ -4,6 +4,7 @@ import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:projects_plugin/projects_logic.dart';
+import 'project_tree_surface.dart';
 
 class ProjectTreeRow extends StatelessWidget {
   const ProjectTreeRow({
@@ -32,28 +33,31 @@ class ProjectTreeRow extends StatelessWidget {
     builder: (context, constraints) {
       final textScaler = MediaQuery.textScalerOf(context);
       final showBar = constraints.maxWidth >= 360 && textScaler.scale(12) <= 18;
-      return Material(
-        color: selected
-            ? AppColors.surfaceContainerHigh
-            : branch.isEmpty
-            ? AppColors.surfaceContainer
-            : AppColors.surfaceContainerLow,
-        child: InkWell(
+      return ProjectTreeBranch(
+        branch: branch,
+        width: constraints.maxWidth,
+        onToggle: hasChildren ? onToggle : null,
+        expanded: expanded,
+        child: ProjectTreeSurface(
+          selected: selected,
           onTap: onOpen,
-          hoverColor: AppColors.surfaceContainerHigh.withValues(alpha: .5),
-          focusColor: AppColors.primary.withValues(alpha: .12),
-          child: ProjectTreeBranch(
-            branch: branch,
-            width: constraints.maxWidth,
-            divider: true,
-            onToggle: hasChildren ? onToggle : null,
-            expanded: expanded,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 32,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 32,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: .13),
+                          blurRadius: 16,
+                          spreadRadius: -7,
+                        ),
+                      ],
+                    ),
                     child: Icon(
                       expanded && hasChildren
                           ? Icons.folder_open_outlined
@@ -64,59 +68,59 @@ class ProjectTreeRow extends StatelessWidget {
                       size: 20,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Tooltip(
-                      message: project.name,
-                      triggerMode: TooltipTriggerMode.manual,
-                      child: Text(
-                        project.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 15,
-                          height: 1.3,
-                          fontWeight: branch.length <= 1
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: project.isArchived
-                              ? AppColors.onSurfaceVariant
-                              : AppColors.onSurface,
-                        ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Tooltip(
+                    message: project.name,
+                    triggerMode: TooltipTriggerMode.manual,
+                    child: Text(
+                      project.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        height: 1.3,
+                        fontWeight: branch.length <= 1
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: project.isArchived
+                            ? AppColors.onSurfaceVariant
+                            : AppColors.onSurface,
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: textScaler.scale(12) * 4,
+                  child: Text(
+                    '${(progress.fraction * 100).round()}%',
+                    key: ValueKey('project.tree.progress.${project.id}'),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      fontFamily: 'JetBrainsMono',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ),
+                if (showBar) ...[
                   const SizedBox(width: 8),
                   SizedBox(
-                    width: textScaler.scale(12) * 4,
-                    child: Text(
-                      '${(progress.fraction * 100).round()}%',
-                      key: ValueKey('project.tree.progress.${project.id}'),
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        fontFamily: 'JetBrainsMono',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.onSurface,
-                      ),
+                    width: constraints.maxWidth >= 500 ? 80 : 36,
+                    child: LinearProgressIndicator(
+                      value: progress.fraction,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(8),
+                      color: AppColors.primary,
+                      backgroundColor: AppColors.surfaceContainerHigh,
                     ),
                   ),
-                  if (showBar) ...[
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: constraints.maxWidth >= 500 ? 80 : 36,
-                      child: LinearProgressIndicator(
-                        value: progress.fraction,
-                        minHeight: 6,
-                        borderRadius: BorderRadius.circular(8),
-                        color: AppColors.primaryContainer,
-                        backgroundColor: AppColors.surfaceContainerHigh,
-                      ),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ),
@@ -149,7 +153,7 @@ class ProjectTreeBranch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final step = width < 400 ? 16.0 : 20.0;
-    final levels = width < 400 ? 2 : 6;
+    final levels = width < 400 ? 3 : 6;
     final visible = branch.length > levels
         ? branch.sublist(0, levels - 1).followedBy([branch.last]).toList()
         : branch;

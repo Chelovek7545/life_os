@@ -3324,7 +3324,52 @@ class AppLocalizationsRu extends AppLocalizations {
   String get projectStructure => 'Структура';
 
   @override
-  String get projectDeadlines => 'Сроки';
+  String get projectTypeLabel => 'Проект';
+
+  @override
+  String get projectProgressTitle => 'Прогресс проекта';
+
+  @override
+  String get projectTasksTotal => 'Всего задач';
+
+  @override
+  String get projectSubprojectsTotal => 'Подпроектов';
+
+  @override
+  String get projectDeadlines => 'Дедлайны';
+
+  @override
+  String get projectFilters => 'Фильтры';
+
+  @override
+  String get projectSort => 'Сортировка';
+
+  @override
+  String get projectFilterCompletion => 'Выполнение';
+
+  @override
+  String get projectFilterOpen => 'Незавершённые';
+
+  @override
+  String get projectFilterDeadline => 'Дедлайн';
+
+  @override
+  String get projectFilterScheduled => 'С дедлайном';
+
+  @override
+  String get projectFilterOverdue => 'Просроченные';
+
+  @override
+  String get projectFilterNoDeadline => 'Без дедлайна';
+
+  @override
+  String get projectSortOriginal => 'По умолчанию';
+
+  @override
+  String get projectSortDeadline => 'По дедлайну';
+
+  @override
+  String get projectSortProgress => 'По прогрессу';
 
   @override
   String get projectExpand => 'Развернуть ветку';

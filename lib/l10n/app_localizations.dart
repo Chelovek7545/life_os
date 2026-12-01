@@ -5978,11 +5978,101 @@ abstract class AppLocalizations {
   /// **'Структура'**
   String get projectStructure;
 
+  /// No description provided for @projectTypeLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проект'**
+  String get projectTypeLabel;
+
+  /// No description provided for @projectProgressTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прогресс проекта'**
+  String get projectProgressTitle;
+
+  /// No description provided for @projectTasksTotal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всего задач'**
+  String get projectTasksTotal;
+
+  /// No description provided for @projectSubprojectsTotal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подпроектов'**
+  String get projectSubprojectsTotal;
+
   /// No description provided for @projectDeadlines.
   ///
   /// In ru, this message translates to:
-  /// **'Сроки'**
+  /// **'Дедлайны'**
   String get projectDeadlines;
+
+  /// No description provided for @projectFilters.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фильтры'**
+  String get projectFilters;
+
+  /// No description provided for @projectSort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сортировка'**
+  String get projectSort;
+
+  /// No description provided for @projectFilterCompletion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выполнение'**
+  String get projectFilterCompletion;
+
+  /// No description provided for @projectFilterOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Незавершённые'**
+  String get projectFilterOpen;
+
+  /// No description provided for @projectFilterDeadline.
+  ///
+  /// In ru, this message translates to:
+  /// **'Дедлайн'**
+  String get projectFilterDeadline;
+
+  /// No description provided for @projectFilterScheduled.
+  ///
+  /// In ru, this message translates to:
+  /// **'С дедлайном'**
+  String get projectFilterScheduled;
+
+  /// No description provided for @projectFilterOverdue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Просроченные'**
+  String get projectFilterOverdue;
+
+  /// No description provided for @projectFilterNoDeadline.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без дедлайна'**
+  String get projectFilterNoDeadline;
+
+  /// No description provided for @projectSortOriginal.
+  ///
+  /// In ru, this message translates to:
+  /// **'По умолчанию'**
+  String get projectSortOriginal;
+
+  /// No description provided for @projectSortDeadline.
+  ///
+  /// In ru, this message translates to:
+  /// **'По дедлайну'**
+  String get projectSortDeadline;
+
+  /// No description provided for @projectSortProgress.
+  ///
+  /// In ru, this message translates to:
+  /// **'По прогрессу'**
+  String get projectSortProgress;
 
   /// No description provided for @projectExpand.
   ///

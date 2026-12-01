@@ -530,7 +530,15 @@ void main() {
         expect(panel, findsOneWidget);
         expect(
           find.descendant(of: panel, matching: find.text('25%')),
-          findsNWidgets(2),
+          findsOneWidget,
+        );
+        expect(find.byKey(ValueKey('details.tree.${root.id}')), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('projects.details.progress')),
+            matching: find.byType(LinearProgressIndicator),
+          ),
+          findsNothing,
         );
         final childRow = find.byKey(ValueKey('details.tree.${child.id}'));
         final childTaskTitle = find.text('Child task');
@@ -569,6 +577,14 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Inherited task'), findsOneWidget);
+        await tester.binding.setSurfaceSize(const Size(360, 800));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.text('Inherited task')).dx,
+          greaterThan(tester.getTopLeft(childTaskTitle).dx),
+        );
+        await tester.binding.setSurfaceSize(const Size(1500, 1000));
+        await tester.pumpAndSettle();
         final dateLabel = DateFormat.MMMd(
           locale.toLanguageTag(),
         ).format(childTask.dueDate!);
@@ -602,7 +618,7 @@ void main() {
           findsOneWidget,
         );
         await tester.tap(
-          find.descendant(of: panel, matching: find.text('Сроки')),
+          find.descendant(of: panel, matching: find.text('Дедлайны')),
         );
         await tester.pumpAndSettle();
         expect(
@@ -654,6 +670,179 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(360, 800));
         await tester.pumpAndSettle();
         expect(find.text('Child'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Root'));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.play_arrow), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('projects.details.close')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectDetailsPanel), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'project filters retain ancestors, sort tasks and preserve full progress',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1500, 1000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final root = createMockProject(name: 'Filter root');
+        final child = createMockProject(
+          name: 'Nested project',
+        ).copyWith(parentProejectId: Wrapped(root.id));
+        final overdue =
+            createMockTask(title: 'Zulu overdue', projectId: root.id).copyWith(
+              dueDate: Wrapped(
+                DateTime.now().subtract(const Duration(days: 1)),
+              ),
+            );
+        final done =
+            createMockTask(
+              title: 'Zulu done',
+              projectId: root.id,
+              status: TaskStatus.done,
+            ).copyWith(
+              dueDate: Wrapped(
+                DateTime.now().subtract(const Duration(days: 2)),
+              ),
+            );
+        final noDate = createMockTask(
+          title: 'Bravo undated',
+          projectId: root.id,
+        );
+        final parent = createMockTask(
+          title: 'Parent context',
+          projectId: child.id,
+        );
+        final nestedDone = createMockTask(
+          title: 'Alpha nested',
+          status: TaskStatus.done,
+        ).copyWith(parentTaskId: Wrapped(parent.id));
+        viewModel._stateController.add(ProjectsLoaded(projects: [root, child]));
+        viewModel.taskController.add([
+          overdue,
+          done,
+          noDate,
+          parent,
+          nestedDone,
+        ]);
+        await tester.pumpWidget(createWidget());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(root.name));
+        await tester.pumpAndSettle();
+        final panel = find.byType(ProjectDetailsPanel);
+        Finder text(String value) =>
+            find.descendant(of: panel, matching: find.text(value));
+        Future<void> filter(String value) async {
+          await tester.tap(
+            find.byKey(const ValueKey('projects.details.filters')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.widgetWithText(CheckedPopupMenuItem<Object>, value),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await filter('Завершённые');
+        expect(text(overdue.title), findsNothing);
+        expect(text(noDate.title), findsNothing);
+        expect(text(parent.title), findsOneWidget);
+        expect(text(nestedDone.title), findsOneWidget);
+        expect(text('40%'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('projects.details.tab.1')));
+        await tester.pumpAndSettle();
+        expect(text(parent.title), findsNothing);
+        expect(text(done.title), findsOneWidget);
+        expect(text(nestedDone.title), findsOneWidget);
+        expect(
+          tester.getTopLeft(text(done.title)).dy,
+          lessThan(tester.getTopLeft(text(nestedDone.title)).dy),
+        );
+        await tester.tap(find.byKey(const ValueKey('projects.details.sort')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is CheckedPopupMenuItem &&
+                widget.child is Text &&
+                (widget.child as Text).data == 'По названию',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(text(nestedDone.title)).dy,
+          lessThan(tester.getTopLeft(text(done.title)).dy),
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey('projects.details.filters')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Сбросить'));
+        await tester.pumpAndSettle();
+        await filter('Просроченные');
+        expect(text(overdue.title), findsOneWidget);
+        expect(text(done.title), findsNothing);
+        expect(text(noDate.title), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('projects.details.tab.2')));
+        await tester.pumpAndSettle();
+        expect(text(overdue.title), findsOneWidget);
+        expect(text(done.title), findsNothing);
+        viewModel.taskController.add([
+          overdue.copyWith(status: TaskStatus.done),
+          done,
+          noDate,
+          parent,
+          nestedDone,
+        ]);
+        await tester.pumpAndSettle();
+        expect(text(overdue.title), findsNothing);
+        expect(text('Ничего не найдено'), findsOneWidget);
+        expect(text('60%'), findsOneWidget);
+        expect(viewModel.statusChanges, isEmpty);
+        await tester.tap(text('Сбросить'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('projects.details.tab.1')));
+        await tester.pumpAndSettle();
+        await filter('Без дедлайна');
+        expect(text(noDate.title), findsOneWidget);
+        expect(text(parent.title), findsOneWidget);
+        expect(text(done.title), findsNothing);
+        await tester.tap(
+          find.byKey(const ValueKey('projects.details.filters')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Сбросить'));
+        await tester.pumpAndSettle();
+        for (final option in ['По дедлайну', 'По прогрессу']) {
+          await tester.tap(find.byKey(const ValueKey('projects.details.sort')));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is CheckedPopupMenuItem &&
+                  widget.child is Text &&
+                  (widget.child as Text).data == option,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            tester.getTopLeft(text(done.title)).dy,
+            lessThan(tester.getTopLeft(text(noDate.title)).dy),
+          );
+        }
+        await tester.binding.setSurfaceSize(const Size(360, 800));
+        await tester.pumpAndSettle();
+        final tabs = find.byKey(const ValueKey('projects.details.tabs'));
+        final filters = find.byKey(const ValueKey('projects.details.filters'));
+        expect(
+          tester.getCenter(filters).dy,
+          closeTo(tester.getCenter(tabs).dy, 1),
+        );
+        expect(
+          tester.getTopLeft(filters).dx,
+          greaterThan(tester.getTopRight(tabs).dx),
+        );
         expect(tester.takeException(), isNull);
       },
     );
@@ -718,6 +907,60 @@ void main() {
       },
     );
 
+    testWidgets('project header stays fixed in short and narrow windows', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 620));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final root = createMockProject(
+        name: 'Fixed project header',
+        description: 'Project description ' * 8,
+      );
+      viewModel._stateController.add(ProjectsLoaded(projects: [root]));
+      viewModel.taskController.add([
+        for (var index = 0; index < 40; index++)
+          createMockTask(title: 'Task $index', projectId: root.id),
+      ]);
+      await tester.pumpWidget(createWidget());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(root.name));
+      await tester.pumpAndSettle();
+      for (final size in [
+        const Size(360, 620),
+        const Size(900, 620),
+        const Size(360, 340),
+      ]) {
+        await tester.binding.setSurfaceSize(size);
+        await tester.pumpAndSettle();
+        final header = find.byKey(const ValueKey('projects.details.header'));
+        final tabs = find.byKey(const ValueKey('projects.details.tabs'));
+        final filters = find.byKey(const ValueKey('projects.details.filters'));
+        final viewport = find.byKey(
+          PageStorageKey('project.details.${root.id}.0'),
+        );
+        final scroll = tester
+            .state<ScrollableState>(
+              find.descendant(of: viewport, matching: find.byType(Scrollable)),
+            )
+            .position;
+        scroll.jumpTo(0);
+        await tester.pumpAndSettle();
+        final headerBounds = tester.getRect(header);
+        final tabsBounds = tester.getRect(tabs);
+        final filterBounds = tester.getRect(filters);
+        expect(tester.getSize(viewport).height, greaterThan(0));
+        expect(filterBounds.center.dy, closeTo(tabsBounds.center.dy, 1));
+        expect(filterBounds.left, greaterThan(tabsBounds.right));
+        await tester.drag(viewport, const Offset(0, -100));
+        await tester.pumpAndSettle();
+        expect(scroll.pixels, greaterThan(0));
+        expect(tester.getRect(header), headerBounds);
+        expect(tester.getRect(tabs), tabsBounds);
+        expect(tester.getRect(filters), filterBounds);
+        expect(tester.takeException(), isNull);
+      }
+    });
+
     testWidgets(
       'project details keep a stable top edge during scroll and overscroll',
       (tester) async {
@@ -725,10 +968,11 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final project = createMockProject(name: 'Scroll fixture');
         viewModel._stateController.add(ProjectsLoaded(projects: [project]));
-        viewModel.taskController.add([
+        final scrollTasks = [
           for (var index = 0; index < 40; index++)
             createMockTask(title: 'Task $index', projectId: project.id),
-        ]);
+        ];
+        viewModel.taskController.add(scrollTasks);
         await tester.pumpWidget(createWidget());
         await tester.pumpAndSettle();
         await tester.tap(find.text(project.name));
@@ -737,7 +981,9 @@ void main() {
         final viewport = find.byKey(
           PageStorageKey('project.details.${project.id}.0'),
         );
-        final rootRow = find.byKey(ValueKey('details.tree.${project.id}'));
+        final rootRow = find.byKey(
+          ValueKey('project.task.${scrollTasks.first.id}'),
+        );
         final tabs = find.byKey(const ValueKey('projects.details.tabs'));
         final tabsBounds = tester.getRect(tabs);
         final rootBounds = tester.getRect(rootRow);
