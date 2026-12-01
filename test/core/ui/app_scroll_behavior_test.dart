@@ -56,6 +56,7 @@ void main() {
 
   for (final axis in Axis.values) {
     for (final reverse in [false, true]) {
+      final tintWithoutStretch = axis == Axis.vertical && !reverse;
       testWidgets(
         'soft fade follows $axis edges with reverse=$reverse and reveals the final item',
         (tester) async {
@@ -65,7 +66,11 @@ void main() {
           late StateSetter rebuild;
           await tester.pumpWidget(
             MaterialApp(
-              scrollBehavior: const AppScrollBehavior(fadeExtent: 56),
+              scrollBehavior: AppScrollBehavior(
+                fadeExtent: 56,
+                fadeColor: tintWithoutStretch ? Colors.black : null,
+                stretchOverscroll: !tintWithoutStretch,
+              ),
               home: Scaffold(
                 body: StatefulBuilder(
                   builder: (context, setState) {
@@ -97,6 +102,9 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          if (tintWithoutStretch) {
+            expect(find.byType(StretchingOverscrollIndicator), findsNothing);
+          }
           Future<List<int>> edges() async => (await tester.runAsync(() async {
             final image =
                 await (key.currentContext!.findRenderObject()

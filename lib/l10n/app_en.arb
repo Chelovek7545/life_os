@@ -976,5 +976,14 @@
   "syncCancel": "Cancel sync",
   "syncCancelling": "Cancelling sync…",
   "syncCancelled": "Sync cancelled",
-  "syncCancelFailed": "Could not cancel sync. Try again."
+  "syncCancelFailed": "Could not cancel sync. Try again.",
+  "projectStructure": "Structure",
+  "projectDeadlines": "Deadlines",
+  "projectExpand": "Expand branch",
+  "projectCollapse": "Collapse branch",
+  "projectNoDeadlines": "No deadlines in this branch",
+  "projectOverdueDate": "Overdue · {date}",
+  "@projectOverdueDate": {"placeholders":{"date":{"type":"String"}}},
+  "projectSubprojectCount": "Subprojects: {count}",
+  "@projectSubprojectCount": {"placeholders":{"count":{"type":"int"}}}
 }

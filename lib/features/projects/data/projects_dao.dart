@@ -84,6 +84,35 @@ class ProjectsDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  Future<void> setProjectParent(
+    String id,
+    String? parentId, {
+    String? expectedParentId,
+  }) => _write(id, () async {
+    final project = await getProjectById(id);
+    if (project == null) throw StateError('Проект больше недоступен.');
+    if (expectedParentId != null &&
+        project.parentProejectId != expectedParentId) {
+      throw StateError('Связь проекта уже изменилась.');
+    }
+    final visited = {id};
+    for (var ancestorId = parentId; ancestorId != null;) {
+      if (!visited.add(ancestorId)) {
+        throw StateError('Связь создаст цикл в проектах.');
+      }
+      final ancestor = await getProjectById(ancestorId);
+      if (ancestor == null) throw StateError('Родительский проект недоступен.');
+      ancestorId = ancestor.parentProejectId;
+    }
+    if (project.parentProejectId == parentId) return;
+    await (update(projects)..where((p) => p.id.equals(id))).write(
+      ProjectsCompanion(
+        parentProejectId: Value(parentId),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  });
+
   Future<void> archiveProject(String id) async {
     await _write(
       id,

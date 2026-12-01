@@ -5965,6 +5965,48 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось прервать синхронизацию. Повторите попытку.'**
   String get syncCancelFailed;
+
+  /// No description provided for @projectStructure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Структура'**
+  String get projectStructure;
+
+  /// No description provided for @projectDeadlines.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сроки'**
+  String get projectDeadlines;
+
+  /// No description provided for @projectExpand.
+  ///
+  /// In ru, this message translates to:
+  /// **'Развернуть ветку'**
+  String get projectExpand;
+
+  /// No description provided for @projectCollapse.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свернуть ветку'**
+  String get projectCollapse;
+
+  /// No description provided for @projectNoDeadlines.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этой ветке нет дедлайнов'**
+  String get projectNoDeadlines;
+
+  /// No description provided for @projectOverdueDate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Просрочено · {date}'**
+  String projectOverdueDate(String date);
+
+  /// No description provided for @projectSubprojectCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подпроектов: {count}'**
+  String projectSubprojectCount(int count);
 }
 
 class _AppLocalizationsDelegate

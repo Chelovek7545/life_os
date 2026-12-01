@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:plugin_ui/plugin_ui.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
-import 'package:life_os/core/ui/segmented_pill_controller.dart';
 import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/features/projects/presentation/widgets/project_card.dart';
 import 'package:life_os/features/projects/presentation/widgets/project_editing_card.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:projects_plugin/projects_logic.dart';
 import 'package:tasks_api/tasks_api.dart';
+import 'widgets/project_details_panel.dart';
+import 'widgets/project_tree_row.dart';
 
 enum _ProjectFilter {
   all,
@@ -36,6 +39,16 @@ class ProjectsScreen extends StatefulWidget {
 class _ProjectsScreenState extends State<ProjectsScreen> {
   _ProjectFilter _filter = _ProjectFilter.all;
   bool _grid = true;
+  bool _hierarchy = false;
+  bool _searchOpen = false;
+  String _query = '';
+  final _searchController = TextEditingController();
+  String? _selectedId;
+  final _expanded = <String>{};
+  List<Project>? _projectSnapshot;
+  List<Task>? _taskSnapshot;
+  ProjectTree? _tree;
+
   late Stream<List<Task>> _tasks;
 
   @override
@@ -49,6 +62,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
       _tasks = widget.viewModel.watchAllTasks();
+      _selectedId = null;
+      _tree = null;
+      _projectSnapshot = null;
+      _taskSnapshot = null;
+      _expanded.clear();
     }
   }
 
@@ -111,191 +129,285 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     );
   }
 
-  Widget _buildToolbar() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final filters = SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: 640,
-            child: SegmentedPillControl(
-              tabs: _ProjectFilter.values
-                  .map((filter) => filter.label(context))
-                  .toList(),
-              currentIdx: _filter.index,
-              onTabChanged: (index) =>
-                  setState(() => _filter = _ProjectFilter.values[index]),
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Widget _buildFilters() => SingleChildScrollView(
+    key: const ValueKey('projects.filters'),
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (final filter in _ProjectFilter.values)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: ChoiceChip(
+              showCheckmark: false,
+              selected: _filter == filter,
+              selectedColor: AppColors.surfaceContainerHigh,
+              backgroundColor: AppColors.surfaceContainerLow,
+              side: BorderSide(color: AppColors.borderGlass),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    filter.label(context),
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceGlass,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${_tree?.projects.values.where((p) => _matches(_tree!, p, filter: filter)).length ?? 0}',
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              onSelected: (_) => setState(() {
+                _filter = filter;
+                if (_filter != _ProjectFilter.all && _tree != null) {
+                  _expanded.addAll(_tree!.projects.keys);
+                }
+              }),
             ),
           ),
-        );
-        final views = Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainer,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.borderGlass),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _viewButton(Icons.grid_view_rounded, context.l10n.grid, true),
-              _viewButton(
-                Icons.view_list_rounded,
-                context.l10n.taskListView,
-                false,
-              ),
-            ],
-          ),
-        );
-        if (constraints.maxWidth < 660) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [filters, const SizedBox(height: 12), views],
-          );
-        }
-        return Row(
-          children: [
-            Expanded(child: filters),
-            const SizedBox(width: 20),
-            views,
-          ],
-        );
-      },
-    );
+      ],
+    ),
+  );
+
+  Widget _buildViewControls() => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: AppColors.surfaceContainer,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: AppColors.borderGlass),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _viewButton(
+          Icons.grid_view_rounded,
+          context.l10n.grid,
+          !_hierarchy && _grid,
+          () {
+            _grid = true;
+            _hierarchy = false;
+          },
+        ),
+        _viewButton(
+          Icons.account_tree_outlined,
+          context.l10n.hierarchy,
+          _hierarchy,
+          () {
+            _hierarchy = !_hierarchy;
+          },
+        ),
+        _viewButton(
+          Icons.view_list_rounded,
+          context.l10n.taskListView,
+          !_hierarchy && !_grid,
+          () {
+            _grid = false;
+            _hierarchy = false;
+          },
+        ),
+      ],
+    ),
+  );
+
+  Widget _viewButton(
+    IconData icon,
+    String label,
+    bool selected,
+    VoidCallback action,
+  ) => IconButton(
+    tooltip: label,
+    isSelected: selected,
+    onPressed: () => setState(action),
+    style: IconButton.styleFrom(
+      minimumSize: const Size(36, 36),
+      maximumSize: const Size(40, 40),
+      padding: const EdgeInsets.all(8),
+      backgroundColor: selected
+          ? AppColors.primaryContainer.withValues(alpha: .18)
+          : Colors.transparent,
+      foregroundColor: selected
+          ? AppColors.primary
+          : AppColors.onSurfaceVariant,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+    icon: Icon(icon, size: 20),
+  );
+
+  bool _matches(ProjectTree tree, Project project, {_ProjectFilter? filter}) {
+    if (_query.isNotEmpty &&
+        !'${project.name} ${project.description}'.toLowerCase().contains(
+          _query,
+        )) {
+      return false;
+    }
+    final completed = tree.progress(project.id).isCompleted;
+    return switch (filter ?? _filter) {
+      _ProjectFilter.all => true,
+      _ProjectFilter.active => !project.isArchived && !completed,
+      _ProjectFilter.completed => !project.isArchived && completed,
+      _ProjectFilter.archived => project.isArchived,
+    };
   }
 
-  Widget _viewButton(IconData icon, String label, bool grid) {
-    final selected = _grid == grid;
-    return IconButton(
-      tooltip: label,
-      isSelected: selected,
-      onPressed: () => setState(() => _grid = grid),
-      style: IconButton.styleFrom(
-        backgroundColor: selected
-            ? AppColors.primaryContainer.withValues(alpha: 0.18)
-            : Colors.transparent,
-        foregroundColor: selected ? AppColors.primary : const Color(0xFFBDB9B7),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        padding: const EdgeInsets.all(14),
-      ),
-      icon: Icon(icon, size: 23),
-    );
-  }
-
-  Widget _buildProjects(List<Project> projects, double width) {
-    return StreamBuilder<List<Task>>(
-      stream: _tasks,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(child: Text(context.l10n.projectTasksReadError)),
+  Widget _buildProjects(ProjectTree tree, double width) {
+    final projects = tree.projects.values;
+    final visible = projects.where((p) => _matches(tree, p)).toList();
+    if (_hierarchy && visible.isNotEmpty) {
+      final included = visible.map((p) => p.id).toSet();
+      for (final p in visible) {
+        var parent = tree.parentId(p.id);
+        while (parent != null && included.add(parent)) {
+          parent = tree.parentId(parent);
+        }
+      }
+      final rows = <(String, List<bool>, List<String>)>[];
+      final pending = tree.roots
+          .where(included.contains)
+          .map((id) => (id, const <bool>[]))
+          .toList()
+          .reversed
+          .toList();
+      while (pending.isNotEmpty) {
+        final (id, branch) = pending.removeLast();
+        final children = tree.childIds(id).where(included.contains).toList();
+        rows.add((id, branch, children));
+        if (_expanded.contains(id)) {
+          for (var index = children.length - 1; index >= 0; index--) {
+            pending.add((
+              children[index],
+              [...branch, index < children.length - 1],
+            ));
+          }
+        }
+      }
+      return SliverList.builder(
+        itemCount: rows.length,
+        itemBuilder: (_, index) {
+          final (id, branch, children) = rows[index];
+          return ProjectTreeRow(
+            key: ValueKey('gallery.tree.$id'),
+            project: tree.projects[id]!,
+            progress: tree.progress(id),
+            branch: branch,
+            selected: _selectedId == id,
+            hasChildren: children.isNotEmpty,
+            expanded: _expanded.contains(id),
+            onOpen: () => setState(() => _selectedId = id),
+            onToggle: () => setState(() {
+              if (!_expanded.remove(id)) _expanded.add(id);
+            }),
           );
-        }
-        if (!snapshot.hasData) {
-          return const SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        final byProject = <String, List<Task>>{};
-        for (final task in snapshot.data!) {
-          final id = task.projectId;
-          if (id != null) (byProject[id] ??= []).add(task);
-        }
-        final visible = projects.where((project) {
-          final tasks = byProject[project.id] ?? const <Task>[];
-          final completed =
-              tasks.isNotEmpty && tasks.every((task) => task.isCompleted);
-          return switch (_filter) {
-            _ProjectFilter.all => true,
-            _ProjectFilter.active => !project.isArchived && !completed,
-            _ProjectFilter.completed => !project.isArchived && completed,
-            _ProjectFilter.archived => project.isArchived,
-          };
-        }).toList();
-
-        final maxColumns = !_grid || width < 720
-            ? 1
-            : width < 1120
-            ? 2
-            : 3;
-        // Alternate two feature cards, three compact cards and a wide card.
-        final rows = <List<Project>>[];
-        var offset = 0;
-        while (offset < visible.length) {
-          final count = maxColumns == 3
-              ? const [2, 3, 1][rows.length % 3]
-              : maxColumns;
-          final end = (offset + count).clamp(0, visible.length);
-          rows.add(visible.sublist(offset, end));
-          offset = end;
-        }
-        return SliverPadding(
-          padding: const EdgeInsets.only(bottom: 8),
-          sliver: SliverList.builder(
-            itemCount: rows.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                if (visible.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 64,
-                      horizontal: 16,
-                    ),
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.folder_open_rounded,
-                          size: 48,
-                          color: AppColors.primary,
-                        ),
-                        const SizedBox(height: 18),
-                        Text(
-                          projects.isEmpty
-                              ? context.l10n.noProjectsTitle
-                              : context.l10n.noProjectsInCategory,
-                          style: Theme.of(context).textTheme.titleMedium,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          projects.isEmpty
-                              ? context.l10n.firstProjectHelp
-                              : context.l10n.projectCategoryHelp,
-                          style: const TextStyle(color: Color(0xFFAAA5A2)),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                return const SizedBox.shrink();
-              }
+        },
+      );
+    }
+    final maxColumns = !_grid || width < 540
+        ? 1
+        : width < 1100
+        ? 2
+        : 3;
+    final rows = <List<Project>>[];
+    var offset = 0;
+    while (offset < visible.length) {
+      final count = maxColumns;
+      final end = (offset + count).clamp(0, visible.length);
+      rows.add(visible.sublist(offset, end));
+      offset = end;
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.only(bottom: 8),
+      sliver: SliverList.builder(
+        itemCount: rows.length + 1,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            if (visible.isEmpty) {
               return Padding(
-                padding: EdgeInsets.only(bottom: index == rows.length ? 0 : 18),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < rows[index - 1].length; i++) ...[
-                        if (i > 0) const SizedBox(width: 18),
-                        Expanded(
-                          child: _projectCard(rows[index - 1][i], byProject),
-                        ),
-                      ],
-                    ],
-                  ),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 64,
+                  horizontal: 16,
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.folder_open_rounded,
+                      size: 48,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      _query.isNotEmpty
+                          ? context.l10n.nothingFound
+                          : projects.isEmpty
+                          ? context.l10n.noProjectsTitle
+                          : context.l10n.noProjectsInCategory,
+                      style: Theme.of(context).textTheme.titleMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    if (_query.isEmpty)
+                      Text(
+                        projects.isEmpty
+                            ? context.l10n.firstProjectHelp
+                            : context.l10n.projectCategoryHelp,
+                        style: const TextStyle(color: Color(0xFFAAA5A2)),
+                        textAlign: TextAlign.center,
+                      ),
+                  ],
                 ),
               );
-            },
-          ),
-        );
-      },
+            }
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: EdgeInsets.only(bottom: index == rows.length ? 0 : 18),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < rows[index - 1].length; i++) ...[
+                    if (i > 0) const SizedBox(width: 18),
+                    Expanded(child: _projectCard(rows[index - 1][i], tree)),
+                  ],
+                  for (var i = rows[index - 1].length; i < maxColumns; i++) ...[
+                    const SizedBox(width: 18),
+                    const Expanded(child: SizedBox()),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
-  Widget _projectCard(Project project, Map<String, List<Task>> tasks) {
+  Widget _projectCard(Project project, ProjectTree tree) {
     return ProjectCard(
       key: ValueKey(project.id),
       title: project.name,
@@ -304,120 +416,280 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       dueDate: project.dueDate,
       project: project,
       viewModel: widget.viewModel,
-      tasks: tasks[project.id] ?? const [],
+      tasks: tree.ownTasks(project.id).toList(),
+      branchProgress: tree.progress(project.id),
+      selected: project.id == _selectedId,
+      onOpen: () => setState(() => _selectedId = project.id),
       onEditRequested: () {
-        final projectTasks = tasks[project.id] ?? const <Task>[];
         _openProjectDialog(
           project: project,
-          isCompleted:
-              projectTasks.isNotEmpty &&
-              projectTasks.every((task) => task.isCompleted),
+          isCompleted: tree.progress(project.id).isCompleted,
         );
       },
     );
   }
 
-  Widget _buildGallery() {
+  Widget _buildGallery(ProjectTree? tree, String? error) {
     return LayoutBuilder(
-      builder: (context, constraints) => CustomScrollView(
-        key: const PageStorageKey('projects.gallery'),
-        primary: false,
-        scrollBehavior: const AppScrollBehavior(
-          fadeExtent: 56,
-          fadeStart: false,
-        ),
-        slivers: [
-          PinnedHeaderSliver(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    AppColors.surfaceDim,
-                    AppColors.surfaceDim.withValues(alpha: 0.8),
-                    AppColors.surfaceDim.withValues(alpha: 0),
-                  ],
-                  stops: const [0, 0.45, 1],
+      builder: (context, constraints) {
+        final pinHeader =
+            constraints.maxHeight >= 480 &&
+            MediaQuery.textScalerOf(context).scale(14) <= 21;
+        final header = pinHeader
+            ? PinnedHeaderSliver(
+                child: DecoratedBox(
+                  key: const ValueKey('projects.header.gradient'),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        AppColors.surfaceDim,
+                        AppColors.surfaceDim.withValues(alpha: .85),
+                        AppColors.surfaceDim.withValues(alpha: .48),
+                        AppColors.surfaceDim.withValues(alpha: 0),
+                      ],
+                      stops: const [0, .35, .76, 1],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: _buildHeader(),
+                  ),
                 ),
-              ),
-              child: _buildHeader(),
-            ),
+              )
+            : SliverToBoxAdapter(child: _buildHeader());
+        return CustomScrollView(
+          key: const PageStorageKey('projects.gallery'),
+          primary: false,
+          scrollBehavior: AppScrollBehavior(
+            fadeExtent: 24,
+            fadeColor: AppColors.surfaceDim,
+            fadeStart: !pinHeader,
+            stretchOverscroll: false,
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          StreamBuilder<ProjectsScreenState>(
-            stream: widget.viewModel.state,
-            builder: (context, snapshot) {
-              const loading = SliverFillRemaining(
+          slivers: [
+            header,
+            if (!pinHeader)
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            if (error != null)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(child: Text(error)),
+              )
+            else if (tree == null)
+              const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(child: CircularProgressIndicator()),
-              );
-              final state = snapshot.data;
-              if (state == null) return loading;
-              return state.when(
-                loading: () => loading,
-                error: (_) => SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: Text(context.l10n.projectLoadError)),
-                ),
-                loaded: (projects, _, _) =>
-                    _buildProjects(projects, constraints.maxWidth),
-              );
-            },
-          ),
-        ],
-      ),
+              )
+            else
+              _buildProjects(tree, constraints.maxWidth),
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  context.l10n.projects,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+  Widget _buildHeader() => LayoutBuilder(
+    builder: (context, constraints) {
+      final title = Text(
+        context.l10n.projects,
+        style: AppTypography.headlineMd.copyWith(
+          fontFamilyFallback: const ['Inter'],
+        ),
+      );
+      final create = FilledButton.icon(
+        onPressed: _openProjectDialog,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primaryContainer,
+          foregroundColor: AppColors.surfaceDim,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        icon: const Icon(Icons.add_rounded, size: 20),
+        label: Text(context.l10n.newProjectOption),
+      );
+      final search = IconButton(
+        tooltip: context.l10n.searchProjects,
+        isSelected: _searchOpen,
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.surfaceContainerLow,
+          foregroundColor: _searchOpen
+              ? AppColors.primary
+              : AppColors.onSurfaceVariant,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        onPressed: () => setState(() {
+          _searchOpen = !_searchOpen;
+          if (!_searchOpen) {
+            _query = '';
+            _searchController.clear();
+          }
+        }),
+        icon: const Icon(Icons.search_rounded, size: 22),
+      );
+      return Padding(
+        padding: const EdgeInsets.only(top: 24, bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (constraints.maxWidth >= 620 &&
+                MediaQuery.textScalerOf(context).scale(14) <= 21)
+              Row(
+                children: [
+                  Expanded(child: title),
+                  search,
+                  const SizedBox(width: 8),
+                  _buildViewControls(),
+                  const SizedBox(width: 12),
+                  create,
+                ],
+              )
+            else ...[
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [title, create],
               ),
-              const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: _openProjectDialog,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primaryContainer,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 16,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: Text(context.l10n.newProjectOption),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  search,
+                  const SizedBox(width: 8),
+                  _buildViewControls(),
+                ],
               ),
             ],
-          ),
-          const SizedBox(height: 24),
-          _buildToolbar(),
-        ],
-      ),
-    );
+            const SizedBox(height: 16),
+            if (_searchOpen) ...[
+              TextField(
+                controller: _searchController,
+                autofocus: true,
+                onChanged: (value) => setState(() {
+                  _query = value.trim().toLowerCase();
+                  if (_query.isNotEmpty && _tree != null) {
+                    _expanded.addAll(_tree!.projects.keys);
+                  }
+                }),
+                style: const TextStyle(fontFamily: 'Inter', fontSize: 14),
+                decoration: InputDecoration(
+                  hintText: context.l10n.searchProjects,
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    tooltip: context.l10n.clearSearch,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() {
+                      _searchController.clear();
+                      _query = '';
+                    }),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            _buildFilters(),
+          ],
+        ),
+      );
+    },
+  );
+
+  ProjectTree _treeFor(List<Project> projects, List<Task> tasks) {
+    if (!identical(projects, _projectSnapshot) ||
+        !identical(tasks, _taskSnapshot)) {
+      _projectSnapshot = projects;
+      _taskSnapshot = tasks;
+      _tree = ProjectTree(projects, tasks);
+      if (!_tree!.projects.containsKey(_selectedId)) _selectedId = null;
+    }
+    return _tree!;
   }
 
+  Widget _layout(ProjectTree? tree, {String? error}) => LayoutBuilder(
+    builder: (context, constraints) {
+      final selected = tree?.projects[_selectedId];
+      final compact = constraints.maxWidth < 1100;
+      final panelWidth = compact
+          ? constraints.maxWidth
+          : (constraints.maxWidth * .5).clamp(480.0, 760.0);
+      return PopScope(
+        canPop: selected == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) setState(() => _selectedId = null);
+        },
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: !compact && selected != null ? panelWidth + 16 : 0,
+                ),
+                child: Offstage(
+                  offstage: compact && selected != null,
+                  child: _buildGallery(tree, error),
+                ),
+              ),
+            ),
+            if (selected != null)
+              Positioned(
+                top: 16,
+                right: 0,
+                bottom: 16,
+                width: panelWidth,
+                child: ProjectDetailsPanel(
+                  key: ValueKey(selected.id),
+                  tree: tree!,
+                  projectId: selected.id,
+                  onClose: () => setState(() => _selectedId = null),
+                  onEdit: (project) => _openProjectDialog(
+                    project: project,
+                    isCompleted: tree.progress(project.id).isCompleted,
+                  ),
+                  onOpenTask: (task) => PluginScreenScope.maybeOf(
+                    context,
+                  )?.openScreen('tasks', argument: task, select: false),
+                  onTaskStatus: widget.viewModel.setTaskStatus,
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: _buildGallery(),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    child: StreamBuilder<ProjectsScreenState>(
+      key: ObjectKey(widget.viewModel),
+      stream: widget.viewModel.state,
+      builder: (context, projectsSnapshot) {
+        final state = projectsSnapshot.data;
+        if (projectsSnapshot.hasError || state is ProjectsError) {
+          return _layout(null, error: context.l10n.projectLoadError);
+        }
+        if (state is! ProjectsLoaded) return _layout(null);
+        return StreamBuilder<List<Task>>(
+          stream: _tasks,
+          builder: (context, tasksSnapshot) {
+            if (tasksSnapshot.hasError) {
+              return _layout(null, error: context.l10n.projectTasksReadError);
+            }
+            if (!tasksSnapshot.hasData) return _layout(null);
+            return _layout(_treeFor(state.projects, tasksSnapshot.data!));
+          },
+        );
+      },
+    ),
+  );
 }

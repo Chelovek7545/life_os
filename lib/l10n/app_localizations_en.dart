@@ -3301,4 +3301,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncCancelFailed => 'Could not cancel sync. Try again.';
+
+  @override
+  String get projectStructure => 'Structure';
+
+  @override
+  String get projectDeadlines => 'Deadlines';
+
+  @override
+  String get projectExpand => 'Expand branch';
+
+  @override
+  String get projectCollapse => 'Collapse branch';
+
+  @override
+  String get projectNoDeadlines => 'No deadlines in this branch';
+
+  @override
+  String projectOverdueDate(String date) {
+    return 'Overdue · $date';
+  }
+
+  @override
+  String projectSubprojectCount(int count) {
+    return 'Subprojects: $count';
+  }
 }

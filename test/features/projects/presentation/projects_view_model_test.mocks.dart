@@ -79,6 +79,23 @@ class MockProjectsRepository extends _i1.Mock
           as _i3.Future<void>);
 
   @override
+  _i3.Future<void> setProjectParent(
+    String? id,
+    String? parentId, {
+    String? expectedParentId,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #setProjectParent,
+              [id, parentId],
+              {#expectedParentId: expectedParentId},
+            ),
+            returnValue: _i3.Future<void>.value(),
+            returnValueForMissingStub: _i3.Future<void>.value(),
+          )
+          as _i3.Future<void>);
+
+  @override
   _i3.Future<void> deleteProject(String? id) =>
       (super.noSuchMethod(
             Invocation.method(#deleteProject, [id]),

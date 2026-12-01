@@ -63,6 +63,19 @@ class MemoryProjects implements ProjectsApi {
   Future<void> updateProject(Project project) =>
       _write(() => items[project.id] = project);
   @override
+  Future<void> setProjectParent(
+    String id,
+    String? parentId, {
+    String? expectedParentId,
+  }) => _write(() {
+    final project = items[id]!;
+    if (expectedParentId != null &&
+        project.parentProejectId != expectedParentId) {
+      throw StateError('Parent changed');
+    }
+    items[id] = project.copyWith(parentProejectId: Wrapped(parentId));
+  });
+  @override
   Future<void> deleteProject(String id) => _write(() => items.remove(id));
 }
 

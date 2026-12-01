@@ -68,6 +68,8 @@ class ProjectsViewModel {
       _enqueue(() => _repository.deleteProject(id));
   Future<void> updateTask(Task task) =>
       _enqueue(() => _taskRepo.updateTask(task));
+  Future<void> setTaskStatus(String id, TaskStatus status) =>
+      _enqueue(() => _taskRepo.setTaskStatus(id, status));
   Stream<List<Task>> watchTaskByProject(String projectId) {
     _requireActive();
     return _taskRepo.watchTasksForProject(projectId);

@@ -573,17 +573,52 @@ class LifeGraphViewModel {
     );
   }
 
-  bool canConnectCanvasCards(String from, String to) =>
-      _canvasCards?.canConnect(from, to) ?? false;
+  bool _persistsCanvasHierarchy(CanvasCards cards, String from, String to) {
+    final parent = _liveCanvasEntities[from] ?? cards.snapshots[from];
+    final child = _liveCanvasEntities[to] ?? cards.snapshots[to];
+    return parent != null &&
+        child != null &&
+        commands.persistsCanvasHierarchy(child.kind, parent.kind);
+  }
 
-  Future<void> connectCanvasCards(String from, String to) => _enqueue(() async {
-    final cards = _canvasCards!;
-    if (!cards.canConnect(from, to)) return;
-    _rememberCanvasPositions();
-    cards.parents[to] = from;
-    _projectCanvas();
-    _scheduleBoard();
-  });
+  bool canConnectCanvasCards(String from, String to) {
+    final cards = _canvasCards;
+    if (cards == null) return false;
+    if (!_persistsCanvasHierarchy(cards, from, to)) return false;
+    final parent = _liveCanvasEntities[from];
+    final child = _liveCanvasEntities[to];
+    if (parent == null || child == null) return false;
+    if (cards.parents[to] == from) return child.parentId != from;
+    return cards.canConnect(from, to);
+  }
+
+  Future<void> connectCanvasCards(String from, String to) {
+    final cards = _canvasCards;
+    if (cards == null) return Future.error(StateError('Откройте канвас.'));
+    final persists = _persistsCanvasHierarchy(cards, from, to);
+    final childKind = _liveCanvasEntities[to]?.kind;
+    final active = persists && childKind != null
+        ? connectionGuard(childKind)
+        : null;
+    return _enqueue(() async {
+      if (!canConnectCanvasCards(from, to)) return;
+      if (persists) {
+        final attached = await commands.attach(
+          GraphAttachRequest(
+            scope: _scope(),
+            parent: _liveCanvasEntities[from]!,
+            kind: childKind!,
+            id: to,
+          ),
+        );
+        if (attached == null) throw StateError('Карточка больше недоступна.');
+      }
+      _rememberCanvasPositions();
+      cards.parents[to] = from;
+      _projectCanvas();
+      _scheduleBoard();
+    }, isAvailable: active);
+  }
 
   void _rememberCanvasPositions() {
     for (final view in graph) {
@@ -1156,7 +1191,12 @@ class LifeGraphViewModel {
           target: target.toData(),
           linkType: type,
         );
-        final active = isIndependentCanvas
+        final cards = _canvasCards;
+        final boardOnly =
+            cards != null &&
+            (type != GraphLinkType.hierarchy ||
+                !_persistsCanvasHierarchy(cards, source.id, target.id));
+        final active = boardOnly
             ? () => _accepting
             : connectionGuard(target.kind);
         options.add((
@@ -1183,6 +1223,10 @@ class LifeGraphViewModel {
       throw StateError('Связь уже изменилась.');
     }
     if (_canvasCards case final cards?) {
+      if (link.linkType == GraphLinkType.hierarchy &&
+          _persistsCanvasHierarchy(cards, link.source.id, link.target.id)) {
+        await commands.detach(link);
+      }
       _rememberCanvasPositions();
       if (link.linkType == GraphLinkType.hierarchy) {
         cards.parents.remove(link.target.id);

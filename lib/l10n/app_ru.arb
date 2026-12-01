@@ -1080,5 +1080,14 @@
   "syncCancel": "Прервать синхронизацию",
   "syncCancelling": "Прерываем синхронизацию…",
   "syncCancelled": "Синхронизация отменена",
-  "syncCancelFailed": "Не удалось прервать синхронизацию. Повторите попытку."
+  "syncCancelFailed": "Не удалось прервать синхронизацию. Повторите попытку.",
+  "projectStructure": "Структура",
+  "projectDeadlines": "Сроки",
+  "projectExpand": "Развернуть ветку",
+  "projectCollapse": "Свернуть ветку",
+  "projectNoDeadlines": "В этой ветке нет дедлайнов",
+  "projectOverdueDate": "Просрочено · {date}",
+  "@projectOverdueDate": {"placeholders":{"date":{"type":"String"}}},
+  "projectSubprojectCount": "Подпроектов: {count}",
+  "@projectSubprojectCount": {"placeholders":{"count":{"type":"int"}}}
 }

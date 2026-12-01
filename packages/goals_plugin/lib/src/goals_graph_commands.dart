@@ -8,6 +8,17 @@ GraphNodeCommands goalsGraphCommands(
 }) => GraphNodeCommands(
   kind: GoalsGraphContributor.kind,
   parentKinds: {'sphere'},
+  attach: (request) async {
+    if (request.linkType != GraphLinkType.hierarchy) {
+      throw StateError('Выберите связь иерархии.');
+    }
+    final goal = await goals.getGoal(request.id);
+    if (goal == null) throw StateError('Цель больше недоступна.');
+    if (goal.sphereId != request.parent.id) {
+      await goals.updateGoal(goal.copyWith(sphereId: request.parent.id));
+    }
+    return goal.id;
+  },
   create: (request) async {
     final goal = Goal.create(
       name: request.draft.title,
@@ -41,6 +52,7 @@ GraphNodeCommands goalsGraphCommands(
   },
   detach: (request) async {
     final goal = await goals.getGoal(request.target.id);
+    if (request.scope.isCanvas && goal?.sphereId != request.source.id) return;
     if (request.linkType != GraphLinkType.hierarchy ||
         goal == null ||
         goal.sphereId != request.source.id) {

@@ -303,6 +303,23 @@ class MockProjectsDao extends _i1.Mock implements _i5.ProjectsDao {
           as _i7.Future<void>);
 
   @override
+  _i7.Future<void> setProjectParent(
+    String? id,
+    String? parentId, {
+    String? expectedParentId,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #setProjectParent,
+              [id, parentId],
+              {#expectedParentId: expectedParentId},
+            ),
+            returnValue: _i7.Future<void>.value(),
+            returnValueForMissingStub: _i7.Future<void>.value(),
+          )
+          as _i7.Future<void>);
+
+  @override
   _i7.Future<void> archiveProject(String? id) =>
       (super.noSuchMethod(
             Invocation.method(#archiveProject, [id]),

@@ -201,17 +201,15 @@ void main() {
     testWidgets('task details still allow completing a task', (tester) async {
       final task = createMockTask(title: 'Finish this task');
       taskStream.add([task]);
-      when(viewModel.updateTask(any)).thenAnswer((_) async {});
+      when(viewModel.setTaskStatus(any, any)).thenAnswer((_) async {});
       await tester.pumpWidget(createWidget());
       await tester.pumpAndSettle();
       await tester.tap(find.text('0 / 1 задача'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
-      final updated =
-          verify(viewModel.updateTask(captureAny)).captured.single as Task;
-      expect(updated.id, task.id);
-      expect(updated.status, TaskStatus.done);
+      verify(viewModel.setTaskStatus(task.id, TaskStatus.done)).called(1);
+      verifyNever(viewModel.updateTask(any));
     });
 
     testWidgets('archives project from menu', (tester) async {

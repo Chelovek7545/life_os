@@ -7,16 +7,19 @@ class AppScrollBehavior extends MaterialScrollBehavior {
     this.fadeColor,
     this.fadeExtent = 20,
     this.fadeStart = true,
+    this.stretchOverscroll = true,
   }) : assert(fadeExtent > 0);
   final Color? fadeColor;
   final double fadeExtent;
   final bool fadeStart;
+  final bool stretchOverscroll;
 
   @override
   bool shouldNotify(covariant AppScrollBehavior oldDelegate) =>
       oldDelegate.fadeColor != fadeColor ||
       oldDelegate.fadeExtent != fadeExtent ||
-      oldDelegate.fadeStart != fadeStart;
+      oldDelegate.fadeStart != fadeStart ||
+      oldDelegate.stretchOverscroll != stretchOverscroll;
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>
@@ -39,7 +42,7 @@ class AppScrollBehavior extends MaterialScrollBehavior {
       fadeColor: fadeColor,
       fadeExtent: fadeExtent,
       fadeStart: fadeStart,
-      child: reduceMotion
+      child: reduceMotion || !stretchOverscroll
           ? child
           : StretchingOverscrollIndicator(
               axisDirection: details.direction,

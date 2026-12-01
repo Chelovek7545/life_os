@@ -40,6 +40,13 @@ class ProjectsRepository implements ProjectsApi {
   }
 
   @override
+  Future<void> setProjectParent(
+    String id,
+    String? parentId, {
+    String? expectedParentId,
+  }) => _dao.setProjectParent(id, parentId, expectedParentId: expectedParentId);
+
+  @override
   Future<void> deleteProject(String id) async {
     try {
       await _dao.deleteProject(id);

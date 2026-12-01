@@ -9,6 +9,11 @@ abstract interface class ProjectsQueries {
 abstract interface class ProjectsCommands {
   Future<void> addProject(Project project);
   Future<void> updateProject(Project project);
+  Future<void> setProjectParent(
+    String id,
+    String? parentId, {
+    String? expectedParentId,
+  });
   Future<void> deleteProject(String id);
 }
 

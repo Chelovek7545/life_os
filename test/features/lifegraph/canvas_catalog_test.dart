@@ -1,3 +1,4 @@
+import 'package:core_contracts/core_contracts.dart' show StorageException;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graph_canvas/graph_canvas.dart' show GraphSelection;
@@ -6,6 +7,7 @@ import 'package:graph_api/graph_api.dart' show GraphPoint;
 import 'package:life_os/features/lifegraph/presentation/pulse_screen.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvases_panel.dart';
 import 'package:projects_api/projects_api.dart';
+import 'package:projects_plugin/projects_logic.dart';
 import 'package:spheres_api/spheres_api.dart';
 import 'package:tasks_api/tasks_api.dart';
 
@@ -13,6 +15,230 @@ import '../../support/test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'canvas hierarchy arrows persist goals, projects, tasks and subtasks',
+    () async {
+      final app = await createTestApp(enableObsidian: false);
+      addTearDown(app.dispose);
+      final sphere = Sphere.create(name: 'Sphere');
+      final goal = Goal.create(name: 'Goal', sphereId: '');
+      final project = Project.create(name: 'Project');
+      final other = Project.create(name: 'Other');
+      final task = Task.blank().copyWith(title: 'Task');
+      final child = Task.blank().copyWith(title: 'Child');
+      final hidden = Task.blank().copyWith(parentTaskId: Wrapped(child.id));
+      final descendant = Task.blank().copyWith(
+        parentTaskId: Wrapped(hidden.id),
+      );
+      await app.spheresRepository.addSphere(sphere);
+      await app.goalsRepository.addGoal(goal);
+      await app.projectsRepository.addProject(project);
+      await app.projectsRepository.addProject(other);
+      await app.tasksRepository.addTask(task);
+      await app.tasksRepository.addTask(child);
+      await app.tasksRepository.addTask(hidden);
+      await app.tasksRepository.addTask(descendant);
+      final pulse = app.pulseScreenViewModel;
+      final board = await pulse.createCanvas(title: 'Hierarchy');
+      final model = await pulse.openCanvas(board);
+      addTearDown(model.dispose);
+      for (final (index, id) in [
+        sphere.id,
+        goal.id,
+        project.id,
+        other.id,
+        task.id,
+        child.id,
+      ].indexed) {
+        await model.addCanvasEntity(id, Offset(index * 280.0, 0));
+      }
+      await model.connectCanvasCards(sphere.id, goal.id);
+      await model.connectCanvasCards(goal.id, project.id);
+      await model.connectCanvasCards(project.id, task.id);
+      await model.connectCanvasCards(task.id, child.id);
+      expect((await app.goalsRepository.getGoal(goal.id))!.sphereId, sphere.id);
+      expect(
+        (await app.projectsRepository.getProjectById(project.id))!.goalId,
+        goal.id,
+      );
+      expect(
+        (await app.tasksRepository.getById(task.id))!.projectId,
+        project.id,
+      );
+      expect(
+        (await app.tasksRepository.getById(child.id))!.parentTaskId,
+        task.id,
+      );
+      expect(
+        ProjectTree(
+          await app.projectsRepository.getAllProjects(),
+          await app.tasksRepository.getAllTasks(),
+        ).progress(project.id).total,
+        4,
+      );
+      expect(model.canConnectCanvasCards(child.id, task.id), isFalse);
+      await model.addCanvasEntity(descendant.id, const Offset(1700, 0));
+      // The board cannot see the intermediate task; SQLite must reject the cycle.
+      expect(model.canConnectCanvasCards(descendant.id, task.id), isTrue);
+      await expectLater(
+        model.connectCanvasCards(descendant.id, task.id),
+        throwsA(isA<StorageException>()),
+      );
+      expect(
+        (await app.tasksRepository.getById(task.id))!.parentTaskId,
+        isNull,
+      );
+      expect(model.nodeById(task.id)?.parentId, project.id);
+      await model.connectCanvasCards(other.id, child.id);
+      final moved = (await app.tasksRepository.getById(child.id))!;
+      expect(moved.parentTaskId, isNull);
+      expect(moved.projectId, other.id);
+      await model.disconnectionsFor(child.id).single.apply();
+      final detached = (await app.tasksRepository.getById(child.id))!;
+      expect(detached.parentTaskId, isNull);
+      expect(detached.projectId, isNull);
+      await model.dispose();
+      final reopened = await pulse.openCanvas(board);
+      addTearDown(reopened.dispose);
+      expect(reopened.nodeById(task.id)?.parentId, project.id);
+      expect(reopened.nodeById(child.id)?.parentId, isNull);
+    },
+  );
+
+  test(
+    'removing a stale canvas arrow preserves the current database parent',
+    () async {
+      final app = await createTestApp(enableObsidian: false);
+      addTearDown(app.dispose);
+      final first = Project.create(name: 'First');
+      final second = Project.create(name: 'Second');
+      final task = Task.blank().copyWith(projectId: Wrapped(first.id));
+      await app.projectsRepository.addProject(first);
+      await app.projectsRepository.addProject(second);
+      await app.tasksRepository.addTask(task);
+      final pulse = app.pulseScreenViewModel;
+      final board = await pulse.createCanvas(title: 'Stale arrow');
+      final model = await pulse.openCanvas(board);
+      addTearDown(model.dispose);
+      await model.addCanvasEntity(first.id, Offset.zero);
+      await model.extendCanvasBranch(first.id);
+      final updated = model.graphStream.firstWhere(
+        (_) => model.canvasEntityData(task.id)?.parentId == second.id,
+      );
+      await app.tasksRepository.updateTask(
+        (await app.tasksRepository.getById(
+          task.id,
+        ))!.copyWith(projectId: Wrapped(second.id)),
+      );
+      await updated.timeout(const Duration(seconds: 5));
+      expect(model.nodeById(task.id)?.parentId, first.id);
+      await model.disconnectionsFor(task.id).single.apply();
+      expect(
+        (await app.tasksRepository.getById(task.id))!.projectId,
+        second.id,
+      );
+      expect(model.nodeById(task.id)?.parentId, isNull);
+    },
+  );
+
+  test(
+    'project arrows move live subprojects and reject cycles through hidden projects',
+    () async {
+      final app = await createTestApp(enableObsidian: false);
+      addTearDown(app.dispose);
+      final repository = app.projectsRepository;
+      final first = Project.create(name: 'First');
+      final second = Project.create(name: 'Second');
+      final child = Project.create(
+        name: 'Child',
+        description: 'Keep this description',
+      );
+      final hidden = Project.create(name: 'Hidden', parentProjectId: child.id);
+      final cycleCandidate = Project.create(
+        name: 'Visible descendant',
+        parentProjectId: hidden.id,
+      );
+      for (final project in [first, second, child, hidden, cycleCandidate]) {
+        await repository.addProject(project);
+      }
+      final task = Task.blank().copyWith(projectId: Wrapped(child.id));
+      await app.tasksRepository.addTask(task);
+      final pulse = app.pulseScreenViewModel;
+      final board = await pulse.createCanvas(title: 'Projects');
+      final model = await pulse.openCanvas(board);
+      addTearDown(model.dispose);
+      for (final (index, project) in [
+        first,
+        second,
+        child,
+        cycleCandidate,
+      ].indexed) {
+        await model.addCanvasEntity(project.id, Offset(index * 280.0, 0));
+      }
+      final state = app.projectViewModel.state
+          .where((state) => state is ProjectsLoaded)
+          .cast<ProjectsLoaded>()
+          .firstWhere(
+            (state) => state.projects.any(
+              (project) =>
+                  project.id == child.id &&
+                  project.parentProejectId == first.id,
+            ),
+          );
+      await model.connectCanvasCards(first.id, child.id);
+      final visible = await state.timeout(const Duration(seconds: 5));
+      expect(
+        ProjectTree(visible.projects, [task]).branchTasks(first.id).single.id,
+        task.id,
+      );
+      expect(model.nodeById(child.id)?.parentId, first.id);
+
+      // The existing board edge can be applied again if it is only local or stale.
+      final changed = model.graphStream.firstWhere(
+        (_) => model.canvasEntityData(child.id)?.parentId == second.id,
+      );
+      await repository.setProjectParent(child.id, second.id);
+      await changed.timeout(const Duration(seconds: 5));
+      expect(model.canConnectCanvasCards(first.id, child.id), isTrue);
+      await model.connectCanvasCards(first.id, child.id);
+      expect(
+        (await repository.getProjectById(child.id))?.parentProejectId,
+        first.id,
+      );
+
+      await model.connectCanvasCards(second.id, child.id);
+      expect(
+        (await repository.getProjectById(child.id))?.parentProejectId,
+        second.id,
+      );
+      expect(
+        (await repository.getProjectById(child.id))?.description,
+        child.description,
+      );
+      expect(model.canConnectCanvasCards(cycleCandidate.id, child.id), isTrue);
+      await expectLater(
+        model.connectCanvasCards(cycleCandidate.id, child.id),
+        throwsStateError,
+      );
+      expect(
+        (await repository.getProjectById(child.id))?.parentProejectId,
+        second.id,
+      );
+      expect(model.nodeById(child.id)?.parentId, second.id);
+
+      await model.dispose();
+      final reopened = await pulse.openCanvas(board);
+      addTearDown(reopened.dispose);
+      expect(reopened.nodeById(child.id)?.parentId, second.id);
+      await reopened.disconnectionsFor(child.id).single.apply();
+      expect(
+        (await repository.getProjectById(child.id))?.parentProejectId,
+        isNull,
+      );
+      expect(reopened.nodeById(child.id)?.parentId, isNull);
+    },
+  );
 
   test(
     'frames survive reopening as native groups and dissolve safely',
@@ -143,8 +369,9 @@ void main() {
       expect(model.nodeById(newer.id), isNull);
 
       await model.addCanvasEntity(sphere.id, const Offset(700, 500));
+      expect(model.canConnectCanvasCards(sphere.id, selected.id), isFalse);
       await model.connectCanvasCards(sphere.id, selected.id);
-      expect(model.nodeById(selected.id)?.parentId, sphere.id);
+      expect(model.nodeById(selected.id)?.parentId, project.id);
       expect(
         (await app.tasksRepository.getById(selected.id))?.projectId,
         project.id,
@@ -158,7 +385,7 @@ void main() {
       await pulse.reloadCanvases();
 
       final reopened = await pulse.openCanvas(pulse.canvases.single);
-      expect(reopened.nodeById(selected.id)?.parentId, sphere.id);
+      expect(reopened.nodeById(selected.id)?.parentId, isNull);
       expect(
         reopened.graph.singleWhere((node) => node.id == sphere.id).position,
         const Offset(700, 500),

@@ -89,6 +89,86 @@ void main() {
 
   final engine = SyncEngine();
   test(
+    'canvas hierarchy commands sync reparenting and detachment for every kind',
+    () async {
+      final first = await seed();
+      final second = await seed();
+      final commands = GraphCommandRegistry();
+      addTearDown(commands.dispose);
+      commands.register('hierarchy', [
+        goalsGraphCommands(goals, delete: (_) async => {}),
+        projectsGraphCommands(projects, delete: (_) async => {}),
+        ...tasksGraphCommands(tasks, delete: (_) async => {}),
+      ]);
+      const scope = GraphScope.canvas('test-board');
+      Future<GraphNodeData> node(String id) async => [
+        ...await GoalsGraphContributor(goals).watch(scope).first,
+        ...await ProjectsGraphContributor(projects).watch(scope).first,
+        ...await SpheresGraphContributor(spheres).watch(scope).first,
+        ...await TasksGraphContributor(tasks).watch(scope).first,
+      ].firstWhere((value) => value.id == id);
+      final links = [
+        (second.sphere.id, first.goal.id),
+        (second.goal.id, first.project.id),
+        (second.nested.id, first.root.id),
+        (second.root.id, first.child.id),
+      ];
+      final originalTags = (await tasks.getById(
+        first.root.id,
+      ))!.tags.map((tag) => tag.syncId).toList();
+      for (final (parent, child) in links) {
+        await commands.attach(
+          GraphAttachRequest(
+            scope: scope,
+            parent: await node(parent),
+            kind: (await node(child)).kind,
+            id: child,
+          ),
+        );
+      }
+      await engine.exchange(a, b);
+      final remoteGoals = GoalsRepository(GoalsDao(bDb, journal: b));
+      final remoteProjects = ProjectsRepository(ProjectsDao(bDb, journal: b));
+      expect(
+        (await remoteGoals.getGoal(first.goal.id))!.sphereId,
+        second.sphere.id,
+      );
+      expect(
+        (await remoteProjects.getProjectById(first.project.id))!.goalId,
+        second.goal.id,
+      );
+      final root = (await otherTasks.getById(first.root.id))!;
+      expect(root.projectId, second.nested.id);
+      expect(root.tags.map((tag) => tag.syncId), originalTags);
+      expect(root.spaceId, 'legacy-space');
+      expect(
+        (await otherTasks.getById(first.child.id))!.parentTaskId,
+        second.root.id,
+      );
+      for (final (parent, child) in links) {
+        await commands.detach(
+          GraphDetachRequest(
+            scope: scope,
+            source: await node(parent),
+            target: await node(child),
+            linkType: GraphLinkType.hierarchy,
+          ),
+        );
+      }
+      await engine.exchange(a, b);
+      expect((await remoteGoals.getGoal(first.goal.id))!.sphereId, '');
+      expect(
+        (await remoteProjects.getProjectById(first.project.id))!.goalId,
+        isNull,
+      );
+      expect((await otherTasks.getById(first.root.id))!.projectId, isNull);
+      final child = (await otherTasks.getById(first.child.id))!;
+      expect(child.parentTaskId, isNull);
+      expect(child.projectId, isNull);
+      expect((await b.state()).pending, isEmpty);
+    },
+  );
+  test(
     'replacing a successor syncs the detach and attach in one group',
     () async {
       final first = Task.blank();
@@ -375,6 +455,36 @@ void main() {
     await aDb.close();
     await bDb.close();
   });
+
+  test(
+    'changing a project parent journals only the child and syncs the relation',
+    () async {
+      final parent = Project.create(name: 'Parent');
+      final child = Project.create(name: 'Child');
+      await projects.addProject(parent);
+      await projects.addProject(child);
+      final before = (await a.readFeed()).entries.length;
+      await projects.setProjectParent(child.id, parent.id);
+      await projects.setProjectParent(child.id, parent.id);
+      await expectLater(
+        projects.setProjectParent(parent.id, child.id),
+        throwsStateError,
+      );
+      expect(
+        (await a.readFeed()).entries
+            .skip(before)
+            .map((entry) => entry.revision.entityId),
+        [child.id],
+      );
+      await engine.exchange(a, b);
+      final remoteProjects = ProjectsRepository(ProjectsDao(bDb, journal: b));
+      expect(
+        (await remoteProjects.getProjectById(child.id))?.parentProejectId,
+        parent.id,
+      );
+      expect((await b.state()).pending, isEmpty);
+    },
+  );
 
   test(
     'moving a task under another task journals only the moved task',

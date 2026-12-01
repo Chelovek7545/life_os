@@ -1,10 +1,12 @@
 import 'package:life_os/features/projects/presentation/widgets/project_editing_card.dart';
+import 'package:life_os/features/projects/presentation/widgets/project_details_panel.dart';
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/ui/segmented_pill_controller.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:projects_api/projects_api.dart' show Project, Wrapped;
 import 'package:life_os/features/projects/presentation/projects_screen.dart';
@@ -41,6 +43,18 @@ class FakeProjectsViewModel extends Fake implements ProjectsViewModel {
   final taskController = BehaviorSubject<List<Task>>.seeded([]);
   final addedProjects = <Project>[];
   final updatedProjects = <Project>[];
+  final statusChanges = <(String, TaskStatus)>[];
+  bool rejectStatus = false;
+
+  @override
+  Future<void> setTaskStatus(String id, TaskStatus status) async {
+    if (rejectStatus) throw StateError('write failed');
+    statusChanges.add((id, status));
+    taskController.add([
+      for (final task in taskController.value)
+        if (task.id == id) task.copyWith(status: status) else task,
+    ]);
+  }
 
   @override
   Future<void> dispose() async {
@@ -154,7 +168,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Новый проект'), findsOneWidget);
-      expect(find.byType(SegmentedPillControl), findsOneWidget);
+      expect(find.byKey(const ValueKey('projects.filters')), findsOneWidget);
     });
 
     testWidgets('new project form slides down from the top and saves', (
@@ -380,7 +394,7 @@ void main() {
       );
     });
 
-    testWidgets('cards scroll to the top behind the pinned header', (
+    testWidgets('gallery scrolls behind a gradient from the viewport top', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(1400, 800));
@@ -394,7 +408,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final card = find.byKey(ValueKey(projects.first.id));
-      final filters = find.byType(SegmentedPillControl);
+      final filters = find.byKey(const ValueKey('projects.filters'));
       final listButton = find.byWidgetPredicate(
         (widget) => widget is IconButton && widget.tooltip == 'Список',
       );
@@ -403,6 +417,7 @@ void main() {
       final createButton = find.text('Новый проект');
       final createPosition = tester.getCenter(createButton);
       final gallery = find.byKey(const PageStorageKey('projects.gallery'));
+      final gradient = find.byKey(const ValueKey('projects.header.gradient'));
       final scroll = Scrollable.of(tester.element(card)).position;
       final cardTop = tester.getTopLeft(card).dy;
       expect(cardTop, greaterThan(tester.getBottomLeft(listButton).dy));
@@ -410,10 +425,18 @@ void main() {
       scroll.jumpTo(cardTop + 12);
       await tester.pumpAndSettle();
 
-      final screenTop = tester.getTopLeft(find.byType(ProjectsScreen)).dy;
-      expect(tester.getTopLeft(gallery).dy, screenTop);
-      expect(tester.getTopLeft(card).dy, lessThan(screenTop));
-      expect(tester.getBottomLeft(card).dy, greaterThan(filterPosition.dy));
+      final viewportTop = tester.getTopLeft(gallery).dy;
+      expect(tester.getTopLeft(gradient).dy, viewportTop);
+      expect(
+        tester.getBottomLeft(gradient).dy,
+        greaterThan(tester.getBottomLeft(filters).dy),
+      );
+      final decoration =
+          tester.widget<DecoratedBox>(gradient).decoration as BoxDecoration;
+      expect(decoration.gradient!.colors.last.a, 0);
+      expect(tester.getTopLeft(card).dy, lessThan(viewportTop));
+      expect(card.hitTestable(at: Alignment.topCenter), findsNothing);
+      expect(filters.hitTestable(), findsOneWidget);
       expect(tester.getCenter(filters), filterPosition);
       expect(tester.getCenter(listButton), buttonPosition);
       expect(tester.getCenter(createButton), createPosition);
@@ -470,6 +493,270 @@ void main() {
       expect(saveButton.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'details share branch progress, deadlines and live task changes',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1500, 1000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final root = createMockProject(name: 'Root');
+        final child = createMockProject(name: 'Child').copyWith(
+          parentProejectId: Wrapped(root.id),
+          dueDate: Wrapped(DateTime(2030, 2, 1)),
+        );
+        final own = createMockTask(
+          title: 'Own task',
+          projectId: root.id,
+          status: TaskStatus.done,
+        );
+        final childTask = createMockTask(
+          title: 'Child task',
+          projectId: child.id,
+        ).copyWith(dueDate: Wrapped(DateTime(2030, 1, 15)));
+        final subtask = createMockTask(
+          title: 'Inherited task',
+        ).copyWith(parentTaskId: Wrapped(childTask.id));
+        final planned = createMockTask(
+          title: 'Only planned',
+          projectId: root.id,
+        ).copyWith(startsAt: Wrapped(DateTime(2030, 1, 10)));
+        viewModel._stateController.add(ProjectsLoaded(projects: [root, child]));
+        viewModel.taskController.add([own, childTask, subtask, planned]);
+        await tester.pumpWidget(createWidget());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Root'));
+        await tester.pumpAndSettle();
+        final panel = find.byType(ProjectDetailsPanel);
+        expect(panel, findsOneWidget);
+        expect(
+          find.descendant(of: panel, matching: find.text('25%')),
+          findsNWidgets(2),
+        );
+        final childRow = find.byKey(ValueKey('details.tree.${child.id}'));
+        final childTaskTitle = find.text('Child task');
+        expect(childTaskTitle, findsNothing);
+        await tester.tap(
+          find.descendant(
+            of: childRow,
+            matching: find.byTooltip('Развернуть ветку'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(childTaskTitle).dx,
+          greaterThan(tester.getTopLeft(childRow).dx),
+        );
+        expect(
+          tester.getTopLeft(childTaskTitle).dy,
+          greaterThan(tester.getBottomLeft(childRow).dy),
+        );
+        final locale = Localizations.localeOf(tester.element(childTaskTitle));
+        final dateLabel = DateFormat.MMMd(
+          locale.toLanguageTag(),
+        ).format(childTask.dueDate!);
+        expect(
+          find.descendant(of: panel, matching: find.text(dateLabel)),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.descendant(of: panel, matching: find.text('Задачи')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: panel, matching: find.text('Inherited task')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.descendant(
+            of: find
+                .ancestor(
+                  of: find.text('Child task'),
+                  matching: find.byType(Row),
+                )
+                .first,
+            matching: find.byType(Checkbox),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(viewModel.statusChanges.single, (childTask.id, TaskStatus.done));
+        expect(
+          find.descendant(of: panel, matching: find.text('50%')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.descendant(of: panel, matching: find.text('Сроки')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: panel, matching: find.text('Child task')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: panel, matching: find.text('Child')),
+          findsNWidgets(2),
+        );
+        expect(
+          find.descendant(of: panel, matching: find.text('Only planned')),
+          findsNothing,
+        );
+        viewModel._stateController.add(ProjectsLoaded(projects: [child]));
+        await tester.pumpAndSettle();
+        expect(panel, findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'hierarchy expands projects and compact details close with back',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final root = createMockProject(name: 'Root');
+        final child = createMockProject(
+          name: 'Child',
+        ).copyWith(parentProejectId: Wrapped(root.id));
+        viewModel._stateController.add(ProjectsLoaded(projects: [root, child]));
+        await tester.pumpWidget(createWidget());
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Иерархия'));
+        await tester.pumpAndSettle();
+        expect(find.text('Child'), findsNothing);
+        await tester.tap(find.byTooltip('Развернуть ветку'));
+        await tester.pumpAndSettle();
+        expect(find.text('Child'), findsOneWidget);
+        await tester.tap(find.text('Root'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectDetailsPanel), findsOneWidget);
+        await tester.binding.setSurfaceSize(const Size(360, 340));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectDetailsPanel), findsNothing);
+        await tester.binding.setSurfaceSize(const Size(360, 800));
+        await tester.pumpAndSettle();
+        expect(find.text('Child'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('failed task status keeps the panel and reports the error', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1400, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final root = createMockProject(name: 'Root');
+      viewModel._stateController.add(ProjectsLoaded(projects: [root]));
+      viewModel.taskController.add([createMockTask(projectId: root.id)]);
+      viewModel.rejectStatus = true;
+      await tester.pumpWidget(createWidget());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Root'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ProjectDetailsPanel),
+          matching: find.byType(Checkbox),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Не удалось сохранить изменения. Повторите попытку.'),
+        findsOneWidget,
+      );
+      expect(viewModel.statusChanges, isEmpty);
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    });
+
+    testWidgets(
+      'search filters project names and descriptions and can be cleared',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1500, 1000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final first = createMockProject(
+          name: 'Разработка',
+          description: 'Синхронизация устройств',
+        );
+        final second = createMockProject(name: 'Здоровье');
+        viewModel._stateController.add(
+          ProjectsLoaded(projects: [first, second]),
+        );
+        await tester.pumpWidget(createWidget());
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Поиск проектов'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'СИНХРОНИЗАЦИЯ');
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectCard), findsOneWidget);
+        expect(find.text('Разработка'), findsOneWidget);
+        expect(find.text('Здоровье'), findsNothing);
+        await tester.enterText(find.byType(TextField), 'несуществующий');
+        await tester.pumpAndSettle();
+        expect(find.text('Ничего не найдено'), findsOneWidget);
+        await tester.tap(find.byTooltip('Очистить поиск'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectCard), findsNWidgets(2));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'project details keep a stable top edge during scroll and overscroll',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1500, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final project = createMockProject(name: 'Scroll fixture');
+        viewModel._stateController.add(ProjectsLoaded(projects: [project]));
+        viewModel.taskController.add([
+          for (var index = 0; index < 40; index++)
+            createMockTask(title: 'Task $index', projectId: project.id),
+        ]);
+        await tester.pumpWidget(createWidget());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(project.name));
+        await tester.pumpAndSettle();
+
+        final viewport = find.byKey(
+          PageStorageKey('project.details.${project.id}.0'),
+        );
+        final rootRow = find.byKey(ValueKey('details.tree.${project.id}'));
+        final tabs = find.byKey(const ValueKey('projects.details.tabs'));
+        final tabsBounds = tester.getRect(tabs);
+        final rootBounds = tester.getRect(rootRow);
+        final scroll = Scrollable.of(tester.element(rootRow)).position;
+        final center = tester.getCenter(viewport);
+        Future<void> wheel(double delta) async {
+          await tester.sendEventToBinding(
+            PointerScrollEvent(
+              kind: PointerDeviceKind.mouse,
+              position: center,
+              scrollDelta: Offset(0, delta),
+            ),
+          );
+          await tester.pump();
+        }
+
+        await wheel(30);
+        expect(scroll.pixels, 30);
+        expect(tester.getRect(tabs), tabsBounds);
+        expect(rootRow.hitTestable(at: Alignment.topCenter), findsNothing);
+        await wheel(-70);
+        expect(scroll.pixels, scroll.minScrollExtent);
+        expect(tester.getRect(rootRow), rootBounds);
+
+        final drag = await tester.startGesture(center);
+        await drag.moveBy(const Offset(0, 20));
+        await tester.pump();
+        await drag.moveBy(const Offset(0, 150));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(scroll.pixels, scroll.minScrollExtent);
+        expect(tester.getRect(rootRow), rootBounds);
+        expect(tester.getRect(tabs), tabsBounds);
+        await drag.up();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('renders ProjectsScreen with title', (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 1600));

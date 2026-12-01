@@ -38,6 +38,11 @@ GraphNodeCommands _commands(
   return GraphNodeCommands(
     kind: kind,
     parentKinds: parentKinds,
+    attachParentKinds: {
+      'project',
+      TasksGraphContributor.taskKind,
+      TasksGraphContributor.subTaskKind,
+    },
     create: (request) => create(request.draft, request.parent.id),
     createStandalone: subtask ? null : (draft) => create(draft, null),
     update: (request) async {
@@ -78,12 +83,16 @@ GraphNodeCommands _commands(
       }
       final existing = await tasks.getById(request.id);
       if (existing == null) return null;
-      if (!subtask) {
-        if (existing.projectId != null || existing.parentTaskId != null) {
-          return null;
+      if (request.parent.kind == 'project') {
+        if (existing.projectId == request.parent.id &&
+            existing.parentTaskId == null) {
+          return existing.id;
         }
         await tasks.updateTask(
-          existing.copyWith(projectId: Wrapped(request.parent.id)),
+          existing.copyWith(
+            projectId: Wrapped(request.parent.id),
+            parentTaskId: const Wrapped(null),
+          ),
         );
       } else {
         await tasks.moveTaskUnder(existing.id, request.parent.id);
@@ -104,13 +113,16 @@ GraphNodeCommands _commands(
       }
       final task = await tasks.getById(id);
       if (task == null || (task.parentTaskId ?? task.projectId) != sourceId) {
+        if (request.scope.isCanvas) return;
         throw StateError('Связь задачи уже изменилась.');
       }
       final now = DateTime.now();
       await tasks.updateTask(
-        task.parentTaskId != null
-            ? task.copyWith(parentTaskId: const Wrapped(null), updatedAt: now)
-            : task.copyWith(projectId: const Wrapped(null), updatedAt: now),
+        task.copyWith(
+          parentTaskId: const Wrapped(null),
+          projectId: const Wrapped(null),
+          updatedAt: now,
+        ),
       );
     },
     delete: delete,

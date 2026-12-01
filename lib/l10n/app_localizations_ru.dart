@@ -3316,4 +3316,29 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get syncCancelFailed =>
       'Не удалось прервать синхронизацию. Повторите попытку.';
+
+  @override
+  String get projectStructure => 'Структура';
+
+  @override
+  String get projectDeadlines => 'Сроки';
+
+  @override
+  String get projectExpand => 'Развернуть ветку';
+
+  @override
+  String get projectCollapse => 'Свернуть ветку';
+
+  @override
+  String get projectNoDeadlines => 'В этой ветке нет дедлайнов';
+
+  @override
+  String projectOverdueDate(String date) {
+    return 'Просрочено · $date';
+  }
+
+  @override
+  String projectSubprojectCount(int count) {
+    return 'Подпроектов: $count';
+  }
 }

@@ -94,6 +94,15 @@ class MockProjectsViewModel extends _i1.Mock implements _i2.ProjectsViewModel {
           as _i3.Future<void>);
 
   @override
+  _i3.Future<void> setTaskStatus(String? id, _i6.TaskStatus? status) =>
+      (super.noSuchMethod(
+            Invocation.method(#setTaskStatus, [id, status]),
+            returnValue: _i3.Future<void>.value(),
+            returnValueForMissingStub: _i3.Future<void>.value(),
+          )
+          as _i3.Future<void>);
+
+  @override
   _i3.Stream<List<_i6.Task>> watchTaskByProject(String? projectId) =>
       (super.noSuchMethod(
             Invocation.method(#watchTaskByProject, [projectId]),

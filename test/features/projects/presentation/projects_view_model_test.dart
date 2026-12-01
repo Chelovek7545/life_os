@@ -5,7 +5,7 @@ import 'package:life_os/features/projects/data/projects_repository.dart';
 import 'package:projects_api/projects_api.dart' show Project;
 import 'package:projects_plugin/projects_logic.dart'
     show ProjectsScreenState, ProjectsLoaded, ProjectsError, ProjectsViewModel;
-import 'package:tasks_api/tasks_api.dart' show Task;
+import 'package:tasks_api/tasks_api.dart' show Task, TaskStatus;
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:rxdart/rxdart.dart';
@@ -163,6 +163,23 @@ void main() {
         expect(result, stream);
         verify(mockTasksRepo.watchTasksForProject('proj-1')).called(1);
       });
+
+      test(
+        'setTaskStatus uses the narrow command and rejects writes after disposal',
+        () async {
+          when(mockTasksRepo.setTaskStatus(any, any)).thenAnswer((_) async {});
+          await viewModel.setTaskStatus('task-id', TaskStatus.done);
+          verify(
+            mockTasksRepo.setTaskStatus('task-id', TaskStatus.done),
+          ).called(1);
+          verifyNever(mockTasksRepo.updateTask(any));
+          await viewModel.dispose();
+          await expectLater(
+            viewModel.setTaskStatus('task-id', TaskStatus.open),
+            throwsStateError,
+          );
+        },
+      );
 
       test('updateTask delegates to tasks repo', () async {
         when(mockTasksRepo.updateTask(any)).thenAnswer((_) async => {});
