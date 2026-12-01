@@ -1,7 +1,11 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/features/settings/settings_service.dart';
 
 import '../life_graph_screen.dart';
 import 'canvas_visuals.dart';
@@ -42,6 +46,8 @@ class CanvasesPanel extends StatefulWidget {
 }
 
 class _CanvasesPanelState extends State<CanvasesPanel> {
+  static final _searchBlur = ImageFilter.blur(sigmaX: 8, sigmaY: 8);
+
   String _query = '';
   _CanvasFilter _filter = _CanvasFilter.all;
   _CanvasSort _sort = _CanvasSort.recent;
@@ -77,19 +83,52 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
             >= 510 => 2,
             _ => 1,
           };
+          final header = Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _header(context, constraints.maxWidth),
+                if (all.isNotEmpty) ...[const SizedBox(height: 12), _toolbar()],
+              ],
+            ),
+          );
           return CustomScrollView(
             primary: false,
             shrinkWrap: widget.embedded,
             physics: widget.embedded
                 ? const NeverScrollableScrollPhysics()
                 : null,
+            scrollBehavior: AppScrollBehavior(
+              fadeColor: AppColors.surfaceDim,
+              fadeStart: widget.embedded,
+              stretchOverscroll: false,
+            ),
             slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                sliver: SliverToBoxAdapter(
-                  child: _header(context, constraints.maxWidth),
+              if (widget.embedded)
+                SliverToBoxAdapter(child: header)
+              else
+                PinnedHeaderSliver(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AppColors.surfaceDim,
+                          AppColors.surfaceDim.withValues(alpha: .85),
+                          AppColors.surfaceDim.withValues(alpha: .48),
+                          AppColors.surfaceDim.withValues(alpha: 0),
+                        ],
+                        stops: const [0, .35, .76, 1],
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      child: header,
+                    ),
+                  ),
                 ),
-              ),
               if (snapshot.hasError)
                 SliverPadding(
                   padding: const EdgeInsets.all(12),
@@ -100,11 +139,6 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                       label: Text(context.l10n.retryCanvases),
                     ),
                   ),
-                ),
-              if (all.isNotEmpty)
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                  sliver: SliverToBoxAdapter(child: _toolbar()),
                 ),
               if (boards.isEmpty)
                 SliverToBoxAdapter(
@@ -142,7 +176,12 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    widget.embedded ? 12 : 0,
+                    12,
+                    18,
+                  ),
                   sliver: SliverGrid.builder(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: columns,
@@ -217,15 +256,26 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
   Widget _toolbar() => Row(
     children: [
       Expanded(
-        child: TextField(
-          onChanged: (text) =>
-              setState(() => _query = text.trim().toLowerCase()),
-          style: const TextStyle(fontSize: 13),
-          decoration: InputDecoration(
-            hintText: context.l10n.searchCanvases,
-            prefixIcon: const Icon(Icons.search, size: 18),
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(vertical: 10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: ValueListenableBuilder<bool>(
+            valueListenable: SettingsService.hasBlur,
+            builder: (context, blur, child) => BackdropFilter(
+              filter: _searchBlur,
+              enabled: blur,
+              child: child,
+            ),
+            child: TextField(
+              onChanged: (text) =>
+                  setState(() => _query = text.trim().toLowerCase()),
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                hintText: context.l10n.searchCanvases,
+                prefixIcon: const Icon(Icons.search, size: 18),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              ),
+            ),
           ),
         ),
       ),
