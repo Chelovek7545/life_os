@@ -98,6 +98,10 @@ class TasksViewModel {
         startsAt: Wrapped(DateTime(day.year, day.month, day.day, 0, 0, 0, 1)),
       );
     }
+    _openForm();
+  }
+
+  void _openForm() {
     shouldRenderForm = true;
     _flags.add(currentUiFlags.copyWith(isFormVisible: true));
   }
@@ -252,6 +256,16 @@ class TasksViewModel {
     if (!_accepting) return;
     startEditingTask(TaskWithProject(task: task));
     showForm();
+  }
+
+  void openNewTaskInEditor(TaskCreationRequest request) {
+    if (!_accepting) return;
+    activeTaskWithProject = null;
+    draftTask = Task.blank().copyWith(
+      projectId: Wrapped(request.projectId),
+      parentTaskId: Wrapped(request.parentTaskId),
+    );
+    _openForm();
   }
 
   Future<Task?> getTask(String id) => _enqueue(() => _repository.getById(id));

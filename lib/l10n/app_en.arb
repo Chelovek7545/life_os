@@ -34,6 +34,7 @@
   "retry": "Retry",
   "startingApp": "Starting…",
   "newTask": "New task",
+  "createSubtask": "Create subtask",
   "editTask": "Edit task",
   "taskTitle": "Task title",
   "save": "Save",

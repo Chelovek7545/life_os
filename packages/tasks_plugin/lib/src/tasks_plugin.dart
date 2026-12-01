@@ -160,8 +160,14 @@ class TasksPlugin {
           order: 10,
           onOpen: (argument) {
             if (argument == null) return;
+            if (argument is TaskCreationRequest) {
+              viewModel.openNewTaskInEditor(argument);
+              return;
+            }
             if (argument is! Task) {
-              throw ArgumentError('The task editor expects a Task.');
+              throw ArgumentError(
+                'The task editor expects a Task or TaskCreationRequest.',
+              );
             }
             viewModel.openTaskInEditor(argument);
           },

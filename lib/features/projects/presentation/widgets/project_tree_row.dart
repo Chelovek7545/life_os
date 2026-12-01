@@ -68,6 +68,7 @@ class ProjectTreeRow extends StatelessWidget {
                   Expanded(
                     child: Tooltip(
                       message: project.name,
+                      triggerMode: TooltipTriggerMode.manual,
                       child: Text(
                         project.name,
                         maxLines: 2,

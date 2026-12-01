@@ -19,6 +19,7 @@ class ProjectCard extends StatefulWidget {
     this.branchProgress,
     this.onOpen,
     this.selected = false,
+    this.onCreateTaskRequested,
   });
 
   final String title;
@@ -32,6 +33,7 @@ class ProjectCard extends StatefulWidget {
   final ProjectProgress? branchProgress;
   final VoidCallback? onOpen;
   final bool selected;
+  final VoidCallback? onCreateTaskRequested;
 
   @override
   State<ProjectCard> createState() => _ProjectCardState();
@@ -256,7 +258,9 @@ class _ProjectCardState extends State<ProjectCard> {
                   size: 23,
                 ),
                 onSelected: (value) {
-                  if (value == 'edit') {
+                  if (value == 'createTask') {
+                    widget.onCreateTaskRequested?.call();
+                  } else if (value == 'edit') {
                     widget.onEditRequested();
                   } else if (value == 'archive') {
                     _perform(
@@ -271,6 +275,11 @@ class _ProjectCardState extends State<ProjectCard> {
                   }
                 },
                 itemBuilder: (_) => [
+                  if (widget.onCreateTaskRequested != null)
+                    PopupMenuItem(
+                      value: 'createTask',
+                      child: Text(context.l10n.addTask),
+                    ),
                   PopupMenuItem(value: 'edit', child: Text(context.l10n.edit)),
                   PopupMenuItem(
                     value: 'archive',

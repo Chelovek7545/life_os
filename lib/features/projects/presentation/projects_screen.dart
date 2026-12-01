@@ -12,6 +12,7 @@ import 'package:projects_plugin/projects_logic.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'widgets/project_details_panel.dart';
 import 'widgets/project_tree_row.dart';
+import 'widgets/project_task_menu.dart';
 
 enum _ProjectFilter {
   all,
@@ -37,6 +38,26 @@ class ProjectsScreen extends StatefulWidget {
 }
 
 class _ProjectsScreenState extends State<ProjectsScreen> {
+  void _createTask(TaskCreationRequest request) {
+    final tree = _tree;
+    if (!mounted ||
+        tree == null ||
+        (request.projectId != null &&
+            !tree.projects.containsKey(request.projectId)) ||
+        (request.parentTaskId != null &&
+            !tree.tasks.containsKey(request.parentTaskId))) {
+      return;
+    }
+    PluginScreenScope.maybeOf(
+      context,
+    )?.openScreen('tasks', argument: request, select: false);
+  }
+
+  Widget _taskMenu(Project project, Widget child) => ProjectTaskMenu(
+    label: context.l10n.addTask,
+    onCreate: () => _createTask(TaskCreationRequest(projectId: project.id)),
+    child: child,
+  );
   _ProjectFilter _filter = _ProjectFilter.all;
   bool _grid = true;
   bool _hierarchy = false;
@@ -311,18 +332,21 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         itemCount: rows.length,
         itemBuilder: (_, index) {
           final (id, branch, children) = rows[index];
-          return ProjectTreeRow(
-            key: ValueKey('gallery.tree.$id'),
-            project: tree.projects[id]!,
-            progress: tree.progress(id),
-            branch: branch,
-            selected: _selectedId == id,
-            hasChildren: children.isNotEmpty,
-            expanded: _expanded.contains(id),
-            onOpen: () => setState(() => _selectedId = id),
-            onToggle: () => setState(() {
-              if (!_expanded.remove(id)) _expanded.add(id);
-            }),
+          return _taskMenu(
+            tree.projects[id]!,
+            ProjectTreeRow(
+              key: ValueKey('gallery.tree.$id'),
+              project: tree.projects[id]!,
+              progress: tree.progress(id),
+              branch: branch,
+              selected: _selectedId == id,
+              hasChildren: children.isNotEmpty,
+              expanded: _expanded.contains(id),
+              onOpen: () => setState(() => _selectedId = id),
+              onToggle: () => setState(() {
+                if (!_expanded.remove(id)) _expanded.add(id);
+              }),
+            ),
           );
         },
       );
@@ -408,24 +432,29 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   }
 
   Widget _projectCard(Project project, ProjectTree tree) {
-    return ProjectCard(
-      key: ValueKey(project.id),
-      title: project.name,
-      description: project.description,
-      color: parseHexColor(project.color),
-      dueDate: project.dueDate,
-      project: project,
-      viewModel: widget.viewModel,
-      tasks: tree.ownTasks(project.id).toList(),
-      branchProgress: tree.progress(project.id),
-      selected: project.id == _selectedId,
-      onOpen: () => setState(() => _selectedId = project.id),
-      onEditRequested: () {
-        _openProjectDialog(
-          project: project,
-          isCompleted: tree.progress(project.id).isCompleted,
-        );
-      },
+    return _taskMenu(
+      project,
+      ProjectCard(
+        key: ValueKey(project.id),
+        title: project.name,
+        description: project.description,
+        color: parseHexColor(project.color),
+        dueDate: project.dueDate,
+        project: project,
+        viewModel: widget.viewModel,
+        tasks: tree.ownTasks(project.id).toList(),
+        branchProgress: tree.progress(project.id),
+        selected: project.id == _selectedId,
+        onOpen: () => setState(() => _selectedId = project.id),
+        onCreateTaskRequested: () =>
+            _createTask(TaskCreationRequest(projectId: project.id)),
+        onEditRequested: () {
+          _openProjectDialog(
+            project: project,
+            isCompleted: tree.progress(project.id).isCompleted,
+          );
+        },
+      ),
     );
   }
 
@@ -659,6 +688,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                     context,
                   )?.openScreen('tasks', argument: task, select: false),
                   onTaskStatus: widget.viewModel.setTaskStatus,
+                  onCreateTask: _createTask,
                 ),
               ),
           ],

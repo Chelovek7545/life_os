@@ -118,6 +118,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get newTask => 'Новая задача';
 
   @override
+  String get createSubtask => 'Создать подзадачу';
+
+  @override
   String get editTask => 'Редактирование задачи';
 
   @override

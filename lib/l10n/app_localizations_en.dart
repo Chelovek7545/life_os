@@ -116,6 +116,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newTask => 'New task';
 
   @override
+  String get createSubtask => 'Create subtask';
+
+  @override
   String get editTask => 'Edit task';
 
   @override

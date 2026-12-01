@@ -10,6 +10,7 @@ import 'package:projects_plugin/projects_logic.dart';
 import 'package:tasks_api/tasks_api.dart';
 
 import 'project_tree_row.dart';
+import 'project_task_menu.dart';
 
 class ProjectDetailsPanel extends StatefulWidget {
   const ProjectDetailsPanel({
@@ -20,6 +21,7 @@ class ProjectDetailsPanel extends StatefulWidget {
     required this.onEdit,
     required this.onOpenTask,
     required this.onTaskStatus,
+    this.onCreateTask,
   });
 
   final ProjectTree tree;
@@ -28,6 +30,7 @@ class ProjectDetailsPanel extends StatefulWidget {
   final ValueChanged<Project> onEdit;
   final ValueChanged<Task> onOpenTask;
   final Future<void> Function(String, TaskStatus) onTaskStatus;
+  final ValueChanged<TaskCreationRequest>? onCreateTask;
 
   @override
   State<ProjectDetailsPanel> createState() => _ProjectDetailsPanelState();
@@ -38,6 +41,28 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
   late final _expanded = <String>{widget.projectId};
   final _collapsedTasks = <String>{};
   final _saving = <String>{};
+
+  void _createTask(String projectId) {
+    setState(() => _expanded.add(projectId));
+    widget.onCreateTask?.call(TaskCreationRequest(projectId: projectId));
+  }
+
+  void _createSubtask(Task task) {
+    setState(() => _collapsedTasks.remove(task.id));
+    widget.onCreateTask?.call(
+      TaskCreationRequest(
+        projectId: widget.tree.projectForTask(task.id)?.id,
+        parentTaskId: task.id,
+      ),
+    );
+  }
+
+  Widget _projectMenu(String id, Widget child) => ProjectTaskMenu(
+    label: context.l10n.addTask,
+    onCreate: widget.onCreateTask == null ? null : () => _createTask(id),
+    child: child,
+  );
+
   // Keep the tree's separators and controls inside an untransformed viewport.
   static const _scrollBehavior = AppScrollBehavior(
     fadeColor: AppColors.surface,
@@ -92,7 +117,7 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
           clipBehavior: Clip.antiAlias,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final summary = Container(
+              final summaryContent = Container(
                 decoration: BoxDecoration(
                   color: AppColors.surfaceContainer,
                   border: Border(
@@ -211,6 +236,7 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                   ],
                 ),
               );
+              final summary = _projectMenu(project.id, summaryContent);
               final tabBar = Container(
                 key: const ValueKey('projects.details.tabs'),
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -305,15 +331,18 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
           final hasChildren =
               tree.childIds(id).isNotEmpty || tree.progress(id).total > 0;
           rows.add(
-            () => ProjectTreeRow(
-              key: ValueKey('details.tree.$id'),
-              project: node,
-              progress: tree.progress(id),
-              branch: branch,
-              expanded: expanded,
-              hasChildren: hasChildren,
-              onToggle: () => _toggle(id),
-              onOpen: hasChildren ? () => _toggle(id) : null,
+            () => _projectMenu(
+              id,
+              ProjectTreeRow(
+                key: ValueKey('details.tree.$id'),
+                project: node,
+                progress: tree.progress(id),
+                branch: branch,
+                expanded: expanded,
+                hasChildren: hasChildren,
+                onToggle: () => _toggle(id),
+                onOpen: hasChildren ? () => _toggle(id) : null,
+              ),
             ),
           );
           children = expanded
@@ -368,19 +397,22 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                   width,
                   subtitle: tree.projectForTask(task.id)?.name,
                 )
-              : Material(
-                  type: MaterialType.transparency,
-                  child: ListTile(
-                    leading: const Icon(
-                      Icons.folder_outlined,
-                      color: AppColors.primary,
+              : _projectMenu(
+                  p!.id,
+                  Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      leading: const Icon(
+                        Icons.folder_outlined,
+                        color: AppColors.primary,
+                      ),
+                      title: Text(p.name),
+                      subtitle: _deadline(
+                        due,
+                        completed: tree.progress(p.id).isCompleted,
+                      ),
+                      onTap: () => widget.onEdit(p),
                     ),
-                    title: Text(p!.name),
-                    subtitle: _deadline(
-                      due,
-                      completed: tree.progress(p.id).isCompleted,
-                    ),
-                    onTap: () => widget.onEdit(p),
                   ),
                 ),
         );
@@ -419,7 +451,7 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
         width >= 480 &&
         task.dueDate != null &&
         MediaQuery.textScalerOf(context).scale(14) <= 21;
-    return ProjectTreeBranch(
+    final row = ProjectTreeBranch(
       key: ValueKey('project.task.${task.id}'),
       branch: branch,
       width: width,
@@ -467,6 +499,9 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                       children: [
                         Tooltip(
                           message: task.title,
+                          triggerMode: widget.onCreateTask == null
+                              ? null
+                              : TooltipTriggerMode.manual,
                           child: Text(
                             task.title,
                             maxLines: 2,
@@ -540,6 +575,11 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
           ),
         ),
       ),
+    );
+    return ProjectTaskMenu(
+      label: context.l10n.createSubtask,
+      onCreate: widget.onCreateTask == null ? null : () => _createSubtask(task),
+      child: row,
     );
   }
 

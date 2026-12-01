@@ -308,6 +308,12 @@ abstract class AppLocalizations {
   /// **'Новая задача'**
   String get newTask;
 
+  /// No description provided for @createSubtask.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать подзадачу'**
+  String get createSubtask;
+
   /// No description provided for @editTask.
   ///
   /// In ru, this message translates to:
