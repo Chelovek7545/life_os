@@ -77,6 +77,7 @@ void main() {
       final app = DependencyContainer(
         databaseStorage: moved,
         defaultGraphRoot: () async => p.join(root.path, 'Graph'),
+        enableSync: false,
         enableTelegram: false,
         enableObsidian: false,
       );

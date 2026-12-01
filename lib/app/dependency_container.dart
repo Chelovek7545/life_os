@@ -77,13 +77,13 @@ class DependencyContainer {
     this.experimentalSyncDatasetId,
     this.enableSync = const bool.fromEnvironment(
       'ENABLE_SYNC',
-      defaultValue: false,
+      defaultValue: true,
     ),
     SyncSecretStore? syncSecrets,
     LanSyncOptions syncOptions = const LanSyncOptions(),
     this.enableTelegram = const bool.fromEnvironment(
       'ENABLE_TELEGRAM',
-      defaultValue: true,
+      defaultValue: false,
     ),
     this.enableObsidian = const bool.fromEnvironment(
       'ENABLE_OBSIDIAN',

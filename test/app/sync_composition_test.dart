@@ -101,6 +101,7 @@ void main() {
 
     final app = DependencyContainer(
       database: db,
+      enableSync: false,
       enableTelegram: false,
       enableObsidian: false,
     );
@@ -175,12 +176,13 @@ void main() {
   );
 
   test(
-    'default application has no sync UI, listener or credential access',
+    'disabled sync has no UI, listener or credential access',
     () async {
       SharedPreferences.setMockInitialValues({});
       final secrets = _Secrets();
       final app = DependencyContainer(
         database: AppDatabase(NativeDatabase.memory()),
+        enableSync: false,
         enableTelegram: false,
         enableObsidian: false,
         syncSecrets: secrets,
@@ -198,16 +200,14 @@ void main() {
     },
   );
   test(
-    'enabled sync registers settings but leaves networking and enrollment explicit',
+    'default application enables sync and omits Telegram, with explicit networking and enrollment',
     () async {
       SharedPreferences.setMockInitialValues({});
       final secrets = _Secrets();
       final cert = await generateSyncTlsIdentity('fixture');
       final app = DependencyContainer(
         database: AppDatabase(NativeDatabase.memory()),
-        enableTelegram: false,
         enableObsidian: false,
-        enableSync: true,
         syncSecrets: secrets,
         syncOptions: LanSyncOptions(
           port: 0,
@@ -218,6 +218,9 @@ void main() {
       );
       addTearDown(app.dispose);
       await app.init();
+      expect(app.localBotService, isNull);
+      expect(app.plugins.states.containsKey('telegram'), isFalse);
+      expect(app.ui.settings.any((s) => s.id == 'telegram.settings'), isFalse);
       expect(app.plugins.states.containsKey('sync.local'), isTrue);
       expect(app.ui.settings.any((s) => s.id == 'sync.local.settings'), isTrue);
       expect(syncPanels(app), ['sync.local.quick']);

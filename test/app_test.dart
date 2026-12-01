@@ -51,6 +51,7 @@ void main() {
       final db = _TrackingDatabase();
       final container = DependencyContainer(
         database: db,
+        enableSync: false,
         enableTelegram: false,
         additionalPlugins: [_FailingPlugin(failStart: true)],
       );
@@ -67,6 +68,7 @@ void main() {
     final db = _TrackingDatabase();
     final container = DependencyContainer(
       database: db,
+      enableSync: false,
       enableTelegram: false,
       additionalPlugins: [_FailingPlugin(failStart: false)],
     );

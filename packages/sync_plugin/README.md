@@ -13,7 +13,7 @@ DriftSyncStore находится в приложении (`lib/features/sync/da
 pin сертификата, отдельным ключом пары, подтверждением приглашения и отзывом.
 Web выбирает заглушку. Flutter и хранилище ОС остаются адаптерами приложения;
 секреты передаются через SyncSecretStore. Подключение UI — через plugin_ui.
-ENABLE_SYNC по умолчанию false, listener/bootstrap включаются явно.
+ENABLE_SYNC по умолчанию true, listener/bootstrap включаются явно.
 В приложении DAO получают TaskMutationJournal через конструкторы. До явного
 bootstrap он пропускает операции; подключённая база продолжает вести журнал
 после перезапуска. experimentalSyncDatasetId в DependencyContainer предназначен

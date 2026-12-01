@@ -28,6 +28,7 @@ void main() {
       final first = DependencyContainer(
         database: AppDatabase(NativeDatabase(file)),
         experimentalSyncDatasetId: 'dataset',
+        enableSync: false,
         enableTelegram: false,
         enableObsidian: false,
       );
@@ -40,6 +41,7 @@ void main() {
       }
       final second = DependencyContainer(
         database: AppDatabase(NativeDatabase(file)),
+        enableSync: false,
         enableTelegram: false,
         enableObsidian: false,
       );
@@ -60,6 +62,7 @@ void main() {
       final app = DependencyContainer(
         database: AppDatabase(NativeDatabase.memory()),
         experimentalSyncDatasetId: 'dataset',
+        enableSync: false,
         enableTelegram: false,
         enableObsidian: false,
         enableMcp: true,
@@ -86,6 +89,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final app = DependencyContainer(
         database: AppDatabase(NativeDatabase.memory()),
+        enableSync: false,
         enableTelegram: false,
         enableObsidian: false,
         enableMcp: true,

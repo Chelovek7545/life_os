@@ -27,6 +27,7 @@ Future<DependencyContainer> createTestApp({
   late final DependencyContainer container;
   container = DependencyContainer(
     database: AppDatabase(NativeDatabase.memory()),
+    enableSync: false,
     enableTelegram: enableTelegram,
     enableObsidian: enableObsidian,
     enableMcp: enableMcp,

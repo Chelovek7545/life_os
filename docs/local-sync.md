@@ -51,21 +51,23 @@ Android APK с исправлением также установлен обно
 
 ## Включение
 
-Модуль `sync.local` включается сборочным параметром; в исходном коде он
-по умолчанию выключен. Регистрация идёт через plugin_ui, без условий MainScreen.
+Модуль `sync.local` включён в сборку по умолчанию; дополнительные параметры
+не нужны. Регистрация идёт через plugin_ui, без условий MainScreen.
 
 ```sh
-flutter run --dart-define=ENABLE_SYNC=true
-flutter build apk --release --dart-define=ENABLE_SYNC=true
-flutter build windows --release --dart-define=ENABLE_SYNC=true
+flutter run
+flutter build apk --release
+flutter build windows --release
 ```
 
 Готовый APK находится в `build/app/outputs/flutter-apk/app-release.apk`.
 Готовая Windows-сборка: `build/windows/x64/runner/Release/Pulse.exe`.
 Рядом с Pulse.exe должны оставаться её DLL и каталог data.
 
-Для обмена флаг `ENABLE_SYNC=true` нужен на обоих устройствах. Его можно
-совмещать с другими [флагами сборки](../README.md#build-an-android-apk-with-optional-modules).
+Для обмена модуль должен быть включён на обоих устройствах. Отключить его
+можно параметром `--dart-define=ENABLE_SYNC=false`; Telegram-бот по умолчанию
+выключен. Другие [флаги сборки](../README.md#build-an-android-apk-with-optional-modules)
+задаются независимо.
 
 Включение модуля регистрирует секцию «Локальная синхронизация» в настройках
 и подготавливает защищённые ключи. Учёт БД и первый запуск сетевого приёма

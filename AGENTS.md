@@ -91,7 +91,7 @@ initialize на старой экспериментальной базе явн�
 Этап 3а: sync.local (LanSyncService) — ручной TLS/LAN, одноразовое приглашение и
 подтверждение nonce, pin сертификата + отдельный bearer-ключ пары; не mutual TLS.
 Ключи через flutter_secure_storage (Android resetOnError:false), без plaintext
-fallback. ENABLE_SYNC по умолчанию false; регистрация настроек через plugin_ui,
+fallback. ENABLE_SYNC по умолчанию true; регистрация настроек через plugin_ui,
 первое включение listener/bootstrap только явно. Выбранный IP и состояние приёма
 восстанавливаются при запуске. Web не регистрирует модуль, sync_native — заглушка.
 Есть список устройств, отзыв/повторное сопряжение того же dataset, конфликты,
@@ -423,7 +423,7 @@ GraphStorageSettings/AppGraphStorageSettings и жизненный цикл Life
 - Сохраняй формат хранения статусов и исторических JSON. Отложенные записи должны захватывать исходные ID/контекст, поддерживать flush и завершаться до закрытия хранилища.
 - В тестах используй память, временные каталоги и `createTestApp`. Не запускай интеграции на реальных настройках пользователя ради проверки рефакторинга.
 
-Telegram/Obsidian можно отключить через `--dart-define=ENABLE_TELEGRAM=false` и `--dart-define=ENABLE_OBSIDIAN=false`; в тестовой сборке доступны соответствующие параметры контейнера. Регистрация Telegram сама по себе не должна запускать polling.
+Telegram по умолчанию выключен; включение — `--dart-define=ENABLE_TELEGRAM=true`. Obsidian можно отключить через `--dart-define=ENABLE_OBSIDIAN=false`, синхронизацию — через `--dart-define=ENABLE_SYNC=false`; в тестовой сборке доступны соответствующие параметры контейнера. Регистрация Telegram сама по себе не должна запускать polling. Тестовые сборки явно отключают синхронизацию, кроме сценариев с подставным хранилищем ключей.
 
 ## Проверка изменений
 

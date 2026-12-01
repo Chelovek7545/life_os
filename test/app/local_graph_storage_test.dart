@@ -49,6 +49,7 @@ void main() {
       final container = DependencyContainer(
         database: AppDatabase(NativeDatabase.memory()),
         defaultGraphRoot: () async => root,
+        enableSync: false,
         enableObsidian: false,
         enableTelegram: false,
       );
