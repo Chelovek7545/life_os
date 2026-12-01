@@ -94,19 +94,30 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
             builder: (context, constraints) {
               final summary = Container(
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.borderGlass),
+                  color: AppColors.surfaceContainer,
+                  border: Border(
+                    bottom: BorderSide(color: AppColors.inputBorderGlass),
+                  ),
                 ),
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(
-                          Icons.folder_outlined,
-                          color: AppColors.primary,
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryContainer.withValues(
+                              alpha: .12,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.folder_outlined,
+                            size: 20,
+                            color: AppColors.primary,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -114,9 +125,10 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                             project.name,
                             style: AppTypography.headlineLgMobile.copyWith(
                               color: AppColors.onSurface,
+                              fontSize: 20,
                               fontFamilyFallback: const ['Inter'],
                             ),
-                            maxLines: 3,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -133,10 +145,10 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                       ],
                     ),
                     if (project.description.isNotEmpty) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                       Text(
                         project.description,
-                        maxLines: 4,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 14,
@@ -144,13 +156,13 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
                     Row(
                       children: [
                         Expanded(
                           child: LinearProgressIndicator(
                             value: progress.fraction,
-                            minHeight: 8,
+                            minHeight: 6,
                             color: AppColors.primaryContainer,
                             backgroundColor: AppColors.surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(4),
@@ -167,10 +179,10 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Wrap(
-                      spacing: 24,
-                      runSpacing: 12,
+                      spacing: 16,
+                      runSpacing: 8,
                       children: [
                         _metric(
                           Icons.check_box_outlined,
@@ -221,16 +233,16 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                             ),
                             backgroundColor: _tab == index
                                 ? AppColors.primaryContainer.withValues(
-                                    alpha: .18,
+                                    alpha: .22,
                                   )
                                 : Colors.transparent,
                             foregroundColor: _tab == index
-                                ? AppColors.primary
+                                ? AppColors.onSurface
                                 : AppColors.onSurfaceVariant,
                             textStyle: const TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 14,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -411,97 +423,140 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       key: ValueKey('project.task.${task.id}'),
       branch: branch,
       width: width,
+      divider: !inTree,
       child: Material(
         type: MaterialType.transparency,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (inTree)
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (inTree)
+                SizedBox(
+                  width: 32,
+                  child: hasChildren
+                      ? IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 32,
+                            height: 40,
+                          ),
+                          color: AppColors.onSurfaceVariant,
+                          tooltip: _collapsedTasks.contains(task.id)
+                              ? context.l10n.projectExpand
+                              : context.l10n.projectCollapse,
+                          icon: Icon(
+                            _collapsedTasks.contains(task.id)
+                                ? Icons.chevron_right
+                                : Icons.expand_more,
+                            size: 18,
+                          ),
+                          onPressed: () => setState(() {
+                            if (!_collapsedTasks.remove(task.id)) {
+                              _collapsedTasks.add(task.id);
+                            }
+                          }),
+                        )
+                      : null,
+                ),
               SizedBox(
-                width: 32,
-                child: hasChildren
-                    ? IconButton(
-                        padding: EdgeInsets.zero,
-                        tooltip: _collapsedTasks.contains(task.id)
-                            ? context.l10n.projectExpand
-                            : context.l10n.projectCollapse,
-                        icon: Icon(
-                          _collapsedTasks.contains(task.id)
-                              ? Icons.chevron_right
-                              : Icons.expand_more,
-                          size: 18,
-                        ),
-                        onPressed: () => setState(() {
-                          if (!_collapsedTasks.remove(task.id)) {
-                            _collapsedTasks.add(task.id);
-                          }
-                        }),
-                      )
-                    : null,
+                width: 40,
+                height: 40,
+                child: Checkbox(
+                  value: task.isCompleted,
+                  activeColor: AppColors.primary,
+                  checkColor: AppColors.surfaceDim,
+                  side: BorderSide(
+                    color: AppColors.onSurfaceVariant.withValues(alpha: .65),
+                    width: 1.5,
+                  ),
+                  onChanged: _saving.contains(task.id)
+                      ? null
+                      : (_) => _toggleTask(task),
+                ),
               ),
-            Checkbox(
-              value: task.isCompleted,
-              onChanged: _saving.contains(task.id)
-                  ? null
-                  : (_) => _toggleTask(task),
-            ),
-            Expanded(
-              child: InkWell(
-                onTap: () => widget.onOpenTask(task),
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        task.title,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          color: task.isCompleted
-                              ? AppColors.onSurfaceVariant.withValues(alpha: .6)
-                              : AppColors.onSurface,
-                          decoration: task.isCompleted
-                              ? TextDecoration.lineThrough
-                              : null,
-                        ),
-                      ),
-                      if (subtitle != null)
-                        Text(
-                          subtitle,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.onSurfaceVariant,
+              Expanded(
+                child: InkWell(
+                  onTap: () => widget.onOpenTask(task),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Tooltip(
+                          message: task.title,
+                          child: Text(
+                            task.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14,
+                              height: 1.35,
+                              fontWeight: task.isCompleted
+                                  ? FontWeight.w400
+                                  : FontWeight.w500,
+                              color: task.isCompleted
+                                  ? AppColors.onSurface.withValues(alpha: .6)
+                                  : AppColors.onSurface,
+                              decoration: task.isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
                           ),
                         ),
-                      if (task.dueDate != null && !inlineDate)
-                        _deadline(
-                          task.dueDate!,
-                          completed: task.isCompleted,
-                          compact: inTree,
-                        ),
-                    ],
+                        if (subtitle != null)
+                          Text(
+                            subtitle,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.onSurfaceVariant,
+                            ),
+                          ),
+                        if (task.dueDate != null && !inlineDate)
+                          _deadline(
+                            task.dueDate!,
+                            completed: task.isCompleted,
+                            compact: inTree,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (inlineDate) ...[
-              const SizedBox(width: 12),
-              const Icon(
-                Icons.calendar_today_outlined,
-                size: 16,
-                color: AppColors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 8),
-              _deadline(
-                task.dueDate!,
-                completed: task.isCompleted,
-                compact: inTree,
-              ),
-              const SizedBox(width: 8),
+              if (inlineDate) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceContainer,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppColors.inputBorderGlass),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 12,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 6),
+                      _deadline(
+                        task.dueDate!,
+                        completed: task.isCompleted,
+                        compact: inTree,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

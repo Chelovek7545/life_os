@@ -30,11 +30,18 @@ class ProjectTreeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 500;
+      final textScaler = MediaQuery.textScalerOf(context);
+      final showBar = constraints.maxWidth >= 360 && textScaler.scale(12) <= 18;
       return Material(
-        color: selected ? AppColors.surfaceBright : Colors.transparent,
+        color: selected
+            ? AppColors.surfaceContainerHigh
+            : branch.isEmpty
+            ? AppColors.surfaceContainer
+            : AppColors.surfaceContainerLow,
         child: InkWell(
           onTap: onOpen,
+          hoverColor: AppColors.surfaceContainerHigh.withValues(alpha: .5),
+          focusColor: AppColors.primary.withValues(alpha: .12),
           child: ProjectTreeBranch(
             branch: branch,
             width: constraints.maxWidth,
@@ -44,13 +51,18 @@ class ProjectTreeRow extends StatelessWidget {
               child: Row(
                 children: [
                   SizedBox(
-                    width: 36,
+                    width: 32,
                     child: hasChildren
                         ? IconButton(
                             tooltip: expanded
                                 ? context.l10n.projectCollapse
                                 : context.l10n.projectExpand,
                             padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 32,
+                              height: 44,
+                            ),
+                            color: AppColors.onSurface,
                             onPressed: onToggle,
                             icon: Icon(
                               expanded
@@ -61,48 +73,64 @@ class ProjectTreeRow extends StatelessWidget {
                           )
                         : null,
                   ),
-                  const Icon(
-                    Icons.folder_outlined,
-                    color: AppColors.onSurface,
-                    size: 23,
+                  SizedBox(
+                    width: 32,
+                    child: Icon(
+                      expanded && hasChildren
+                          ? Icons.folder_open_outlined
+                          : Icons.folder_outlined,
+                      color: project.isArchived
+                          ? AppColors.onSurfaceVariant
+                          : AppColors.primary,
+                      size: 20,
+                    ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      project.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 16,
-                        fontWeight: branch.length <= 1
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: project.isArchived
-                            ? AppColors.onSurfaceVariant
-                            : AppColors.onSurface,
+                    child: Tooltip(
+                      message: project.name,
+                      child: Text(
+                        project.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          height: 1.3,
+                          fontWeight: branch.length <= 1
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: project.isArchived
+                              ? AppColors.onSurfaceVariant
+                              : AppColors.onSurface,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '${(progress.fraction * 100).round()}%',
-                    key: ValueKey('project.tree.progress.${project.id}'),
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 14,
-                      color: AppColors.onSurfaceVariant,
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: textScaler.scale(12) * 4,
+                    child: Text(
+                      '${(progress.fraction * 100).round()}%',
+                      key: ValueKey('project.tree.progress.${project.id}'),
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(
+                        fontFamily: 'JetBrainsMono',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.onSurface,
+                      ),
                     ),
                   ),
-                  if (constraints.maxWidth >= 300) ...[
-                    SizedBox(width: wide ? 10 : 6),
+                  if (showBar) ...[
+                    const SizedBox(width: 8),
                     SizedBox(
-                      width: wide ? 112 : 36,
+                      width: constraints.maxWidth >= 500 ? 80 : 36,
                       child: LinearProgressIndicator(
                         value: progress.fraction,
-                        minHeight: 9,
+                        minHeight: 6,
                         borderRadius: BorderRadius.circular(8),
-                        color: AppColors.primary,
+                        color: AppColors.primaryContainer,
                         backgroundColor: AppColors.surfaceContainerHigh,
                       ),
                     ),
@@ -134,8 +162,8 @@ class ProjectTreeBranch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final step = width < 400 ? 18.0 : 28.0;
-    final levels = width < 400 ? 2 : 5;
+    final step = width < 400 ? 16.0 : 20.0;
+    final levels = width < 400 ? 2 : 6;
     final visible = branch.length > levels
         ? branch.sublist(0, levels - 1).followedBy([branch.last]).toList()
         : branch;
@@ -171,7 +199,9 @@ class _BranchGuides extends CustomPainter {
       canvas.translate(size.width, 0);
       canvas.scale(-1, 1);
     }
-    final paint = Paint()..color = AppColors.borderGlass;
+    final paint = Paint()
+      ..color = AppColors.onSurfaceVariant.withValues(alpha: .28)
+      ..strokeWidth = 1;
     final center = size.height / 2;
     for (var level = 0; level < branch.length; level++) {
       final x = level * step + step / 2;
@@ -189,6 +219,7 @@ class _BranchGuides extends CustomPainter {
       }
     }
     if (divider) {
+      paint.color = AppColors.inputBorderGlass;
       canvas.drawLine(
         Offset(branch.length * step, size.height - .5),
         Offset(size.width, size.height - .5),
