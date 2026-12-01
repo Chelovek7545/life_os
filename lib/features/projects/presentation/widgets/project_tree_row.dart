@@ -46,33 +46,12 @@ class ProjectTreeRow extends StatelessWidget {
             branch: branch,
             width: constraints.maxWidth,
             divider: true,
+            onToggle: hasChildren ? onToggle : null,
+            expanded: expanded,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 32,
-                    child: hasChildren
-                        ? IconButton(
-                            tooltip: expanded
-                                ? context.l10n.projectCollapse
-                                : context.l10n.projectExpand,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 32,
-                              height: 44,
-                            ),
-                            color: AppColors.onSurface,
-                            onPressed: onToggle,
-                            icon: Icon(
-                              expanded
-                                  ? Icons.keyboard_arrow_down_rounded
-                                  : Icons.chevron_right_rounded,
-                              size: 20,
-                            ),
-                          )
-                        : null,
-                  ),
                   SizedBox(
                     width: 32,
                     child: Icon(
@@ -153,12 +132,18 @@ class ProjectTreeBranch extends StatelessWidget {
     required this.width,
     required this.child,
     this.divider = false,
+    this.onToggle,
+    this.expanded = false,
+    this.rootIndent = 32,
   });
 
   final List<bool> branch;
   final double width;
   final Widget child;
   final bool divider;
+  final VoidCallback? onToggle;
+  final bool expanded;
+  final double rootIndent;
 
   @override
   Widget build(BuildContext context) {
@@ -167,31 +152,69 @@ class ProjectTreeBranch extends StatelessWidget {
     final visible = branch.length > levels
         ? branch.sublist(0, levels - 1).followedBy([branch.last]).toList()
         : branch;
-    return CustomPaint(
+    final inset = rootIndent + visible.length * step;
+    final content = CustomPaint(
       painter: _BranchGuides(
         visible,
         step,
         divider,
         Directionality.of(context),
+        onToggle != null,
+        rootIndent,
       ),
       child: Padding(
-        padding: EdgeInsetsDirectional.only(
-          start: visible.length * step,
-          end: 12,
-        ),
+        padding: EdgeInsetsDirectional.only(start: inset, end: 12),
         child: child,
       ),
+    );
+    if (onToggle == null) return content;
+    final junction = visible.isEmpty ? rootIndent / 2 : inset - step / 2;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        content,
+        PositionedDirectional(
+          start: junction - 16,
+          top: 0,
+          bottom: 0,
+          width: 32,
+          child: IconButton(
+            tooltip: expanded
+                ? context.l10n.projectCollapse
+                : context.l10n.projectExpand,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
+            color: AppColors.onSurface,
+            onPressed: onToggle,
+            icon: Icon(
+              expanded
+                  ? Icons.keyboard_arrow_down_rounded
+                  : Icons.chevron_right_rounded,
+              size: 16,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _BranchGuides extends CustomPainter {
-  _BranchGuides(this.branch, this.step, this.divider, this.direction);
+  _BranchGuides(
+    this.branch,
+    this.step,
+    this.divider,
+    this.direction,
+    this.toggle,
+    this.rootIndent,
+  );
 
   final List<bool> branch;
   final double step;
   final bool divider;
   final TextDirection direction;
+  final bool toggle;
+  final double rootIndent;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -204,8 +227,15 @@ class _BranchGuides extends CustomPainter {
       ..strokeWidth = 1;
     final center = size.height / 2;
     for (var level = 0; level < branch.length; level++) {
-      final x = level * step + step / 2;
+      final x = rootIndent + level * step + step / 2;
       final isParentGuide = level == branch.length - 1;
+      if (isParentGuide && toggle) {
+        canvas.drawLine(Offset(x, 0), Offset(x, center - 8), paint);
+        if (branch[level]) {
+          canvas.drawLine(Offset(x, center + 8), Offset(x, size.height), paint);
+        }
+        continue;
+      }
       if (isParentGuide || branch[level]) {
         final bottom = branch[level] ? size.height : center;
         canvas.drawLine(Offset(x, 0), Offset(x, bottom), paint);
@@ -221,7 +251,7 @@ class _BranchGuides extends CustomPainter {
     if (divider) {
       paint.color = AppColors.inputBorderGlass;
       canvas.drawLine(
-        Offset(branch.length * step, size.height - .5),
+        Offset(rootIndent + branch.length * step, size.height - .5),
         Offset(size.width, size.height - .5),
         paint,
       );
@@ -233,5 +263,7 @@ class _BranchGuides extends CustomPainter {
       step != oldDelegate.step ||
       divider != oldDelegate.divider ||
       direction != oldDelegate.direction ||
+      toggle != oldDelegate.toggle ||
+      rootIndent != oldDelegate.rootIndent ||
       !listEquals(branch, oldDelegate.branch);
 }

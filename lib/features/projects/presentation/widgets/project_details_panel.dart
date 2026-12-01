@@ -424,6 +424,15 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       branch: branch,
       width: width,
       divider: !inTree,
+      rootIndent: inTree ? 32 : 0,
+      expanded: !_collapsedTasks.contains(task.id),
+      onToggle: hasChildren
+          ? () => setState(() {
+              if (!_collapsedTasks.remove(task.id)) {
+                _collapsedTasks.add(task.id);
+              }
+            })
+          : null,
       child: Material(
         type: MaterialType.transparency,
         child: ConstrainedBox(
@@ -431,34 +440,6 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              if (inTree)
-                SizedBox(
-                  width: 32,
-                  child: hasChildren
-                      ? IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 32,
-                            height: 40,
-                          ),
-                          color: AppColors.onSurfaceVariant,
-                          tooltip: _collapsedTasks.contains(task.id)
-                              ? context.l10n.projectExpand
-                              : context.l10n.projectCollapse,
-                          icon: Icon(
-                            _collapsedTasks.contains(task.id)
-                                ? Icons.chevron_right
-                                : Icons.expand_more,
-                            size: 18,
-                          ),
-                          onPressed: () => setState(() {
-                            if (!_collapsedTasks.remove(task.id)) {
-                              _collapsedTasks.add(task.id);
-                            }
-                          }),
-                        )
-                      : null,
-                ),
               SizedBox(
                 width: 40,
                 height: 40,

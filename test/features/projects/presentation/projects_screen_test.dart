@@ -551,6 +551,24 @@ void main() {
           greaterThan(tester.getBottomLeft(childRow).dy),
         );
         final locale = Localizations.localeOf(tester.element(childTaskTitle));
+        final taskRow = find.byKey(ValueKey('project.task.${childTask.id}'));
+        await tester.tap(
+          find.descendant(
+            of: taskRow,
+            matching: find.byTooltip('Свернуть ветку'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Inherited task'), findsNothing);
+        expect(viewModel.statusChanges, isEmpty);
+        await tester.tap(
+          find.descendant(
+            of: taskRow,
+            matching: find.byTooltip('Развернуть ветку'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Inherited task'), findsOneWidget);
         final dateLabel = DateFormat.MMMd(
           locale.toLanguageTag(),
         ).format(childTask.dueDate!);
