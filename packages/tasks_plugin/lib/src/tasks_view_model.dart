@@ -28,6 +28,7 @@ class TasksViewModel {
   final _filters = BehaviorSubject<TaskFilterConfig>.seeded(
     TaskFilterConfig(anchorDate: DateTime.now()),
   );
+  final _refreshes = PublishSubject<void>();
   final _queries = OwnedStreams();
   final _selected = <Task>[];
   List<Task> get selectedTasks => List.unmodifiable(_selected);
@@ -63,7 +64,7 @@ class TasksViewModel {
     _initialized = true;
     _subscription =
         Rx.combineLatest2<List<TaskWithProject>, TaskFilterConfig, void>(
-          _useCase.call(),
+          _refreshable(_useCase.call),
           _filters.stream,
           _emit,
         ).listen(
@@ -75,6 +76,15 @@ class TasksViewModel {
           },
         );
   }
+
+  void refresh() {
+    if (_accepting) _refreshes.add(null);
+  }
+
+  Stream<T> _refreshable<T>(Stream<T> Function() source) => _refreshes.stream
+      .map((_) => source())
+      .startWith(source())
+      .switchMap((stream) => stream);
 
   Future<T> _enqueue<T>(Future<T> Function() action) {
     if (!_accepting) {
@@ -269,9 +279,10 @@ class TasksViewModel {
   }
 
   Future<Task?> getTask(String id) => _enqueue(() => _repository.getById(id));
-  Stream<List<Task>> watchAllTasks() => _queries.watch(_repository.watchTasks);
+  Stream<List<Task>> watchAllTasks() =>
+      _queries.watch(() => _refreshable(_repository.watchTasks));
   Stream<List<Project>> watchProjects() =>
-      _queries.watch(_projects.watchAllProjects);
+      _queries.watch(() => _refreshable(_projects.watchAllProjects));
   final _calendarTaskStreams =
       <(int, DatePeriod?), Stream<List<TaskWithProject>>>{};
   Stream<List<TaskWithProject>> watchCalendarTasks({
@@ -283,7 +294,7 @@ class TasksViewModel {
     return _calendarTaskStreams.putIfAbsent(
       (bufferDays, period),
       () => _queries.watch(
-        () => Rx.combineLatest2(_useCase.call(), _filters.stream, (
+        () => Rx.combineLatest2(_refreshable(_useCase.call), _filters.stream, (
           List<TaskWithProject> items,
           TaskFilterConfig filter,
         ) {
@@ -486,6 +497,7 @@ class TasksViewModel {
         _states.close(),
         _flags.close(),
         _filters.close(),
+        _refreshes.close(),
       ]);
     }
   }

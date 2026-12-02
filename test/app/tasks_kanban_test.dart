@@ -200,10 +200,14 @@ void main() {
       expect(find.text('Конспект канбан'), findsOneWidget);
       final originalRect = tester.getRect(task);
       final gesture = await tester.startGesture(tester.getCenter(task));
-      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveBy(const Offset(40, 0));
+      await tester.pump();
       final feedback = find.byKey(ValueKey(('kanban.feedback', scheduled.id)));
       expect(tester.getSize(feedback), originalRect.size);
-      expect(tester.getTopLeft(feedback), originalRect.topLeft);
+      expect(
+        tester.getTopLeft(feedback),
+        originalRect.topLeft + const Offset(40, 0),
+      );
       await gesture.moveTo(tester.getCenter(target));
       await tester.pump();
       await gesture.up();

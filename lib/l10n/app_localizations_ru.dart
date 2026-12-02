@@ -200,6 +200,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get taskLoadError => 'Не удалось загрузить задачи';
 
   @override
+  String get refreshTasks => 'Обновить список задач';
+
+  @override
   String get unscheduledTasks => 'Задачи без дня';
 
   @override

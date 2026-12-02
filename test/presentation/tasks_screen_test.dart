@@ -30,6 +30,7 @@ class FakeTasksViewModel extends Fake implements TasksViewModel {
   final List<Task> _selectedTasks = [];
   final List<Task> _allTasks;
   final List<Project> projects;
+  int refreshCalls = 0;
 
   FakeTasksViewModel({
     TaskScreenState? initialState,
@@ -166,6 +167,9 @@ class FakeTasksViewModel extends Fake implements TasksViewModel {
   void initialize() {}
 
   @override
+  void refresh() => refreshCalls++;
+
+  @override
   Future<void> dispose() async {
     _stateController.close();
     _uiFlagsController.close();
@@ -207,6 +211,33 @@ void main() {
           ),
         ),
         home: TasksScreen(viewModel: viewModel),
+      );
+    }
+
+    for (final width in [360.0, 1100.0]) {
+      testWidgets(
+        'refresh button remains available after a load error at $width',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = Size(width, 800);
+          addTearDown(tester.view.reset);
+          viewModel.updateFilter(
+            (old) => old.copyWith(period: DatePeriod.week),
+          );
+          final filter = viewModel.currentFilterValue;
+          viewModel._stateController.add(const TasksError('Read failed'));
+          await tester.pumpWidget(createWidgetUnderTest());
+          await tester.pumpAndSettle();
+
+          final refresh = find.byTooltip('Refresh task list');
+          expect(refresh.hitTestable(), findsOneWidget);
+          await tester.tap(refresh);
+          await tester.pump();
+
+          expect(viewModel.refreshCalls, 1);
+          expect(viewModel.currentFilterValue, filter);
+          expect(tester.takeException(), isNull);
+        },
       );
     }
 
@@ -340,7 +371,9 @@ void main() {
           final originalRect = tester.getRect(first);
           expect(position.maxScrollExtent, 0);
           for (final delta in [const Offset(0, -120), const Offset(0, 120)]) {
-            final gesture = await tester.startGesture(tester.getCenter(list));
+            final gesture = await tester.startGesture(
+              originalRect.bottomLeft + const Offset(16, 5),
+            );
             await gesture.moveBy(delta * .2);
             await tester.pump();
             await gesture.moveBy(delta);
@@ -357,49 +390,63 @@ void main() {
         });
       }
 
-      testWidgets('long task list scrolls and reveals the entire final card', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(1100, 530);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        final tasks = List.generate(
-          20,
-          (index) => createMockTaskWithProject(
-            task: createTaskWithTimes(
-              start: today.atTime(9),
-              title: 'Scrollable task $index',
+      testWidgets(
+        'long task list ends with the final card and refresh button',
+        (tester) async {
+          tester.view.physicalSize = const Size(1100, 530);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final tasks = List.generate(
+            20,
+            (index) => createMockTaskWithProject(
+              task: createTaskWithTimes(
+                start: today.atTime(9),
+                title: 'Scrollable task $index',
+              ),
             ),
-          ),
-        );
-        viewModel._stateController.add(
-          TasksLoaded(
-            curTask: tasks.first.task,
-            tasks: tasks,
-            selectedTasks: [],
-          ),
-        );
-        await tester.pumpWidget(createWidgetUnderTest());
-        await tester.pumpAndSettle();
-        final list = find.byType(AnimatedList);
-        final position = tester
-            .state<ScrollableState>(
-              find.descendant(of: list, matching: find.byType(Scrollable)),
-            )
-            .position;
-        await tester.drag(list, const Offset(0, -250));
-        await tester.pumpAndSettle();
-        expect(position.pixels, greaterThan(0));
-        position.jumpTo(position.maxScrollExtent);
-        await tester.pumpAndSettle();
-        final last = find.byKey(ValueKey(tasks.last.task.id));
-        expect(last.hitTestable(), findsOneWidget);
-        expect(
-          tester.getBottomRight(last).dy,
-          lessThanOrEqualTo(tester.getBottomRight(list).dy),
-        );
-        expect(tester.takeException(), isNull);
-      });
+          );
+          viewModel._stateController.add(
+            TasksLoaded(
+              curTask: tasks.first.task,
+              tasks: tasks,
+              selectedTasks: [],
+            ),
+          );
+          await tester.pumpWidget(createWidgetUnderTest());
+          await tester.pumpAndSettle();
+          final list = find.byType(AnimatedList);
+          final refresh = find.byKey(const ValueKey('tasks.refresh'));
+          expect(refresh.hitTestable(), findsNothing);
+          final position = tester
+              .state<ScrollableState>(
+                find.descendant(of: list, matching: find.byType(Scrollable)),
+              )
+              .position;
+          final first = find.byKey(ValueKey(tasks.first.task.id));
+          await tester.dragFrom(
+            tester.getBottomLeft(first) + const Offset(16, 5),
+            const Offset(0, -250),
+          );
+          await tester.pumpAndSettle();
+          expect(position.pixels, greaterThan(0));
+          position.jumpTo(position.maxScrollExtent);
+          await tester.pumpAndSettle();
+          final last = find.byKey(ValueKey(tasks.last.task.id));
+          expect(last.hitTestable(), findsOneWidget);
+          expect(
+            tester.getBottomRight(last).dy,
+            lessThanOrEqualTo(tester.getBottomRight(list).dy),
+          );
+          expect(refresh.hitTestable(), findsOneWidget);
+          expect(
+            tester.getTopLeft(refresh).dy,
+            greaterThanOrEqualTo(tester.getBottomRight(last).dy),
+          );
+          await tester.tap(refresh);
+          expect(viewModel.refreshCalls, 1);
+          expect(tester.takeException(), isNull);
+        },
+      );
 
       testWidgets('renders task list for day period', (tester) async {
         viewModel._filterController.add(

@@ -66,7 +66,7 @@ class TaskDraggable extends StatelessWidget {
             ),
           ),
         );
-    return LongPressDraggable<TaskDrag>(
+    return Draggable<TaskDrag>(
       data: drag,
       maxSimultaneousDrags: enabled ? 1 : 0,
       dragAnchorStrategy: (draggable, context, position) {
@@ -87,7 +87,8 @@ class TaskDraggable extends StatelessWidget {
         null => dragFeedback,
       },
       childWhenDragging: Opacity(opacity: .35, child: child),
-      child: child,
+      // Match the dragging wrapper to preserve card state and subscriptions.
+      child: Opacity(opacity: 1, child: child),
     );
   }
 }

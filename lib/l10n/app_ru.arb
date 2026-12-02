@@ -61,6 +61,7 @@
   "taskMoveError": "Не удалось перенести задачу",
   "taskStatusError": "Не удалось изменить статус задачи",
   "taskLoadError": "Не удалось загрузить задачи",
+  "refreshTasks": "Обновить список задач",
   "unscheduledTasks": "Задачи без дня",
   "hideUnscheduledTasks": "Скрыть задачи без дня",
   "dropToUnschedule": "Перетащите, чтобы убрать дату",

@@ -80,7 +80,6 @@ void main() {
         final gesture = await tester.startGesture(
           tester.getCenter(find.byKey(ValueKey(task.id))),
         );
-        await tester.pump(const Duration(milliseconds: 600));
         expect(panel, findsNothing);
         await gesture.moveBy(const Offset(0, 100));
         await tester.pump();
@@ -591,7 +590,6 @@ void main() {
           matching: find.byKey(ValueKey('timeline.date-only.$id')),
         );
         final gesture = await tester.startGesture(tester.getCenter(source));
-        await tester.pump(const Duration(milliseconds: 600));
         await gesture.moveTo(tester.getCenter(column(to)));
         await tester.pump();
         await gesture.up();
@@ -669,15 +667,15 @@ void main() {
     await tester.pumpAndSettle();
     final row = find.byKey(const ValueKey('timeline.date-only'));
     expect(tester.getSize(row).height, lessThan(180));
-    await tester.drag(
-      find.descendant(of: row, matching: find.byType(ListView)),
+    final firstCard = find.byKey(const ValueKey('timeline.date-only.date-only-0'));
+    await tester.dragFrom(
+      tester.getBottomLeft(firstCard) + const Offset(10, 2),
       const Offset(0, -180),
     );
     await tester.pumpAndSettle();
     final card = find.byKey(const ValueKey('timeline.date-only.date-only-5'));
     expect(card.hitTestable(), findsOneWidget);
     final gesture = await tester.startGesture(tester.getCenter(card));
-    await tester.pump(const Duration(milliseconds: 600));
     await gesture.moveTo(const Offset(200, 450));
     await tester.pump();
     await gesture.moveTo(const Offset(210, 460));
@@ -1026,7 +1024,6 @@ void main() {
         // Event tile top: (540 - 0) / 60 * 140 + 2 = 1262 in content coords,
         // plus topPadding 60 → global ~1322.
         final gesture = await tester.startGesture(const Offset(300, 1340));
-        await tester.pump(const Duration(milliseconds: 600));
         await gesture.moveTo(tester.getCenter(find.byKey(target)));
         await tester.pump(const Duration(milliseconds: 50));
         expect(find.text('Accept task'), findsOneWidget);
@@ -1069,7 +1066,6 @@ void main() {
         await tester.pump();
 
         final gesture = await tester.startGesture(const Offset(300, 1340));
-        await tester.pump(const Duration(milliseconds: 600));
         await gesture.moveBy(const Offset(0, 100));
         await tester.pump(const Duration(milliseconds: 50));
         await gesture.up();
@@ -1281,7 +1277,6 @@ void main() {
             final originalRect = tester.getRect(card);
             final destination = origin + const Offset(320, 0);
             final gesture = await tester.startGesture(origin);
-            await tester.pump(const Duration(milliseconds: 600));
             await gesture.moveTo(destination);
             await tester.pump(const Duration(milliseconds: 50));
             final preview = find.byKey(const ValueKey('timeline.drop-preview'));
@@ -1333,7 +1328,7 @@ void main() {
         );
       }
 
-      testWidgets('quick drag over a task scrolls instead of moving it', (
+      testWidgets('quick drag over a task moves it without scrolling', (
         tester,
       ) async {
         tester.view.physicalSize = const Size(800, 800);
@@ -1374,13 +1369,13 @@ void main() {
         final startOffset = verticalOffsetOf(tester);
         await tester.dragFrom(
           tester.getCenter(find.text('Scroll Me')),
-          const Offset(0, -200),
+          const Offset(0, 200),
         );
         await tester.pumpAndSettle();
 
-        expect(newStart, isNull);
+        expect(newStart, greaterThan(event.startMinutes));
         expect(receivedNewDate, isNull);
-        expect(verticalOffsetOf(tester), isNot(startOffset));
+        expect(verticalOffsetOf(tester), startOffset);
       });
 
       for (final overlaps in [false, true]) {
@@ -1424,7 +1419,6 @@ void main() {
                 tester.getTopLeft(find.text('10:00')).dy -
                 tester.getTopLeft(find.text('09:00')).dy;
             final gesture = await tester.startGesture(tester.getCenter(card));
-            await tester.pump(const Duration(milliseconds: 600));
             await gesture.moveBy(Offset(0, hourHeight));
             await tester.pump();
             await gesture.moveBy(Offset(0, hourHeight * (overlaps ? .5 : 1)));

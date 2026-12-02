@@ -119,7 +119,6 @@ void main() {
         (await tester.runAsync(() => app.tasksRepository.getById(task.id)))!;
     Future<TestGesture> drag(Finder source, Finder target) async {
       final gesture = await tester.startGesture(tester.getCenter(source));
-      await tester.pump(const Duration(milliseconds: 600));
       await gesture.moveTo(tester.getCenter(target));
       await tester.pump();
       return gesture;
@@ -230,9 +229,13 @@ void main() {
         final source = card(task, from);
         final rect = tester.getRect(source);
         final gesture = await tester.startGesture(rect.center);
-        await tester.pump(const Duration(milliseconds: 600));
+        await gesture.moveBy(const Offset(40, 0));
+        await tester.pump();
         final feedback = find.byKey(ValueKey(('week.feedback', from, task.id)));
-        expect(tester.getRect(feedback).topLeft, rect.topLeft);
+        expect(
+          tester.getRect(feedback).topLeft,
+          rect.topLeft + const Offset(40, 0),
+        );
         expect(tester.getSize(feedback).width, closeTo(rect.width, .01));
         expect(tester.getSize(feedback).height, closeTo(rect.height, .01));
         await gesture.moveTo(tester.getCenter(day(to)));

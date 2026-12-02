@@ -121,7 +121,6 @@ void main() {
       final source = find.descendant(of: tree, matching: find.text(task.title));
       Future<TestGesture> startDrag() async {
         final gesture = await tester.startGesture(tester.getCenter(source));
-        await tester.pump(const Duration(milliseconds: 600));
         return gesture;
       }
 
@@ -236,7 +235,8 @@ void main() {
         matching: find.byKey(ValueKey(task.id)),
       );
       final gesture = await tester.startGesture(tester.getCenter(event));
-      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveBy(const Offset(40, 0));
+      await tester.pump();
       final target = monday.add(const Duration(days: 1));
       final column = find.byKey(ValueKey(('timeline.panel-day', target)));
       expect(column, findsOneWidget);
@@ -296,7 +296,10 @@ void main() {
           .color;
 
       final monday = body().weekStart!;
-      final chosen = monday.add(const Duration(days: 2));
+      final wednesday = monday.add(const Duration(days: 2));
+      final chosen = DateUtils.isSameDay(wednesday, DateTime.now())
+          ? wednesday.add(const Duration(days: 1))
+          : wednesday;
       await tester.tap(day(chosen));
       await tester.pump();
       expect(body().anchorDate, chosen);

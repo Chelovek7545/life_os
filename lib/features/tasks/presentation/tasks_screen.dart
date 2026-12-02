@@ -257,6 +257,7 @@ class TasksScreenState extends State<TasksScreen> {
       },
       onTap: () => _openTaskEditor(item),
       onDelete: () => widget.viewModel.deleteTask(item.task.id),
+      swipeToDelete: false,
       isSelected: false,
     );
   }
@@ -347,28 +348,35 @@ class TasksScreenState extends State<TasksScreen> {
       return StreamBuilder<TaskScreenState>(
         stream: widget.viewModel.state,
         builder: (context, snapshot) {
-          Widget board(List<TaskWithProject> items) => TaskKanbanBoard(
-            items: items,
-            topPadding: overlayHeight,
-            workLogs: widget.workLogs,
-            onOpen: _openTaskEditor,
-            onToggle: widget.viewModel.toggleTask,
-            onMove: (task, status) async {
-              try {
-                await widget.viewModel.setTaskStatus(task.id, status);
-              } catch (_) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(context.l10n.taskStatusError)),
-                  );
-                }
-              }
-            },
+          Widget board(List<TaskWithProject> items) => Column(
+            children: [
+              Expanded(
+                child: TaskKanbanBoard(
+                  items: items,
+                  topPadding: overlayHeight,
+                  workLogs: widget.workLogs,
+                  onOpen: _openTaskEditor,
+                  onToggle: widget.viewModel.toggleTask,
+                  onMove: (task, status) async {
+                    try {
+                      await widget.viewModel.setTaskStatus(task.id, status);
+                    } catch (_) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(context.l10n.taskStatusError)),
+                        );
+                      }
+                    }
+                  },
+                ),
+              ),
+              _buildTaskRefreshButton(),
+            ],
           );
           return (snapshot.data ?? const TasksLoading()).when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => _withTaskRefresh(const CircularProgressIndicator()),
             empty: (_, _) => board(const []),
-            error: (_) => Center(child: Text(context.l10n.taskLoadError)),
+            error: (_) => _withTaskRefresh(Text(context.l10n.taskLoadError)),
             loaded: (items, _, _, _, unscheduled) => board(
               widget.viewModel.currentFilterValue.period == DatePeriod.day
                   ? items
@@ -385,16 +393,16 @@ class TasksScreenState extends State<TasksScreen> {
         final state = snapshot.data ?? const TasksLoading();
 
         return state.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => _withTaskRefresh(const CircularProgressIndicator()),
           empty: (_, _) =>
               widget.viewModel.currentFilterValue.period == DatePeriod.week
               ? _buildWeekTasks(const [], const {}, overlayHeight)
-              : const EmptyPlaceholder(),
-          error: (_) => Center(child: Text(context.l10n.taskLoadError)),
+              : _withTaskRefresh(const EmptyPlaceholder()),
+          error: (_) => _withTaskRefresh(Text(context.l10n.taskLoadError)),
           loaded: (items, selectedTasks, _, _, _) {
             if (items.isEmpty &&
                 widget.viewModel.currentFilterValue.period != DatePeriod.week) {
-              return const EmptyPlaceholder();
+              return _withTaskRefresh(const EmptyPlaceholder());
             }
 
             final selectedIds = selectedTasks.map((task) => task.id).toSet();
@@ -417,6 +425,7 @@ class TasksScreenState extends State<TasksScreen> {
                 onToggleSelection: widget.viewModel.toggleTaskSelection,
                 onDeleteTask: widget.viewModel.deleteTask,
                 workLogs: widget.workLogs,
+                footer: _buildTaskRefreshButton(),
               ),
               _ => _TaskList(
                 key: ValueKey(widget.viewModel.currentFilterValue.anchorDate),
@@ -429,6 +438,7 @@ class TasksScreenState extends State<TasksScreen> {
                 onToggleSelection: widget.viewModel.toggleTaskSelection,
                 onDeleteTask: widget.viewModel.deleteTask,
                 workLogs: widget.workLogs,
+                footer: _buildTaskRefreshButton(),
               ),
             };
           },
@@ -436,6 +446,28 @@ class TasksScreenState extends State<TasksScreen> {
       },
     );
   }
+
+  Widget _buildTaskRefreshButton() => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+    child: Center(
+      child: Tooltip(
+        message: context.l10n.refreshTasks,
+        child: TextButton.icon(
+          key: const ValueKey('tasks.refresh'),
+          onPressed: widget.viewModel.refresh,
+          icon: const Icon(Icons.refresh),
+          label: Text(context.l10n.refreshTasks),
+        ),
+      ),
+    ),
+  );
+
+  Widget _withTaskRefresh(Widget child) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [child, _buildTaskRefreshButton()],
+    ),
+  );
 
   Widget _buildEventBody(bool isWeek) => TaskCalendar(
     key: ValueKey(isWeek),
@@ -471,6 +503,7 @@ class TasksScreenState extends State<TasksScreen> {
     onToggleSelection: widget.viewModel.toggleTaskSelection,
     onDeleteTask: widget.viewModel.deleteTask,
     workLogs: widget.workLogs,
+    footer: _buildTaskRefreshButton(),
   );
   Widget _buildHeaderPanel(
     bool isEventMode,
@@ -877,6 +910,7 @@ class _TaskList extends StatefulWidget {
     required this.onEditTask,
     required this.onToggleSelection,
     required this.onDeleteTask,
+    required this.footer,
     this.workLogs,
   });
 
@@ -889,6 +923,7 @@ class _TaskList extends StatefulWidget {
   final ValueChanged<Task> onToggleSelection;
   final ValueChanged<String> onDeleteTask;
   final WorkLogsApi? workLogs;
+  final Widget footer;
 
   @override
   State<_TaskList> createState() => _TaskListState();
@@ -1018,12 +1053,13 @@ class _TaskListState extends State<_TaskList>
               physics: _fitsViewport
                   ? const AlwaysScrollableScrollPhysics()
                   : null,
-              initialItemCount: _items.length,
+              initialItemCount: _items.length + 1,
               padding: EdgeInsets.only(
                 top: widget.overlayHeight + AppSpacing.sm,
                 bottom: AppSpacing.sm,
               ),
               itemBuilder: (context, index, animation) {
+                if (index == _items.length) return widget.footer;
                 return SizeTransition(
                   sizeFactor: animation,
                   child: Padding(
@@ -1054,6 +1090,7 @@ class _TaskListState extends State<_TaskList>
         onCheckChanged: () => widget.onToggleTask(item.task),
         onTap: () => widget.onEditTask(item),
         onDelete: () => widget.onDeleteTask(item.task.id),
+        swipeToDelete: false,
         projectTitle: item.project?.name,
         isSelected: widget.selectedIds.contains(item.task.id),
         onSelected: () => widget.onToggleSelection(item.task),
@@ -1075,6 +1112,7 @@ class _WeekTasksList extends StatefulWidget {
     required this.onEditTask,
     required this.onToggleSelection,
     required this.onDeleteTask,
+    required this.footer,
     this.workLogs,
   });
   final List<TaskWithProject> items;
@@ -1088,6 +1126,7 @@ class _WeekTasksList extends StatefulWidget {
   final ValueChanged<Task> onToggleSelection;
   final ValueChanged<String> onDeleteTask;
   final WorkLogsApi? workLogs;
+  final Widget footer;
 
   @override
   State<_WeekTasksList> createState() => _WeekTasksListState();
@@ -1139,35 +1178,46 @@ class _WeekTasksListState extends State<_WeekTasksList> {
     if (!horizontal) {
       return ListView.builder(
         key: const ValueKey('tasks.week.vertical'),
-        padding: EdgeInsets.symmetric(vertical: overlayHeight),
-        itemCount: days.length,
-        itemBuilder: (_, index) => section(days[index]),
+        padding: EdgeInsets.only(top: overlayHeight, bottom: AppSpacing.sm),
+        itemCount: days.length + 1,
+        itemBuilder: (_, index) =>
+            index == days.length ? widget.footer : section(days[index]),
       );
     }
     const gap = AppSpacing.sm;
     const minDayWidth = 160.0;
-    return Padding(
-      padding: EdgeInsets.only(top: overlayHeight + AppSpacing.sm, bottom: 8),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final gapsWidth = gap * (days.length - 1);
-          final width = ((constraints.maxWidth - gapsWidth) / days.length)
-              .clamp(minDayWidth, double.infinity);
-          return SingleChildScrollView(
-            key: const ValueKey('tasks.week.horizontal'),
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < days.length; i++) ...[
-                  if (i != 0) const SizedBox(width: gap),
-                  SizedBox(width: width, child: section(days[i])),
-                ],
-              ],
+    return Column(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(
+              top: overlayHeight + AppSpacing.sm,
+              bottom: 8,
             ),
-          );
-        },
-      ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final gapsWidth = gap * (days.length - 1);
+                final width = ((constraints.maxWidth - gapsWidth) / days.length)
+                    .clamp(minDayWidth, double.infinity);
+                return SingleChildScrollView(
+                  key: const ValueKey('tasks.week.horizontal'),
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < days.length; i++) ...[
+                        if (i != 0) const SizedBox(width: gap),
+                        SizedBox(width: width, child: section(days[i])),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        widget.footer,
+      ],
     );
   }
 }
@@ -1222,6 +1272,7 @@ class _WeekDaySection extends StatelessWidget {
           onCheckChanged: () => onToggleTask(item.task),
           onTap: () => onEditTask(item),
           onDelete: horizontal ? null : () => onDeleteTask(item.task.id),
+          swipeToDelete: false,
           projectTitle: item.project?.name,
           isSelected: selectedIds.contains(item.task.id),
           onSelected: () => onToggleSelection(item.task),

@@ -76,125 +76,112 @@ class TaskKanbanBoard extends StatelessWidget {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(16),
-                          child: Column(
-                            children: [
-                              Padding(
-                                key: ValueKey(('kanban.header', status)),
-                                padding: const EdgeInsets.all(12),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      status.icon,
-                                      color: status.color,
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        status.localizedTitle(context),
+                          child: _KanbanColumnViewport(
+                            status: status,
+                            color: columnColor,
+                            header: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Padding(
+                                  key: ValueKey(('kanban.header', status)),
+                                  padding: const EdgeInsets.all(12),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        status.icon,
+                                        color: status.color,
+                                        size: 18,
                                       ),
-                                    ),
-                                    Text('${tasks.length}'),
-                                  ],
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          status.localizedTitle(context),
+                                        ),
+                                      ),
+                                      Text('${tasks.length}'),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              Expanded(
-                                child: ClipRect(
-                                  child: ScrollConfiguration(
-                                    behavior: AppScrollBehavior(
-                                      fadeColor: columnColor,
-                                    ),
-                                    child: ListView.builder(
-                                      key: ValueKey(('kanban.list', status)),
-                                      padding: const EdgeInsets.all(8),
-                                      itemCount: tasks.length,
-                                      itemBuilder: (context, index) {
-                                        final item = tasks[index];
-                                        Widget card([Widget? footer]) =>
-                                            TaskCard(
-                                              footer: footer,
-                                              isSelected: false,
-                                              task: item.task,
-                                              projectTitle: item.project?.name,
-                                              leftBorderColor:
-                                                  item.project == null
-                                                  ? status.color
-                                                  : parseHexColor(
-                                                      item.project!.color,
-                                                    ),
-                                              onTap: () => onOpen(item),
-                                              onCheckChanged: () =>
-                                                  onToggle(item.task),
-                                            );
-                                        Widget highlightedCard([
-                                          Widget? footer,
-                                        ]) => DecoratedBox(
+                                const SizedBox(height: 8),
+                              ],
+                            ),
+                            tasks: SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                              sliver: SliverList.builder(
+                                itemCount: tasks.length,
+                                itemBuilder: (context, index) {
+                                  final item = tasks[index];
+                                  Widget card([Widget? footer]) => TaskCard(
+                                    footer: footer,
+                                    isSelected: false,
+                                    task: item.task,
+                                    projectTitle: item.project?.name,
+                                    leftBorderColor: item.project == null
+                                        ? status.color
+                                        : parseHexColor(item.project!.color),
+                                    onTap: () => onOpen(item),
+                                    onCheckChanged: () => onToggle(item.task),
+                                  );
+                                  Widget highlightedCard([Widget? footer]) =>
+                                      DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.lg,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: AppColors.primary
+                                                  .withValues(alpha: .18),
+                                              blurRadius: 14,
+                                              spreadRadius: 1,
+                                            ),
+                                          ],
+                                        ),
+                                        child: DecoratedBox(
+                                          position:
+                                              DecorationPosition.foreground,
                                           decoration: BoxDecoration(
                                             borderRadius: BorderRadius.circular(
                                               AppRadius.lg,
                                             ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: AppColors.primary
-                                                    .withValues(alpha: .18),
-                                                blurRadius: 14,
-                                                spreadRadius: 1,
-                                              ),
-                                            ],
-                                          ),
-                                          child: DecoratedBox(
-                                            position:
-                                                DecorationPosition.foreground,
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    AppRadius.lg,
-                                                  ),
-                                              border: Border.all(
-                                                color: AppColors.primary
-                                                    .withValues(alpha: .85),
-                                                width: 1.2,
-                                              ),
-                                            ),
-                                            child: card(footer),
-                                          ),
-                                        );
-                                        return Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 8,
-                                          ),
-                                          child: TaskWorkLogsBuilder(
-                                            taskId: item.task.id,
-                                            repository: workLogs,
-                                            builder: (footer) => TaskDraggable(
-                                              key: ValueKey((
-                                                'kanban.task',
-                                                item.task.id,
-                                              )),
-                                              task: item.task,
-                                              feedback: Material(
-                                                key: ValueKey((
-                                                  'kanban.feedback',
-                                                  item.task.id,
-                                                )),
-                                                color: Colors.transparent,
-                                                child: SizedBox(
-                                                  width: width - 16,
-                                                  child: highlightedCard(
-                                                    footer,
-                                                  ),
-                                                ),
-                                              ),
-                                              child: card(footer),
+                                            border: Border.all(
+                                              color: AppColors.primary
+                                                  .withValues(alpha: .85),
+                                              width: 1.2,
                                             ),
                                           ),
-                                        );
-                                      },
+                                          child: card(footer),
+                                        ),
+                                      );
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: TaskWorkLogsBuilder(
+                                      taskId: item.task.id,
+                                      repository: workLogs,
+                                      builder: (footer) => TaskDraggable(
+                                        key: ValueKey((
+                                          'kanban.task',
+                                          item.task.id,
+                                        )),
+                                        task: item.task,
+                                        feedback: Material(
+                                          key: ValueKey((
+                                            'kanban.feedback',
+                                            item.task.id,
+                                          )),
+                                          color: Colors.transparent,
+                                          child: SizedBox(
+                                            width: width - 16,
+                                            child: highlightedCard(footer),
+                                          ),
+                                        ),
+                                        child: card(footer),
+                                      ),
                                     ),
-                                  ),
-                                ),
+                                  );
+                                },
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       );
@@ -208,4 +195,146 @@ class TaskKanbanBoard extends StatelessWidget {
       },
     ),
   );
+}
+
+class _KanbanColumnViewport extends StatefulWidget {
+  const _KanbanColumnViewport({
+    required this.status,
+    required this.color,
+    required this.header,
+    required this.tasks,
+  });
+  final TaskStatus status;
+  final Color color;
+  final Widget header;
+  final Widget tasks;
+  @override
+  State<_KanbanColumnViewport> createState() => _KanbanColumnViewportState();
+}
+
+class _KanbanColumnViewportState extends State<_KanbanColumnViewport> {
+  final _scroll = ScrollController();
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = _KanbanColumnLayout();
+    return CustomMultiChildLayout(
+      delegate: layout,
+      children: [
+        LayoutId(
+          id: _KanbanColumnPart.tasks,
+          child: ScrollConfiguration(
+            behavior: AppScrollBehavior(
+              fadeColor: widget.color,
+              fadeStart: false,
+            ),
+            child: CustomScrollView(
+              key: ValueKey(('kanban.list', widget.status)),
+              controller: _scroll,
+              primary: false,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverLayoutBuilder(
+                  builder: (_, _) => SliverPadding(
+                    padding: EdgeInsets.only(top: layout.headerHeight),
+                    sliver: widget.tasks,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        LayoutId(
+          id: _KanbanColumnPart.header,
+          child: _KanbanHeaderFade(
+            key: ValueKey(('kanban.header-fade', widget.status)),
+            controller: _scroll,
+            color: widget.color,
+            child: widget.header,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _KanbanColumnPart { tasks, header }
+
+class _KanbanColumnLayout extends MultiChildLayoutDelegate {
+  double headerHeight = 0;
+  @override
+  void performLayout(Size size) {
+    // Measure the fixed header before laying out the task viewport's top inset.
+    headerHeight = layoutChild(
+      _KanbanColumnPart.header,
+      BoxConstraints.tightFor(width: size.width),
+    ).height;
+    layoutChild(_KanbanColumnPart.tasks, BoxConstraints.tight(size));
+    positionChild(_KanbanColumnPart.tasks, Offset.zero);
+    positionChild(_KanbanColumnPart.header, Offset.zero);
+  }
+
+  @override
+  bool shouldRelayout(_KanbanColumnLayout oldDelegate) => true;
+}
+
+class _KanbanHeaderFade extends StatelessWidget {
+  const _KanbanHeaderFade({
+    super.key,
+    required this.controller,
+    required this.color,
+    required this.child,
+  });
+
+  final ScrollController controller;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: controller,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      color,
+                      color.withValues(alpha: .98),
+                      color.withValues(alpha: .9),
+                      color.withValues(alpha: .72),
+                      color.withValues(alpha: .44),
+                      color.withValues(alpha: .2),
+                      color.withValues(alpha: .04),
+                      color.withValues(alpha: 0),
+                    ],
+                    stops: const [0, .12, .28, .45, .62, .78, .92, 1],
+                  ),
+                ),
+              ),
+              builder: (_, gradient) => Opacity(
+                opacity:
+                    controller.hasClients &&
+                        controller.position.hasContentDimensions
+                    ? (controller.position.extentBefore / 32).clamp(0, 1)
+                    : 0,
+                child: gradient,
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
 }

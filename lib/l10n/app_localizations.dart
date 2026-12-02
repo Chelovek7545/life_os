@@ -470,6 +470,12 @@ abstract class AppLocalizations {
   /// **'Не удалось загрузить задачи'**
   String get taskLoadError;
 
+  /// No description provided for @refreshTasks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить список задач'**
+  String get refreshTasks;
+
   /// No description provided for @unscheduledTasks.
   ///
   /// In ru, this message translates to:

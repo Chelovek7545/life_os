@@ -77,6 +77,7 @@ class TaskCard extends StatefulWidget {
   final VoidCallback? onSelected;
   final VoidCallback? onLongPress;
   final VoidCallback? onDelete;
+  final bool swipeToDelete;
   final bool isOverdue;
   final Color? leftBorderColor;
   final Widget? indicator;
@@ -94,6 +95,7 @@ class TaskCard extends StatefulWidget {
     this.onCheckChanged,
     this.onSelected,
     this.onDelete,
+    this.swipeToDelete = true,
     this.isOverdue = false,
     this.leftBorderColor,
     this.indicator,
@@ -257,8 +259,12 @@ class _TaskCardState extends State<TaskCard>
     final cardContent = GestureDetector(
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
-      onHorizontalDragUpdate: widget.onDelete != null ? _onDragUpdate : null,
-      onHorizontalDragEnd: widget.onDelete != null ? _onDragEnd : null,
+      onHorizontalDragUpdate: widget.swipeToDelete && widget.onDelete != null
+          ? _onDragUpdate
+          : null,
+      onHorizontalDragEnd: widget.swipeToDelete && widget.onDelete != null
+          ? _onDragEnd
+          : null,
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 200),
         opacity: widget.task.isCompleted ? 0.5 : 1.0,

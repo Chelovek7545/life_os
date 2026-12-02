@@ -197,6 +197,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskLoadError => 'Could not load tasks';
 
   @override
+  String get refreshTasks => 'Refresh task list';
+
+  @override
   String get unscheduledTasks => 'Unscheduled tasks';
 
   @override
