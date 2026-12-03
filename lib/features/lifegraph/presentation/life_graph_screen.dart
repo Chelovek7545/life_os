@@ -5,6 +5,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:life_os/core/ui/canvas_attachment_preview.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:rxdart/rxdart.dart';
@@ -57,9 +60,11 @@ class LifeGraphScreen extends StatefulWidget {
     required this.viewModel,
     this.pickDirectory = pickGraphDirectory,
     this.canvasChoices = const [],
+    this.pickAttachments,
   });
   final Future<String?> Function() pickDirectory;
   final List<CanvasSummary> canvasChoices;
+  final Future<List<XFile>> Function(CanvasAttachmentKind)? pickAttachments;
 
   @override
   State<LifeGraphScreen> createState() => _LifeGraphScreenState();
@@ -84,6 +89,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   bool _allowPop = false;
   bool _closing = false;
   bool _exporting = false;
+  bool _fileDropHover = false;
   bool _arranging = false;
   _CanvasTool _canvasTool = _CanvasTool.pointer;
   ({String id, GraphPresentedForm form})? _entityEditor;
@@ -376,79 +382,119 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         return Stack(
           children: [
             Positioned.fill(
-              child: graph.GraphView(
-                key: ValueKey(sphereId),
-                onSelectionContextMenu: _showSelectionMenu,
-                onBackgroundContextMenu: ready ? _showCreationMenu : null,
-                frames: independent ? widget.viewModel.canvasFrames : null,
-                startFrameDrag: independent
-                    ? widget.viewModel.startCanvasFrameDrag
-                    : null,
-                startFrameResize: independent
-                    ? (id, edge) => widget.viewModel.startCanvasFrameDrag(
-                        id,
-                        resizeEdge: edge,
-                      )
-                    : null,
-                onFrameContextMenu: independent ? _showFrameMenu : null,
-                onFrameLabelSubmitted: independent
-                    ? (id, label) => unawaited(
-                        _changeBoardPlacement(
-                          () => widget.viewModel.renameCanvasFrame(id, label),
-                        ),
-                      )
-                    : null,
-                canStartConnection: _canStartConnection,
-                canConnect: _canConnect,
-                onConnect: _connectNodes,
-                nodes: independent
-                    ? _visibleNodes
-                    : widget.viewModel.graphStream,
-                notes: independent
-                    ? _visibleNotes
-                    : widget.viewModel.notesStream,
-                onAction: _onAction,
-                camera: _camera,
-                theme: AppGraphThemes.dark,
-                showControls: !independent,
-                showGrid: !independent || _display.grid,
-                straightEdges: independent && _display.straight,
-                unbounded: independent,
-                panTool: independent && _canvasTool == _CanvasTool.hand,
-                animateTransitions:
-                    !independent ||
-                    (_display.animations &&
-                        !MediaQuery.disableAnimationsOf(context)),
-                layout: appGraphLayout(
-                  worldSize: widget.viewModel.canvasWorldSize,
+              child: _canvasDropTarget(
+                graph.GraphView(
+                  key: ValueKey(sphereId),
+                  onSelectionContextMenu: _showSelectionMenu,
+                  onBackgroundContextMenu: ready ? _showCreationMenu : null,
+                  frames: independent ? widget.viewModel.canvasFrames : null,
+                  startFrameDrag: independent
+                      ? widget.viewModel.startCanvasFrameDrag
+                      : null,
+                  startFrameResize: independent
+                      ? (id, edge) => widget.viewModel.startCanvasFrameDrag(
+                          id,
+                          resizeEdge: edge,
+                        )
+                      : null,
+                  onFrameContextMenu: independent ? _showFrameMenu : null,
+                  onFrameLabelSubmitted: independent
+                      ? (id, label) => unawaited(
+                          _changeBoardPlacement(
+                            () => widget.viewModel.renameCanvasFrame(id, label),
+                          ),
+                        )
+                      : null,
+                  canStartConnection: _canStartConnection,
+                  canConnect: _canConnect,
+                  onConnect: _connectNodes,
+                  nodes: independent
+                      ? _visibleNodes
+                      : widget.viewModel.graphStream,
+                  notes: independent
+                      ? _visibleNotes
+                      : widget.viewModel.notesStream,
+                  onAction: _onAction,
+                  camera: _camera,
+                  theme: AppGraphThemes.dark,
+                  showControls: !independent,
+                  showGrid: !independent || _display.grid,
+                  straightEdges: independent && _display.straight,
+                  unbounded: independent,
+                  panTool: independent && _canvasTool == _CanvasTool.hand,
+                  animateTransitions:
+                      !independent ||
+                      (_display.animations &&
+                          !MediaQuery.disableAnimationsOf(context)),
+                  layout: appGraphLayout(
+                    worldSize: widget.viewModel.canvasWorldSize,
+                  ),
+                  nodeBuilder: _nodeBuilder,
+                  noteBuilder: (context, state) {
+                    final model = widget.viewModel;
+                    final source = state.note.source;
+                    if (source?.sourceId == 'unsupported') {
+                      return graph.DefaultNoteCard(
+                        state: state,
+                        theme: AppGraphThemes.dark,
+                        title: context.l10n.unsupportedCanvasCard,
+                        preview: const InvalidCanvasData(),
+                        onContextMenu:
+                            state.selected && state.selectionCount > 1
+                            ? state.onSelectionContextMenu
+                            : (position) => _showNoteMenu(state, position),
+                      );
+                    }
+                    if (source?.sourceId == 'attachment' ||
+                        source?.sourceId == 'attachment-link') {
+                      return graph.DefaultNoteCard(
+                        state: state,
+                        theme: AppGraphThemes.dark,
+                        title: p.basename(source!.path),
+                        preview: model.attachments == null
+                            ? Center(
+                                child: Text(
+                                  context.l10n.attachmentPreviewError,
+                                ),
+                              )
+                            : CanvasAttachmentPreview(
+                                path: source.path,
+                                read: model.attachments!.readAttachment,
+                                linked: source.sourceId == 'attachment-link',
+                              ),
+                        onOpen: () => _openAttachment(state.note),
+                        onContextMenu:
+                            state.selected && state.selectionCount > 1
+                            ? state.onSelectionContextMenu
+                            : (position) => _showNoteMenu(state, position),
+                      );
+                    }
+                    return graph.DefaultNoteCard(
+                      state: state,
+                      theme: AppGraphThemes.dark,
+                      editOnTap: true,
+                      preview: CanvasNotePreview(
+                        text: state.text,
+                        sourcePath: state.note.source?.path,
+                      ),
+                      title: state.note.source == null
+                          ? null
+                          : p.basenameWithoutExtension(state.note.source!.path),
+                      onTitleSubmitted: model.canRenameNote(state.note)
+                          ? (title) async {
+                              await model.renameNote(state.note.id, title);
+                            }
+                          : null,
+                      onContextMenu: state.selected && state.selectionCount > 1
+                          ? state.onSelectionContextMenu
+                          : (position) => _showNoteMenu(state, position),
+                    );
+                  },
+                  doubleTapCreatesRoot: false,
+                  longPressDeletes: false,
+                  notesDeletable: true,
                 ),
-                nodeBuilder: _nodeBuilder,
-                noteBuilder: (context, state) {
-                  final model = widget.viewModel;
-                  return graph.DefaultNoteCard(
-                    state: state,
-                    theme: AppGraphThemes.dark,
-                    editOnTap: true,
-                    preview: CanvasNotePreview(
-                      text: state.text,
-                      sourcePath: state.note.source?.path,
-                    ),
-                    title: state.note.source == null
-                        ? null
-                        : p.basenameWithoutExtension(state.note.source!.path),
-                    onTitleSubmitted: model.canRenameNote(state.note)
-                        ? (title) async {
-                            await model.renameNote(state.note.id, title);
-                          }
-                        : null,
-                    onContextMenu: state.selected && state.selectionCount > 1
-                        ? state.onSelectionContextMenu
-                        : (position) => _showNoteMenu(state, position),
-                  );
-                },
-                doubleTapCreatesRoot: false,
-                longPressDeletes: false,
-                notesDeletable: true,
+                enabled: independent,
               ),
             ),
             if (stale)
@@ -519,6 +565,54 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       },
     );
   }
+
+  Widget _canvasDropTarget(Widget child, {required bool enabled}) => DropTarget(
+    key: const ValueKey('canvas-file-drop'),
+    enable: enabled && !_closing && (ModalRoute.of(context)?.isCurrent ?? true),
+    onDragEntered: (_) => setState(() => _fileDropHover = true),
+    onDragExited: (_) => setState(() => _fileDropHover = false),
+    onDragDone: (details) async {
+      setState(() => _fileDropHover = false);
+      if (widget.viewModel.isClosing ||
+          !(ModalRoute.of(context)?.isCurrent ?? true)) {
+        return;
+      }
+      final point = _camera.scenePoint(details.globalPosition);
+      final panel = _editorBoundsKey.currentContext?.findRenderObject();
+      if (point == null ||
+          (_entityEditor != null &&
+              panel is RenderBox &&
+              (panel.localToGlobal(Offset.zero) & panel.size).contains(
+                details.globalPosition,
+              ))) {
+        return;
+      }
+      await _addCanvasFiles(details.files.whereType<DropItemFile>(), point);
+    },
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        if (_fileDropHover)
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: .05),
+                border: Border.all(color: AppColors.primary, width: 2),
+              ),
+              child: Center(
+                child: CanvasToolSurface(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(context.l10n.dropFilesOnCanvas),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 
   Widget _editorChrome() => LayoutBuilder(
     builder: (context, constraints) {
@@ -878,9 +972,107 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       await _changeBoardPlacement(
         () => model.createCanvasFrame(point, centered: true),
       );
+    } else if (action == CanvasAddAction.image ||
+        action == CanvasAddAction.spreadsheet) {
+      await _importCanvasFiles(
+        action == CanvasAddAction.image
+            ? CanvasAttachmentKind.image
+            : CanvasAttachmentKind.spreadsheet,
+        point,
+      );
+    } else if (action == CanvasAddAction.fileLibrary) {
+      await _placeLibraryFile(point);
     } else if (action is GraphNodeEditor) {
       await _showStandaloneCanvasForm(dialogs, action, point);
     }
+  }
+
+  Future<void> _importCanvasFiles(CanvasAttachmentKind kind, Offset point) =>
+      _changeBoardPlacement(() async {
+        final model = widget.viewModel;
+        final selected =
+            await (widget.pickAttachments?.call(kind) ??
+                openFiles(
+                  acceptedTypeGroups: [
+                    XTypeGroup(
+                      label: kind == CanvasAttachmentKind.image
+                          ? 'Images'
+                          : 'Excel / CSV',
+                      extensions: kind == CanvasAttachmentKind.image
+                          ? ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']
+                          : ['xlsx', 'xls', 'csv'],
+                    ),
+                  ],
+                ));
+        if (!mounted || widget.viewModel != model || model.isClosing) return;
+        await _addCanvasFiles(selected, point);
+      });
+
+  Future<void> _addCanvasFiles(Iterable<XFile> files, Offset point) =>
+      _changeBoardPlacement(() async {
+        final model = widget.viewModel;
+        for (final (index, file) in files.indexed) {
+          if (!mounted || widget.viewModel != model || model.isClosing) return;
+          final position = point + Offset(32.0 * index, 32.0 * index);
+          if (canvasAttachmentKind(file.name) == null) {
+            await model.linkAttachment(file.name, file.path, position);
+          } else {
+            final bytes = await file.readAsBytes();
+            final valid = await canPreviewCanvasAttachment(file.name, bytes);
+            if (!mounted || widget.viewModel != model || model.isClosing) {
+              return;
+            }
+            if (valid) {
+              await model.addAttachment(file.name, bytes, position);
+            } else {
+              await model.linkAttachment(file.name, file.path, position);
+            }
+          }
+        }
+      });
+
+  Future<void> _placeLibraryFile(Offset point) =>
+      _changeBoardPlacement(() async {
+        final model = widget.viewModel;
+        final files = await model.attachments?.listAttachments() ?? [];
+        if (!mounted || model.isClosing) return;
+        final selected = await showDialog<CanvasAttachment>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: Text(context.l10n.filesFromLibrary),
+            children: [
+              if (files.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(context.l10n.noCanvasFiles),
+                ),
+              for (final file in files)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, file),
+                  child: Text(file.name),
+                ),
+            ],
+          ),
+        );
+        if (selected != null &&
+            mounted &&
+            widget.viewModel == model &&
+            !model.isClosing) {
+          await model.placeAttachment(selected, point);
+        }
+      });
+
+  Future<void> _openAttachment(graph.GraphNote note) async {
+    final storage = widget.viewModel.attachments;
+    final source = note.source;
+    if (storage == null || source == null) return;
+    await showCanvasAttachment(
+      context,
+      name: p.basename(source.path),
+      path: source.path,
+      read: storage.readAttachment,
+      linked: source.sourceId == 'attachment-link',
+    );
   }
 
   Future<void> _showStandaloneCanvasForm(
@@ -1847,6 +2039,34 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   Future<void> _showNoteMenu(graph.NoteState state, Offset position) async {
     state.select();
+    if (state.note.source?.sourceId == 'attachment' ||
+        state.note.source?.sourceId == 'attachment-link' ||
+        state.note.source?.sourceId == 'unsupported') {
+      final action = await showCanvasContextMenu<CanvasNodeAction>(
+        context,
+        position & Size.zero,
+        title: p.basename(state.note.source!.path),
+        actions: [
+          if (state.note.source?.sourceId == 'attachment' ||
+              state.note.source?.sourceId == 'attachment-link')
+            CanvasContextOption(
+              CanvasNodeAction.edit,
+              context.l10n.openCanvasFile,
+              Icons.open_in_full,
+            ),
+          CanvasContextOption(
+            CanvasNodeAction.delete,
+            context.l10n.removeFromCanvas,
+            Icons.delete_outline,
+            destructive: true,
+          ),
+        ],
+      );
+      if (!mounted || widget.viewModel.isClosing) return;
+      if (action == CanvasNodeAction.edit) await _openAttachment(state.note);
+      if (action == CanvasNodeAction.delete) state.remove();
+      return;
+    }
     final action = await showGraphNoteContextMenu(
       context,
       position,

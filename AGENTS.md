@@ -43,6 +43,22 @@ Life OS — личный органайзер на Flutter/Dart с локаль�
 - `tasks_plugin`, `projects_plugin`, `habits_plugin`, `goals_plugin`, `spheres_plugin`: функциональная логика, регистрация вкладов в граф/UI и владение ресурсами. Чистые точки входа — `*_logic.dart`.
 - `lifegraph_plugin`: проекция графа, состояние Pulse и открытых графов, сохранение координат/заметок. Чистая точка входа — `lifegraph_logic.dart`.
 - `resources_plugin`: состояние библиотеки и операции через контракты заметок.
+- Фото, Excel и CSV канваса с рабочим превью копируются в Pulse/Attachments,
+  в том числе при перетаскивании из проводника. Контракт
+  CanvasAttachmentsApi находится в notes_api, реализация — GraphStorageRepository.
+  Стандартные Canvas file-карточки используют NoteReference с sourceId attachment,
+  общие перемещение/ресайз и read-only превью. Library показывает их отдельной
+  панелью. XLS/XLSX читает excel_community, CSV — csv в isolate (UTF-8/UTF-16,
+  автоопределение разделителя). Неизвестные/повреждённые файлы показывают
+  «Недопустимые данные». При добавлении таких файлов сохраняется исходный путь
+  (sourceId attachment-link), без копирования содержимого. Library хранит эти
+  ссылки через служебные .pulse-link-*.json; при смене корня ссылки переносятся,
+  исходные пути не меняются. Импорт проверяет декодирование до копирования.
+  Неизвестные структуры узлов отображаются read-only
+  карточками с sourceId unsupported; исходные поля сохраняются в .canvas.
+  DropTarget из desktop_drop переводит экранную точку через GraphViewCamera.scenePoint.
+  Android SAF поддерживает бинарные readBytes/writeNewBytes.
+  Синхронизация содержимого вложений пока отсутствует.
 - `today_plugin`: дата и раскладка экрана «Сегодня». Получает панели через фабрику, не импортирует бизнес-API или реализации функциональных плагинов.
 - `plugin_runtime`: `AppPlugin`, `PluginHost`, порядок зависимостей, откат запуска, остановка, `OwnedStreams`, `DebouncedWriter`.
 - `plugin_ui`: реестр экранов, панелей, действий и настроек; навигация и отзыв старых контекстов.

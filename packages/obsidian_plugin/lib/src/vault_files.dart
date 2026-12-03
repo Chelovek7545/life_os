@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -25,8 +26,27 @@ abstract interface class VaultFiles {
   Stream<FileSystemEvent> watch(String path);
 }
 
-class LocalVaultFiles implements VaultFiles {
+abstract interface class VaultBinaryFiles {
+  Future<Uint8List> readBytes(String path);
+  Future<void> writeNewBytes(String path, Uint8List bytes);
+}
+
+class LocalVaultFiles implements VaultFiles, VaultBinaryFiles {
   const LocalVaultFiles();
+
+  @override
+  Future<Uint8List> readBytes(String path) => File(path).readAsBytes();
+
+  @override
+  Future<void> writeNewBytes(String path, Uint8List bytes) async {
+    final file = await File(path).create(exclusive: true);
+    try {
+      await file.writeAsBytes(bytes, flush: true);
+    } catch (_) {
+      await file.delete();
+      rethrow;
+    }
+  }
 
   @override
   Future<FileSystemEntityType> type(String path, {bool followLinks = true}) =>

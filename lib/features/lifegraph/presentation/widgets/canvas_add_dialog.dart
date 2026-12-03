@@ -7,7 +7,14 @@ import 'package:life_os/core/theme/app_text_styles.dart';
 
 import 'canvas_visuals.dart';
 
-enum CanvasAddAction { existingObject, note, frame }
+enum CanvasAddAction {
+  existingObject,
+  note,
+  frame,
+  image,
+  spreadsheet,
+  fileLibrary,
+}
 
 Future<Object?> showCanvasAddDialog(
   BuildContext context, {
@@ -51,6 +58,21 @@ class _CanvasAddDialog extends StatelessWidget {
         icon: Icons.note_add_outlined,
         title: context.l10n.addGraphNote,
         detail: context.l10n.stickerOrMarkdown,
+      ),
+      _CanvasAddOption(
+        value: CanvasAddAction.image,
+        icon: Icons.add_photo_alternate_outlined,
+        title: context.l10n.addCanvasImage,
+      ),
+      _CanvasAddOption(
+        value: CanvasAddAction.spreadsheet,
+        icon: Icons.table_chart_outlined,
+        title: context.l10n.addCanvasSpreadsheet,
+      ),
+      _CanvasAddOption(
+        value: CanvasAddAction.fileLibrary,
+        icon: Icons.perm_media_outlined,
+        title: context.l10n.filesFromLibrary,
       ),
       _CanvasAddOption(
         value: CanvasAddAction.frame,

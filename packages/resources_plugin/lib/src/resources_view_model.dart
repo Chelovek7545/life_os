@@ -21,6 +21,37 @@ class ResourcesViewModel extends ChangeNotifier {
   final VaultNotesApi? _vault;
   StreamSubscription<VaultState>? _vaultSubscription;
   StreamSubscription<List<NoteDocument>>? _notesSubscription;
+  StreamSubscription<void>? _attachmentsSubscription;
+  List<CanvasAttachment> _attachments = const [];
+  String? attachmentError;
+  int _attachmentRefresh = 0;
+  CanvasAttachmentsApi? get attachmentsApi {
+    final vault = _vault;
+    return vault is CanvasAttachmentsApi ? vault as CanvasAttachmentsApi : null;
+  }
+
+  List<CanvasAttachment> get attachments => _attachments;
+
+  Future<void> refreshAttachments() {
+    if (!_accepting) return Future.value();
+    return _enqueue(_refreshAttachments);
+  }
+
+  Future<void> _refreshAttachments() async {
+    final generation = ++_attachmentRefresh;
+    try {
+      final result =
+          await attachmentsApi?.listAttachments() ?? <CanvasAttachment>[];
+      if (_disposed || generation != _attachmentRefresh) return;
+      _attachments = List.unmodifiable(result);
+      attachmentError = null;
+    } catch (error) {
+      if (_disposed || generation != _attachmentRefresh) return;
+      attachmentError = error.toString();
+    }
+    if (!_disposed) notifyListeners();
+  }
+
   bool _started = false;
   bool _disposed = false;
   bool _accepting = true;
@@ -70,6 +101,7 @@ class ResourcesViewModel extends ChangeNotifier {
       (_) {
         if (_disposed) return;
         _vaultError = null;
+        unawaited(refreshAttachments());
         notifyListeners();
       },
       onError: (Object error) {
@@ -90,6 +122,10 @@ class ResourcesViewModel extends ChangeNotifier {
         notifyListeners();
       },
     );
+    _attachmentsSubscription = attachmentsApi?.watchAttachments().listen(
+      (_) => unawaited(refreshAttachments()),
+    );
+    unawaited(refreshAttachments());
   }
 
   Future<T> _enqueue<T>(Future<T> Function() action) {
@@ -173,6 +209,7 @@ class ResourcesViewModel extends ChangeNotifier {
       _operations,
       Future<void>.sync(() => _vaultSubscription?.cancel()),
       Future<void>.sync(() => _notesSubscription?.cancel()),
+      Future<void>.sync(() => _attachmentsSubscription?.cancel()),
     ]);
   }
 }

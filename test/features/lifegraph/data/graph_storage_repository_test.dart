@@ -54,6 +54,92 @@ void main() {
   );
 
   test(
+    'file links survive root changes without reading or copying their targets',
+    () async {
+      final path = p.join(temporary.path, 'outside', 'missing.png');
+      final linked = await storage.linkAttachment('missing.png', path);
+      expect(linked.linked, isTrue);
+      final session = await storage.openCanvasBoard('linked-files');
+      await session.write(
+        jsonEncode({
+          'nodes': [
+            {
+              'id': 'linked',
+              'type': 'text',
+              'text': 'missing.png',
+              'x': 0,
+              'y': 0,
+              'width': 300,
+              'height': 220,
+              'pulse': {'sourceId': 'attachment-link', 'externalPath': path},
+            },
+          ],
+          'edges': [],
+          'pulse': {'canvasId': 'linked-files'},
+        }),
+        expected: null,
+      );
+      await storage.selectTarget(local());
+      final saved = (await storage.listAttachments()).single;
+      expect(saved.linked, isTrue);
+      expect(saved.path, path);
+      expect(
+        await File(p.join(storage.attachmentsPath, 'missing.png')).exists(),
+        isFalse,
+      );
+      expect(await File(path).exists(), isFalse);
+      final reopened = await storage.openCanvasBoard('linked-files');
+      final document = CanvasBoardDocument((await reopened.read())!);
+      final source = document
+          .notes(reopened.resolveNote)
+          .single
+          .document
+          .source!;
+      expect(source.sourceId, 'attachment-link');
+      expect(source.path, path);
+    },
+  );
+
+  test(
+    'changing the graph root copies attachments and rebases their cards',
+    () async {
+      final bytes = Uint8List.fromList([1, 0, 255, 42]);
+      final imported = await storage.importAttachment('photo.png', bytes);
+      final session = await storage.openCanvasBoard('files-board');
+      await session.write(
+        jsonEncode({
+          'nodes': [
+            {
+              'id': 'photo',
+              'type': 'file',
+              'file': session.notePath(imported.path),
+              'x': 0,
+              'y': 0,
+              'width': 300,
+              'height': 220,
+              'pulse': {'sourceId': 'attachment'},
+            },
+          ],
+          'edges': [],
+          'pulse': {'canvasId': 'files-board'},
+        }),
+        expected: null,
+      );
+      await storage.selectTarget(local());
+      final copied = (await storage.listAttachments()).single;
+      expect(await storage.readAttachment(copied.path), bytes);
+      expect(copied.path, startsWith(local().localPath));
+      final reopened = await storage.openCanvasBoard('files-board');
+      final document = CanvasBoardDocument((await reopened.read())!);
+      expect(document.nodes.single['file'], 'Attachments/photo.png');
+      expect(
+        document.notes(reopened.resolveNote).single.document.source!.path,
+        copied.path,
+      );
+    },
+  );
+
+  test(
     'concurrent renames in both roots complete and preserve both files',
     () async {
       final obsidian = await vault.createNote('Vault note', 'vault text');

@@ -190,42 +190,76 @@ class CanvasBoardDocument {
   List<CanvasNote> notes(String Function(String) resolvePath) => [
     for (var i = 0; i < nodes.length; i++)
       if (entityId(nodes[i]) == null && _isNote(nodes[i]))
-        CanvasNote(
-          document: NoteDocument(
-            id:
-                (nodes[i]['pulse'] is Map
-                    ? nodes[i]['pulse']['noteId'] as String?
-                    : null) ??
-                nodes[i]['id'] as String,
-            text: nodes[i]['type'] == 'text'
-                ? nodes[i]['text'] as String
-                : ((nodes[i]['pulse'] as Map?)?['cachedText'] as String? ?? ''),
-            source: (nodes[i]['pulse'] as Map?)?['externalPath'] is String
-                ? NoteReference(
-                    sourceId: 'obsidian',
-                    path: nodes[i]['pulse']['externalPath'] as String,
-                  )
-                : nodes[i]['type'] == 'file'
-                ? NoteReference(
-                    sourceId: 'obsidian',
-                    path: resolvePath(nodes[i]['file'] as String),
-                  )
-                : null,
-          ),
-          x: (nodes[i]['x'] as num).toDouble(),
-          y: (nodes[i]['y'] as num).toDouble(),
-          width: (nodes[i]['width'] as num).toDouble(),
-          height: (nodes[i]['height'] as num).toDouble(),
-          index: i,
-        ),
+        _readNote(nodes[i], i, resolvePath),
   ];
 
-  bool _isNote(Map<String, dynamic> node) =>
-      (node['type'] == 'text' && node['text'] is String) ||
-      (node['type'] == 'file' &&
-          node['file'] is String &&
-          (node['file'] as String).toLowerCase().endsWith('.md') &&
-          node['subpath'] == null);
+  CanvasNote _readNote(
+    Map<String, dynamic> node,
+    int index,
+    String Function(String) resolvePath,
+  ) {
+    final metadata = node['pulse'] is Map ? node['pulse'] as Map : const {};
+    final id = metadata['noteId'] is String
+        ? metadata['noteId'] as String
+        : node['id'] as String;
+    NoteReference? source = NoteReference(
+      sourceId: 'unsupported',
+      path: node['id'] as String,
+    );
+    if (node['type'] == 'text' && node['text'] is String) {
+      final path = metadata['externalPath'];
+      source = path is String
+          ? NoteReference(
+              sourceId:
+                  metadata['sourceId'] == 'attachment' ||
+                      metadata['sourceId'] == 'attachment-link'
+                  ? metadata['sourceId'] as String
+                  : 'obsidian',
+              path: path,
+            )
+          : null;
+    } else if (node['type'] == 'file' &&
+        node['file'] is String &&
+        node['subpath'] == null) {
+      try {
+        final file = node['file'] as String;
+        source = NoteReference(
+          sourceId: metadata['sourceId'] == 'attachment-link'
+              ? 'attachment-link'
+              : metadata['sourceId'] != 'attachment' &&
+                    file.toLowerCase().endsWith('.md')
+              ? 'obsidian'
+              : 'attachment',
+          path: resolvePath(file),
+        );
+      } on ArgumentError {
+        // Keep malformed paths as opaque data so the rest of the board opens.
+      } on FormatException {
+        // The original node is retained when the board is saved.
+      }
+    }
+    final cached = metadata['cachedText'];
+    return CanvasNote(
+      document: NoteDocument(
+        id: id,
+        text: source?.sourceId == 'unsupported'
+            ? jsonEncode(node)
+            : node['type'] == 'text'
+            ? node['text'] as String
+            : cached is String
+            ? cached
+            : '',
+        source: source,
+      ),
+      x: (node['x'] as num).toDouble(),
+      y: (node['y'] as num).toDouble(),
+      width: (node['width'] as num).toDouble(),
+      height: (node['height'] as num).toDouble(),
+      index: index,
+    );
+  }
+
+  bool _isNote(Map<String, dynamic> node) => node['type'] != 'group';
 
   bool _isSticker(Map<String, dynamic> node) =>
       entityId(node) == null &&
@@ -380,8 +414,10 @@ class CanvasBoardDocument {
       if (pulse?['externalPath'] == null) {
         (replacements[target]!['pulse'] as Map?)?.remove('externalPath');
       }
-      if (node['type'] == 'file') replacements[target]!.remove('text');
-      if (node['type'] == 'text') {
+      if (old?['type'] != node['type'] && node['type'] == 'file') {
+        replacements[target]!.remove('text');
+      }
+      if (old?['type'] != node['type'] && node['type'] == 'text') {
         replacements[target]!.remove('file');
         replacements[target]!.remove('subpath');
       }

@@ -961,6 +961,60 @@ class AppLocalizationsRu extends AppLocalizations {
   String get canvasFilters => 'Фильтры канваса';
 
   @override
+  String get addCanvasImage => 'Добавить фото';
+
+  @override
+  String get addCanvasSpreadsheet => 'Добавить таблицу';
+
+  @override
+  String get invalidCanvasData => 'Недопустимые данные';
+
+  @override
+  String get unsupportedCanvasCard => 'Неподдерживаемая карточка';
+
+  @override
+  String get otherCanvasFiles => 'Другие файлы';
+
+  @override
+  String get dropFilesOnCanvas =>
+      'Отпустите файлы, чтобы добавить их на канвас';
+
+  @override
+  String get filesFromLibrary => 'Файлы из Library';
+
+  @override
+  String get canvasFiles => 'Файлы канвасов';
+
+  @override
+  String get canvasImages => 'Фото';
+
+  @override
+  String get canvasSpreadsheets => 'Таблицы';
+
+  @override
+  String get allFiles => 'Все файлы';
+
+  @override
+  String get searchFiles => 'Найти файл';
+
+  @override
+  String get noCanvasFiles =>
+      'Добавьте фото или Excel на канвас — копии появятся здесь.';
+
+  @override
+  String get noFilesFound => 'Файлы не найдены';
+
+  @override
+  String get openCanvasFile => 'Открыть файл';
+
+  @override
+  String get attachmentPreviewError =>
+      'Не удалось показать файл. Проверьте, что он доступен и не повреждён.';
+
+  @override
+  String get emptySpreadsheet => 'В книге нет листов';
+
+  @override
   String get cardTypes => 'Типы карточек';
 
   @override

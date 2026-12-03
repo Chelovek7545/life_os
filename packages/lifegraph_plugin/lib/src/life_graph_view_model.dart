@@ -4,6 +4,7 @@ import 'canvas_note_mapper.dart';
 import '../canvas_document.dart';
 import '../canvas_board.dart';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:math' as math;
 import 'package:plugin_runtime/debounced_writer.dart';
 import 'package:plugin_runtime/owned_streams.dart';
@@ -484,6 +485,56 @@ class LifeGraphViewModel {
 
   bool canEditCanvasEntity(String id) =>
       !isIndependentCanvas || _liveCanvasEntities.containsKey(id);
+
+  CanvasAttachmentsApi? get attachments {
+    final files = obsidianRepository;
+    return files is CanvasAttachmentsApi ? files as CanvasAttachmentsApi : null;
+  }
+
+  Future<String> addAttachment(String name, Uint8List bytes, Offset point) =>
+      _enqueue(() async {
+        final storage = attachments;
+        if (!isIndependentCanvas || storage == null) {
+          throw StateError('Файлы недоступны на этом канвасе.');
+        }
+        final attachment = await storage.importAttachment(name, bytes);
+        return _placeAttachment(attachment, point);
+      });
+
+  Future<String> placeAttachment(CanvasAttachment attachment, Offset point) =>
+      _enqueue(() async => _placeAttachment(attachment, point));
+
+  Future<String> linkAttachment(String name, String path, Offset point) =>
+      _enqueue(() async {
+        final storage = attachments;
+        if (!isIndependentCanvas || storage == null) {
+          throw StateError('Файлы недоступны на этом канвасе.');
+        }
+        return _placeAttachment(
+          await storage.linkAttachment(name, path),
+          point,
+        );
+      });
+
+  String _placeAttachment(CanvasAttachment attachment, Offset point) {
+    final note = gv.GraphNote(
+      id: 'file_${const Uuid().v4()}',
+      index: notes.length,
+      text: attachment.name,
+      position: point,
+      size: attachment.kind == CanvasAttachmentKind.image
+          ? const Size(360, 260)
+          : const Size(560, 340),
+      source: NoteReference(
+        sourceId: attachment.linked ? 'attachment-link' : 'attachment',
+        path: attachment.path,
+      ),
+      isReadOnly: true,
+    );
+    _notesSubject.add([...notes, note]);
+    _scheduleBoard();
+    return note.id;
+  }
 
   Future<bool> extendCanvasBranch(String rootId, {double nodeScale = 1}) =>
       _enqueue(() async {
@@ -2114,7 +2165,8 @@ class LifeGraphViewModel {
                 obsidianRepository == null),
       );
       final files = obsidianRepository;
-      if (view.source != null && files is MarkdownNoteRenameApi) {
+      if (view.source?.sourceId == 'obsidian' &&
+          files is MarkdownNoteRenameApi) {
         view.source = NoteReference(
           sourceId: view.source!.sourceId,
           path: (files as MarkdownNoteRenameApi).resolveNotePath(

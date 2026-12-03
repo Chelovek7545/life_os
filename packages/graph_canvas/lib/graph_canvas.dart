@@ -542,6 +542,7 @@ abstract class _CameraDelegate {
   void centerNodeIn(String id, Rect screenArea);
   Rect? screenBoundsOfNode(String id);
   Rect? get screenViewport;
+  Offset? scenePoint(Offset screenPosition);
   Offset? get viewportCenter;
   void setSelectionMode(bool enabled);
   bool isCollapsed(String id);
@@ -576,6 +577,8 @@ class GraphViewCamera {
 
   Rect? screenBoundsOfNode(String id) => _delegate?.screenBoundsOfNode(id);
   Rect? get screenViewport => _delegate?.screenViewport;
+  Offset? scenePoint(Offset screenPosition) =>
+      _delegate?.scenePoint(screenPosition);
   Offset? get viewportCenter => _delegate?.viewportCenter;
   void setSelectionMode(bool enabled) => _delegate?.setSelectionMode(enabled);
   bool isCollapsed(String id) => _delegate?.isCollapsed(id) ?? false;
@@ -1799,6 +1802,10 @@ class _GraphViewState extends State<GraphView>
     return _ctrl.toScene(box.globalToLocal(global));
   }
 
+  @override
+  Offset? scenePoint(Offset screenPosition) =>
+      _viewerBox == null ? null : _sceneFromGlobal(screenPosition);
+
   void _flyTo(Matrix4 target) {
     _ctrl.clearPinchAnchor();
     _flyAnim?.removeListener(_applyFly);
@@ -2983,6 +2990,7 @@ class DefaultNoteCard extends StatefulWidget {
   final ValueChanged<Offset>? onContextMenu;
   final String? title;
   final Future<void> Function(String)? onTitleSubmitted;
+  final VoidCallback? onOpen;
 
   /// Passive content shown while the note is not being edited.
   final Widget? preview;
@@ -2996,6 +3004,7 @@ class DefaultNoteCard extends StatefulWidget {
     this.onContextMenu,
     this.title,
     this.onTitleSubmitted,
+    this.onOpen,
     this.preview,
     this.editOnTap = false,
   });
@@ -3132,9 +3141,8 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                 !s.note.isReadOnly
             ? s.beginEdit
             : s.select,
-        onDoubleTap: widget.editOnTap || s.editing || _titleEditing
-            ? null
-            : s.beginEdit,
+        onDoubleTap: widget.onOpen ??
+            (widget.editOnTap || s.editing || _titleEditing ? null : s.beginEdit),
         onSecondaryTapDown: widget.onContextMenu == null
             ? null
             : (details) => widget.onContextMenu!(details.globalPosition),

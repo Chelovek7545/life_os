@@ -181,6 +181,37 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
                 mapOf("name" to it.name, "type" to it.type, "modifiedAt" to it.modifiedAt)
             }
             "read" -> resolve(root, parts)?.let(::read)
+            "readBytes" -> {
+                val entry = requireEntry(root, parts)
+                resolver.openInputStream(entry.uri)?.use { it.readBytes() }
+                    ?: throw DocumentFailure(R.string.graph_read_failed, entry.name)
+            }
+            "writeNewBytes" -> {
+                val parent = requireEntry(root, parts.dropLast(1)).uri
+                val name = parts.last()
+                if (child(parent, name) != null) throw NameCollision(name)
+                val bytes = requireNotNull(call.argument<ByteArray>("bytes"))
+                var owned = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", ".pulse-${UUID.randomUUID()}.tmp")
+                    ?: throw DocumentFailure(R.string.graph_temp_file_failed, name)
+                try {
+                    val descriptor = resolver.openFileDescriptor(owned, "rw")
+                        ?: throw DocumentFailure(R.string.graph_open_for_write_failed)
+                    ParcelFileDescriptor.AutoCloseOutputStream(descriptor).use { output ->
+                        output.write(bytes)
+                        output.fd.sync()
+                    }
+                    if (child(parent, name) != null) throw NameCollision(name)
+                    owned = DocumentsContract.renameDocument(resolver, owned, name)
+                        ?: throw DocumentFailure(R.string.graph_save_failed, name)
+                    val saved = child(parent, name)
+                    if (saved != null && saved.uri != owned) throw NameCollision(name)
+                    if (saved == null) throw DocumentFailure(R.string.graph_file_name_changed, name)
+                } catch (error: Exception) {
+                    runCatching { DocumentsContract.deleteDocument(resolver, owned) }
+                    throw error
+                }
+                null
+            }
             "createDirectory" -> {
                 createDirectories(root, parts)
                 null

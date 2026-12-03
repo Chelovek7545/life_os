@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:lifegraph_plugin/canvas_board.dart';
+import 'package:lifegraph_plugin/canvas_document.dart';
 
 Map<String, Object?> card(String id, {String type = 'text', String? entity}) =>
     {
@@ -67,9 +68,76 @@ void main() {
         {...card('heading', type: 'file'), 'subpath': '#one'},
       ]);
       final notes = document.notes((path) => '/vault/$path');
-      expect(notes.map((n) => n.id), ['text', 'file']);
-      expect(notes.last.document.source!.path, '/vault/Notes/one.md');
+      expect(notes.map((n) => n.id), ['text', 'file', 'image', 'heading']);
+      expect(notes[1].document.source!.path, '/vault/Notes/one.md');
+      expect(notes[2].document.source!.sourceId, 'attachment');
+      expect(notes[2].document.source!.path, '/vault/pic.png');
+      expect(notes.last.document.source!.sourceId, 'unsupported');
       expect(notes.first.x, -100);
+    },
+  );
+  test(
+    'unknown nodes display as opaque cards and survive movement and saving',
+    () {
+      final document = board([
+        {
+          ...card('unknown', type: 'future-format'),
+          'payload': {
+            'version': 7,
+            'data': [1, 2],
+          },
+        },
+        {...card('broken'), 'text': 42, 'file': 'opaque', 'subpath': '#future'},
+        {...card('file', type: 'file'), 'file': 'file.unrecognized'},
+        {
+          ...card('unsafe', type: 'file'),
+          'file': '../outside.png',
+          'text': {'caption': 'opaque'},
+        },
+      ]);
+      String resolve(String path) {
+        if (path.contains('..')) throw ArgumentError('Unsafe path');
+        return '/vault/$path';
+      }
+
+      final notes = document.notes(resolve);
+      expect(notes.map((note) => note.document.source!.sourceId), [
+        'unsupported',
+        'unsupported',
+        'attachment',
+        'unsupported',
+      ]);
+      final generated = createCanvasDocument(
+        entities: [],
+        notes: notes,
+        filePath: (path) => path.substring('/vault/'.length),
+        metadata: {},
+      );
+      ((generated['nodes'] as List).first as Map)['x'] = 360;
+      final result = document.merge(generated);
+      final saved = CanvasBoardDocument(jsonEncode(result));
+      expect(saved.nodes.map((node) => node['id']), [
+        'unknown',
+        'broken',
+        'file',
+        'unsafe',
+      ]);
+      expect(saved.nodes.first['type'], 'future-format');
+      expect(saved.nodes.first['x'], 360);
+      expect(saved.nodes.first['payload'], {
+        'version': 7,
+        'data': [1, 2],
+      });
+      expect(saved.nodes[1]['text'], 42);
+      expect(saved.nodes[1], document.nodes[1]);
+      expect(saved.nodes[3]['file'], '../outside.png');
+      expect(saved.nodes[3], document.nodes[3]);
+      expect(
+        saved.notes(resolve).map((note) => note.document.source!.sourceId),
+        ['unsupported', 'unsupported', 'attachment', 'unsupported'],
+      );
+      final removed = saved.merge({'nodes': [], 'edges': []});
+      expect(removed['nodes'], isEmpty);
     },
   );
   test(

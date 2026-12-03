@@ -10,6 +10,38 @@ void main() {
   const picker = MethodChannel('pulse/graph_folder_picker');
   const fileChannel = MethodChannel('pulse/graph_files');
 
+  test('Android shared folders preserve binary attachment bytes', () async {
+    final messenger = binding.defaultBinaryMessenger;
+    final bytes = Uint8List.fromList([0, 255, 13, 10, 128, 42]);
+    messenger.setMockMethodCallHandler(
+      picker,
+      (_) async => {
+        'uri': 'content://test.documents/tree/primary%3APulse',
+        'name': 'Pulse',
+      },
+    );
+    final methods = <String>[];
+    messenger.setMockMethodCallHandler(fileChannel, (call) async {
+      methods.add(call.method);
+      expect(call.arguments['parts'], ['Attachments', 'photo.png']);
+      if (call.method == 'writeNewBytes') {
+        expect(call.arguments['bytes'], bytes);
+        return null;
+      }
+      return bytes;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(picker, null);
+      messenger.setMockMethodCallHandler(fileChannel, null);
+    });
+    final root = (await AndroidGraphFiles.pickFolder())!.localPath;
+    final path = p.join(root, 'Attachments', 'photo.png');
+    const files = AndroidGraphFiles();
+    await files.writeNewBytes(path, bytes);
+    expect(await files.readBytes(path), bytes);
+    expect(methods, ['writeNewBytes', 'readBytes']);
+  });
+
   test(
     'Android file requests use the current language and retain error paths',
     () async {

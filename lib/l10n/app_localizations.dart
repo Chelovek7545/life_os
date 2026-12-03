@@ -1820,6 +1820,108 @@ abstract class AppLocalizations {
   /// **'Фильтры канваса'**
   String get canvasFilters;
 
+  /// No description provided for @addCanvasImage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить фото'**
+  String get addCanvasImage;
+
+  /// No description provided for @addCanvasSpreadsheet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить таблицу'**
+  String get addCanvasSpreadsheet;
+
+  /// No description provided for @invalidCanvasData.
+  ///
+  /// In ru, this message translates to:
+  /// **'Недопустимые данные'**
+  String get invalidCanvasData;
+
+  /// No description provided for @unsupportedCanvasCard.
+  ///
+  /// In ru, this message translates to:
+  /// **'Неподдерживаемая карточка'**
+  String get unsupportedCanvasCard;
+
+  /// No description provided for @otherCanvasFiles.
+  ///
+  /// In ru, this message translates to:
+  /// **'Другие файлы'**
+  String get otherCanvasFiles;
+
+  /// No description provided for @dropFilesOnCanvas.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отпустите файлы, чтобы добавить их на канвас'**
+  String get dropFilesOnCanvas;
+
+  /// No description provided for @filesFromLibrary.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файлы из Library'**
+  String get filesFromLibrary;
+
+  /// No description provided for @canvasFiles.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файлы канвасов'**
+  String get canvasFiles;
+
+  /// No description provided for @canvasImages.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото'**
+  String get canvasImages;
+
+  /// No description provided for @canvasSpreadsheets.
+  ///
+  /// In ru, this message translates to:
+  /// **'Таблицы'**
+  String get canvasSpreadsheets;
+
+  /// No description provided for @allFiles.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все файлы'**
+  String get allFiles;
+
+  /// No description provided for @searchFiles.
+  ///
+  /// In ru, this message translates to:
+  /// **'Найти файл'**
+  String get searchFiles;
+
+  /// No description provided for @noCanvasFiles.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавьте фото или Excel на канвас — копии появятся здесь.'**
+  String get noCanvasFiles;
+
+  /// No description provided for @noFilesFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файлы не найдены'**
+  String get noFilesFound;
+
+  /// No description provided for @openCanvasFile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть файл'**
+  String get openCanvasFile;
+
+  /// No description provided for @attachmentPreviewError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось показать файл. Проверьте, что он доступен и не повреждён.'**
+  String get attachmentPreviewError;
+
+  /// No description provided for @emptySpreadsheet.
+  ///
+  /// In ru, this message translates to:
+  /// **'В книге нет листов'**
+  String get emptySpreadsheet;
+
   /// No description provided for @cardTypes.
   ///
   /// In ru, this message translates to:

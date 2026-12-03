@@ -950,6 +950,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get canvasFilters => 'Canvas filters';
 
   @override
+  String get addCanvasImage => 'Add photo';
+
+  @override
+  String get addCanvasSpreadsheet => 'Add spreadsheet';
+
+  @override
+  String get invalidCanvasData => 'Invalid data';
+
+  @override
+  String get unsupportedCanvasCard => 'Unsupported card';
+
+  @override
+  String get otherCanvasFiles => 'Other files';
+
+  @override
+  String get dropFilesOnCanvas => 'Drop files to add them to the canvas';
+
+  @override
+  String get filesFromLibrary => 'Files from Library';
+
+  @override
+  String get canvasFiles => 'Canvas files';
+
+  @override
+  String get canvasImages => 'Photos';
+
+  @override
+  String get canvasSpreadsheets => 'Spreadsheets';
+
+  @override
+  String get allFiles => 'All files';
+
+  @override
+  String get searchFiles => 'Find a file';
+
+  @override
+  String get noCanvasFiles =>
+      'Add a photo or Excel file to a canvas. Its copy will appear here.';
+
+  @override
+  String get noFilesFound => 'No files found';
+
+  @override
+  String get openCanvasFile => 'Open file';
+
+  @override
+  String get attachmentPreviewError =>
+      'Could not display this file. Check that it is available and valid.';
+
+  @override
+  String get emptySpreadsheet => 'This workbook has no sheets';
+
+  @override
   String get cardTypes => 'Card types';
 
   @override

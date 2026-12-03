@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:graph_api/graph_api.dart';
 import 'package:notes_api/notes_api.dart';
 
@@ -92,11 +93,22 @@ Map<String, Object?> createCanvasDocument({
   }
   for (final note in notes) {
     final source = note.document.source;
-    if (source != null && source.sourceId != 'obsidian') {
+    if (source?.sourceId == 'unsupported') {
+      final original = jsonDecode(note.text) as Map<String, dynamic>;
+      nodes.add({
+        ...original,
+        ...geometry('note:${note.id}', note.x, note.y, note.width, note.height),
+      });
+      continue;
+    }
+    if (source != null &&
+        source.sourceId != 'obsidian' &&
+        source.sourceId != 'attachment' &&
+        source.sourceId != 'attachment-link') {
       throw UnsupportedError('Unsupported note source: ${source.sourceId}');
     }
     String? relative;
-    if (source != null) {
+    if (source != null && source.sourceId != 'attachment-link') {
       try {
         relative = filePath(source.path);
       } on ArgumentError {
@@ -110,6 +122,9 @@ Map<String, Object?> createCanvasDocument({
       'pulse': {
         'noteId': note.id,
         if (source != null) 'cachedText': note.text,
+        if (source?.sourceId == 'attachment' ||
+            source?.sourceId == 'attachment-link')
+          'sourceId': source!.sourceId,
         if (source != null && relative == null) 'externalPath': source.path,
       },
     });

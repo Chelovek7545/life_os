@@ -20,6 +20,7 @@ class GraphStorageRepository
         VaultCanvasBoardsApi,
         CanvasCatalogStore,
         CanvasStorageFoldersApi,
+        CanvasAttachmentsApi,
         MarkdownNoteSaveApi,
         MarkdownNoteDeleteApi,
         MarkdownNoteRenameApi {
@@ -40,6 +41,171 @@ class GraphStorageRepository
   final Future<String> Function()? defaultLocalRoot;
   final VaultFiles files;
   final _noteRenames = StreamController<NotePathChange>.broadcast();
+  final _attachmentChanges = StreamController<void>.broadcast();
+  Future<void> _attachmentOperations = Future.value();
+
+  @override
+  String get attachmentsPath {
+    final root = _active?.state.vaultPath ?? '';
+    if (root.isEmpty) return '';
+    return p.normalize(p.join(root, p.dirname(folders.boards), 'Attachments'));
+  }
+
+  @override
+  Stream<void> watchAttachments() => _attachmentChanges.stream;
+
+  static const _attachmentLinkPrefix = '.pulse-link-';
+
+  CanvasAttachment _readAttachmentLink(String content) {
+    final link = jsonDecode(content) as Map<String, dynamic>;
+    return CanvasAttachment(
+      name: link['name'] as String,
+      path: link['path'] as String,
+      kind: CanvasAttachmentKind.unsupported,
+      modifiedAt: DateTime.fromMillisecondsSinceEpoch(
+        link['modifiedAt'] as int,
+      ),
+      linked: true,
+    );
+  }
+
+  @override
+  Future<List<CanvasAttachment>> listAttachments() async {
+    _check();
+    final root = attachmentsPath;
+    if (root.isEmpty ||
+        await files.type(root) != FileSystemEntityType.directory) {
+      return [];
+    }
+    return [
+      for (final entry in await files.list(root))
+        if (entry.type == FileSystemEntityType.file)
+          if (entry.name.startsWith(_attachmentLinkPrefix))
+            _readAttachmentLink((await files.read(p.join(root, entry.name)))!)
+          else if (!entry.name.startsWith('.pulse-'))
+            CanvasAttachment(
+              path: p.join(root, entry.name),
+              name: entry.name,
+              kind:
+                  canvasAttachmentKind(entry.name) ??
+                  CanvasAttachmentKind.unsupported,
+              modifiedAt: entry.modifiedAt,
+            ),
+    ]..sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+  }
+
+  @override
+  Future<CanvasAttachment> linkAttachment(String name, String path) {
+    _check();
+    final root = attachmentsPath;
+    final epoch = _rootEpoch;
+    if (root.isEmpty || name.isEmpty || path.isEmpty) {
+      return Future.error(ArgumentError('Недоступен исходный путь файла.'));
+    }
+    final operation = _attachmentOperations.then((_) async {
+      if (epoch != _rootEpoch) throw StateError('Папка Pulse изменилась.');
+      await files.createDirectory(root);
+      final canonicalRoot = await files.canonicalPath(root);
+      final canonicalVault = await files.canonicalPath(_files.state.vaultPath);
+      if (!p.isWithin(canonicalVault, canonicalRoot)) {
+        throw StateError('Папка вложений изменилась.');
+      }
+      final modifiedAt = DateTime.now();
+      await files.writeNew(
+        p.join(root, '$_attachmentLinkPrefix${const Uuid().v4()}.json'),
+        jsonEncode({
+          'name': name,
+          'path': path,
+          'modifiedAt': modifiedAt.millisecondsSinceEpoch,
+        }),
+      );
+      if (!_attachmentChanges.isClosed) _attachmentChanges.add(null);
+      return CanvasAttachment(
+        name: name,
+        path: path,
+        kind: CanvasAttachmentKind.unsupported,
+        modifiedAt: modifiedAt,
+        linked: true,
+      );
+    });
+    _attachmentOperations = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return operation;
+  }
+
+  @override
+  Future<CanvasAttachment> importAttachment(String name, Uint8List bytes) {
+    _check();
+    final root = attachmentsPath;
+    final epoch = _rootEpoch;
+    final kind = canvasAttachmentKind(name) ?? CanvasAttachmentKind.unsupported;
+    if (root.isEmpty) {
+      return Future.error(
+        StateError('Выберите папку Pulse в настройках графа.'),
+      );
+    }
+    if (name.isEmpty ||
+        p.basename(name) != name ||
+        RegExp(r'[<>:"/\\|?*\x00-\x1f]').hasMatch(name)) {
+      return Future.error(ArgumentError('Недопустимый формат или имя файла.'));
+    }
+    final operation = _attachmentOperations.then((_) async {
+      if (epoch != _rootEpoch) throw StateError('Папка Pulse изменилась.');
+      final binary = files;
+      if (binary is! VaultBinaryFiles) {
+        throw UnsupportedError('Хранилище не поддерживает вложения.');
+      }
+      await files.createDirectory(root);
+      var destination = p.join(root, name);
+      var suffix = 1;
+      while (await files.type(destination, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        destination = p.join(
+          root,
+          '${p.basenameWithoutExtension(name)} (${suffix++})${p.extension(name)}',
+        );
+      }
+      final canonicalRoot = await files.canonicalPath(root);
+      final canonicalVault = await files.canonicalPath(_files.state.vaultPath);
+      final canonicalParent = await files.canonicalPath(p.dirname(destination));
+      if (!p.isWithin(canonicalVault, canonicalRoot) ||
+          !p.equals(canonicalRoot, canonicalParent)) {
+        throw StateError('Папка вложений изменилась.');
+      }
+      await (binary as VaultBinaryFiles).writeNewBytes(destination, bytes);
+      if (!_attachmentChanges.isClosed) _attachmentChanges.add(null);
+      return CanvasAttachment(
+        path: destination,
+        name: p.basename(destination),
+        kind: kind,
+        modifiedAt: DateTime.now(),
+      );
+    });
+    _attachmentOperations = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return operation;
+  }
+
+  @override
+  Future<Uint8List> readAttachment(String path) async {
+    _check();
+    final root = _files.state.vaultPath;
+    final canonicalRoot = await files.canonicalPath(root);
+    final canonical = await files.canonicalPath(path);
+    if (!p.isWithin(canonicalRoot, canonical)) {
+      throw ArgumentError('Вложение вне папки Pulse.');
+    }
+    final binary = files;
+    if (binary is! VaultBinaryFiles) {
+      throw UnsupportedError('Недоступное хранилище.');
+    }
+    return (binary as VaultBinaryFiles).readBytes(path);
+  }
+
   StreamSubscription<NotePathChange>? _activeRenames;
   StreamSubscription<NotePathChange>? _obsidianRenames;
   @override
@@ -219,6 +385,7 @@ class GraphStorageRepository
         await _checkBoardDirectories(localRoot, shared: shared);
       }
       if (_selected != null) {
+        await _attachmentOperations;
         await Future.wait(_copies.toList());
         await beforeSwitch();
       }
@@ -380,6 +547,43 @@ class GraphStorageRepository
         await visit(previousNotes);
       }
     }
+    final binaryPlans = <String, (String, Uint8List)>{};
+    final oldAttachments = p.normalize(
+      p.join(root, p.dirname(source.folders.boards), 'Attachments'),
+    );
+    final nextAttachments = p.normalize(
+      p.join(nextRoot, p.dirname(destination.folders.boards), 'Attachments'),
+    );
+    final binary = files;
+    if (binary is VaultBinaryFiles &&
+        !p.equals(oldAttachments, nextAttachments) &&
+        await files.type(oldAttachments) == FileSystemEntityType.directory) {
+      for (final entry in await files.list(oldAttachments)) {
+        if (entry.type == FileSystemEntityType.file &&
+            entry.name.startsWith(_attachmentLinkPrefix)) {
+          final original = p.join(oldAttachments, entry.name);
+          final content = await files.read(original);
+          if (content == null) {
+            throw FileSystemException('Ссылка недоступна', original);
+          }
+          plans[p.join(nextAttachments, entry.name)] = (
+            original,
+            content,
+            content,
+          );
+          continue;
+        }
+        if (entry.type != FileSystemEntityType.file ||
+            entry.name.startsWith('.pulse-')) {
+          continue;
+        }
+        final original = p.join(oldAttachments, entry.name);
+        final copied = p.join(nextAttachments, entry.name);
+        final bytes = await (binary as VaultBinaryFiles).readBytes(original);
+        binaryPlans[copied] = (original, bytes);
+        movedNotes[original] = copied;
+      }
+    }
     final boards = await files.type(directory) == FileSystemEntityType.directory
         ? await files.list(directory)
         : const <VaultEntry>[];
@@ -471,6 +675,27 @@ class GraphStorageRepository
         throw FileSystemException(
           'В папке уже есть другая версия файла',
           entry.key,
+        );
+      }
+    }
+    for (final entry in binaryPlans.entries) {
+      if (await files.type(entry.key) != FileSystemEntityType.notFound &&
+          !listEquals(
+            await (binary as VaultBinaryFiles).readBytes(entry.key),
+            entry.value.$2,
+          )) {
+        throw FileSystemException(
+          'В папке уже есть другое вложение',
+          entry.key,
+        );
+      }
+    }
+    for (final entry in binaryPlans.entries) {
+      if (await files.type(entry.key) == FileSystemEntityType.notFound) {
+        await files.createDirectory(p.dirname(entry.key));
+        await (binary as VaultBinaryFiles).writeNewBytes(
+          entry.key,
+          entry.value.$2,
         );
       }
     }
@@ -665,6 +890,7 @@ class GraphStorageRepository
     }
 
     await release(() => _tail);
+    await release(() => _attachmentOperations);
     await release(() async {
       await _active?.flush();
     });
@@ -705,6 +931,7 @@ class GraphStorageRepository
     } finally {
       await _changes.close();
       await _noteRenames.close();
+      await _attachmentChanges.close();
     }
   }
 }

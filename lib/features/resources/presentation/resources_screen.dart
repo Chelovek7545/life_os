@@ -7,6 +7,7 @@ import 'package:notes_api/notes_api.dart';
 import 'package:path/path.dart' as p;
 import 'widgets/markdown_note_editor.dart';
 import 'widgets/markdown_notes_panel.dart';
+import 'widgets/canvas_attachments_panel.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/markdown_note_dialog.dart';
 import 'package:resources_plugin/resources_plugin.dart' show ResourcesViewModel;
 
@@ -106,6 +107,8 @@ class ResourcesScreen extends StatelessWidget {
                       );
                     },
                   ),
+                  const SizedBox(height: 32),
+                  CanvasAttachmentsPanel(viewModel: viewModel),
                   const SizedBox(height: 32),
                   Text(
                     context.l10n.graphStickersAllSpheres,
