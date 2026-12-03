@@ -72,6 +72,8 @@
   "taskListView": "Список",
   "taskCalendarView": "Календарь",
   "taskKanbanView": "Канбан",
+  "kanbanFilters": "Фильтры канбана",
+  "kanbanShowUndatedTasks": "Показывать задачи без даты",
   "addTask": "Создать задачу",
   "noTasks": "Нет задач",
   "dayView": "День",

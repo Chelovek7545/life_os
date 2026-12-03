@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
@@ -92,7 +93,10 @@ void main() {
         sourceRect.center,
         sourceRect.topLeft + const Offset(30, 20),
       ]) {
-        final gesture = await tester.startGesture(grabPoint);
+        final gesture = await tester.startGesture(
+          grabPoint,
+          kind: PointerDeviceKind.mouse,
+        );
         expect(feedback, findsNothing);
         await gesture.moveBy(const Offset(50, 70));
         await tester.pump();
@@ -163,9 +167,9 @@ void main() {
         tester.getTopLeft(first).dy,
         greaterThanOrEqualTo(headerRect.bottom + 8),
       );
-      final gesture = await tester.startGesture(
-        tester.getBottomLeft(first) + const Offset(16, 4),
-      );
+      final gesture = await tester.startGesture(tester.getCenter(first));
+      await gesture.moveBy(const Offset(0, -40));
+      await tester.pump();
       await gesture.moveBy(const Offset(0, -80));
       await tester.pump();
       final scroll = tester.state<ScrollableState>(

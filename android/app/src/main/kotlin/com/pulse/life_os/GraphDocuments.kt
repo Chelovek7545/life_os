@@ -1,4 +1,4 @@
-package com.example.life_os
+package com.pulse.life_os
 
 import android.app.Activity
 import android.content.Intent

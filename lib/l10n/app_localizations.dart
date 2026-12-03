@@ -536,6 +536,18 @@ abstract class AppLocalizations {
   /// **'Канбан'**
   String get taskKanbanView;
 
+  /// No description provided for @kanbanFilters.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фильтры канбана'**
+  String get kanbanFilters;
+
+  /// No description provided for @kanbanShowUndatedTasks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показывать задачи без даты'**
+  String get kanbanShowUndatedTasks;
+
   /// No description provided for @addTask.
   ///
   /// In ru, this message translates to:

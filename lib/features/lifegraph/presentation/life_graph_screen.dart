@@ -82,6 +82,7 @@ enum _CanvasTool { pointer, hand, frame }
 
 class _LifeGraphScreenState extends State<LifeGraphScreen> {
   final graph.GraphViewCamera _camera = graph.GraphViewCamera();
+  final _attachmentCache = CanvasAttachmentCache();
   final MenuController _canvasSwitchMenu = MenuController();
   final _editorBoundsKey = GlobalKey();
   final _toolsBoundsKey = GlobalKey();
@@ -195,6 +196,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     );
     if (confirmed != true || !mounted) return;
     try {
+      _attachmentCache.clear();
       await widget.viewModel.reloadCanvasBoard();
       if (mounted) {
         setState(() => _syncedSphereId = null);
@@ -255,7 +257,14 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   //TODO
   @override
+  void didUpdateWidget(LifeGraphScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) _attachmentCache.clear();
+  }
+
+  @override
   void dispose() {
+    _attachmentCache.dispose();
     super.dispose();
     unawaited(_filters.close());
     unawaited(_nodeScale.close());
@@ -468,6 +477,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                                 read: model.attachments!.readAttachment,
                                 linked: source.sourceId == 'attachment-link',
                                 scrollableTable: tablePreview,
+                                cache: _attachmentCache,
                               ),
                         onOpen: () => _openAttachment(state.note),
                         onContextMenu:
@@ -1079,6 +1089,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       path: source.path,
       read: storage.readAttachment,
       linked: source.sourceId == 'attachment-link',
+      cache: _attachmentCache,
     );
   }
 

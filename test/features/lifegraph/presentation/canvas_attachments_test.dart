@@ -136,6 +136,50 @@ void main() {
   });
 
   testWidgets(
+    'preview reuses cached files after unmount and reloads changed revisions',
+    (tester) async {
+      final cache = CanvasAttachmentCache();
+      addTearDown(cache.dispose);
+      var reads = 0;
+      var text = 'original';
+      Future<Uint8List> read(String _) async {
+        reads++;
+        return Uint8List.fromList(utf8.encode('Name\n$text'));
+      }
+
+      Future<void> mount(DateTime revision) => tester.pumpWidget(
+        MaterialApp(
+          home: SizedBox(
+            width: 400,
+            height: 300,
+            child: CanvasAttachmentPreview(
+              path: 'sheet.csv',
+              read: read,
+              cache: cache,
+              modifiedAt: revision,
+            ),
+          ),
+        ),
+      );
+      await mount(DateTime(2026, 12, 1));
+      await _until(tester, find.text('original'));
+      await tester.pumpWidget(const SizedBox());
+      await mount(DateTime(2026, 12, 1));
+      await _until(tester, find.text('original'));
+      expect(reads, 1);
+      text = 'changed';
+      await mount(DateTime(2026, 12, 2));
+      await _until(tester, find.text('changed'));
+      expect(reads, 2);
+      text = 'reloaded';
+      cache.clear();
+      await mount(DateTime(2026, 12, 2));
+      await _until(tester, find.text('reloaded'));
+      expect(reads, 3);
+    },
+  );
+
+  testWidgets(
     'unsupported files and external links complete without exceptions or reads',
     (tester) async {
       var reads = 0;

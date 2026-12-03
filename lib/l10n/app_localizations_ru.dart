@@ -233,6 +233,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get taskKanbanView => 'Канбан';
 
   @override
+  String get kanbanFilters => 'Фильтры канбана';
+
+  @override
+  String get kanbanShowUndatedTasks => 'Показывать задачи без даты';
+
+  @override
   String get addTask => 'Создать задачу';
 
   @override

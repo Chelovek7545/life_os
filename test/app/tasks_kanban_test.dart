@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:life_os/app.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:life_os/features/tasks/presentation/components/collapsible_task_form.dart';
+import 'package:life_os/features/tasks/presentation/components/task_kanban_board.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import '../support/test_app.dart';
 import 'today_composition_test.dart' show pumpStorage;
@@ -129,7 +131,7 @@ void main() {
   );
 
   testWidgets(
-    'day kanban shows scheduled tasks, moves status, opens editor and scrolls on mobile',
+    'kanban filters undated tasks, moves status, opens editor and scrolls on mobile',
     (tester) async {
       tester.view.physicalSize = const Size(1800, 1050);
       tester.view.devicePixelRatio = 1;
@@ -152,10 +154,15 @@ void main() {
         status: TaskStatus.open,
         dueDate: Wrapped(day),
       );
+      final outsidePeriod = Task.blank().copyWith(
+        title: 'Outside the selected period',
+        startsAt: Wrapped(day.add(const Duration(days: 40))),
+      );
       await tester.runAsync(() async {
         await app.tasksRepository.addTask(scheduled);
         await app.tasksRepository.addTask(unscheduled);
         await app.tasksRepository.addTask(deadlineOnly);
+        await app.tasksRepository.addTask(outsidePeriod);
         await app.workLogsRepository.addWorkLog(
           WorkLog(
             id: 'kanban-log',
@@ -174,16 +181,50 @@ void main() {
       await tester.tap(find.byIcon(Icons.view_kanban_outlined));
       await pumpStorage(tester);
       final board = find.byKey(const ValueKey('tasks.kanban'));
+      final filter = find.byKey(const ValueKey('tasks.kanban-filters'));
+      final anchorBeforeFilter =
+          app.tasksViewModel.currentFilterValue.anchorDate;
+      Future<void> toggleUndated({required bool wasChecked}) async {
+        await tester.tap(filter);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<CheckedPopupMenuItem<bool>>(
+                find.byType(CheckedPopupMenuItem<bool>),
+              )
+              .checked,
+          wasChecked,
+        );
+        await tester.tap(find.byType(CheckedPopupMenuItem<bool>));
+        await pumpStorage(tester);
+      }
+
       expect(board, findsOneWidget);
+      expect(filter.hitTestable(), findsOneWidget);
       expect(find.text('Dated kanban task'), findsOneWidget);
       expect(find.text(unscheduled.title), findsNothing);
       expect(find.text(deadlineOnly.title), findsNothing);
       await tester.tap(find.text('Week'));
       await pumpStorage(tester);
+      expect(find.text(unscheduled.title), findsNothing);
+      expect(find.text(deadlineOnly.title), findsNothing);
+      await toggleUndated(wasChecked: false);
       expect(find.text(unscheduled.title), findsOneWidget);
       expect(find.text(deadlineOnly.title), findsOneWidget);
+      expect(find.text(outsidePeriod.title), findsNothing);
+      expect(app.tasksViewModel.currentFilterValue.period, DatePeriod.week);
+      expect(
+        app.tasksViewModel.currentFilterValue.anchorDate,
+        anchorBeforeFilter,
+      );
+      await tester.tap(find.text('Month'));
+      await pumpStorage(tester);
+      expect(find.text(unscheduled.title), findsOneWidget);
       await tester.tap(find.text('Day'));
       await pumpStorage(tester);
+      expect(find.text(unscheduled.title), findsOneWidget);
+      expect(find.text(deadlineOnly.title), findsOneWidget);
+      await toggleUndated(wasChecked: true);
       expect(find.text(unscheduled.title), findsNothing);
       expect(find.text(deadlineOnly.title), findsNothing);
       final task = find.byKey(ValueKey(('kanban.task', scheduled.id)));
@@ -199,7 +240,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Конспект канбан'), findsOneWidget);
       final originalRect = tester.getRect(task);
-      final gesture = await tester.startGesture(tester.getCenter(task));
+      final gesture = await tester.startGesture(
+        tester.getCenter(task),
+        kind: PointerDeviceKind.mouse,
+      );
       await gesture.moveBy(const Offset(40, 0));
       await tester.pump();
       final feedback = find.byKey(ValueKey(('kanban.feedback', scheduled.id)));
@@ -236,9 +280,23 @@ void main() {
             .hitTestable(),
         findsOneWidget,
       );
+      await toggleUndated(wasChecked: false);
+      List<String> visibleIds() => tester
+          .widget<TaskKanbanBoard>(find.byType(TaskKanbanBoard))
+          .items
+          .map((item) => item.task.id)
+          .toList();
+      expect(visibleIds(), containsAll([unscheduled.id, deadlineOnly.id]));
       await tester.tap(find.byIcon(Icons.check_box));
       await pumpStorage(tester);
       expect(board, findsNothing);
+      expect(filter, findsNothing);
+      expect(find.text(unscheduled.title), findsNothing);
+      await tester.tap(find.byIcon(Icons.view_kanban_outlined));
+      await pumpStorage(tester);
+      expect(visibleIds(), containsAll([unscheduled.id, deadlineOnly.id]));
+      await toggleUndated(wasChecked: true);
+      expect(visibleIds(), isNot(contains(unscheduled.id)));
       expect(tester.takeException(), isNull);
       await disposeTestApp(tester, app);
     },

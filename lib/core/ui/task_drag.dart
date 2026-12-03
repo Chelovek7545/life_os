@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:tasks_api/tasks_api.dart';
@@ -66,7 +67,7 @@ class TaskDraggable extends StatelessWidget {
             ),
           ),
         );
-    return Draggable<TaskDrag>(
+    return _TaskInputDraggable(
       data: drag,
       maxSimultaneousDrags: enabled ? 1 : 0,
       dragAnchorStrategy: (draggable, context, position) {
@@ -90,6 +91,47 @@ class TaskDraggable extends StatelessWidget {
       // Match the dragging wrapper to preserve card state and subscriptions.
       child: Opacity(opacity: 1, child: child),
     );
+  }
+}
+
+class _TaskInputDraggable extends Draggable<TaskDrag> {
+  const _TaskInputDraggable({
+    required super.data,
+    required super.child,
+    required super.feedback,
+    required super.childWhenDragging,
+    required super.maxSimultaneousDrags,
+    required super.dragAnchorStrategy,
+    super.onDragStarted,
+    super.onDragCompleted,
+    super.onDraggableCanceled,
+  });
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) => _TaskDragGestureRecognizer()..onStart = onStart;
+}
+
+class _TaskDragGestureRecognizer extends ImmediateMultiDragGestureRecognizer {
+  final _longPress = DelayedMultiDragGestureRecognizer();
+
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent event) {
+    if (event.kind == PointerDeviceKind.touch ||
+        event.kind == PointerDeviceKind.stylus ||
+        event.kind == PointerDeviceKind.invertedStylus) {
+      _longPress.gestureSettings = gestureSettings;
+      // Flutter's pointer state shares this recognizer's drag ownership and lifetime.
+      return _longPress.createNewPointerState(event);
+    }
+    return super.createNewPointerState(event);
+  }
+
+  @override
+  void dispose() {
+    _longPress.dispose();
+    super.dispose();
   }
 }
 

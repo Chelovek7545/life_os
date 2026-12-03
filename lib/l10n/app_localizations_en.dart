@@ -230,6 +230,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskKanbanView => 'Kanban';
 
   @override
+  String get kanbanFilters => 'Kanban filters';
+
+  @override
+  String get kanbanShowUndatedTasks => 'Show tasks without a date';
+
+  @override
   String get addTask => 'Create task';
 
   @override

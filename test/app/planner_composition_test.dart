@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habits_api/habits_api.dart';
 import 'package:tasks_api/tasks_api.dart';
@@ -121,6 +122,7 @@ void main() {
       final source = find.descendant(of: tree, matching: find.text(task.title));
       Future<TestGesture> startDrag() async {
         final gesture = await tester.startGesture(tester.getCenter(source));
+        await tester.pump(kLongPressTimeout);
         return gesture;
       }
 
@@ -235,6 +237,7 @@ void main() {
         matching: find.byKey(ValueKey(task.id)),
       );
       final gesture = await tester.startGesture(tester.getCenter(event));
+      await tester.pump(kLongPressTimeout);
       await gesture.moveBy(const Offset(40, 0));
       await tester.pump();
       final target = monday.add(const Duration(days: 1));

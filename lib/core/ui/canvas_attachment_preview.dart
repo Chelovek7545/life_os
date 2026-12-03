@@ -80,6 +80,159 @@ Future<bool> canPreviewCanvasAttachment(String name, Uint8List bytes) async {
   }
 }
 
+String _columnLabel(int index) {
+  var value = index + 1;
+  var result = '';
+  while (value > 0) {
+    result = String.fromCharCode(65 + (value - 1) % 26) + result;
+    value = (value - 1) ~/ 26;
+  }
+  return result;
+}
+
+class _SheetData {
+  _SheetData(List<List<String>> values)
+    : rows = List.unmodifiable(
+        values.map((row) => List<String>.unmodifiable(row)),
+      ),
+      columns = List.unmodifiable(
+        List.generate(
+          values.fold<int>(1, (width, row) => math.max(width, row.length)),
+          _columnLabel,
+        ),
+      );
+  final List<List<String>> rows;
+  final List<String> columns;
+}
+
+class _WorkbookData {
+  _WorkbookData(Map<String, List<List<String>>> values)
+    : sheets = Map.unmodifiable(
+        values.map((name, rows) => MapEntry(name, _SheetData(rows))),
+      ) {
+    estimatedBytes = sheets.entries.fold<int>(
+      0,
+      (total, entry) =>
+          total +
+          64 +
+          entry.key.length * 2 +
+          entry.value.columns.length * 40 +
+          entry.value.rows.fold<int>(
+            0,
+            (size, row) =>
+                size +
+                32 +
+                row.fold<int>(0, (size, value) => size + 40 + value.length * 2),
+          ),
+    );
+  }
+  final Map<String, _SheetData> sheets;
+  late final int estimatedBytes;
+}
+
+_WorkbookData _decodeWorkbookData(Uint8List bytes) =>
+    _WorkbookData(decodeCanvasWorkbook(bytes));
+_WorkbookData _decodeCsvData(Uint8List bytes) =>
+    _WorkbookData(decodeCanvasCsv(bytes));
+
+Future<Object?> _readAttachmentData(
+  String path,
+  Future<Uint8List> Function(String) read,
+) async {
+  final kind = canvasAttachmentKind(path);
+  if (kind == null) return null;
+  final bytes = await read(path);
+  if (kind == CanvasAttachmentKind.spreadsheet) {
+    return compute(
+      path.toLowerCase().endsWith('.csv')
+          ? _decodeCsvData
+          : _decodeWorkbookData,
+      bytes,
+    );
+  }
+  return bytes;
+}
+
+typedef _AttachmentCacheKey = ({
+  String path,
+  Future<Uint8List> Function(String) read,
+  DateTime? modifiedAt,
+});
+
+class CanvasAttachmentCache {
+  CanvasAttachmentCache({
+    this.maxBytes = 32 * 1024 * 1024,
+    this.maxEntries = 24,
+  }) : assert(maxBytes > 0),
+       assert(maxEntries > 0);
+  final int maxBytes;
+  final int maxEntries;
+  final _entries = <_AttachmentCacheKey, ({Object content, int bytes})>{};
+  final _pending = <_AttachmentCacheKey, Future<Object?>>{};
+  var _bytes = 0;
+  var _generation = 0;
+  var _disposed = false;
+  int get generation => _generation;
+
+  Future<Object?> load(
+    String path,
+    Future<Uint8List> Function(String) read, {
+    DateTime? modifiedAt,
+  }) {
+    if (_disposed) throw StateError('Attachment cache is closed');
+    final key = (path: path, read: read, modifiedAt: modifiedAt);
+    final cached = _entries.remove(key);
+    if (cached != null) {
+      _entries[key] = cached;
+      return Future.value(cached.content);
+    }
+    if (_pending[key] case final pending?) return pending;
+    final operation = _readAttachmentData(path, read);
+    _pending[key] = operation;
+    operation.then(
+      (content) {
+        if (!identical(_pending[key], operation)) return;
+        _pending.remove(key);
+        if (_disposed || content == null) return;
+        final bytes = content is Uint8List
+            ? content.length
+            : (content as _WorkbookData).estimatedBytes;
+        if (bytes > maxBytes) return;
+        while (_entries.isNotEmpty &&
+            (_entries.length >= maxEntries || _bytes + bytes > maxBytes)) {
+          _bytes -= _entries.remove(_entries.keys.first)!.bytes;
+        }
+        _entries[key] = (content: content, bytes: bytes);
+        _bytes += bytes;
+      },
+      onError: (Object _, StackTrace _) {
+        if (identical(_pending[key], operation)) _pending.remove(key);
+      },
+    );
+    return operation;
+  }
+
+  void invalidate(String path) {
+    _generation++;
+    for (final key in _entries.keys.where((key) => key.path == path).toList()) {
+      _bytes -= _entries.remove(key)!.bytes;
+    }
+    _pending.removeWhere((key, _) => key.path == path);
+  }
+
+  void clear() {
+    _generation++;
+    _entries.clear();
+    _pending.clear();
+    _bytes = 0;
+  }
+
+  void dispose() {
+    clear();
+    _disposed = true;
+  }
+}
+
 class InvalidCanvasData extends StatelessWidget {
   const InvalidCanvasData({super.key, this.onRetry, this.path});
   final VoidCallback? onRetry;
@@ -141,6 +294,8 @@ class CanvasAttachmentPreview extends StatefulWidget {
     this.interactive = false,
     this.linked = false,
     this.scrollableTable = false,
+    this.cache,
+    this.modifiedAt,
   });
 
   final String path;
@@ -148,6 +303,8 @@ class CanvasAttachmentPreview extends StatefulWidget {
   final bool interactive;
   final bool linked;
   final bool scrollableTable;
+  final CanvasAttachmentCache? cache;
+  final DateTime? modifiedAt;
 
   @override
   State<CanvasAttachmentPreview> createState() =>
@@ -156,28 +313,31 @@ class CanvasAttachmentPreview extends StatefulWidget {
 
 class _CanvasAttachmentPreviewState extends State<CanvasAttachmentPreview> {
   late Future<Object?> _content = _load();
+  int? _cacheGeneration;
 
   Future<Object?> _load() async {
+    _cacheGeneration = widget.cache?.generation;
     final kind = canvasAttachmentKind(widget.path);
     if (widget.linked || kind == null) {
       return null;
     }
-    final bytes = await widget.read(widget.path);
-    if (kind == CanvasAttachmentKind.spreadsheet) {
-      return compute(
-        widget.path.toLowerCase().endsWith('.csv')
-            ? decodeCanvasCsv
-            : decodeCanvasWorkbook,
-        bytes,
-      );
-    }
-    return bytes;
+    return widget.cache?.load(
+          widget.path,
+          widget.read,
+          modifiedAt: widget.modifiedAt,
+        ) ??
+        _readAttachmentData(widget.path, widget.read);
   }
 
   @override
   void didUpdateWidget(CanvasAttachmentPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.path != widget.path || oldWidget.linked != widget.linked) {
+    if (oldWidget.path != widget.path ||
+        oldWidget.linked != widget.linked ||
+        oldWidget.read != widget.read ||
+        oldWidget.cache != widget.cache ||
+        oldWidget.modifiedAt != widget.modifiedAt ||
+        _cacheGeneration != widget.cache?.generation) {
       _content = _load();
     }
   }
@@ -199,7 +359,10 @@ class _CanvasAttachmentPreviewState extends State<CanvasAttachmentPreview> {
         return InvalidCanvasData(
           path: widget.linked ? widget.path : null,
           onRetry: widget.interactive && !widget.linked
-              ? () => setState(() => _content = _load())
+              ? () => setState(() {
+                  widget.cache?.invalidate(widget.path);
+                  _content = _load();
+                })
               : null,
         );
       }
@@ -213,7 +376,7 @@ class _CanvasAttachmentPreviewState extends State<CanvasAttachmentPreview> {
         return widget.interactive ? InteractiveViewer(child: picture) : picture;
       }
       return _WorkbookPreview(
-        sheets: content as Map<String, List<List<String>>>,
+        workbook: content as _WorkbookData,
         interactive: widget.interactive || widget.scrollableTable,
         canvasGestures: widget.scrollableTable && !widget.interactive,
       );
@@ -223,11 +386,11 @@ class _CanvasAttachmentPreviewState extends State<CanvasAttachmentPreview> {
 
 class _WorkbookPreview extends StatefulWidget {
   const _WorkbookPreview({
-    required this.sheets,
+    required this.workbook,
     required this.interactive,
     required this.canvasGestures,
   });
-  final Map<String, List<List<String>>> sheets;
+  final _WorkbookData workbook;
   final bool interactive;
   final bool canvasGestures;
 
@@ -253,29 +416,16 @@ class _WorkbookPreviewState extends State<_WorkbookPreview> {
     if (_horizontal.hasClients) _horizontal.jumpTo(0);
   }
 
-  String _columnName(int index) {
-    var value = index + 1;
-    var result = '';
-    while (value > 0) {
-      result = String.fromCharCode(65 + (value - 1) % 26) + result;
-      value = (value - 1) ~/ 26;
-    }
-    return result;
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (widget.sheets.isEmpty) {
+    final sheets = widget.workbook.sheets;
+    if (sheets.isEmpty) {
       return Center(child: Text(context.l10n.emptySpreadsheet));
     }
-    final name = widget.sheets.containsKey(_selected)
-        ? _selected!
-        : widget.sheets.keys.first;
-    final rows = widget.sheets[name]!;
-    final columns = rows.fold<int>(
-      1,
-      (width, row) => math.max(width, row.length),
-    );
+    final name = sheets.containsKey(_selected) ? _selected! : sheets.keys.first;
+    final sheet = sheets[name]!;
+    final rows = sheet.rows;
+    final columns = sheet.columns.length;
     final shownColumns = widget.interactive ? columns : math.min(columns, 5);
     final shownRows = widget.interactive
         ? rows.length
@@ -317,7 +467,7 @@ class _WorkbookPreviewState extends State<_WorkbookPreview> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                for (final sheet in widget.sheets.keys)
+                for (final sheet in sheets.keys)
                   TextButton(
                     onPressed: widget.interactive
                         ? () => _selectSheet(sheet)
@@ -362,7 +512,7 @@ class _WorkbookPreviewState extends State<_WorkbookPreview> {
                       children: [
                         cell('', header: true, width: 40),
                         for (var col = 0; col < shownColumns; col++)
-                          cell(_columnName(col), header: true),
+                          cell(sheet.columns[col], header: true),
                       ],
                     ),
                     Expanded(
@@ -422,6 +572,8 @@ Future<void> showCanvasAttachment(
   required String path,
   required Future<Uint8List> Function(String) read,
   bool linked = false,
+  CanvasAttachmentCache? cache,
+  DateTime? modifiedAt,
 }) => showDialog<void>(
   context: context,
   builder: (context) => Dialog(
@@ -461,6 +613,8 @@ Future<void> showCanvasAttachment(
               read: read,
               interactive: true,
               linked: linked,
+              cache: cache,
+              modifiedAt: modifiedAt,
             ),
           ),
         ],

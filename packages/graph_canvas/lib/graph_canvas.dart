@@ -732,6 +732,9 @@ class _GraphViewState extends State<GraphView>
       ? math.min(widget.minScale, _canvasMinScale)
       : widget.minScale;
   final Map<String, GraphNode> _nodes = {};
+  final Map<String, Widget> _nodeContents = {};
+  final Map<String, _Visual> _nodeVisuals = {};
+  List<_EdgeSpec>? _edgeSpecs;
   String? _selectedId;
   final Set<String> _selectedNodes = {};
   final Set<String> _selectedNotes = {};
@@ -770,6 +773,7 @@ class _GraphViewState extends State<GraphView>
 
   // ── Notes ────────────────────────────────────────────────────────────────
   final Map<String, GraphNote> _notes = {};
+  final Map<String, Widget> _noteContents = {};
   StreamSubscription<List<GraphNote>>? _subNotes;
   String? _selectedNoteId;
   String? _resizingNoteId;
@@ -1949,6 +1953,7 @@ class _GraphViewState extends State<GraphView>
       point = (card.position & card.size).center;
       _setSelection({id}, {});
     }
+    setState(() {});
     _centerCamera(point, box.size.center(Offset.zero));
   }
 
@@ -2046,8 +2051,20 @@ class _GraphViewState extends State<GraphView>
       );
 
   List<_EdgeSpec> _buildEdges(GraphViewTheme theme, Rect? window) {
+    final edges = _edgeSpecs ??= _createEdges(theme);
+    return window == null
+        ? edges
+        : [
+            for (final edge in edges)
+              if (window.overlaps(
+                edge.rectFrom.expandToInclude(edge.rectTo).inflate(80),
+              ))
+                edge,
+          ];
+  }
+
+  List<_EdgeSpec> _createEdges(GraphViewTheme theme) {
     final out = <_EdgeSpec>[];
-    final origin = window?.topLeft ?? Offset.zero;
     for (final n in _nodes.values) {
       for (final (id, sequence) in [
         (n.parentId, false),
@@ -2055,14 +2072,10 @@ class _GraphViewState extends State<GraphView>
       ]) {
         final from = _nodes[id];
         if (from == null) continue;
-        final vf = _visualOf(from);
-        final vt = _visualOf(n);
+        final vf = _nodeVisuals.putIfAbsent(from.id, () => _visualOf(from));
+        final vt = _nodeVisuals.putIfAbsent(n.id, () => _visualOf(n));
         final alpha = math.min(vf.vis, vt.vis);
         if (alpha <= 0.01) continue;
-        if (window != null &&
-            !window.overlaps(vf.rect.expandToInclude(vt.rect).inflate(80))) {
-          continue;
-        }
         out.add(
           _EdgeSpec(
             from,
@@ -2071,8 +2084,8 @@ class _GraphViewState extends State<GraphView>
             theme.accentFor(n.depth),
             _reveals['${from.id}>${n.id}'] ?? 1,
             alpha,
-            vf.rect.shift(-origin),
-            vt.rect.shift(-origin),
+            vf.rect,
+            vt.rect,
             sequence,
           ),
         );
@@ -2179,6 +2192,15 @@ class _GraphViewState extends State<GraphView>
     final theme = widget.theme;
     final ns = widget.layout.nodeSize;
     final origin = window?.topLeft ?? Offset.zero;
+    _noteContents.removeWhere((id, _) {
+      final note = _notes[id];
+      return note == null ||
+          (window != null &&
+              !window.overlaps(note.position & note.size) &&
+              !_groupNotes.containsKey(id) &&
+              _editingNoteId != id &&
+              _resizingNoteId != id);
+    });
     final frames = _frames.where(
       (frame) =>
           frame.id == _frameDrag?.id ||
@@ -2190,14 +2212,16 @@ class _GraphViewState extends State<GraphView>
     // Слой нод с учётом сворачивания: лерп позиции к центру свёрнутой ноды,
     // масштаб и прозрачность по прогрессу.
     final nodeLayer = <Widget>[];
+    final visibleNodes = <String>{};
     for (final n in _nodes.values) {
-      final v = _visualOf(n);
+      final v = _nodeVisuals.putIfAbsent(n.id, () => _visualOf(n));
       if (window != null &&
           !window.overlaps(v.rect) &&
           !_groupNodes.containsKey(n.id)) {
         continue;
       }
       final isCollapsed = _collapsed.contains(n.id);
+      visibleNodes.add(n.id);
       nodeLayer.add(
         Positioned(
           key: ValueKey(n.id),
@@ -2232,32 +2256,35 @@ class _GraphViewState extends State<GraphView>
                               _selectedNodes.length + _selectedNotes.length > 1
                           ? (d) => _contextSelection(d.globalPosition, node: n.id)
                           : null,
-                      child: (widget.nodeBuilder ?? _defaultBuilder)(
-                        context,
-                        NodeState(
-                          node: n,
-                          size: n.size,
-                          selected: _selectedNodes.contains(n.id),
-                          canDelete: widget.longPressDeletes,
-                          hasChildren: _childrenIdx[n.id]?.isNotEmpty ?? false,
-                          collapsed: isCollapsed,
-                          hiddenCount: isCollapsed
-                              ? _descendantsOf(n.id).length
-                              : 0,
-                          accent: theme.accentFor(n.depth),
-                          select: () => _selectObject(n.id),
-                          addChild: () => _requestChild(n),
-                          remove: () {
-                            HapticFeedback.mediumImpact();
-                            _act(GraphAction.remove(id: n.id));
-                          },
-                          toggleCollapse: () => _toggleCollapse(n),
-                          dragStart: (d) => _dragStart(n, d),
-                          dragUpdate: (d) => _dragUpdate(n, d),
-                          dragEnd: (_) => _dragEnd(n),
-                          startConnection: _canStartConnection(n.id)
-                              ? (d) => _startConnection(n.id, d)
-                              : null,
+                      child: _nodeContents.putIfAbsent(
+                        n.id,
+                        () => _NodeContent(
+                          builder: widget.nodeBuilder ?? _defaultBuilder,
+                          state: NodeState(
+                            node: n,
+                            size: n.size,
+                            selected: _selectedNodes.contains(n.id),
+                            canDelete: widget.longPressDeletes,
+                            hasChildren: _childrenIdx[n.id]?.isNotEmpty ?? false,
+                            collapsed: isCollapsed,
+                            hiddenCount: isCollapsed
+                                ? _descendantsOf(n.id).length
+                                : 0,
+                            accent: theme.accentFor(n.depth),
+                            select: () => _selectObject(n.id),
+                            addChild: () => _requestChild(n),
+                            remove: () {
+                              HapticFeedback.mediumImpact();
+                              _act(GraphAction.remove(id: n.id));
+                            },
+                            toggleCollapse: () => _toggleCollapse(n),
+                            dragStart: (d) => _dragStart(n, d),
+                            dragUpdate: (d) => _dragUpdate(n, d),
+                            dragEnd: (_) => _dragEnd(n),
+                            startConnection: _canStartConnection(n.id)
+                                ? (d) => _startConnection(n.id, d)
+                                : null,
+                          ),
                         ),
                       ),
                     ),
@@ -2269,6 +2296,7 @@ class _GraphViewState extends State<GraphView>
         ),
       );
     }
+    _nodeContents.removeWhere((id, _) => !visibleNodes.contains(id));
 
     return _worldGestures(
       size: window?.size ?? widget.layout.worldSize,
@@ -2329,9 +2357,8 @@ class _GraphViewState extends State<GraphView>
                 painter: _EdgesPainter(
                   _buildEdges(theme, window),
                   theme,
-                  preview == null
-                      ? null
-                      : (preview.$1 - origin, preview.$2 - origin, preview.$3),
+                  preview,
+                  origin: origin,
                   straight: widget.straightEdges,
                   limitDashes: window != null,
                 ),
@@ -2384,37 +2411,42 @@ class _GraphViewState extends State<GraphView>
                   child: _PopIn(
                     enabled: widget.animateTransitions,
                     delayMs: _booted ? 0 : math.min(nt.index * 90, 600),
-                    child: (widget.noteBuilder ?? _defaultNoteBuilder)(
-                      context,
-                      NoteState(
-                        note: nt,
-                        size: nt.size,
-                        text: _noteDrafts[nt.id] ?? nt.text,
-                        selected: _selectedNotes.contains(nt.id),
-                        selectionCount: _selection.length,
-                        onSelectionContextMenu:
-                            widget.onSelectionContextMenu == null
-                            ? null
-                            : (position) =>
-                                  _contextSelection(position, note: nt.id),
-                        editing: _editingNoteId == nt.id,
-                        canDelete: widget.notesDeletable,
-                        accent: theme.accentFor(nt.index),
-                        select: () => _noteSelect(nt),
-                        beginEdit: () => _beginNoteEdit(nt),
-                        endEdit: _commitNoteEdit,
-                        updateText: (t) => _updateNoteDraft(nt, t),
-                        remove: () {
-                          HapticFeedback.mediumImpact();
-                          _act(GraphAction.removeNote(id: nt.id));
-                        },
-                        dragStart: (d) => _noteDragStart(nt, d),
-                        dragUpdate: (d) => _noteDragUpdate(nt, d),
-                        dragEnd: (_) => _noteDragEnd(nt),
-                        onResize: (size) => _noteResizeUpdate(nt, size),
-                        onResizeEnd: () => _noteResizeEnd(nt),
-                        startResize: (edge, position) =>
-                            _startNoteResize(nt.id, edge, position),
+                    child: _noteContents.putIfAbsent(
+                      nt.id,
+                      () => RepaintBoundary(
+                        child: _NoteContent(
+                          builder: widget.noteBuilder ?? _defaultNoteBuilder,
+                          state: NoteState(
+                            note: nt,
+                            size: nt.size,
+                            text: _noteDrafts[nt.id] ?? nt.text,
+                            selected: _selectedNotes.contains(nt.id),
+                            selectionCount: _selection.length,
+                            onSelectionContextMenu:
+                                widget.onSelectionContextMenu == null
+                                ? null
+                                : (position) =>
+                                      _contextSelection(position, note: nt.id),
+                            editing: _editingNoteId == nt.id,
+                            canDelete: widget.notesDeletable,
+                            accent: theme.accentFor(nt.index),
+                            select: () => _noteSelect(nt),
+                            beginEdit: () => _beginNoteEdit(nt),
+                            endEdit: _commitNoteEdit,
+                            updateText: (t) => _updateNoteDraft(nt, t),
+                            remove: () {
+                              HapticFeedback.mediumImpact();
+                              _act(GraphAction.removeNote(id: nt.id));
+                            },
+                            dragStart: (d) => _noteDragStart(nt, d),
+                            dragUpdate: (d) => _noteDragUpdate(nt, d),
+                            dragEnd: (_) => _noteDragEnd(nt),
+                            onResize: (size) => _noteResizeUpdate(nt, size),
+                            onResizeEnd: () => _noteResizeEnd(nt),
+                            startResize: (edge, position) =>
+                                _startNoteResize(nt.id, edge, position),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -2596,6 +2628,12 @@ class _GraphViewState extends State<GraphView>
 
   @override
   Widget build(BuildContext context) {
+    // Camera updates only rebuild InteractiveViewer's viewport. Reuse its
+    // content until graph data, selection, editing or widget inputs change.
+    _noteContents.clear();
+    _nodeContents.clear();
+    _nodeVisuals.clear();
+    _edgeSpecs = null;
     final theme = widget.theme;
     // Keep the recognizer until pointer-up/cancel even if a modifier is released.
     final frameEnabled =
@@ -2991,6 +3029,24 @@ class _DefaultNodeCardState extends State<DefaultNodeCard> {
       ),
     );
   }
+}
+
+class _NodeContent extends StatelessWidget {
+  const _NodeContent({required this.builder, required this.state});
+  final NodeWidgetBuilder builder;
+  final NodeState state;
+
+  @override
+  Widget build(BuildContext context) => builder(context, state);
+}
+
+class _NoteContent extends StatelessWidget {
+  const _NoteContent({required this.builder, required this.state});
+  final NoteWidgetBuilder builder;
+  final NoteState state;
+
+  @override
+  Widget build(BuildContext context) => builder(context, state);
 }
 
 /// Дефолтная заметка-стикер: драг, выделение, инлайн-редактирование текста и ресайз.
@@ -3778,7 +3834,7 @@ class _EdgeSpec {
   final Rect rectFrom;
   final Rect rectTo;
   final bool sequence;
-  const _EdgeSpec(
+  _EdgeSpec(
     this.from,
     this.to,
     this.cFrom,
@@ -3789,6 +3845,7 @@ class _EdgeSpec {
     this.rectTo,
     this.sequence,
   );
+  _EdgeDrawing? drawing;
 }
 
 class _EdgesPainter extends CustomPainter {
@@ -3797,86 +3854,28 @@ class _EdgesPainter extends CustomPainter {
   final (Offset, Offset, Color)? preview;
   final bool straight;
   final bool limitDashes;
+  final Offset origin;
   const _EdgesPainter(
     this.edges,
     this.theme,
     this.preview, {
     required this.straight,
     required this.limitDashes,
+    this.origin = Offset.zero,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(-origin.dx, -origin.dy);
     for (final e in edges) {
-      if (e.alpha <= 0.01) continue;
-      final a = _edgeStart(e.rectFrom);
-      final b = _edgeEnd(e.rectTo);
-      final path = _edgePath(a, b, straight: straight);
-      final metrics = path.computeMetrics().firstOrNull;
-      if (metrics == null) continue;
-      if (e.sequence) {
-        final paint = Paint()
-          ..color = e.cTo.withValues(alpha: e.alpha)
-          ..strokeWidth = 2.4
-          ..style = PaintingStyle.stroke;
-        final metric = metrics;
-        final step = limitDashes ? math.max(14.0, metric.length / 512) : 14.0;
-        for (double offset = 0; offset < metric.length; offset += step) {
-          canvas.drawPath(
-            metric.extractPath(offset, offset + step * (8 / 14)),
-            paint,
-          );
-        }
-        canvas.drawPath(
-          Path()
-            ..moveTo(b.dx - 9, b.dy - 5)
-            ..lineTo(b.dx, b.dy)
-            ..lineTo(b.dx - 9, b.dy + 5),
-          paint,
-        );
-        continue;
-      }
-
-      Path drawn = path;
-      ui.PathMetric? pm;
-      if (e.reveal < 1) {
-        pm = metrics;
-        drawn = pm.extractPath(0, pm.length * e.reveal);
-      }
-
-      canvas.drawPath(
-        drawn,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = 8
-          ..color = e.cTo.withOpacity(0.12 * e.alpha),
+      final drawing = e.drawing ??= _EdgeDrawing(
+        e,
+        theme.text,
+        straight: straight,
+        limitDashes: limitDashes,
       );
-      canvas.drawPath(
-        drawn,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = 2.4
-          ..shader = ui.Gradient.linear(a, b, [
-            e.cFrom.withOpacity(0.55 * e.alpha),
-            e.cTo.withOpacity(e.alpha),
-          ]),
-      );
-
-      if (e.reveal < 1 && pm != null) {
-        final tip = pm.getTangentForOffset(pm.length * e.reveal)?.position ?? b;
-        canvas.drawCircle(
-          tip,
-          7,
-          Paint()..color = theme.text.withOpacity(0.18 * e.alpha),
-        );
-        canvas.drawCircle(
-          tip,
-          3.2,
-          Paint()..color = theme.text.withOpacity(e.alpha),
-        );
-      }
+      drawing.paint(canvas);
     }
     if (preview case (final start, final end, final color)) {
       canvas.drawPath(
@@ -3888,10 +3887,95 @@ class _EdgesPainter extends CustomPainter {
           ..color = color.withValues(alpha: 0.8),
       );
     }
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _EdgesPainter old) => true;
+  bool shouldRepaint(covariant _EdgesPainter old) =>
+      origin != old.origin ||
+      !listEquals(edges, old.edges) ||
+      preview != old.preview ||
+      straight != old.straight ||
+      limitDashes != old.limitDashes ||
+      theme != old.theme;
+}
+
+class _EdgeDrawing {
+  _EdgeDrawing(
+    _EdgeSpec edge,
+    Color text, {
+    required bool straight,
+    required bool limitDashes,
+  }) {
+    final a = _edgeStart(edge.rectFrom);
+    final b = _edgeEnd(edge.rectTo);
+    path = _edgePath(a, b, straight: straight);
+    if (edge.sequence) {
+      final metric = path.computeMetrics().firstOrNull;
+      final dashes = Path();
+      if (metric != null) {
+        final step = limitDashes ? math.max(14.0, metric.length / 512) : 14.0;
+        for (double offset = 0; offset < metric.length; offset += step) {
+          dashes.addPath(
+            metric.extractPath(offset, offset + step * (8 / 14)),
+            Offset.zero,
+          );
+        }
+        arrow = Path()
+          ..moveTo(b.dx - 9, b.dy - 5)
+          ..lineTo(b.dx, b.dy)
+          ..lineTo(b.dx - 9, b.dy + 5);
+      }
+      path = dashes;
+      line = Paint()
+        ..color = edge.cTo.withValues(alpha: edge.alpha)
+        ..strokeWidth = 2.4
+        ..style = PaintingStyle.stroke;
+    } else {
+      if (edge.reveal < 1) {
+        final metric = path.computeMetrics().firstOrNull;
+        if (metric != null) {
+          path = metric.extractPath(0, metric.length * edge.reveal);
+          tip =
+              metric.getTangentForOffset(metric.length * edge.reveal)?.position ??
+              b;
+          tipOuter = Paint()
+            ..color = text.withValues(alpha: .18 * edge.alpha);
+          tipInner = Paint()..color = text.withValues(alpha: edge.alpha);
+        }
+      }
+      glow = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 8
+        ..color = edge.cTo.withValues(alpha: .12 * edge.alpha);
+      line = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.4
+        ..shader = ui.Gradient.linear(a, b, [
+          edge.cFrom.withValues(alpha: .55 * edge.alpha),
+          edge.cTo.withValues(alpha: edge.alpha),
+        ]);
+    }
+  }
+  late Path path;
+  late final Paint line;
+  Paint? glow;
+  Path? arrow;
+  Offset? tip;
+  Paint? tipOuter;
+  Paint? tipInner;
+
+  void paint(Canvas canvas) {
+    if (glow case final paint?) canvas.drawPath(path, paint);
+    canvas.drawPath(path, line);
+    if (arrow case final path?) canvas.drawPath(path, line);
+    if (tip case final point?) {
+      canvas.drawCircle(point, 7, tipOuter!);
+      canvas.drawCircle(point, 3.2, tipInner!);
+    }
+  }
 }
 
 // ════════════════════════════════════════════════════════════════════════════

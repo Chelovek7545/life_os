@@ -68,53 +68,138 @@ void main() {
     ),
   );
 
-  for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+  for (final kind in [
+    PointerDeviceKind.touch,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+    PointerDeviceKind.mouse,
+  ]) {
     for (final compact in [false, true]) {
       for (final firstMove in [
         const Offset(40, 0),
         const Offset(-40, 0),
         const Offset(0, 40),
       ]) {
-        testWidgets(
-          'drags ${compact ? 'compact' : 'regular'} card on first $kind press '
-          'with $firstMove movement',
-          (tester) async {
-            var starts = 0;
-            var ends = 0;
-            var taps = 0;
-            TaskDrag? accepted;
-            await tester.pumpWidget(
-              buildTestApp(
-                compact: compact,
-                onTap: () => taps++,
-                onDragStarted: () => starts++,
-                onDragEnd: () => ends++,
-                onAccept: (drag) => accepted = drag,
-              ),
-            );
+        testWidgets('drags ${compact ? 'compact' : 'regular'} card with $kind '
+            'with $firstMove movement', (tester) async {
+          var starts = 0;
+          var ends = 0;
+          var taps = 0;
+          TaskDrag? accepted;
+          await tester.pumpWidget(
+            buildTestApp(
+              compact: compact,
+              onTap: () => taps++,
+              onDragStarted: () => starts++,
+              onDragEnd: () => ends++,
+              onAccept: (drag) => accepted = drag,
+            ),
+          );
 
-            final gesture = await tester.startGesture(
-              tester.getCenter(find.text(task.title)),
-              kind: kind,
+          final gesture = await tester.startGesture(
+            tester.getCenter(find.text(task.title)),
+            kind: kind,
+          );
+          expect(starts, 0);
+          if (kind != PointerDeviceKind.mouse) {
+            await tester.pump(
+              kLongPressTimeout - const Duration(milliseconds: 1),
             );
             expect(starts, 0);
-            await gesture.moveBy(firstMove);
-            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 1));
             expect(starts, 1);
+          }
+          await gesture.moveBy(firstMove);
+          await tester.pump();
+          expect(starts, 1);
 
-            await gesture.moveTo(tester.getCenter(find.byKey(targetKey)));
-            await tester.pump();
-            await gesture.up();
-            await tester.pumpAndSettle();
+          await gesture.moveTo(tester.getCenter(find.byKey(targetKey)));
+          await tester.pump();
+          await gesture.up();
+          await tester.pumpAndSettle();
 
-            expect(accepted?.task.id, task.id);
-            expect(ends, 1);
-            expect(taps, 0);
-          },
-        );
+          expect(accepted?.task.id, task.id);
+          expect(ends, 1);
+          expect(taps, 0);
+        });
       }
     }
   }
+
+  for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.stylus]) {
+    testWidgets('a quick $kind swipe over a card scrolls instead of dragging', (
+      tester,
+    ) async {
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      var starts = 0;
+      var taps = 0;
+      await tester.pumpWidget(
+        buildTestApp(
+          scrollController: scroll,
+          onDragStarted: () => starts++,
+          onTap: () => taps++,
+        ),
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text(task.title)),
+        kind: kind,
+      );
+      await gesture.moveBy(const Offset(0, -40));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -100));
+      await tester.pump(kLongPressTimeout);
+      expect(scroll.offset, greaterThan(0));
+      expect(starts, 0);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(starts, 0);
+      expect(taps, 0);
+    });
+  }
+
+  testWidgets('touch and mouse keep their own activation on the same card', (
+    tester,
+  ) async {
+    var starts = 0;
+    await tester.pumpWidget(buildTestApp(onDragStarted: () => starts++));
+    for (final kind in [
+      PointerDeviceKind.mouse,
+      PointerDeviceKind.touch,
+      PointerDeviceKind.mouse,
+      PointerDeviceKind.stylus,
+    ]) {
+      final previousStarts = starts;
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text(task.title)),
+        kind: kind,
+      );
+      if (kind != PointerDeviceKind.mouse) {
+        await tester.pump(kLongPressTimeout - const Duration(milliseconds: 1));
+        expect(starts, previousStarts);
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      await gesture.moveBy(const Offset(40, 0));
+      await tester.pump();
+      expect(starts, previousStarts + 1);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('removing a card cancels a pending touch hold', (tester) async {
+    var starts = 0;
+    await tester.pumpWidget(buildTestApp(onDragStarted: () => starts++));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text(task.title)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(kLongPressTimeout);
+    await gesture.up();
+    expect(starts, 0);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final cancel in [true, false]) {
     testWidgets(
@@ -218,7 +303,12 @@ void main() {
       ),
     );
 
-    await tester.drag(find.text(task.title), const Offset(300, 100));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text(task.title)),
+    );
+    await tester.pump(kLongPressTimeout);
+    await gesture.moveTo(tester.getCenter(find.byKey(targetKey)));
+    await gesture.up();
     await tester.pumpAndSettle();
 
     expect(starts, 0);

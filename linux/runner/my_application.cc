@@ -34,7 +34,7 @@ static void my_application_activate(GApplication* application) {
   // if future cases occur).
 
   // Set minimum size (e.g., 800 x 600)
-  gtk_widget_set_size_request(GTK_WIDGET(window), 800, 1200);
+  gtk_widget_set_size_request(GTK_WIDGET(window), 800, 600);
 
   // ... rest of the application activation code
   gtk_widget_show(GTK_WIDGET(window));

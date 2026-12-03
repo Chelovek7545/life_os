@@ -15,8 +15,21 @@ class CanvasAttachmentsPanel extends StatefulWidget {
 }
 
 class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
+  final _cache = CanvasAttachmentCache();
   String _query = '';
   CanvasAttachmentKind? _kind;
+
+  @override
+  void didUpdateWidget(CanvasAttachmentsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) _cache.clear();
+  }
+
+  @override
+  void dispose() {
+    _cache.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -149,6 +162,8 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
                                     path: file.path,
                                     read: storage.readAttachment,
                                     linked: file.linked,
+                                    cache: _cache,
+                                    modifiedAt: file.modifiedAt,
                                   ),
                             child: Column(
                               children: [
@@ -160,6 +175,8 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
                                       path: file.path,
                                       read: storage!.readAttachment,
                                       linked: file.linked,
+                                      cache: _cache,
+                                      modifiedAt: file.modifiedAt,
                                     ),
                                   ),
                                 ),

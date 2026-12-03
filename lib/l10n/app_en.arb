@@ -72,6 +72,8 @@
   "taskListView": "List",
   "taskCalendarView": "Calendar",
   "taskKanbanView": "Kanban",
+  "kanbanFilters": "Kanban filters",
+  "kanbanShowUndatedTasks": "Show tasks without a date",
   "addTask": "Create task",
   "noTasks": "No tasks",
   "dayView": "Day",

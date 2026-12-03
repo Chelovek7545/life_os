@@ -1,5 +1,6 @@
 import 'package:core_contracts/core_contracts.dart' show StorageException;
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:tasks_api/tasks_api.dart';
@@ -119,6 +120,7 @@ void main() {
         (await tester.runAsync(() => app.tasksRepository.getById(task.id)))!;
     Future<TestGesture> drag(Finder source, Finder target) async {
       final gesture = await tester.startGesture(tester.getCenter(source));
+      await tester.pump(kLongPressTimeout);
       await gesture.moveTo(tester.getCenter(target));
       await tester.pump();
       return gesture;
@@ -154,6 +156,10 @@ void main() {
     expect((await saved()).dueDate, task.dueDate);
 
     await tester.tap(find.byIcon(Icons.view_kanban_outlined));
+    await pumpStorage(tester);
+    await tester.tap(find.byKey(const ValueKey('tasks.kanban-filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckedPopupMenuItem<bool>));
     await pumpStorage(tester);
     final column = find.byKey(
       const ValueKey(('kanban.column', TaskStatus.inProgress)),
@@ -228,7 +234,10 @@ void main() {
       Future<void> move(Task task, DateTime from, DateTime to) async {
         final source = card(task, from);
         final rect = tester.getRect(source);
-        final gesture = await tester.startGesture(rect.center);
+        final gesture = await tester.startGesture(
+          rect.center,
+          kind: PointerDeviceKind.mouse,
+        );
         await gesture.moveBy(const Offset(40, 0));
         await tester.pump();
         final feedback = find.byKey(ValueKey(('week.feedback', from, task.id)));

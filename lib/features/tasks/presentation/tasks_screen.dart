@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/empty_placeholder.dart';
@@ -90,6 +91,7 @@ class TasksScreenState extends State<TasksScreen> {
       !widget.viewModel.currentUiFlags.isEventMode &&
       widget.viewModel.currentFilterValue.period == DatePeriod.week;
   bool _kanbanMode = false;
+  bool _showKanbanUnscheduled = false;
   bool _showUnscheduledOverlay = false;
   bool _showDateOnlyPanel = true;
   bool _draggingFromOverlay = false;
@@ -377,11 +379,8 @@ class TasksScreenState extends State<TasksScreen> {
             loading: () => _withTaskRefresh(const CircularProgressIndicator()),
             empty: (_, _) => board(const []),
             error: (_) => _withTaskRefresh(Text(context.l10n.taskLoadError)),
-            loaded: (items, _, _, _, unscheduled) => board(
-              widget.viewModel.currentFilterValue.period == DatePeriod.day
-                  ? items
-                  : [...items, ...unscheduled],
-            ),
+            loaded: (items, _, _, _, unscheduled) =>
+                board([...items, if (_showKanbanUnscheduled) ...unscheduled]),
           );
         },
       );
@@ -582,6 +581,7 @@ class TasksScreenState extends State<TasksScreen> {
                             onTabChanged: _onPeriodChanged,
                           ),
                         ),
+                        if (_kanbanMode) _buildKanbanFilterButton(),
                         if (currentFilter.period == DatePeriod.week &&
                             !_kanbanMode)
                           IconButton(
@@ -624,6 +624,30 @@ class TasksScreenState extends State<TasksScreen> {
       ],
     );
   }
+
+  Widget _buildKanbanFilterButton() => PopupMenuTheme(
+    data: AppMenuStyles.popup,
+    child: PopupMenuButton<bool>(
+      key: const ValueKey('tasks.kanban-filters'),
+      tooltip: context.l10n.kanbanFilters,
+      style: const ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(
+        _showKanbanUnscheduled ? Icons.filter_alt : Icons.filter_alt_outlined,
+        color: _showKanbanUnscheduled ? AppColors.primary : null,
+      ),
+      onSelected: (show) => setState(() => _showKanbanUnscheduled = show),
+      itemBuilder: (_) => [
+        CheckedPopupMenuItem<bool>(
+          value: !_showKanbanUnscheduled,
+          checked: _showKanbanUnscheduled,
+          child: Text(context.l10n.kanbanShowUndatedTasks),
+        ),
+      ],
+    ),
+  );
 
   Widget _buildTaskForm(
     BuildContext context,

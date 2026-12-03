@@ -10,7 +10,7 @@ class MainFlutterWindow: NSWindow {
 
 
     // Set minimum window size 
-    self.minSize = NSSize(width: 800, height: 1200)
+    self.minSize = NSSize(width: 800, height: 600)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
