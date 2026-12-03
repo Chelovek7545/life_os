@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:csv/csv.dart' as csv;
 import 'package:excel_community/excel_community.dart' as excel;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
@@ -139,12 +140,14 @@ class CanvasAttachmentPreview extends StatefulWidget {
     required this.read,
     this.interactive = false,
     this.linked = false,
+    this.scrollableTable = false,
   });
 
   final String path;
   final Future<Uint8List> Function(String) read;
   final bool interactive;
   final bool linked;
+  final bool scrollableTable;
 
   @override
   State<CanvasAttachmentPreview> createState() =>
@@ -211,16 +214,22 @@ class _CanvasAttachmentPreviewState extends State<CanvasAttachmentPreview> {
       }
       return _WorkbookPreview(
         sheets: content as Map<String, List<List<String>>>,
-        interactive: widget.interactive,
+        interactive: widget.interactive || widget.scrollableTable,
+        canvasGestures: widget.scrollableTable && !widget.interactive,
       );
     },
   );
 }
 
 class _WorkbookPreview extends StatefulWidget {
-  const _WorkbookPreview({required this.sheets, required this.interactive});
+  const _WorkbookPreview({
+    required this.sheets,
+    required this.interactive,
+    required this.canvasGestures,
+  });
   final Map<String, List<List<String>>> sheets;
   final bool interactive;
+  final bool canvasGestures;
 
   @override
   State<_WorkbookPreview> createState() => _WorkbookPreviewState();
@@ -228,6 +237,21 @@ class _WorkbookPreview extends StatefulWidget {
 
 class _WorkbookPreviewState extends State<_WorkbookPreview> {
   String? _selected;
+  final _vertical = ScrollController();
+  final _horizontal = ScrollController();
+
+  @override
+  void dispose() {
+    _vertical.dispose();
+    _horizontal.dispose();
+    super.dispose();
+  }
+
+  void _selectSheet(String sheet) {
+    setState(() => _selected = sheet);
+    if (_vertical.hasClients) _vertical.jumpTo(0);
+    if (_horizontal.hasClients) _horizontal.jumpTo(0);
+  }
 
   String _columnName(int index) {
     var value = index + 1;
@@ -284,7 +308,7 @@ class _WorkbookPreviewState extends State<_WorkbookPreview> {
           ),
         );
 
-    return Column(
+    final table = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
@@ -296,7 +320,7 @@ class _WorkbookPreviewState extends State<_WorkbookPreview> {
                 for (final sheet in widget.sheets.keys)
                   TextButton(
                     onPressed: widget.interactive
-                        ? () => setState(() => _selected = sheet)
+                        ? () => _selectSheet(sheet)
                         : null,
                     style: TextButton.styleFrom(
                       foregroundColor: sheet == name
@@ -316,47 +340,78 @@ class _WorkbookPreviewState extends State<_WorkbookPreview> {
           ),
         ),
         Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: widget.interactive
-                ? null
-                : const NeverScrollableScrollPhysics(),
-            child: SizedBox(
-              width: 40 + shownColumns * 112,
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      cell('', header: true, width: 40),
-                      for (var col = 0; col < shownColumns; col++)
-                        cell(_columnName(col), header: true),
-                    ],
-                  ),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: EdgeInsets.zero,
-                      itemExtent: rowHeight,
-                      physics: widget.interactive
-                          ? null
-                          : const NeverScrollableScrollPhysics(),
-                      itemCount: shownRows,
-                      itemBuilder: (_, index) => Row(
-                        children: [
-                          cell('${index + 1}', header: true, width: 40),
-                          for (var col = 0; col < shownColumns; col++)
-                            cell(
-                              col < rows[index].length ? rows[index][col] : '',
-                            ),
-                        ],
+          child: Scrollbar(
+            controller: _horizontal,
+            thumbVisibility: widget.interactive,
+            interactive: widget.interactive,
+            scrollbarOrientation: ScrollbarOrientation.bottom,
+            notificationPredicate: (notification) =>
+                notification.metrics.axis == Axis.horizontal,
+            child: SingleChildScrollView(
+              controller: _horizontal,
+              primary: false,
+              scrollDirection: Axis.horizontal,
+              physics: widget.interactive
+                  ? null
+                  : const NeverScrollableScrollPhysics(),
+              child: SizedBox(
+                width: 40 + shownColumns * 112,
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        cell('', header: true, width: 40),
+                        for (var col = 0; col < shownColumns; col++)
+                          cell(_columnName(col), header: true),
+                      ],
+                    ),
+                    Expanded(
+                      child: Scrollbar(
+                        controller: _vertical,
+                        thumbVisibility: widget.interactive,
+                        interactive: widget.interactive,
+                        notificationPredicate: (notification) =>
+                            notification.metrics.axis == Axis.vertical,
+                        child: ListView.builder(
+                          controller: _vertical,
+                          primary: false,
+                          padding: EdgeInsets.zero,
+                          itemExtent: rowHeight,
+                          physics: widget.interactive
+                              ? null
+                              : const NeverScrollableScrollPhysics(),
+                          itemCount: shownRows,
+                          itemBuilder: (_, index) => Row(
+                            children: [
+                              cell('${index + 1}', header: true, width: 40),
+                              for (var col = 0; col < shownColumns; col++)
+                                cell(
+                                  col < rows[index].length
+                                      ? rows[index][col]
+                                      : '',
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ],
+    );
+    final behavior = ScrollConfiguration.of(context);
+    return ScrollConfiguration(
+      behavior: behavior.copyWith(
+        scrollbars: false,
+        dragDevices: widget.canvasGestures
+            ? behavior.dragDevices.difference({PointerDeviceKind.trackpad})
+            : null,
+      ),
+      child: table,
     );
   }
 }

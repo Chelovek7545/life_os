@@ -6,6 +6,7 @@ import 'package:excel_community/excel_community.dart' as excel;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/ui/canvas_attachment_preview.dart';
@@ -31,6 +32,32 @@ Uint8List _workbook() {
     excel.IntCellValue(125),
   ]);
   book['План'].appendRow([excel.TextCellValue('Следующий месяц')]);
+  return Uint8List.fromList(book.encode()!);
+}
+
+Uint8List _longTable(bool workbook) {
+  final rows = [
+    for (var row = 1; row <= 30; row++)
+      [
+        for (var col = 0; col < 8; col++)
+          col == 0
+              ? 'row$row'
+              : col == 7
+              ? 'right$row'
+              : 'value$row-$col',
+      ],
+  ];
+  if (!workbook) {
+    return Uint8List.fromList(
+      utf8.encode(rows.map((row) => row.join(',')).join('\n')),
+    );
+  }
+  final book = excel.Excel.createExcel();
+  for (final row in rows) {
+    book['Sheet1'].appendRow([
+      for (final value in row) excel.TextCellValue(value),
+    ]);
+  }
   return Uint8List.fromList(book.encode()!);
 }
 
@@ -357,6 +384,87 @@ void main() {
       await reopened.dispose();
     },
   );
+
+  for (final workbook in [false, true]) {
+    testWidgets(
+      'canvas ${workbook ? 'Excel' : 'CSV'} scrolls to the last row and preserves camera gestures',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final name = workbook ? 'rows.xlsx' : 'rows.csv';
+        final (app, model, id) = (await tester.runAsync(() async {
+          final app = await createTestApp(enableObsidian: false);
+          final board = await app.pulseScreenViewModel.createCanvas(
+            title: 'Полная таблица',
+          );
+          final model = await app.pulseScreenViewModel.openCanvas(board);
+          final id = await model.addAttachment(
+            name,
+            _longTable(workbook),
+            const Offset(200, 200),
+          );
+          return (app, model, id);
+        }))!;
+        addTearDown(() => disposeTestApp(tester, app));
+        await tester.pumpWidget(
+          MaterialApp(home: LifeGraphScreen(viewModel: model)),
+        );
+        final preview = find.byType(CanvasAttachmentPreview);
+        await _until(tester, find.text('row1'));
+        await tester.pumpAndSettle();
+        final camera = tester
+            .widget<graph.GraphView>(find.byType(graph.GraphView))
+            .camera!;
+        camera.focusCard(id, note: true);
+        await tester.pumpAndSettle();
+        final center = camera.viewportCenter;
+        final position = model.notes.single.position;
+        final cursor = tester.getCenter(preview) + const Offset(0, 30);
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: cursor,
+            scrollDelta: const Offset(0, 2500),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('row30').hitTestable(), findsOneWidget);
+        expect(camera.viewportCenter, center);
+        expect(model.notes.single.position, position);
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: cursor,
+            scrollDelta: const Offset(2500, 0),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('right30').hitTestable(), findsOneWidget);
+        expect(camera.viewportCenter, center);
+        final trackpad = TestPointer(41, PointerDeviceKind.trackpad);
+        await tester.sendEventToBinding(trackpad.panZoomStart(cursor));
+        await tester.sendEventToBinding(
+          trackpad.panZoomUpdate(cursor, pan: const Offset(36, 18)),
+        );
+        await tester.sendEventToBinding(
+          trackpad.panZoomUpdate(cursor, pan: const Offset(104, 52)),
+        );
+        await tester.sendEventToBinding(trackpad.panZoomEnd());
+        await tester.pumpAndSettle();
+        expect(camera.viewportCenter!.dx, lessThan(center!.dx));
+        expect(camera.viewportCenter!.dy, lessThan(center.dy));
+        expect(model.notes.single.position, position);
+        await tester.dragFrom(
+          tester.getCenter(find.text(name)),
+          const Offset(80, 40),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+        expect(model.notes.single.position.dx, greaterThan(position.dx));
+        expect(model.notes.single.position.dy, greaterThan(position.dy));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('canvas imports photos and Library previews Excel sheets', (
     tester,

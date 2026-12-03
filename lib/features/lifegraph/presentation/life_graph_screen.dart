@@ -447,10 +447,16 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     }
                     if (source?.sourceId == 'attachment' ||
                         source?.sourceId == 'attachment-link') {
+                      final tablePreview =
+                          source!.sourceId == 'attachment' &&
+                          canvasAttachmentKind(source.path) ==
+                              CanvasAttachmentKind.spreadsheet;
                       return graph.DefaultNoteCard(
                         state: state,
                         theme: AppGraphThemes.dark,
-                        title: p.basename(source!.path),
+                        title: p.basename(source.path),
+                        interactivePreview:
+                            tablePreview && _canvasTool != _CanvasTool.hand,
                         preview: model.attachments == null
                             ? Center(
                                 child: Text(
@@ -461,6 +467,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                                 path: source.path,
                                 read: model.attachments!.readAttachment,
                                 linked: source.sourceId == 'attachment-link',
+                                scrollableTable: tablePreview,
                               ),
                         onOpen: () => _openAttachment(state.note),
                         onContextMenu:

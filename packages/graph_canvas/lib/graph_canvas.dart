@@ -690,6 +690,14 @@ class GraphView extends StatefulWidget {
 }
 
 class _CanvasTransformationController extends TransformationController {
+  bool _ignorePreviewWheel = false;
+
+  void ignorePreviewWheel() {
+    // InteractiveViewer also handles wheel events consumed by nested scrollables.
+    // Keep its matrix unchanged for this dispatch; trackpad gestures stay active.
+    _ignorePreviewWheel = true;
+    scheduleMicrotask(() => _ignorePreviewWheel = false);
+  }
   ({Offset viewport, Offset scene})? _pinchAnchor;
 
   void anchorPinch(Offset viewport) {
@@ -700,6 +708,9 @@ class _CanvasTransformationController extends TransformationController {
 
   @override
   set value(Matrix4 matrix) {
+    if (_ignorePreviewWheel) {
+      return;
+    }
     final anchor = _pinchAnchor;
     if (anchor != null) {
       // Keep the anchor during updates and InteractiveViewer's zoom inertia.
@@ -2992,8 +3003,9 @@ class DefaultNoteCard extends StatefulWidget {
   final Future<void> Function(String)? onTitleSubmitted;
   final VoidCallback? onOpen;
 
-  /// Passive content shown while the note is not being edited.
+  /// Content shown while the note is not being edited.
   final Widget? preview;
+  final bool interactivePreview;
 
   /// Whether a single tap opens the source text for editing.
   final bool editOnTap;
@@ -3006,6 +3018,7 @@ class DefaultNoteCard extends StatefulWidget {
     this.onTitleSubmitted,
     this.onOpen,
     this.preview,
+    this.interactivePreview = false,
     this.editOnTap = false,
   });
 
@@ -3242,7 +3255,20 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                                     ),
                                   )
                                 : widget.preview != null
-                                ? IgnorePointer(child: widget.preview)
+                                ? IgnorePointer(
+                                    ignoring: !widget.interactivePreview,
+                                    child: Listener(
+                                      onPointerSignal: widget.interactivePreview
+                                          ? (event) {
+                                              if (event is PointerScrollEvent &&
+                                                  event.kind == PointerDeviceKind.mouse) {
+                                                context.findAncestorStateOfType<_GraphViewState>()?._ctrl.ignorePreviewWheel();
+                                              }
+                                            }
+                                          : null,
+                                      child: widget.preview,
+                                    ),
+                                  )
                                 : Align(
                                     alignment: Alignment.topLeft,
                                     child: s.text.isEmpty
