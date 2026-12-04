@@ -9,7 +9,6 @@ import 'package:obsidian_plugin/obsidian_plugin.dart';
 import 'package:path/path.dart' as p;
 import 'package:plugin_runtime/plugin_runtime.dart';
 import 'package:uuid/uuid.dart';
-import 'preferences_canvas_session.dart';
 
 class GraphStorageRepository
     implements
@@ -31,6 +30,7 @@ class GraphStorageRepository
     this.obsidian,
     this.onNoteRenamed,
     this.defaultLocalRoot,
+    this.volatileFallback,
     this.files = const LocalVaultFiles(),
   });
   final ValueListenable<GraphStorageTarget> target;
@@ -39,6 +39,7 @@ class GraphStorageRepository
   final ObsidianVault? obsidian;
   final Future<void> Function(String previous, String next)? onNoteRenamed;
   final Future<String> Function()? defaultLocalRoot;
+  final CanvasCatalogStore? volatileFallback;
   final VaultFiles files;
   final _noteRenames = StreamController<NotePathChange>.broadcast();
   final _attachmentChanges = StreamController<void>.broadcast();
@@ -828,7 +829,7 @@ class GraphStorageRepository
   Future<List<String>> listCanvasIds() async {
     _check();
     return {
-      ...await PreferencesCanvasSession.listIds(),
+      ...?await volatileFallback?.listCanvasIds(),
       ...?await _active?.listCanvasBoardIds(),
     }.toList();
   }
@@ -836,15 +837,17 @@ class GraphStorageRepository
   @override
   Future<CanvasBoardSession> openCatalogCanvas(String id) async {
     _check();
-    final local = await PreferencesCanvasSession.open(id);
-    if (_active == null || state.vaultPath.isEmpty) return local;
-    final file = await openCanvasBoard(id);
-    if (await local.read() != null &&
-        await file.read() == null &&
-        !await file.isDeleted()) {
-      return local;
+    if (_active == null || state.vaultPath.isEmpty) {
+      final fallback = volatileFallback;
+      if (fallback == null) throw StateError('Выберите папку Pulse для канвасов.');
+      final epoch = _rootEpoch;
+      final session = await fallback.openCatalogCanvas(id);
+      return _GraphBoardSession(session, () {
+        _check();
+        if (epoch != _rootEpoch) throw StateError('Папка Pulse изменилась.');
+      });
     }
-    return file;
+    return openCanvasBoard(id);
   }
 
   @override

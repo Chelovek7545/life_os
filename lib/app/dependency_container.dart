@@ -52,6 +52,10 @@ import 'package:life_os/features/tasks/data/telegram_task_queries.dart';
 import 'package:life_os/features/lifegraph/data/graph_positions_repository.dart';
 import 'package:life_os/features/lifegraph/data/graph_notes_repository.dart';
 import 'package:life_os/features/lifegraph/data/graph_storage_repository.dart';
+import 'package:life_os/features/lifegraph/data/canvas_graph_data.dart';
+import 'package:life_os/features/lifegraph/data/memory_canvas_catalog.dart';
+import 'package:life_os/features/lifegraph/data/graph_preferences_migration.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/l10n/app_localizations.dart';
@@ -74,6 +78,7 @@ class DependencyContainer {
     AppDatabase? database,
     DatabaseStorage? databaseStorage,
     Future<String> Function()? defaultGraphRoot,
+    this.legacyGraphPreferences,
     this.experimentalSyncDatasetId,
     this.enableSync = const bool.fromEnvironment(
       'ENABLE_SYNC',
@@ -152,21 +157,27 @@ class DependencyContainer {
         : null;
     ui = PluginUiRegistry();
     navigation = PluginNavigationController(ui);
-    graphPositionsRepository = GraphPositionsRepository();
-    graphNotesRepository = GraphNotesRepository();
     graphStorageRepository = GraphStorageRepository(
       target: SettingsService.graphStorageTarget,
       vaultFolders: SettingsService.graphFolders,
       obsidian: obsidianRepository,
       files: graphFiles,
       defaultLocalRoot: resolveGraphRoot,
-      onNoteRenamed: graphNotesRepository.renameSource,
+      volatileFallback: database != null ? MemoryCanvasCatalog() : null,
+      onNoteRenamed: (previous, next) =>
+          graphNotesRepository.renameSource(previous, next),
       beforeSwitch: () async {
         await Future.wait([
           lifeGraphPlugin.viewModel.closeGraphs(),
           resourcesPlugin.viewModel.flush(),
         ]);
       },
+    );
+    graphData = CanvasGraphData(store: graphStorageRepository);
+    graphPositionsRepository = GraphPositionsRepository(data: graphData);
+    graphNotesRepository = GraphNotesRepository(
+      data: graphData,
+      storageChanges: graphStorageRepository.watch().skip(1).map((_) {}),
     );
     graphContributors = GraphContributorRegistry();
     graphPresentations = GraphNodePresentationRegistry();
@@ -409,6 +420,8 @@ class DependencyContainer {
   late final WorkLogsRepository workLogsRepository;
   late final GraphPositionsRepository graphPositionsRepository;
   late final GraphNotesRepository graphNotesRepository;
+  late final CanvasGraphData graphData;
+  final GraphPreferenceSource? legacyGraphPreferences;
   late final ObsidianVault? obsidianRepository;
   late final GraphStorageRepository graphStorageRepository;
   GraphBuilder get graphBuilder => lifeGraphPlugin.graphBuilder;
@@ -446,8 +459,29 @@ class DependencyContainer {
     if (syncDataset != null) {
       await taskSyncStore.initialize(syncDataset);
     }
-    await graphNotesRepository.init();
     await plugins.start();
+    for (final source in [
+      GraphPreferenceSource.preferences(await SharedPreferences.getInstance()),
+      ?legacyGraphPreferences,
+    ]) {
+      await GraphPreferencesMigration(
+        source: source,
+        files: graphStorageRepository.files,
+        root: graphStorageRepository.state.vaultPath,
+        folders: graphStorageRepository.folders,
+        canvases: graphStorageRepository,
+        project: (id, standalone) => graphBuilder
+            .watchGraph(id, standaloneIds: Stream.value(standalone))
+            .first,
+        sizeFor: (node) {
+          final size = graphPresentations.sizeFor(node.kind);
+          return (width: size.width, height: size.height);
+        },
+      ).run();
+    }
+    await graphNotesRepository.init();
+    await graphNotesRepository.refresh();
+    await lifeGraphPlugin.viewModel.reloadCanvases();
   }
 
   Future<void> dispose() => _disposal ??= _dispose();
@@ -472,6 +506,7 @@ class DependencyContainer {
     await close('graphContributors', graphContributors.dispose);
     await close('graphPresentations', graphPresentations.dispose);
     await close('graphNotes', graphNotesRepository.dispose);
+    await close('graphData', graphData.dispose);
     await close('graphStorage', graphStorageRepository.dispose);
     if (obsidianRepository != null)
       await close('obsidian', obsidianRepository!.dispose);

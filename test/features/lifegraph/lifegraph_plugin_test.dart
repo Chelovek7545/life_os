@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graph_api/graph_api.dart';
@@ -225,26 +224,21 @@ void main() {
   );
 
   test(
-    'version one coordinate snapshots keep their keys and JSON shape',
+    'coordinate adapters write Canvas data and keep navigation settings',
     () async {
       SharedPreferences.setMockInitialValues({
-        'graph_positions.scope': '{"v":1,"entities":{"node":{"x":12,"y":34}}}',
         'life_graph.last_sphere': 'scope',
       });
       final store = GraphPositionsRepository();
-      expect(
-        (await store.loadPositions('scope'))!['node'],
-        const GraphPoint(12, 34),
-      );
       expect(await store.loadLastSphereId(), 'scope');
       await store.savePositions('scope', {'node': const GraphPoint(56, 78)});
+      expect(
+        (await store.loadPositions('scope'))!['node'],
+        const GraphPoint(56, 78),
+      );
       final prefs = await SharedPreferences.getInstance();
-      expect(jsonDecode(prefs.getString('graph_positions.scope')!), {
-        'v': 1,
-        'entities': {
-          'node': {'x': 56, 'y': 78},
-        },
-      });
+      expect(prefs.getKeys(), {'life_graph.last_sphere'});
+      await store.data.dispose();
     },
   );
 

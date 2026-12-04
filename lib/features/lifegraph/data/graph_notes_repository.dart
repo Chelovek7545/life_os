@@ -2,12 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:path/path.dart' as p;
 import 'package:notes_api/notes_api.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:core_contracts/core_contracts.dart' show StorageException;
+import 'package:lifegraph_plugin/canvas_board.dart';
+import 'package:lifegraph_plugin/canvas_document.dart';
+import 'canvas_graph_data.dart';
 
-class GraphNotesRepository implements CanvasNotesStore, NotesCatalog {
-  GraphNotesRepository({this.prefix = 'graph_notes'});
-  final String prefix;
+class GraphNotesRepository
+    implements CanvasNotesStore, NotesCatalog, CanvasNotesCatalog {
+  static String _encode(Map<String, dynamic> value) => jsonEncode(value);
+  GraphNotesRepository({CanvasGraphData? data, this.storageChanges})
+    : data = data ?? CanvasGraphData();
+  final CanvasGraphData data;
+  final Stream<void>? storageChanges;
+  StreamSubscription<void>? _dataSubscription;
+  StreamSubscription<void>? _storageSubscription;
   final _renamedPaths = <String, String>{};
   Future<void> _writes = Future.value();
   bool _accepting = true;
@@ -41,8 +48,9 @@ class GraphNotesRepository implements CanvasNotesStore, NotesCatalog {
     );
   }
 
-  Future<void> renameSource(String previous, String next) => _enqueue(() async {
-    await init();
+  // The file owner has already remapped Canvas references. This callback runs
+  // inside its rename transaction, so it must not read or write that same vault.
+  Future<void> renameSource(String previous, String next) async {
     final redirects = <String, String>{
       for (final entry in _renamedPaths.entries)
         entry.key: p.equals(entry.value, previous) ? next : entry.value,
@@ -52,57 +60,58 @@ class GraphNotesRepository implements CanvasNotesStore, NotesCatalog {
       ..clear()
       ..addAll(redirects);
     for (final entry in Map.of(_cache).entries) {
-      if (entry.value.any((note) => !identical(_resolveSource(note), note))) {
-        await _saveNotes(entry.key, entry.value);
-      }
+      _cache[entry.key] = List.unmodifiable(entry.value.map(_resolveSource));
     }
-  });
+    if (_accepting) _changes.add(notes);
+  }
+
   final Map<String, List<CanvasNote>> _cache = {};
   final _changes = StreamController<List<NoteDocument>>.broadcast();
   Future<void>? _initialization;
-  String _key(String sphereId) => '$prefix.$sphereId';
 
   Future<void> init() => _initialization ??= _initialize();
   Future<void> _initialize() async {
-    final prefs = await SharedPreferences.getInstance();
-    for (final key in prefs.getKeys().where(
-      (key) => key.startsWith('$prefix.'),
-    )) {
-      final raw = prefs.getString(key);
-      if (raw == null) continue;
+    await _refresh();
+    void changed(void _) {
+      if (!_accepting) return;
+      unawaited(
+        refresh().catchError((Object error, StackTrace stack) {
+          if (_accepting) _changes.addError(error, stack);
+        }),
+      );
+    }
+
+    _dataSubscription = data.changes.listen(changed);
+    _storageSubscription = storageChanges?.listen(changed);
+  }
+
+  Future<void> refresh() => _enqueue(() async {
+    await init();
+    await _refresh();
+  });
+
+  Future<void> _refresh() async {
+    final loaded = <String, List<CanvasNote>>{};
+    for (final id in await data.ids()) {
       try {
-        final data = jsonDecode(raw) as Map<String, dynamic>;
-        if (data['v'] != 1) continue;
-        final entries = data['notes'] as Map<String, dynamic>;
-        final loaded = <CanvasNote>[];
-        for (final entry in entries.entries) {
-          final value = entry.value as Map<String, dynamic>;
-          final path = value['obsidianPath'] as String?;
-          final sourceId = value['sourceId'] as String? ?? 'obsidian';
-          loaded.add(
-            CanvasNote(
-              document: NoteDocument(
-                id: entry.key,
-                text: value['text'] as String? ?? '',
-                source: path == null
-                    ? null
-                    : NoteReference(sourceId: sourceId, path: path),
-              ),
-              x: (value['x'] as num?)?.toDouble() ?? 0,
-              y: (value['y'] as num?)?.toDouble() ?? 0,
-              width: (value['w'] as num?)?.toDouble() ?? 212,
-              height: (value['h'] as num?)?.toDouble() ?? 150,
-              index: (value['index'] as num?)?.toInt() ?? 0,
-            ),
+        final record = await data.read(id);
+        if (record != null) {
+          loaded[id] = List.unmodifiable(
+            record.document.notes(record.session?.resolveNote ?? _noFiles),
           );
         }
-        _cache[key.substring('$prefix.'.length)] = List.unmodifiable(loaded);
-      } catch (_) {
-        // Leave unknown/corrupt persisted snapshots untouched for recovery.
+      } on FormatException {
+        // A corrupt board stays untouched and can still be recovered as a file.
       }
     }
+    _cache
+      ..clear()
+      ..addAll(loaded);
     _changes.add(notes);
   }
+
+  static String _noFiles(String path) =>
+      throw ArgumentError('Для канваса не выбрана папка: $path');
 
   @override
   List<NoteDocument> get notes => List.unmodifiable(
@@ -123,8 +132,25 @@ class GraphNotesRepository implements CanvasNotesStore, NotesCatalog {
   @override
   Future<List<CanvasNote>?> loadNotes(String sphereId) async {
     await init();
-    return _cache[sphereId];
+    final record = await data.read(sphereId);
+    return record == null
+        ? null
+        : List.unmodifiable(
+            record.document.notes(record.session?.resolveNote ?? _noFiles),
+          );
   }
+
+  @override
+  Future<void> refreshCanvasNotes(String scopeId) => _enqueue(() async {
+    await init();
+    final values = await loadNotes(scopeId);
+    if (values == null) {
+      _cache.remove(scopeId);
+    } else {
+      _cache[scopeId] = values;
+    }
+    _changes.add(notes);
+  });
 
   @override
   Future<void> saveNotes(String sphereId, List<CanvasNote> values) =>
@@ -133,29 +159,45 @@ class GraphNotesRepository implements CanvasNotesStore, NotesCatalog {
   Future<void> _saveNotes(String sphereId, List<CanvasNote> values) async {
     await init();
     values = values.map(_resolveSource).toList();
-    final prefs = await SharedPreferences.getInstance();
-    final serialized = {
-      for (final value in values)
-        value.id: {
-          'type': value.document.source == null ? 'graphNote' : 'obsidianNote',
-          'text': value.text,
-          'x': value.x,
-          'y': value.y,
-          'w': value.width,
-          'h': value.height,
-          'index': value.index,
-          if (value.document.source case final source?) ...{
-            'obsidianPath': source.path,
-            'sourceId': source.sourceId,
+    await data.update(sphereId, (document, session) {
+      final board = CanvasBoardDocument(_encode(document));
+      final existing = <String, Map<String, dynamic>>{};
+      final oldNotes = board.notes(session?.resolveNote ?? _noFiles);
+      var index = 0;
+      for (final node in board.nodes) {
+        if (board.entityId(node) == null && node['type'] != 'group') {
+          existing[oldNotes[index++].id] = node;
+        }
+      }
+      final generated =
+          createCanvasDocument(
+                entities: [],
+                notes: values,
+                filePath: session?.notePath ?? _noFiles,
+                metadata: {},
+              )['nodes']
+              as List;
+      document['nodes'] = [
+        for (final node in board.nodes)
+          if (board.entityId(node) != null || node['type'] == 'group') node,
+        for (var i = 0; i < generated.length; i++)
+          {
+            ...?existing[values[i].id],
+            ...generated[i] as Map,
+            if (existing[values[i].id] case final old?) 'id': old['id'],
+            'pulse': {
+              if (existing[values[i].id]?['pulse'] case final Map old) ...old,
+              if ((generated[i] as Map)['pulse'] case final Map next) ...next,
+            },
           },
-        },
-    };
-    if (!await prefs.setString(
-      _key(sphereId),
-      jsonEncode({'v': 1, 'notes': serialized}),
-    )) {
-      throw StorageException('Failed to save graph notes.');
-    }
+      ];
+      final ids = (document['nodes'] as List).map((node) => node['id']).toSet();
+      document['edges'] = [
+        for (final edge in board.edges)
+          if (ids.contains(edge['fromNode']) && ids.contains(edge['toNode']))
+            edge,
+      ];
+    });
     _cache[sphereId] = List.unmodifiable(values);
     _changes.add(notes);
   }
@@ -163,9 +205,7 @@ class GraphNotesRepository implements CanvasNotesStore, NotesCatalog {
   @override
   Future<void> deleteNotes(String sphereId) => _enqueue(() async {
     await init();
-    final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.remove(_key(sphereId)))
-      throw StorageException('Failed to delete graph notes.');
+    if (await data.read(sphereId) != null) await _saveNotes(sphereId, const []);
     _cache.remove(sphereId);
     _changes.add(notes);
   });
@@ -173,6 +213,8 @@ class GraphNotesRepository implements CanvasNotesStore, NotesCatalog {
   Future<void> dispose() => _disposal ??= _dispose();
   Future<void> _dispose() async {
     _accepting = false;
+    await _dataSubscription?.cancel();
+    await _storageSubscription?.cancel();
     await _writes;
     await _changes.close();
   }

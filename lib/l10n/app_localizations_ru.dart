@@ -1821,6 +1821,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get obsidianVault => 'Obsidian Vault';
 
   @override
+  String get showObsidianVaultPanel => 'Показывать Obsidian Vault';
+
+  @override
+  String get showObsidianVaultPanelHelp =>
+      'Панель с деревом заметок во вкладке Library.';
+
+  @override
+  String get libraryPanelsSaveError => 'Не удалось сохранить видимость панели.';
+
+  @override
   String obsidianReadError(String details) {
     return 'Не удалось прочитать хранилище Obsidian: $details';
   }

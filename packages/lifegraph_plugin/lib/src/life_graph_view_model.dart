@@ -220,6 +220,8 @@ class LifeGraphViewModel {
       snapshot.generated,
       groups: snapshot.groups,
     );
+    // Once a complete board is saved, its node geometry is authoritative.
+    (document['pulse'] as Map?)?.remove('graphLayout');
     final content = const JsonEncoder.withIndent('  ').convert(document);
     await snapshot.board.session.write(content, expected: snapshot.board.raw);
     snapshot.board.raw = content;
@@ -232,8 +234,12 @@ class LifeGraphViewModel {
         _externalWrites.remove(entry.key);
       }
     }
-    // Offline mirror and Resources catalog; the Canvas remains authoritative.
-    await notesRepository.saveNotes(snapshot.sphereId, snapshot.notes);
+    final catalog = notesRepository;
+    if (catalog is CanvasNotesCatalog) {
+      await (catalog as CanvasNotesCatalog).refreshCanvasNotes(snapshot.sphereId);
+    } else {
+      await notesRepository.saveNotes(snapshot.sphereId, snapshot.notes);
+    }
   }
 
   Future<void> _openBoard(String sphereId, {bool onlyIfMissing = false}) async {
@@ -1177,6 +1183,10 @@ class LifeGraphViewModel {
     Map<String, GraphPoint> positions,
   ) {
     _standalonePositions.add(positions);
+    if (_board != null) {
+      _scheduleBoard();
+      return;
+    }
     saveStatus.value = GraphSaveStatus.saving;
     _standaloneWriter.schedule((scopeId, positions));
   }
@@ -1567,8 +1577,10 @@ class LifeGraphViewModel {
     );
     if (id == scope.rootId) {
       await _graphSubscription?.cancel();
-      await positionsRepository.deletePositions(id);
-      await notesRepository.deleteNotes(id);
+      if (_board == null && notesRepository is! CanvasNotesCatalog) {
+        await positionsRepository.deletePositions(id);
+        await notesRepository.deleteNotes(id);
+      }
       _graphId = null;
       _positions.clear();
       _domainNodes = const [];

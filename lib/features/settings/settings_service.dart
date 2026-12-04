@@ -8,6 +8,7 @@ import 'package:lifegraph_plugin/graph_storage_settings.dart';
 class SettingsService {
   static const String _blurKey = 'has_blur_enabled';
   static const String _localeKey = 'app_locale';
+  static const String _libraryObsidianPanelKey = 'library_show_obsidian_vault';
   static final ValueNotifier<Locale?> _locale = ValueNotifier(null);
   static ValueListenable<Locale?> get locale => _locale;
   static const String _obsidianPathKey = 'obsidian_vault_path';
@@ -22,6 +23,9 @@ class SettingsService {
   static const String _tgAllowedUsersKey = 'tg_allowed_users';
 
   static final ValueNotifier<bool> hasBlur = ValueNotifier<bool>(true);
+  static final ValueNotifier<bool> showLibraryObsidianVault = ValueNotifier(
+    true,
+  );
   static final ValueNotifier<String> obsidianVaultPath = ValueNotifier<String>(
     '',
   );
@@ -36,6 +40,8 @@ class SettingsService {
       _ => null,
     };
     hasBlur.value = prefs.getBool(_blurKey) ?? true;
+    showLibraryObsidianVault.value =
+        prefs.getBool(_libraryObsidianPanelKey) ?? true;
     obsidianVaultPath.value = prefs.getString(_obsidianPathKey) ?? '';
     final folders =
         prefs.getString(_graphFoldersKey) ??
@@ -67,6 +73,14 @@ class SettingsService {
     hasBlur.value = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_blurKey, value);
+  }
+
+  static Future<void> setShowLibraryObsidianVault(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setBool(_libraryObsidianPanelKey, value)) {
+      throw StateError('Could not persist library panel visibility.');
+    }
+    showLibraryObsidianVault.value = value;
   }
 
   static Future<void> setObsidianVaultPath(String path) async {

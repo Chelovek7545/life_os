@@ -62,7 +62,7 @@ class SyncCanvasBoards {
               await local.session.delete(expected: local.raw);
             }
             changed.add(local.sphereId);
-            await catalog.deleteNotes(local.sphereId);
+            await catalog.refreshCanvasNotes(local.sphereId);
           } else {
             final unchanged =
                 snapshots[local.scope]!.payloads[plan.target.entityId] ==
@@ -78,10 +78,7 @@ class SyncCanvasBoards {
               );
             }
             changed.add(local.sphereId);
-            await catalog.saveNotes(
-              local.sphereId,
-              CanvasBoardDocument(content).notes(local.session.resolveNote),
-            );
+            await catalog.refreshCanvasNotes(local.sphereId);
           }
           await store.checkpointNote(plan.scope, plan.target);
         }

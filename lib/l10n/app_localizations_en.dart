@@ -1802,6 +1802,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get obsidianVault => 'Obsidian Vault';
 
   @override
+  String get showObsidianVaultPanel => 'Show Obsidian Vault';
+
+  @override
+  String get showObsidianVaultPanelHelp =>
+      'Show the vault\'s note tree in Library.';
+
+  @override
+  String get libraryPanelsSaveError => 'Could not save panel visibility.';
+
+  @override
   String obsidianReadError(String details) {
     return 'Could not read the Obsidian vault: $details';
   }

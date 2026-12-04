@@ -390,11 +390,8 @@ void main() {
         await vm.deleteNode(sphere.id, keepChildren: false);
         expect(await app.goalsRepository.getGoal(goal), isNull);
         expect(await app.tasksRepository.getById(task), isNotNull);
-        expect(await app.graphNotesRepository.loadNotes(sphere.id), isNull);
-        expect(
-          await app.graphPositionsRepository.loadPositions(sphere.id),
-          isNull,
-        );
+        // A board owns its stickers even after its source sphere is deleted.
+        expect((await app.graphNotesRepository.loadNotes(sphere.id))!.single.text, 'Root note');
         expect(vm.currentSphereId, other.id);
         await vm.graphStream.firstWhere(
           (nodes) => nodes.any((node) => node.id == other.id),
@@ -617,15 +614,14 @@ void main() {
       await tester.tap(find.text('Delete plugin entry'));
       await settleUntil(() => vm.nodeById(id) == null);
       expect(find.text('Edited by plugin'), findsNothing);
-      await tester.runAsync(() async {
-        await vm.flush();
-        expect(
-          (await app.graphPositionsRepository.loadPositions(
-            sphere.id,
-          ))!.containsKey(id),
-          isFalse,
-        );
-      });
+      var flushed = false;
+      final flushing = vm.flush().then((_) => flushed = true);
+      await settleUntil(() => flushed);
+      await flushing;
+      expect(
+        (await app.graphPositionsRepository.loadPositions(sphere.id))!.containsKey(id),
+        isFalse,
+      );
       await disposeTestApp(tester, app);
       await feature.changes.close();
     },

@@ -8,6 +8,7 @@ import 'package:graph_api/graph_api.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:life_os/app/dependency_container.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/ui/hierarchy/heirarchy_view.dart';
 import 'package:life_os/features/lifegraph/data/graph_positions_repository.dart';
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart';
@@ -642,7 +643,7 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         await finish(vm.dispose());
         final reopened = await finish(
-          open(positions: GraphPositionsRepository(prefix: 'reopened_graph')),
+          open(positions: GraphPositionsRepository()),
         );
         expect(reopened.tasksRemovedFromBoard.map((task) => task.id), [sub]);
         expect(reopened.nodeById(sub), isNull);
@@ -723,6 +724,91 @@ void main() {
       }
     },
   );
+
+  for (final markdown in [true, false]) {
+    testWidgets(
+      'can select the last note from a long ${markdown ? 'Markdown' : 'Obsidian'} list',
+      (tester) async {
+        Future<void> finish(Future<void> operation) async {
+          var done = false;
+          final result = operation.whenComplete(() => done = true);
+          for (var step = 0; step < 100 && !done; step++) {
+            await tester.pump(const Duration(milliseconds: 10));
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 2)),
+            );
+          }
+          expect(done, isTrue);
+          await result;
+        }
+
+        final vm = (await tester.runAsync(() async {
+          await vault.configureFolders(const VaultFolders(notes: 'Notes'));
+          final folder = Directory(p.join(directory.path, 'Notes', 'Nested'));
+          await folder.create(recursive: true);
+          for (var index = 0; index < 60; index++) {
+            final title = 'Note ${index.toString().padLeft(3, '0')}';
+            await File(
+              p.join(folder.path, '$title.md'),
+            ).writeAsString('Content $index');
+          }
+          await vault.refresh();
+          return open();
+        }))!;
+        try {
+          expect(
+            markdown ? vm.markdownLibraryNotes : vm.obsidianLibraryNotes,
+            hasLength(60),
+          );
+          await tester.pumpWidget(
+            MaterialApp(home: LifeGraphScreen(viewModel: vm)),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('Add note'));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.text(markdown ? 'Из Markdown-хранилища' : 'Из Obsidian'),
+          );
+          await tester.pumpAndSettle();
+          final list = find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(HierarchyColumn),
+          );
+          final last = find
+              .descendant(
+                of: find.byType(AlertDialog),
+                matching: find.text('Note 059'),
+              )
+              .hitTestable();
+          // Scroll from the visible part of the dialog, even if its child
+          // incorrectly extends beyond the viewport.
+          final start = tester.getTopLeft(list) + const Offset(120, 100);
+          for (var step = 0; step < 25 && last.evaluate().isEmpty; step++) {
+            await tester.dragFrom(start, const Offset(0, -180));
+            await tester.pumpAndSettle();
+          }
+          expect(last, findsOneWidget);
+          await tester.tap(last);
+          await tester.pumpAndSettle();
+          await finish(vm.flush());
+          await tester.pumpAndSettle();
+          expect(find.byType(AlertDialog), findsNothing);
+          expect(vm.notes.single.text, 'Content 59');
+          expect(
+            vm.notes.single.source!.path,
+            p.join(directory.path, 'Notes', 'Nested', 'Note 059.md'),
+          );
+          expect(tester.takeException(), isNull);
+        } finally {
+          await tester.pumpWidget(const SizedBox());
+          await finish(vm.dispose());
+          await disposeTestApp(tester, app);
+          await finish(vault.dispose());
+          await tester.runAsync(cleanTempDirectory);
+        }
+      },
+    );
+  }
 
   testWidgets('board menu converts a sticker and creates a new markdown card', (
     tester,

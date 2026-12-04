@@ -9,6 +9,7 @@ import 'package:life_os/core/database/database.dart';
 import 'package:life_os/features/habits/data/habit_model_extension.dart';
 import 'package:life_os/features/habits/data/habits_dao.dart';
 import 'package:life_os/features/lifegraph/data/graph_notes_repository.dart';
+import 'package:life_os/features/lifegraph/data/canvas_graph_data.dart';
 import 'package:life_os/features/lifegraph/data/graph_storage_repository.dart';
 import 'package:life_os/features/sync/data/drift_sync_store.dart';
 import 'package:life_os/features/sync/data/drift_conflict_sessions.dart';
@@ -1172,16 +1173,18 @@ void main() {
           const GraphStorageTarget(mode: GraphStorageMode.obsidian),
         );
         final folders = ValueNotifier(layout);
-        final catalog = GraphNotesRepository(prefix: 'boards_$name');
         final storage = GraphStorageRepository(
           target: target,
           vaultFolders: folders,
           obsidian: vault,
           beforeSwitch: () async {},
         );
+        final catalog = GraphNotesRepository(
+          data: CanvasGraphData(store: storage),
+        );
         addTearDown(() async {
-          await storage.dispose();
           await catalog.dispose();
+          await storage.dispose();
           await vault.dispose();
           target.dispose();
           folders.dispose();

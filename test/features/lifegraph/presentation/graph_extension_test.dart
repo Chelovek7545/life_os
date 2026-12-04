@@ -114,12 +114,6 @@ void main() {
         vm.graph.firstWhere((node) => node.id == 'sample:entry').size,
         const Size(210, 110),
       );
-      await tester.pumpWidget(
-        MaterialApp(home: LifeGraphScreen(viewModel: vm)),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text('Custom card: 42'), findsOneWidget);
       final node = vm.nodeById('sample:entry')!;
       await tester.runAsync(() async {
         await expectLater(
@@ -131,6 +125,12 @@ void main() {
           throwsUnsupportedError,
         );
       });
+      await tester.pumpWidget(
+        MaterialApp(home: LifeGraphScreen(viewModel: vm)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Custom card: 42'), findsOneWidget);
       await disposeTestApp(tester, app);
     },
   );

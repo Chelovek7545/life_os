@@ -12,7 +12,6 @@ import 'package:graph_components/graph_components.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/pill_switcher.dart';
-import 'package:life_os/features/lifegraph/data/preferences_canvas_session.dart';
 import 'package:life_os/features/lifegraph/presentation/canvas_export.dart';
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvas_context_menu.dart';
@@ -587,11 +586,17 @@ void main() {
     });
     expect(tester.takeException(), isNull);
     final canvasId = editor.currentCanvasId!;
+    var flushed = false;
+    final flushing = editor.flush().then((_) => flushed = true);
+    for (var i = 0; i < 100 && !flushed; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1)));
+    }
+    expect(flushed, isTrue);
+    await flushing;
+    final session = await app.graphStorageRepository.openCatalogCanvas(canvasId);
+    final raw = (await session.read())!;
     await disposeTestApp(tester, app);
-    final raw = (await tester.runAsync(() async {
-      final session = await PreferencesCanvasSession.open(canvasId);
-      return session.read();
-    }))!;
     expect(CanvasBoardDocument(raw).nodes, hasLength(2));
   });
 

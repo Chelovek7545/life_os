@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
+import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/hierarchy/heirarchy_view.dart';
 import 'package:life_os/core/ui/hierarchy/build_note_hierarchy.dart';
@@ -17,8 +18,12 @@ class ResourcesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: viewModel,
+    listenable: Listenable.merge([
+      viewModel,
+      SettingsService.showLibraryObsidianVault,
+    ]),
     builder: (context, _) {
+      final showObsidian = SettingsService.showLibraryObsidianVault.value;
       final stickers = viewModel
           .getAllNotes()
           .where((note) => note.source == null)
@@ -85,14 +90,16 @@ class ResourcesScreen extends StatelessWidget {
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SizedBox(
-                              width: (constraints.maxWidth * .26).clamp(
-                                240.0,
-                                300.0,
+                            if (showObsidian) ...[
+                              SizedBox(
+                                width: (constraints.maxWidth * .26).clamp(
+                                  240.0,
+                                  300.0,
+                                ),
+                                child: obsidian,
                               ),
-                              child: obsidian,
-                            ),
-                            const SizedBox(width: 20),
+                              const SizedBox(width: 20),
+                            ],
                             Expanded(child: markdown),
                           ],
                         );
@@ -100,8 +107,10 @@ class ResourcesScreen extends StatelessWidget {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          obsidian,
-                          const SizedBox(height: 16),
+                          if (showObsidian) ...[
+                            obsidian,
+                            const SizedBox(height: 16),
+                          ],
                           markdown,
                         ],
                       );

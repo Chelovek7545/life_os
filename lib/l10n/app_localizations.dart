@@ -3320,6 +3320,24 @@ abstract class AppLocalizations {
   /// **'Obsidian Vault'**
   String get obsidianVault;
 
+  /// No description provided for @showObsidianVaultPanel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показывать Obsidian Vault'**
+  String get showObsidianVaultPanel;
+
+  /// No description provided for @showObsidianVaultPanelHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Панель с деревом заметок во вкладке Library.'**
+  String get showObsidianVaultPanelHelp;
+
+  /// No description provided for @libraryPanelsSaveError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить видимость панели.'**
+  String get libraryPanelsSaveError;
+
   /// No description provided for @obsidianReadError.
   ///
   /// In ru, this message translates to:

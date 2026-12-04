@@ -6,10 +6,12 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/resources/presentation/resources_screen.dart';
 import 'package:life_os/features/resources/presentation/widgets/markdown_note_editor.dart';
+import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:path/path.dart' as p;
 import 'package:resources_plugin/resources_plugin.dart' show ResourcesViewModel;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../support/memory_graph_sources.dart';
 
 class _Library extends MemoryVault
@@ -683,6 +685,85 @@ void main() {
   );
 
   for (final width in [1100.0, 360.0]) {
+    testWidgets(
+      'vault panel follows saved settings and preserves Markdown search at $width',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        SettingsService.showLibraryObsidianVault.value = true;
+        addTearDown(
+          () => SettingsService.showLibraryObsidianVault.value = true,
+        );
+        await tester.binding.setSurfaceSize(Size(width, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final vaultNote = _note('/Vault/Original.md', 'Vault original');
+        final graphNote = _note('/Pulse/Notes/Local note.md', 'Local note');
+        final files = _Library()
+          ..obsidianState = VaultState(vaultPath: '/Vault', notes: [vaultNote])
+          ..graphMarkdownState = VaultState(
+            vaultPath: '/Pulse/Notes',
+            notes: [graphNote],
+          )
+          ..files[vaultNote.absolutePath] = 'Original content';
+        final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox());
+          var closed = false;
+          final closing = vm.close().whenComplete(() => closed = true);
+          for (var step = 0; step < 100 && !closed; step++) {
+            await tester.pump(const Duration(milliseconds: 10));
+          }
+          expect(closed, isTrue);
+          await closing;
+        });
+        Future<void> mount() => tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: ResourcesScreen(viewModel: vm)),
+          ),
+        );
+        await mount();
+        await tester.pumpAndSettle();
+        final gallery = find.byKey(const ValueKey('markdown-gallery'));
+        final search = find.descendant(
+          of: gallery,
+          matching: find.byType(TextField),
+        );
+        final before = tester.getRect(gallery);
+        await tester.ensureVisible(search);
+        await tester.enterText(search, 'Local');
+        expect(find.byTooltip('Панели библиотеки'), findsNothing);
+        expect(find.byTooltip('Скрыть панель Obsidian Vault'), findsNothing);
+        await SettingsService.setShowLibraryObsidianVault(false);
+        await tester.pumpAndSettle();
+        expect(find.text('Vault original'), findsNothing);
+        expect(find.text('Local note'), findsOneWidget);
+        expect(tester.widget<TextField>(search).controller!.text, 'Local');
+        final after = tester.getRect(gallery);
+        if (width >= 840) {
+          expect(after.width, greaterThan(before.width));
+        } else {
+          expect(after.top, lessThan(before.top));
+        }
+        expect(
+          vm.obsidianState!.notes.single.absolutePath,
+          vaultNote.absolutePath,
+        );
+        expect(files.files[vaultNote.absolutePath], 'Original content');
+
+        await tester.pumpWidget(const SizedBox());
+        SettingsService.showLibraryObsidianVault.value = true;
+        await SettingsService.init();
+        await mount();
+        await tester.pumpAndSettle();
+        expect(find.text('Vault original'), findsNothing);
+        await SettingsService.setShowLibraryObsidianVault(true);
+        await tester.pumpAndSettle();
+        expect(find.text('Vault original'), findsOneWidget);
+        expect(find.text('Local note'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+
     testWidgets('separate file panels open originals and fit width $width', (
       tester,
     ) async {

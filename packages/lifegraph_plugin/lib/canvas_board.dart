@@ -255,7 +255,7 @@ class CanvasBoardDocument {
       y: (node['y'] as num).toDouble(),
       width: (node['width'] as num).toDouble(),
       height: (node['height'] as num).toDouble(),
-      index: index,
+      index: metadata['noteIndex'] is int ? metadata['noteIndex'] as int : index,
     );
   }
 
@@ -284,7 +284,9 @@ class CanvasBoardDocument {
           y: (node['y'] as num).toDouble(),
           width: (node['width'] as num).toDouble(),
           height: (node['height'] as num).toDouble(),
-          index: index,
+          index: node['pulse'] is Map && node['pulse']['noteIndex'] is int
+              ? node['pulse']['noteIndex'] as int
+              : index,
         ),
   ];
 
@@ -318,6 +320,7 @@ class CanvasBoardDocument {
           'pulse': {
             if (previous['pulse'] case final Map metadata) ...metadata,
             'noteId': note.id,
+            'noteIndex': note.index,
             if (file != null) 'cachedText': note.text,
           }..remove('externalPath'),
         }

@@ -24,3 +24,8 @@ abstract interface class CanvasNotesStore {
   Future<void> saveNotes(String sphereId, List<CanvasNote> notes);
   Future<void> deleteNotes(String sphereId);
 }
+
+/// Refreshes a derived catalog after the authoritative Canvas file was saved.
+abstract interface class CanvasNotesCatalog {
+  Future<void> refreshCanvasNotes(String scopeId);
+}

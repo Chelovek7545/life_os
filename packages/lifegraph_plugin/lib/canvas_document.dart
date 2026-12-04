@@ -121,6 +121,7 @@ Map<String, Object?> createCanvasDocument({
       if (relative == null) 'text': note.text else 'file': relative,
       'pulse': {
         'noteId': note.id,
+        'noteIndex': note.index,
         if (source != null) 'cachedText': note.text,
         if (source?.sourceId == 'attachment' ||
             source?.sourceId == 'attachment-link')

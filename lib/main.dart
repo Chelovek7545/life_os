@@ -9,6 +9,8 @@ import 'package:life_os/app.dart';
 import 'package:life_os/app/dependency_container.dart';
 import 'package:life_os/core/database/database_storage.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/features/settings/windows_graph_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:life_os/l10n/l10n.dart';
 
@@ -30,11 +32,17 @@ bool get _canChooseDatabase =>
         defaultTargetPlatform == TargetPlatform.linux);
 
 Future<DependencyContainer> _initializeApp({String? databasePath}) async {
+  final legacyGraphPreferences = await legacyWindowsGraphPreferences(
+    await SharedPreferences.getInstance(),
+  );
   await SettingsService.init();
   final databaseStorage = kIsWeb
       ? null
       : await DatabaseStorage.prepare(existingPath: databasePath);
-  final container = DependencyContainer(databaseStorage: databaseStorage);
+  final container = DependencyContainer(
+    databaseStorage: databaseStorage,
+    legacyGraphPreferences: legacyGraphPreferences,
+  );
   try {
     await container.init();
     if (_canChooseDatabase) await databaseStorage?.rememberOpenedPath();

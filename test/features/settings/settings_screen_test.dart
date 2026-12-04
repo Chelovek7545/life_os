@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/settings/settings_screen.dart';
 import 'package:life_os/l10n/app_localizations.dart';
+import 'package:life_os/features/settings/settings_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('SettingsScreen', () {
@@ -14,12 +16,15 @@ void main() {
     late ObsidianVault vault;
     late AppPlugin plugin;
     setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      SettingsService.showLibraryObsidianVault.value = true;
       ui = PluginUiRegistry();
       vault = ObsidianVault();
       plugin = registerObsidianUi(vault, AppVaultSettings(), ui);
       await plugin.start();
     });
     tearDown(() async {
+      SettingsService.showLibraryObsidianVault.value = true;
       await plugin.stop();
       await vault.dispose();
       ui.dispose();
@@ -155,5 +160,42 @@ void main() {
       expect(find.text('О программе'), findsOneWidget);
       expect(find.byIcon(Icons.info_outline), findsOneWidget);
     });
+
+    testWidgets(
+      'Obsidian panel switch persists and restores the saved choice',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'library_show_obsidian_vault': false,
+        });
+        await SettingsService.init();
+        await tester.pumpWidget(app());
+        final toggle = find.widgetWithText(
+          SwitchListTile,
+          'Показывать Obsidian Vault',
+        );
+        await tester.scrollUntilVisible(
+          toggle,
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(SettingsService.showLibraryObsidianVault.value, isTrue);
+        expect(
+          (await SharedPreferences.getInstance()).getBool(
+            'library_show_obsidian_vault',
+          ),
+          isTrue,
+        );
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(SettingsService.showLibraryObsidianVault.value, isFalse);
+        SettingsService.showLibraryObsidianVault.value = true;
+        await SettingsService.init();
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      },
+    );
   });
 }

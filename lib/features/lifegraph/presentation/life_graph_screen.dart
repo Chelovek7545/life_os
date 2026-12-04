@@ -2185,40 +2185,39 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         content: SizedBox(
           width: 500,
           height: 400,
-          child: SingleChildScrollView(
-            child: HierarchyColumn(
-              height: 1000,
-              nodes: treeNodes,
-              emptyText: context.l10n.noNotesFound,
-              onNodeTap: (node) async {
-                if (node.type != NodeType.note || node.data is! VaultNote)
-                  return;
-                final note = node.data as VaultNote;
-                Navigator.pop(ctx);
-                try {
-                  await widget.viewModel.createNoteWithText(
-                    title: note.title,
-                    text: note.content,
-                    obsidianPath: note.absolutePath,
+          child: HierarchyColumn(
+            height: 400,
+            nodes: treeNodes,
+            emptyText: context.l10n.noNotesFound,
+            onNodeTap: (node) async {
+              if (node.type != NodeType.note || node.data is! VaultNote) return;
+              final note = node.data as VaultNote;
+              Navigator.pop(ctx);
+              try {
+                await widget.viewModel.createNoteWithText(
+                  title: note.title,
+                  text: note.content,
+                  obsidianPath: note.absolutePath,
+                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(context.l10n.graphNoteAdded(note.title)),
+                    ),
                   );
-                  if (context.mounted)
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(context.l10n.graphNoteAdded(note.title)),
-                      ),
-                    );
-                } catch (error) {
-                  if (context.mounted)
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          context.l10n.graphNoteAddError(error.toString()),
-                        ),
-                      ),
-                    );
                 }
-              },
-            ),
+              } catch (error) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        context.l10n.graphNoteAddError(error.toString()),
+                      ),
+                    ),
+                  );
+                }
+              }
+            },
           ),
         ),
         actions: [

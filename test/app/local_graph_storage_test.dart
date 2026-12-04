@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:graph_api/graph_api.dart';
 import 'package:life_os/app/dependency_container.dart';
 import 'package:life_os/core/database/database.dart';
 import 'package:life_os/features/settings/settings_service.dart';
@@ -56,20 +55,33 @@ void main() {
       app = container;
       final old = Sphere.create(name: 'Прежний граф');
       await container.spheresRepository.addSphere(old);
-      await container.graphPositionsRepository.savePositions(old.id, {
-        old.id: const GraphPoint(310, 420),
-      });
-      await container.graphPositionsRepository.saveLastSphereId('last-viewed');
-      await container.graphNotesRepository.saveNotes(old.id, [
-        const CanvasNote(
-          document: NoteDocument(id: 'legacy-sticker', text: 'Прежняя запись'),
-          x: 30,
-          y: 40,
-          width: 220,
-          height: 150,
-          index: 0,
-        ),
-      ]);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'graph_positions.${old.id}',
+        jsonEncode({
+          'v': 1,
+          'entities': {
+            old.id: {'x': 310, 'y': 420},
+          },
+        }),
+      );
+      await prefs.setString('life_graph.last_sphere', 'last-viewed');
+      await prefs.setString(
+        'graph_notes.${old.id}',
+        jsonEncode({
+          'v': 1,
+          'notes': {
+            'legacy-sticker': {
+              'text': 'Прежняя запись',
+              'x': 30,
+              'y': 40,
+              'w': 220,
+              'h': 150,
+              'index': 0,
+            },
+          },
+        }),
+      );
 
       await container.init();
       final path = p.join(root, 'Boards', '${old.id}.canvas');
