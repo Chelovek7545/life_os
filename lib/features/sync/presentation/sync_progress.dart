@@ -157,14 +157,11 @@ class SyncProgress extends StatelessWidget {
         ),
         if (run != null || notesNeedFolder)
           for (final section in SyncSection.values)
-            if (run?.transfer == null ||
-                run!.transfer!.planned.containsKey(section) ||
-                section == SyncSection.notes && notesNeedFolder)
-              _SyncStageRow(
-                section: section,
-                run: run,
-                needsFolder: section == SyncSection.notes && notesNeedFolder,
-              ),
+            _SyncStageRow(
+              section: section,
+              run: run,
+              needsFolder: section == SyncSection.notes && notesNeedFolder,
+            ),
       ],
     );
   }

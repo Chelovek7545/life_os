@@ -10,6 +10,7 @@ import 'package:life_os/features/sync/presentation/sync_quick_action.dart';
 import 'package:life_os/features/sync/presentation/sync_pairing_qr.dart';
 import 'package:life_os/features/sync/presentation/sync_radar.dart';
 import 'package:life_os/features/sync/presentation/sync_settings_panel.dart';
+import 'package:life_os/features/sync/presentation/sync_progress.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:sync_plugin/sync_logic.dart';
 import 'package:tasks_api/tasks_api.dart';
@@ -173,6 +174,58 @@ void main() {
           home: Scaffold(body: child),
         ),
       );
+
+  testWidgets('sync keeps every stage visible with sparse and empty progress', (
+    tester,
+  ) async {
+    final locale = ValueNotifier(const Locale('en'));
+    addTearDown(locale.dispose);
+    for (final phase in [
+      LocalSyncPhase.transferring,
+      LocalSyncPhase.complete,
+    ]) {
+      for (final counts in <Map<SyncSection, int>>[
+        {},
+        {SyncSection.attachments: 0},
+        {SyncSection.notes: 1, SyncSection.attachments: 0},
+      ]) {
+        await tester.pumpWidget(
+          localizedPanel(
+            locale,
+            SingleChildScrollView(
+              child: SyncProgress(
+                run: LocalSyncRun(
+                  'tablet',
+                  phase,
+                  SyncTransferProgress(counts, counts, {}),
+                ),
+                notesNeedFolder: false,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final context = tester.element(find.byType(SyncProgress));
+        for (final section in SyncSection.values) {
+          expect(
+            find.text(syncSectionAppearance(context, section).$1),
+            findsOneWidget,
+          );
+        }
+        if (counts.values.every((count) => count == 0)) {
+          final l10n = AppLocalizations.of(context)!;
+          expect(
+            find.text(l10n.syncUnchanged),
+            findsNWidgets(SyncSection.values.length),
+          );
+          if (phase == LocalSyncPhase.complete) {
+            expect(find.text(l10n.syncNoNewChanges), findsOneWidget);
+          }
+        }
+        expect(tester.takeException(), isNull);
+      }
+    }
+  });
 
   testWidgets('quick panel cancels a running exchange and allows retry', (
     tester,

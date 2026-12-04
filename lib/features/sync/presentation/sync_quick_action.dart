@@ -503,6 +503,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
             );
 
       return Dialog(
+        shape: RoundedRectangleBorder(side: BorderSide(color: Colors.transparent)),
         alignment: Alignment.topCenter,
         insetPadding: const EdgeInsets.all(AppSpacing.md),
         constraints: _showConflicts

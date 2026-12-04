@@ -896,12 +896,16 @@ void main() {
       await a.synchronize(a.state.peers.single.id);
       expect(await bDb.select(bDb.tasks).get(), hasLength(2));
       expect(await bDb.select(bDb.habits).get(), isEmpty);
+      await b.synchronize(b.state.peers.single.id);
+      expect(b.state.run!.transfer!.total, 0);
 
       await a.setSyncSections({SyncSection.tasks, SyncSection.habits});
       await b.synchronize(b.state.peers.single.id);
       expect((await bDb.select(bDb.habits).get()).single.id, habit.id);
       expect(await bDb.select(bDb.tasks).get(), hasLength(2));
       expect(await b.conflicts(), isEmpty);
+      await a.synchronize(a.state.peers.single.id);
+      expect(a.state.run!.transfer!.total, 0);
     },
   );
 
@@ -1041,6 +1045,10 @@ void main() {
         a.state.run!.transfer!.transferred,
         b.state.run!.transfer!.transferred,
       );
+      await b.synchronize(peer);
+      expect(b.state.run!.transfer!.total, 0);
+      await a.synchronize(a.state.peers.single.id);
+      expect(a.state.run!.transfer!.total, 0);
 
       await filesB.selectTarget(
         GraphStorageTarget(
@@ -1403,6 +1411,7 @@ void main() {
         tabletMd,
       );
       await b.synchronize(peer);
+      expect(b.state.run!.transfer!.total, 0);
       for (final store in [aData, bData]) {
         expect(
           (await store.readFeed()).entries.where(

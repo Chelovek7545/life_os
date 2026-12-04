@@ -40,6 +40,22 @@ void main() {
     await bDb.close();
   });
 
+  test('one exchange drains acknowledgements in both directions', () async {
+    final first = Task.blank().copyWith(title: 'PC');
+    final second = Task.blank().copyWith(title: 'Tablet');
+    await a.saveTask(first, expectedHeads: {});
+    await b.saveTask(second, expectedHeads: {});
+    await engine.exchange(a, b);
+    final repeated = <SyncTransferProgress>[];
+    await engine.exchange(a, b, onProgress: repeated.add);
+    expect(repeated.last.total, 0);
+    expect(repeated.last.done, 0);
+    for (final db in [aDb, bDb]) {
+      expect(await db.select(db.syncRevisions).get(), hasLength(2));
+      expect(await db.select(db.tasks).get(), hasLength(2));
+    }
+  });
+
   test(
     'tasks with equal fields and different timestamps stay editable',
     () async {

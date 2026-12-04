@@ -462,24 +462,12 @@ class SyncEngine {
     SyncStore b, {
     FutureOr<void> Function(SyncTransferProgress)? onProgress,
   }) async {
-    final outgoing = await b.receivedCursor((await a.identity()).deviceId);
-    final incoming = await a.receivedCursor((await b.identity()).deviceId);
-    final local = await a.planFeed(after: outgoing);
-    final remote = await b.planFeed(after: incoming);
-    for (final (cursor, plan) in [(outgoing, local), (incoming, remote)]) {
-      if (plan.through < cursor ||
-          plan.counts.values.any((count) => count < 0) ||
-          plan.counts.values.fold<int>(0, (sum, count) => sum + count) !=
-              plan.through - cursor) {
-        throw const FormatException('Invalid sync plan.');
-      }
-    }
-
-    final planned = {
-      for (final section in {...local.counts.keys, ...remote.counts.keys})
-        section: (local.counts[section] ?? 0) + (remote.counts[section] ?? 0),
-    };
+    final localId = (await a.identity()).deviceId;
+    final remoteId = (await b.identity()).deviceId;
+    final planned = <SyncSection, int>{};
     final transferred = <SyncSection, int>{};
+    final delivered = <String>{};
+    var firstPass = true;
     Future<void> emit(Iterable<SyncSection> active) async => await onProgress
         ?.call(SyncTransferProgress(planned, transferred, active));
 
@@ -499,31 +487,69 @@ class SyncEngine {
           throw const FormatException('Incomplete planned sync feed.');
         }
         final counts = <SyncSection, int>{};
+        final visible = <SyncSection, int>{};
         for (final entry in batch.entries) {
           final section = SyncSection.forEntity(entry.revision.entityType);
           counts.update(section, (count) => count + 1, ifAbsent: () => 1);
+          if (firstPass || !delivered.contains(entry.revision.id)) {
+            visible.update(section, (count) => count + 1, ifAbsent: () => 1);
+          }
         }
         for (final entry in counts.entries) {
           final pending = (remaining[entry.key] ?? 0) - entry.value;
           if (pending < 0) throw const FormatException('Sync plan changed.');
           remaining[entry.key] = pending;
         }
-        await emit(counts.keys);
+        if (!firstPass) {
+          for (final entry in visible.entries) {
+            planned.update(
+              entry.key,
+              (count) => count + entry.value,
+              ifAbsent: () => entry.value,
+            );
+          }
+        }
+        if (visible.isNotEmpty) await emit(visible.keys);
         await target.receive(batch);
-        for (final entry in counts.entries) {
+        delivered.addAll(batch.entries.map((entry) => entry.revision.id));
+        for (final entry in visible.entries) {
           transferred.update(
             entry.key,
             (count) => count + entry.value,
             ifAbsent: () => entry.value,
           );
         }
-        await emit(const []);
+        if (visible.isNotEmpty) await emit(const []);
         cursor = batch.cursor;
       }
     }
 
-    await emit(const []);
-    await transfer(a, b, outgoing, local);
-    await transfer(b, a, incoming, remote);
+    // Receiving a new revision appends it to the receiver's own feed. Drain
+    // those entries too, so both cursors are current when this exchange ends.
+    while (true) {
+      final outgoing = await b.receivedCursor(localId);
+      final incoming = await a.receivedCursor(remoteId);
+      final local = await a.planFeed(after: outgoing);
+      final remote = await b.planFeed(after: incoming);
+      for (final (cursor, plan) in [(outgoing, local), (incoming, remote)]) {
+        if (plan.through < cursor ||
+            plan.counts.values.any((count) => count < 0) ||
+            plan.counts.values.fold<int>(0, (sum, count) => sum + count) !=
+                plan.through - cursor) {
+          throw const FormatException('Invalid sync plan.');
+        }
+      }
+      if (firstPass) {
+        for (final section in {...local.counts.keys, ...remote.counts.keys}) {
+          planned[section] =
+              (local.counts[section] ?? 0) + (remote.counts[section] ?? 0);
+        }
+        await emit(const []);
+      }
+      if (local.through == outgoing && remote.through == incoming) break;
+      await transfer(a, b, outgoing, local);
+      await transfer(b, a, incoming, remote);
+      firstPass = false;
+    }
   }
 }
