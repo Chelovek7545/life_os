@@ -157,15 +157,33 @@ class SyncProgress extends StatelessWidget {
         ),
         if (run != null || notesNeedFolder)
           for (final section in SyncSection.values)
-            _SyncStageRow(
-              section: section,
-              run: run,
-              needsFolder: section == SyncSection.notes && notesNeedFolder,
-            ),
+            if (run?.transfer == null ||
+                run!.transfer!.planned.containsKey(section) ||
+                section == SyncSection.notes && notesNeedFolder)
+              _SyncStageRow(
+                section: section,
+                run: run,
+                needsFolder: section == SyncSection.notes && notesNeedFolder,
+              ),
       ],
     );
   }
 }
+
+(String, IconData) syncSectionAppearance(
+  BuildContext context,
+  SyncSection section,
+) => switch (section) {
+  SyncSection.notes => (context.l10n.syncNotes, Icons.description_outlined),
+  SyncSection.tasks => (context.l10n.tasks, Icons.check_box_outlined),
+  SyncSection.projects => (context.l10n.projects, Icons.layers_outlined),
+  SyncSection.graph => (context.l10n.graphSettings, Icons.hub_outlined),
+  SyncSection.habits => (context.l10n.habits, Icons.event_repeat_outlined),
+  SyncSection.attachments => (
+    context.l10n.canvasFiles,
+    Icons.perm_media_outlined,
+  ),
+};
 
 class _SyncStageRow extends StatelessWidget {
   const _SyncStageRow({
@@ -181,13 +199,7 @@ class _SyncStageRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (label, icon) = switch (section) {
-      SyncSection.notes => (context.l10n.syncNotes, Icons.description_outlined),
-      SyncSection.tasks => (context.l10n.tasks, Icons.check_box_outlined),
-      SyncSection.projects => (context.l10n.projects, Icons.layers_outlined),
-      SyncSection.graph => (context.l10n.graphSettings, Icons.hub_outlined),
-      SyncSection.habits => (context.l10n.habits, Icons.event_repeat_outlined),
-    };
+    final (label, icon) = syncSectionAppearance(context, section);
     final phase = run?.phase;
     final total = run?.transfer?.planned[section] ?? 0;
     final done = run?.transfer?.transferred[section] ?? 0;

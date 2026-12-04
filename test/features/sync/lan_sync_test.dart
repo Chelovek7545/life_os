@@ -14,6 +14,7 @@ import 'package:life_os/features/lifegraph/data/graph_storage_repository.dart';
 import 'package:life_os/features/sync/data/drift_sync_store.dart';
 import 'package:life_os/features/sync/data/drift_conflict_sessions.dart';
 import 'package:life_os/features/sync/data/sync_canvas_boards.dart';
+import 'package:life_os/features/sync/data/sync_canvas_attachments.dart';
 import 'package:life_os/features/sync/data/sync_markdown_files.dart';
 import 'package:life_os/features/tasks/data/tasks_dao.dart';
 import 'package:life_os/features/tasks/data/tasks_repository.dart';
@@ -877,6 +878,34 @@ void main() {
   });
 
   test(
+    'selected categories are enforced on both peers and catch up later',
+    () async {
+      await pair();
+      final habits = HabitsDao(aDb, capture: aData.trackHabit);
+      final habit = Habit.create(title: 'Reading', type: const EveningHabit());
+      await habits.createHabit(habit.toDrift());
+      final task = Task.blank().copyWith(title: 'Bring the charger');
+      await TasksRepository(TasksDao(aDb, journal: aData)).addTask(task);
+      await a.setSyncSections({SyncSection.tasks});
+      await b.synchronize(b.state.peers.single.id);
+      expect(await bDb.select(bDb.tasks).get(), hasLength(1));
+      expect(await bDb.select(bDb.habits).get(), isEmpty);
+
+      final later = Task.blank().copyWith(title: 'Buy groceries');
+      await TasksRepository(TasksDao(aDb, journal: aData)).addTask(later);
+      await a.synchronize(a.state.peers.single.id);
+      expect(await bDb.select(bDb.tasks).get(), hasLength(2));
+      expect(await bDb.select(bDb.habits).get(), isEmpty);
+
+      await a.setSyncSections({SyncSection.tasks, SyncSection.habits});
+      await b.synchronize(b.state.peers.single.id);
+      expect((await bDb.select(bDb.habits).get()).single.id, habit.id);
+      expect(await bDb.select(bDb.tasks).get(), hasLength(2));
+      expect(await b.conflicts(), isEmpty);
+    },
+  );
+
+  test(
     'LAN sync transfers habits, daily entries and Markdown with committed progress',
     () async {
       final directory = await Directory.systemTemp.createTemp('pulse_sync_');
@@ -1163,7 +1192,12 @@ void main() {
         'edges': boardEdges,
       };
       Future<
-        ({CanvasBoardSession session, SyncCanvasBoards sync, String backups})
+        ({
+          CanvasBoardSession session,
+          SyncCanvasBoards sync,
+          String backups,
+          GraphStorageRepository storage,
+        })
       >
       fixture(String name, DriftSyncStore store, VaultFolders layout) async {
         final root = await Directory(p.join(temporary.path, name)).create();
@@ -1195,6 +1229,7 @@ void main() {
           session: await storage.openCanvasBoard(sphereId),
           sync: SyncCanvasBoards(store, storage, catalog),
           backups: p.join(root.path, layout.backups),
+          storage: storage,
         );
       }
 
@@ -1204,6 +1239,29 @@ void main() {
         bData,
         const VaultFolders(notes: 'More/Notes'),
       );
+      final linkedFile = await File(p.join(temporary.path, 'handout.pdf'))
+          .writeAsBytes(
+            List.generate(SyncAttachment.chunkBytes + 1, (i) => i % 256),
+          );
+      final linked = await pc.storage.linkAttachment(
+        'handout.pdf',
+        linkedFile.path,
+      );
+      final sameName = await tablet.storage.importAttachment(
+        'handout.pdf',
+        Uint8List.fromList([7, 42]),
+      );
+      nodes.add({
+        'id': 'note:handout',
+        'type': 'text',
+        'text': 'handout.pdf',
+        'pulse': {
+          'noteId': 'handout',
+          'sourceId': 'attachment-link',
+          'externalPath': linked.path,
+        },
+        ...geometry,
+      });
       await pc.session.write(
         jsonEncode({
           ...document(nodes, edges),
@@ -1230,6 +1288,7 @@ void main() {
         data: aData,
         secrets: aSecrets,
         options: options(certA),
+        openAttachments: () => SyncCanvasAttachments(pc.storage),
         reconcileNotes: () => reconcile(pc.sync),
         applyNotes: () => reconcile(pc.sync, received: true),
       );
@@ -1237,6 +1296,7 @@ void main() {
         data: bData,
         secrets: bSecrets,
         options: options(certB),
+        openAttachments: () => SyncCanvasAttachments(tablet.storage),
         reconcileNotes: () => reconcile(tablet.sync),
         applyNotes: () async {
           if (await tablet.session.read() == null &&
@@ -1279,6 +1339,7 @@ void main() {
         );
       }
 
+      await b.setSyncSections(SyncSection.revisions);
       await b.synchronize(peer);
       expect(b.state.run!.transfer!.transferred[SyncSection.graph], 1);
       expect(refreshed, {sphereId});
@@ -1293,6 +1354,36 @@ void main() {
       expect(first.nodes[3], nodes[3]);
       expect(first.nodes[4]['text'], 'Локальный файл');
       expect(first.nodes[4]['pulse'], isNot(contains('externalPath')));
+      final receivedAttachment = first
+          .notes(tablet.session.resolveNote)
+          .singleWhere((note) => note.id == 'handout')
+          .document
+          .source!;
+      expect(receivedAttachment.sourceId, 'attachment');
+      expect(
+        p.dirname(receivedAttachment.path),
+        tablet.storage.attachmentsPath,
+      );
+      expect(receivedAttachment.path, isNot(sameName.path));
+      expect(await File(receivedAttachment.path).exists(), isFalse);
+      expect(
+        b.state.run!.transfer!.transferred[SyncSection.attachments],
+        isNull,
+      );
+      await b.setSyncSections({...SyncSection.values});
+      await b.synchronize(peer);
+      expect(
+        await tablet.storage.readAttachment(receivedAttachment.path),
+        await linkedFile.readAsBytes(),
+      );
+      expect(await tablet.storage.readAttachment(sameName.path), [7, 42]);
+      expect(
+        await pc.storage.readAttachment(
+          p.join(pc.storage.attachmentsPath, 'handout.pdf'),
+        ),
+        [7, 42],
+      );
+      expect(b.state.run!.transfer!.transferred[SyncSection.attachments], 2);
       expect(first.edges, edges);
       expect(first.data['custom'], {'zoom': 3});
       final tabletMd = p.join(

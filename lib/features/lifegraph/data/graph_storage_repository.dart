@@ -137,7 +137,11 @@ class GraphStorageRepository
   }
 
   @override
-  Future<CanvasAttachment> importAttachment(String name, Uint8List bytes) {
+  Future<CanvasAttachment> importAttachment(
+    String name,
+    Uint8List bytes, {
+    bool exactName = false,
+  }) {
     _check();
     final root = attachmentsPath;
     final epoch = _rootEpoch;
@@ -163,6 +167,9 @@ class GraphStorageRepository
       var suffix = 1;
       while (await files.type(destination, followLinks: false) !=
           FileSystemEntityType.notFound) {
+        if (exactName) {
+          throw FileSystemException('Путь вложения занят.', destination);
+        }
         destination = p.join(
           root,
           '${p.basenameWithoutExtension(name)} (${suffix++})${p.extension(name)}',
@@ -192,7 +199,7 @@ class GraphStorageRepository
   }
 
   @override
-  Future<Uint8List> readAttachment(String path) async {
+  Future<Uint8List> readAttachment(String path, {int? limit}) async {
     _check();
     final root = _files.state.vaultPath;
     final canonicalRoot = await files.canonicalPath(root);
@@ -204,7 +211,7 @@ class GraphStorageRepository
     if (binary is! VaultBinaryFiles) {
       throw UnsupportedError('Недоступное хранилище.');
     }
-    return (binary as VaultBinaryFiles).readBytes(path);
+    return (binary as VaultBinaryFiles).readBytes(path, limit: limit);
   }
 
   StreamSubscription<NotePathChange>? _activeRenames;

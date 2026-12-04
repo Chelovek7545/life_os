@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
@@ -27,7 +28,7 @@ abstract interface class VaultFiles {
 }
 
 abstract interface class VaultBinaryFiles {
-  Future<Uint8List> readBytes(String path);
+  Future<Uint8List> readBytes(String path, {int? limit});
   Future<void> writeNewBytes(String path, Uint8List bytes);
 }
 
@@ -35,7 +36,15 @@ class LocalVaultFiles implements VaultFiles, VaultBinaryFiles {
   const LocalVaultFiles();
 
   @override
-  Future<Uint8List> readBytes(String path) => File(path).readAsBytes();
+  Future<Uint8List> readBytes(String path, {int? limit}) async {
+    if (limit == null) return File(path).readAsBytes();
+    final file = await File(path).open();
+    try {
+      return await file.read(min(await file.length(), limit));
+    } finally {
+      await file.close();
+    }
+  }
 
   @override
   Future<void> writeNewBytes(String path, Uint8List bytes) async {

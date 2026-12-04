@@ -872,6 +872,7 @@
   "syncFieldDurationWeeks": "Длительность, нед.",
   "syncFieldIcon": "Значок",
   "syncFieldPath": "Путь к файлу",
+  "syncChooseSections": "Что синхронизировать",
   "syncFieldCardFile": "Файл карточки",
   "syncFieldFileSection": "Раздел файла",
   "syncFieldMarkdown": "Файл Markdown",

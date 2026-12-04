@@ -17,7 +17,12 @@ import 'package:life_os/features/tasks/data/extensions/tag_model_extension.dart'
 
 part 'drift_note_journal.dart';
 
-class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
+class DriftSyncStore
+    implements
+        SyncStore,
+        SectionedSyncStore,
+        TaskMutationJournal,
+        LocalSyncData {
   DriftSyncStore(this.db);
   final AppDatabase db;
   final Object _captureZone = Object();
@@ -139,7 +144,7 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
         );
 
   static int _version(String type, String? payload, {bool grouped = false}) {
-    if (type == 'canvasBoard') return payload == null ? 11 : 9;
+    if (type == 'canvasBoard') return payload == null ? 11 : 12;
     if (type == 'canvasNode') return 8;
     if (type == 'sticker') {
       return payload != null && SyncSticker.decode(payload).markdownPath != null
@@ -1176,6 +1181,14 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
   });
 
   @override
+  SyncStore forSections(Set<SyncSection> sections) {
+    final selected = sections.intersection(SyncSection.revisions);
+    return selected.length == SyncSection.revisions.length
+        ? this
+        : _ScopedSyncStore(this, selected);
+  }
+
+  @override
   Future<SyncBatch> readFeed({int after = 0, int limit = 100}) =>
       db.transaction(() async {
         if (after < 0 || limit < 1 || limit > 100) {
@@ -1206,7 +1219,13 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
           ?.cursor ??
       0;
   @override
-  Future<void> receive(SyncBatch batch) => db.transaction(() async {
+  Future<void> receive(SyncBatch batch) => _receive(batch);
+
+  Future<void> _receive(
+    SyncBatch batch, {
+    String? scope,
+    Set<SyncSection>? sections,
+  }) => db.transaction(() async {
     final local = await identity();
     if (local.datasetId != batch.source.datasetId ||
         local.deviceId == batch.source.deviceId ||
@@ -1217,7 +1236,10 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
     if (batch.after < 0 || batch.entries.length > 100) {
       throw const FormatException('Invalid batch.');
     }
-    final cursor = await receivedCursor(batch.source.deviceId);
+    final cursorKey = scope == null
+        ? batch.source.deviceId
+        : jsonEncode([batch.source.deviceId, scope]);
+    final cursor = await receivedCursor(cursorKey);
     if (batch.after > cursor) throw StateError('Missing feed range.');
     final old = await _revisions();
     final byId = {for (final r in old) r.id: r};
@@ -1230,6 +1252,10 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
       }
       final r = entry.revision;
       r.validate();
+      if (sections != null &&
+          !sections.contains(SyncSection.forEntity(r.entityType))) {
+        throw const FormatException('Revision outside selected sections.');
+      }
       bytes += utf8.encode(r.encode()).length;
       if (bytes > 4 * 1024 * 1024) {
         throw const FormatException('Batch too large.');
@@ -1273,9 +1299,90 @@ class DriftSyncStore implements SyncStore, TaskMutationJournal, LocalSyncData {
         .into(db.syncCursors)
         .insertOnConflictUpdate(
           SyncCursorsCompanion.insert(
-            deviceId: batch.source.deviceId,
+            deviceId: cursorKey,
             cursor: batch.cursor > cursor ? batch.cursor : cursor,
           ),
         );
   });
+}
+
+// Number only the enabled feed entries. Each selection has its own cursor,
+// so acknowledging it cannot skip data in a disabled section.
+class _ScopedSyncStore implements SyncStore {
+  _ScopedSyncStore(this.store, this.sections)
+    : scope = (sections.map((section) => section.name).toList()..sort()).join(
+        ',',
+      );
+  final DriftSyncStore store;
+  final Set<SyncSection> sections;
+  final String scope;
+
+  String get _filter =>
+      "coalesce(json_extract(body, '\$.entityType'), 'task') IN "
+      "(${sections.expand((section) => section.entityTypes).map((type) => "'$type'").join(',')})";
+
+  @override
+  Future<SyncIdentity> identity() => store.identity();
+
+  @override
+  Future<int> receivedCursor(String deviceId) =>
+      store.receivedCursor(jsonEncode([deviceId, scope]));
+
+  @override
+  Future<SyncFeedPlan> planFeed({required int after}) async {
+    if (after < 0) throw ArgumentError.value(after, 'after');
+    if (sections.isEmpty) return SyncFeedPlan(after, {});
+    final rows = await store.db
+        .customSelect(
+          "SELECT coalesce(json_extract(body, '\$.entityType'), 'task') AS type, count(*) AS amount "
+          'FROM (SELECT body FROM sync_revisions WHERE $_filter ORDER BY sequence LIMIT -1 OFFSET ?) GROUP BY type',
+          variables: [Variable(after)],
+          readsFrom: {store.db.syncRevisions},
+        )
+        .get();
+    final counts = <SyncSection, int>{};
+    var through = after;
+    for (final row in rows) {
+      final type = SyncSection.forEntity(row.read<String>('type'));
+      final count = row.read<int>('amount');
+      counts.update(type, (value) => value + count, ifAbsent: () => count);
+      through += count;
+    }
+    return SyncFeedPlan(through, counts);
+  }
+
+  @override
+  Future<SyncBatch> readFeed({
+    int after = 0,
+    int limit = 100,
+  }) => store.db.transaction(() async {
+    if (after < 0 || limit < 1 || limit > 100) {
+      throw ArgumentError('Invalid feed range.');
+    }
+    final local = await identity();
+    if (sections.isEmpty) return SyncBatch(local, after, []);
+    store._assertSnapshot(await store._snapshot(), await store.state());
+    final rows = await store.db
+        .customSelect(
+          'SELECT body FROM sync_revisions WHERE $_filter ORDER BY sequence LIMIT ? OFFSET ?',
+          variables: [Variable(limit), Variable(after)],
+          readsFrom: {store.db.syncRevisions},
+        )
+        .get();
+    var bytes = 0;
+    final entries = <SyncEntry>[];
+    for (final row in rows) {
+      final body = row.read<String>('body');
+      bytes += utf8.encode(body).length;
+      if (bytes > 4 * 1024 * 1024) break;
+      entries.add(
+        SyncEntry(after + entries.length + 1, SyncRevision.decode(body)),
+      );
+    }
+    return SyncBatch(local, after, entries);
+  });
+
+  @override
+  Future<void> receive(SyncBatch batch) =>
+      store._receive(batch, scope: scope, sections: sections);
 }

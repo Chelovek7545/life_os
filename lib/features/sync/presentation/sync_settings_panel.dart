@@ -345,6 +345,31 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
               Text(context.l10n.syncNoDevices),
             if (s.notesNeedFolder)
               Text(context.l10n.syncChooseNotesInGraphSettings),
+            if (control is SyncSectionControl)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(context.l10n.syncChooseSections),
+                children: [
+                  for (final section in SyncSection.values)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(syncSectionAppearance(context, section).$1),
+                      value: s.sections.contains(section),
+                      onChanged: s.busy
+                          ? null
+                          : (enabled) => _run(
+                              () => (control as SyncSectionControl)
+                                  .setSyncSections({
+                                    ...s.sections.where(
+                                      (current) => current != section,
+                                    ),
+                                    if (enabled == true) section,
+                                  }),
+                            ),
+                    ),
+                ],
+              ),
             if (control is ConflictModeControl && s.enrolled)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

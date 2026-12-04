@@ -13,6 +13,7 @@ import 'package:life_os/features/sync/data/drift_sync_store.dart';
 import 'package:life_os/features/sync/data/drift_conflict_sessions.dart';
 import 'package:life_os/features/sync/data/sync_markdown_files.dart';
 import 'package:life_os/features/sync/data/sync_canvas_boards.dart';
+import 'package:life_os/features/sync/data/sync_canvas_attachments.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:agent_bridge/agent_bridge.dart';
@@ -243,18 +244,29 @@ class DependencyContainer {
       ui: ui,
       dependencies: {'graph.storage'},
     );
-    Future<bool> reconcileFiles({bool afterReceive = false}) async {
+    Future<bool> reconcileFiles(
+      Set<SyncSection> sections, {
+      required bool afterReceive,
+    }) async {
       final pulse = lifeGraphPlugin.viewModel;
-      final ready = await SyncMarkdownFiles(
-        taskSyncStore,
-        graphStorageRepository,
-        flushEdits: () async {
-          await Future.wait([
-            pulse.flushGraphs(),
-            resourcesPlugin.viewModel.flush(),
-          ]);
-        },
-      ).reconcile();
+      final notes = sections.contains(SyncSection.notes);
+      final boards = sections.contains(SyncSection.graph);
+      Future<void> flushEdits() async {
+        await Future.wait([
+          pulse.flushGraphs(),
+          resourcesPlugin.viewModel.flush(),
+        ]);
+      }
+
+      final ready =
+          !notes ||
+          await SyncMarkdownFiles(
+            taskSyncStore,
+            graphStorageRepository,
+            flushEdits: flushEdits,
+          ).reconcile();
+      if (!boards) return ready;
+      if (!notes) await flushEdits();
       await pulse.reloadCanvases();
       final known = {
         ...pulse.canvases.map((canvas) => canvas.id),
@@ -278,6 +290,9 @@ class DependencyContainer {
             deviceName: localSyncDeviceName(),
             resolveDeviceName: readSyncDeviceName,
             networkSettings: const AppSyncNetworkSettings(),
+            sectionSettings: const AppSyncNetworkSettings(),
+            openAttachments: () =>
+                SyncCanvasAttachments(graphStorageRepository),
             data: taskSyncStore,
             conflictSessions: DriftConflictSessions(taskSyncStore),
             secrets: syncSecrets ?? SecureSyncSecrets(),
@@ -288,8 +303,7 @@ class DependencyContainer {
               'lifegraph.screen',
               'resources.screen',
             },
-            reconcileNotes: reconcileFiles,
-            applyNotes: () => reconcileFiles(afterReceive: true),
+            reconcileSelectedFiles: reconcileFiles,
           )
         : null;
     localBotService = enableTelegram

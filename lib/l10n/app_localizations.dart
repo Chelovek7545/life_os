@@ -4832,6 +4832,12 @@ abstract class AppLocalizations {
   /// **'Путь к файлу'**
   String get syncFieldPath;
 
+  /// No description provided for @syncChooseSections.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что синхронизировать'**
+  String get syncChooseSections;
+
   /// No description provided for @syncFieldCardFile.
   ///
   /// In ru, this message translates to:

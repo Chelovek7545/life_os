@@ -788,6 +788,7 @@
   "syncFieldDurationWeeks": "Duration, weeks",
   "syncFieldIcon": "Icon",
   "syncFieldPath": "File path",
+  "syncChooseSections": "What to sync",
   "syncFieldCardFile": "Card file",
   "syncFieldFileSection": "File section",
   "syncFieldMarkdown": "Markdown file",

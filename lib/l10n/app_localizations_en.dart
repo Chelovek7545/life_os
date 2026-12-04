@@ -2646,6 +2646,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncFieldPath => 'File path';
 
   @override
+  String get syncChooseSections => 'What to sync';
+
+  @override
   String get syncFieldCardFile => 'Card file';
 
   @override

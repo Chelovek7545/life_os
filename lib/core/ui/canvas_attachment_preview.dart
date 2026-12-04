@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -296,6 +297,7 @@ class CanvasAttachmentPreview extends StatefulWidget {
     this.scrollableTable = false,
     this.cache,
     this.modifiedAt,
+    this.changes,
   });
 
   final String path;
@@ -305,6 +307,7 @@ class CanvasAttachmentPreview extends StatefulWidget {
   final bool scrollableTable;
   final CanvasAttachmentCache? cache;
   final DateTime? modifiedAt;
+  final Stream<void>? changes;
 
   @override
   State<CanvasAttachmentPreview> createState() =>
@@ -314,6 +317,35 @@ class CanvasAttachmentPreview extends StatefulWidget {
 class _CanvasAttachmentPreviewState extends State<CanvasAttachmentPreview> {
   late Future<Object?> _content = _load();
   int? _cacheGeneration;
+  StreamSubscription<void>? _changes;
+
+  @override
+  void initState() {
+    super.initState();
+    _watchChanges();
+  }
+
+  void _watchChanges() {
+    _changes = widget.changes?.listen((_) {
+      final current = _content;
+      unawaited(
+        current.then<void>(
+          (_) {},
+          onError: (Object _, StackTrace _) {
+            if (mounted && identical(current, _content)) {
+              setState(() => _content = _load());
+            }
+          },
+        ),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_changes?.cancel());
+    super.dispose();
+  }
 
   Future<Object?> _load() async {
     _cacheGeneration = widget.cache?.generation;
@@ -332,6 +364,10 @@ class _CanvasAttachmentPreviewState extends State<CanvasAttachmentPreview> {
   @override
   void didUpdateWidget(CanvasAttachmentPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.changes != widget.changes) {
+      unawaited(_changes?.cancel());
+      _watchChanges();
+    }
     if (oldWidget.path != widget.path ||
         oldWidget.linked != widget.linked ||
         oldWidget.read != widget.read ||

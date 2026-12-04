@@ -96,9 +96,10 @@ class AndroidGraphFiles extends LocalVaultFiles {
       _isShared(path) ? _invoke<String>('read', path) : super.read(path);
 
   @override
-  Future<Uint8List> readBytes(String path) async => _isShared(path)
-      ? (await _invoke<Uint8List>('readBytes', path))!
-      : super.readBytes(path);
+  Future<Uint8List> readBytes(String path, {int? limit}) async =>
+      _isShared(path)
+      ? (await _invoke<Uint8List>('readBytes', path, {'limit': ?limit}))!
+      : super.readBytes(path, limit: limit);
 
   @override
   Future<void> writeNewBytes(String path, Uint8List bytes) => _isShared(path)

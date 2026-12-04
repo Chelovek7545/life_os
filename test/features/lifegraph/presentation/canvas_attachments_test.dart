@@ -560,9 +560,23 @@ void main() {
       ),
     );
     final panel = find.byType(CanvasAttachmentsPanel);
+    final budgetPath = model.notes.last.source!.path;
+    final budget = find.byKey(ValueKey(budgetPath));
     await tester.ensureVisible(panel);
     await _until(tester, find.text('Расходы'));
-    await tester.tap(find.text('Бюджет.xlsx'));
+    await tester.tap(
+      budget,
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Путь к файлу'));
+    await tester.pumpAndSettle();
+    expect(find.text(budgetPath), findsOneWidget);
+    expect(find.text('Скопировать путь'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Закрыть'));
+    await tester.pumpAndSettle();
+    await tester.tap(budget);
     await tester.pump();
     final dialog = find.byType(Dialog);
     await _until(

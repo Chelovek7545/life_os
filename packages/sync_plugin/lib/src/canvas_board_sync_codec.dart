@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'canvas_placement_sync_codec.dart';
+import 'sync_attachment.dart';
 
 class SyncCanvasBoard {
   const SyncCanvasBoard(this.sphereId, this.document);
@@ -16,6 +17,17 @@ class SyncCanvasBoard {
         document['nodes'] is! List ||
         document['edges'] is! List) {
       throw const FormatException('Invalid Canvas board.');
+    }
+    for (final node in document['nodes'] as List) {
+      if (node is! Map || node['pulse'] is! Map) continue;
+      final metadata = node['pulse'] as Map;
+      if (!metadata.containsKey(SyncAttachment.canvasKey)) continue;
+      final attachment = SyncAttachment.fromJson(
+        metadata[SyncAttachment.canvasKey] as Map<String, dynamic>,
+      );
+      if (node['type'] != 'file' || node['file'] != attachment.name) {
+        throw const FormatException('Invalid Canvas attachment reference.');
+      }
     }
     return jsonEncode({'sphereId': sphereId, 'document': _ordered(document)});
   }

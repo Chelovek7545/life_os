@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:sync_plugin/sync_logic.dart';
 
 import 'drift_sync_store.dart';
+import 'sync_canvas_attachments.dart';
 
 class SyncCanvasBoards {
   const SyncCanvasBoards(this.store, this.storage, this.catalog);
@@ -42,9 +43,10 @@ class SyncCanvasBoards {
           );
           boards[file.scope] = file;
         }
-        final snapshots = boards.map(
-          (scope, board) => MapEntry(scope, board.snapshot),
-        );
+        final snapshots = {
+          for (final entry in boards.entries)
+            entry.key: await entry.value.snapshot(),
+        };
         final plans = await store.stageExternalNotes(
           'canvasBoard',
           snapshots.values.toList(),
@@ -104,6 +106,7 @@ class _BoardFile {
 
   static const _notesPath = 'syncNotesFile';
   static const _localPath = 'syncLocalFile';
+  static const _attachment = SyncAttachment.canvasKey;
   static const _placeholderText = 'Локальный файл';
 
   final String sphereId;
@@ -128,20 +131,20 @@ class _BoardFile {
         );
   }
 
-  ExternalNoteSnapshot get snapshot {
+  Future<ExternalNoteSnapshot> snapshot() async {
     final board = _local;
     final id = canvasEntryId(sphereId, 'board');
     if (board == null) {
       return (
         scope: scope,
         idPrefix: id,
-        payloads: const {},
+        payloads: const <String, String>{},
         captureDeletes: deleted,
       );
     }
     final wire = SyncCanvasBoard(sphereId, {
       ...board.data,
-      'nodes': board.nodes.map(_portableNode).toList(),
+      'nodes': [for (final node in board.nodes) await _portableNode(node)],
     }).encode();
     if (utf8.encode(wire).length > SyncRevision.maxPayloadBytes) {
       throw const LocalSyncException.forReason(LocalSyncFailure.canvasTooLarge);
@@ -154,7 +157,7 @@ class _BoardFile {
     );
   }
 
-  Map<String, dynamic> _portableNode(Map<String, dynamic> node) {
+  Future<Map<String, dynamic>> _portableNode(Map<String, dynamic> node) async {
     final metadata = node['pulse'];
     final details = metadata is Map
         ? Map<String, dynamic>.from(metadata)
@@ -179,6 +182,29 @@ class _BoardFile {
       source = external;
     } else if (file != null && _relativeFile(file)) {
       source = session.resolveNote(file);
+    }
+    final actualAttachment = source == null
+        ? null
+        : await paths.describeAttachment(
+            source,
+            linked: details['sourceId'] == 'attachment-link',
+          );
+    final storedAttachment = details[_attachment];
+    final attachment =
+        actualAttachment ??
+        (storedAttachment is Map<String, dynamic>
+            ? SyncAttachment.fromJson(storedAttachment)
+            : null);
+    if (attachment != null) {
+      return {
+        ...node,
+        'type': 'file',
+        'file': attachment.name,
+        'pulse': details
+          ..remove(_localPath)
+          ..['sourceId'] = 'attachment'
+          ..[_attachment] = attachment.toJson(),
+      }..remove('text');
     }
     final relative = source == null ? null : paths.relativeNote(source);
     if (relative != null) {
@@ -265,6 +291,16 @@ class _BoardFile {
     if (file is! String || !_relativeFile(file)) {
       return _placeholder(normalized, details);
     }
+    if (details[_attachment] case final Map<String, dynamic> metadata) {
+      final attachment = SyncAttachment.fromJson(metadata);
+      final path = await paths.attachments.localPath(attachment);
+      if (!await paths.isSafe(path)) {
+        throw const LocalSyncException.forReason(
+          LocalSyncFailure.canvasFileUnavailable,
+        );
+      }
+      return {...normalized, 'file': session.notePath(path)};
+    }
     if (notePath) {
       final absolute = await paths.resolveNote(file);
       if (absolute == null) {
@@ -300,7 +336,8 @@ class _BoardFile {
 class _CanvasFilePaths {
   _CanvasFilePaths(this.storage)
     : directory = storage.graphMarkdownState.vaultPath,
-      vault = storage.state.vaultPath {
+      vault = storage.state.vaultPath,
+      attachments = SyncCanvasAttachments(storage) {
     for (final note in storage.graphMarkdownState.notes) {
       if (relativeNote(note.absolutePath) case final path?) {
         _notes[path.toLowerCase()] = note.absolutePath;
@@ -310,6 +347,15 @@ class _CanvasFilePaths {
 
   final GraphStorageRepository storage;
   final String directory, vault;
+  final SyncCanvasAttachments attachments;
+  final _attachmentDescriptions = <(String, bool), Future<SyncAttachment?>>{};
+  Future<SyncAttachment?> describeAttachment(
+    String path, {
+    required bool linked,
+  }) => _attachmentDescriptions.putIfAbsent((
+    path,
+    linked,
+  ), () => attachments.describePath(path, linked: linked));
   final _notes = <String, String>{};
 
   String? relativeNote(String path) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/canvas_attachment_preview.dart';
@@ -29,6 +30,41 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
   void dispose() {
     _cache.dispose();
     super.dispose();
+  }
+
+  Future<void> _showPath(CanvasAttachment file) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(context.l10n.syncFieldPath),
+      content: SelectableText(file.path),
+      actions: [
+        TextButton(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: file.path));
+            if (context.mounted) Navigator.of(context).pop();
+          },
+          child: Text(context.l10n.copyPath),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.close),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _showFileMenu(CanvasAttachment file, Offset position) async {
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final point = overlay.globalToLocal(position);
+    final show = await showMenu<bool>(
+      context: context,
+      position: RelativeRect.fromSize(point & Size.zero, overlay.size),
+      items: [
+        PopupMenuItem(value: true, child: Text(context.l10n.syncFieldPath)),
+      ],
+    );
+    if (show == true && mounted) await _showPath(file);
   }
 
   @override
@@ -154,6 +190,9 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
+                            onSecondaryTapUp: (details) =>
+                                _showFileMenu(file, details.globalPosition),
+                            onLongPress: () => _showPath(file),
                             onTap: storage == null
                                 ? null
                                 : () => showCanvasAttachment(

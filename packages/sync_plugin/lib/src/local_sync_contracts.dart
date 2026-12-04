@@ -12,6 +12,15 @@ abstract interface class SyncNetworkSettings {
   Future<void> write(SyncNetworkPreference preference);
 }
 
+abstract interface class SyncSectionSettings {
+  Future<Set<SyncSection>> readSections();
+  Future<void> writeSections(Set<SyncSection> sections);
+}
+
+abstract interface class SyncSectionControl {
+  Future<void> setSyncSections(Set<SyncSection> sections);
+}
+
 typedef SyncIssueCounts = ({int conflicts, int pending});
 
 abstract interface class LocalSyncData {
@@ -247,6 +256,7 @@ class LocalSyncState {
     Iterable<LocalSyncPeer> nearby = const [],
     this.conflictCount = 0,
     this.pendingCount = 0,
+    this.sections = const {...SyncSection.revisions, SyncSection.attachments},
     this.separateConflicts = false,
     this.conflictOwnerId,
     this.deliveringConflict = false,
@@ -275,6 +285,7 @@ class LocalSyncState {
   final LocalSyncRun? run;
   final bool notesNeedFolder;
   final int conflictCount, pendingCount;
+  final Set<SyncSection> sections;
   final bool separateConflicts, deliveringConflict;
   final String? conflictOwnerId;
   bool get canResolveConflicts =>

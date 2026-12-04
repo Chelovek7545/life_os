@@ -478,6 +478,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                                 linked: source.sourceId == 'attachment-link',
                                 scrollableTable: tablePreview,
                                 cache: _attachmentCache,
+                                changes: model.attachments!.watchAttachments(),
                               ),
                         onOpen: () => _openAttachment(state.note),
                         onContextMenu:

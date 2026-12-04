@@ -7,7 +7,7 @@ import 'sync_payload.dart';
 import 'sticker_sync_codec.dart';
 
 class SyncRevision {
-  static const supportedSchema = 11;
+  static const supportedSchema = 12;
   static const maxPayloadBytes = 1024 * 1024;
 
   SyncRevision({
@@ -396,7 +396,19 @@ enum SyncSection {
   tasks,
   projects,
   graph,
-  habits;
+  habits,
+  attachments;
+
+  static const revisions = {notes, tasks, projects, graph, habits};
+
+  List<String> get entityTypes => switch (this) {
+    notes => ['note'],
+    tasks => ['task', 'workLog', 'tag'],
+    projects => ['project'],
+    graph => ['goal', 'sphere', 'sticker', 'canvasNode', 'canvasBoard'],
+    habits => ['habit', 'habitEntry'],
+    attachments => [],
+  };
 
   static SyncSection forEntity(String type) => switch (type) {
     'note' => notes,
@@ -440,6 +452,10 @@ abstract interface class SyncStore {
   Future<void> receive(SyncBatch batch);
 }
 
+abstract interface class SectionedSyncStore {
+  SyncStore forSections(Set<SyncSection> sections);
+}
+
 class SyncEngine {
   Future<void> exchange(
     SyncStore a,
@@ -460,7 +476,7 @@ class SyncEngine {
     }
 
     final planned = {
-      for (final section in SyncSection.values)
+      for (final section in {...local.counts.keys, ...remote.counts.keys})
         section: (local.counts[section] ?? 0) + (remote.counts[section] ?? 0),
     };
     final transferred = <SyncSection, int>{};

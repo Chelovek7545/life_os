@@ -3,16 +3,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:basic_utils/basic_utils.dart';
 import 'package:crypto/crypto.dart';
 import 'package:plugin_runtime/plugin_runtime.dart';
 import 'package:uuid/uuid.dart';
 import 'local_sync_contracts.dart';
 import 'conflict_session.dart';
+import 'sync_attachment.dart';
 import 'sync_models.dart';
 import 'sync_payload.dart';
 
 part 'lan_discovery.dart';
+part 'lan_attachments.dart';
 
 String localSyncDeviceName() {
   final host = Platform.localHostname.trim();
@@ -209,11 +212,18 @@ class _OutgoingSync {
 }
 
 class LanSyncService
-    implements AppPlugin, LocalSyncControl, ConflictModeControl {
+    implements
+        AppPlugin,
+        LocalSyncControl,
+        ConflictModeControl,
+        SyncSectionControl {
   LanSyncService({
     required this.data,
     required this.secrets,
     this.networkSettings,
+    this.sectionSettings,
+    this.openAttachments,
+    this.reconcileSelectedFiles,
     this.conflictSessions,
     this.deviceName = 'Устройство',
     this.resolveDeviceName,
@@ -226,6 +236,10 @@ class LanSyncService
   final LocalSyncData data;
   final SyncSecretStore secrets;
   final SyncNetworkSettings? networkSettings;
+  final SyncSectionSettings? sectionSettings;
+  final SyncAttachmentStore Function()? openAttachments;
+  final Future<bool> Function(Set<SyncSection>, {required bool afterReceive})?
+  reconcileSelectedFiles;
   final ConflictSessionStore? conflictSessions;
   final String deviceName;
   final Future<String?> Function()? resolveDeviceName;
@@ -260,6 +274,9 @@ class LanSyncService
   LocalSyncRun? _run;
   _OutgoingSync? _outgoing;
   ({String id, String peerId})? _incoming;
+  Set<SyncSection>? _incomingSections;
+  _AttachmentTransfer? _incomingFiles;
+  Set<SyncSection> _sections = {...SyncSection.values};
   final _incomingOperations = <Future<void>>{};
   bool _incomingCancelling = false;
   bool _conflictDeliveryPaused = false;
@@ -290,6 +307,35 @@ class LanSyncService
       conflictSessions != null &&
       !_conflictSession.separate &&
       _peers.values.where((peer) => peer.confirmed).length == 1;
+  Set<SyncSection> get _offeredSections => {
+    for (final section in _sections)
+      if (section != SyncSection.attachments || openAttachments != null)
+        section,
+  };
+  bool get _restrictsRevisions => !_sections.containsAll(SyncSection.revisions);
+
+  SyncStore _revisionStore(Set<SyncSection>? sections) {
+    final store = data.store;
+    return sections != null && store is SectionedSyncStore
+        ? (store as SectionedSyncStore).forSections(sections)
+        : store;
+  }
+
+  Future<bool> _reconcileFiles(
+    Set<SyncSection> sections, {
+    bool apply = false,
+  }) async {
+    final selected = reconcileSelectedFiles;
+    if (selected != null) return selected(sections, afterReceive: apply);
+    if (!sections.contains(SyncSection.notes) &&
+        !sections.contains(SyncSection.graph)) {
+      return true;
+    }
+    return await (apply ? applyNotes ?? reconcileNotes : reconcileNotes)
+            ?.call() ??
+        true;
+  }
+
   @override
   LocalSyncState get state => _state;
   @override
@@ -339,6 +385,7 @@ class LanSyncService
       separateConflicts: _conflictSession.separate,
       conflictOwnerId: _conflictSession.owner?.deviceId,
       deliveringConflict: _conflictSession.deliveryPeerId != null,
+      sections: _sections,
     );
     if (!_states.isClosed) _states.add(_state);
     _scheduleConflictDelivery();
@@ -519,6 +566,9 @@ class LanSyncService
     if (_states.isClosed) _states = StreamController.broadcast();
     final generation = _generation;
     _conflictSession = await conflictSessions?.read() ?? _conflictSession;
+    _sections = Set.unmodifiable(
+      await sectionSettings?.readSections() ?? _sections,
+    );
     if (!_active || generation != _generation) return;
     await _refresh();
     if (!_active || generation != _generation) return;
@@ -1268,22 +1318,54 @@ class LanSyncService
       );
       await remote.hello(preserveConflictOwner: preserveOwner);
       check();
-      await reconcileNotes?.call();
+      final sections = remote.sections ?? SyncSection.revisions;
+      final files = sections.contains(SyncSection.attachments)
+          ? await _planAttachments(
+              remote,
+              _AttachmentTransfer(openAttachments!()),
+            )
+          : null;
+      Future<void> report(SyncTransferProgress progress) async {
+        check();
+        update(LocalSyncPhase.transferring, progress);
+        await remote!.progress(progress);
+      }
+
       check();
+      await _reconcileFiles(sections);
+      check();
+      late SyncTransferProgress revisions;
       await SyncEngine().exchange(
-        _GuardedStore(data.store, check),
+        _GuardedStore(_revisionStore(remote.sections), check),
         remote,
         onProgress: (progress) async {
-          check();
-          update(LocalSyncPhase.transferring, progress);
-          await remote!.progress(progress);
+          revisions = progress;
+          await report(
+            files == null
+                ? progress
+                : SyncTransferProgress(
+                    {...progress.planned, SyncSection.attachments: files.total},
+                    progress.transferred,
+                    progress.active,
+                  ),
+          );
         },
       );
+      if (files != null && files.total > 0) {
+        Future<void> fileProgress(int done) => report(
+          SyncTransferProgress(
+            {...revisions.planned, SyncSection.attachments: files.total},
+            {...revisions.transferred, SyncSection.attachments: done},
+            done < files.total ? {SyncSection.attachments} : {},
+          ),
+        );
+        await fileProgress(0);
+        await files.send(fileProgress);
+      }
       check();
       update(LocalSyncPhase.applying);
       await remote.applying();
-      final localNotesReady =
-          await (applyNotes ?? reconcileNotes)?.call() ?? true;
+      final localNotesReady = await _reconcileFiles(sections, apply: true);
       check();
       final remoteNotesReady = await remote.finish(localNotesReady);
       check();
@@ -1355,7 +1437,7 @@ class LanSyncService
       );
     }
     if (SyncPayload.externalEntities.contains(chosen.entityType)) {
-      await reconcileNotes?.call();
+      await _reconcileFiles({SyncSection.forEntity(chosen.entityType)});
       _live(g);
     }
     if (owner == null) {
@@ -1377,9 +1459,19 @@ class LanSyncService
     }
     if (SyncPayload.externalEntities.contains(chosen.entityType)) {
       _live(g);
-      await (applyNotes ?? reconcileNotes)?.call();
+      await _reconcileFiles({
+        SyncSection.forEntity(chosen.entityType),
+      }, apply: true);
     }
     await _refresh();
+  });
+
+  @override
+  Future<void> setSyncSections(Set<SyncSection> sections) => _accept((_) async {
+    final next = Set<SyncSection>.unmodifiable(sections);
+    await sectionSettings?.writeSections(next);
+    _sections = next;
+    _emit();
   });
 
   @override
@@ -1551,9 +1643,14 @@ class LanSyncService
     required bool initiatorResolves,
     required bool preserveOwner,
     required String? endpoint,
+    required Set<SyncSection>? sections,
   }) async {
     if (_busy || _incoming != null) throw const _SyncInUse();
     _incoming = (id: id, peerId: peer.id);
+    _incomingSections = sections;
+    _incomingFiles = sections?.contains(SyncSection.attachments) == true
+        ? _AttachmentTransfer(openAttachments!())
+        : null;
     _incomingCancelling = false;
     _run = LocalSyncRun(peer.id, LocalSyncPhase.connecting);
     _error = null;
@@ -1605,6 +1702,8 @@ class LanSyncService
     final incoming = _incoming;
     if (incoming == null) return;
     _incoming = null;
+    _incomingSections = null;
+    _incomingFiles = null;
     _incomingCancelling = false;
     _incomingTimeout?.cancel();
     _incomingTimeout = null;
@@ -1731,7 +1830,13 @@ class LanSyncService
         final runId = body['runId'] == null ? null : _id(body['runId']);
         final inSession =
             runId != null && _incoming == (id: runId, peerId: peer.id);
+        final sections = inSession ? _incomingSections : null;
+        final store = _revisionStore(sections);
+        final files = inSession ? _incomingFiles : null;
         if (path != '/v1/hello' && !completing) {
+          if (runId == null && _restrictsRevisions) {
+            throw const FormatException('Sync categories must be negotiated.');
+          }
           if (runId != null || _incoming != null) {
             if (!inSession) throw const _SyncInUse();
             if (_incomingCancelling && path != '/v1/abort') {
@@ -1759,14 +1864,26 @@ class LanSyncService
             final name = _advertisedName ?? await _pairingName(generation);
             final initiatorResolves =
                 _offerInitiator && body['initiatorResolves'] == true;
+            Set<SyncSection>? selected;
             if (runId != null &&
                 body['schema'] == SyncRevision.supportedSchema) {
+              if (body['sections'] != null &&
+                  data.store is SectionedSyncStore) {
+                selected = _decodeSections(
+                  body['sections'],
+                ).intersection(_offeredSections);
+              } else if (_restrictsRevisions) {
+                throw const FormatException(
+                  'Sync categories must be negotiated.',
+                );
+              }
               await _beginIncoming(
                 peer,
                 runId,
                 generation,
                 initiatorResolves: initiatorResolves,
                 preserveOwner: body['preserveConflictOwner'] == true,
+                sections: selected,
                 endpoint: _verifiedSourceEndpoint(
                   body['receiveEndpoint'],
                   request.connectionInfo?.remoteAddress.address,
@@ -1780,7 +1897,37 @@ class LanSyncService
               'name': name,
               'progress': true,
               'initiatorResolves': initiatorResolves,
+              if (selected != null)
+                'sections': selected.map((section) => section.name).toList(),
             };
+          case '/v1/attachments':
+            if (files == null) {
+              throw const FormatException('Attachments are disabled.');
+            }
+            result = {
+              'entries': (await files.manifest()).values
+                  .map((entry) => entry.toJson())
+                  .toList(),
+            };
+          case '/v1/attachments/pull':
+            if (files == null) {
+              throw const FormatException('Attachments are disabled.');
+            }
+            result = {
+              'bytes': base64Encode(
+                await files.chunk(body['key'] as String, body['offset'] as int),
+              ),
+            };
+          case '/v1/attachments/push':
+            if (files == null) {
+              throw const FormatException('Attachments are disabled.');
+            }
+            await files.receive(
+              SyncAttachment.fromJson(body['entry'] as Map<String, dynamic>),
+              body['offset'] as int,
+              _decodeAttachmentChunk(body['bytes']),
+            );
+            result = {};
           case '/v1/progress':
             if (!inSession) {
               throw const FormatException('Unknown sync session.');
@@ -1819,18 +1966,18 @@ class LanSyncService
             if (body['deviceId'] != peer.id) {
               throw const FormatException('Wrong cursor owner.');
             }
-            result = {'cursor': await data.store.receivedCursor(peer.id)};
+            result = {'cursor': await store.receivedCursor(peer.id)};
           case '/v1/plan':
-            await _reconcilePeerNotes(request, peer, generation);
+            await _reconcilePeerFiles(request, peer, generation, sections);
             if (_incomingCancelling) throw const _SyncInUse();
-            final plan = await data.store.planFeed(after: body['after'] as int);
+            final plan = await store.planFeed(after: body['after'] as int);
             result = {
               'through': plan.through,
               'counts': _encodeProgressCounts(plan.counts),
             };
           case '/v1/pull':
             result = _encodeBatch(
-              await data.store.readFeed(
+              await store.readFeed(
                 after: body['after'] as int,
                 limit: body['limit'] as int? ?? 100,
               ),
@@ -1842,14 +1989,15 @@ class LanSyncService
               throw const FormatException('Wrong batch source.');
             }
             _trusted(peer, generation);
-            await data.store.receive(batch);
+            await store.receive(batch);
             await _refresh();
             result = {'cursor': batch.cursor};
           case '/v1/finish':
-            final ready = await _reconcilePeerNotes(
+            final ready = await _reconcilePeerFiles(
               request,
               peer,
               generation,
+              sections,
               apply: true,
             );
             if (!_incomingCancelling &&
@@ -1891,16 +2039,19 @@ class LanSyncService
     }
   }
 
-  Future<bool> _reconcilePeerNotes(
+  Future<bool> _reconcilePeerFiles(
     HttpRequest request,
     _Peer peer,
-    int generation, {
+    int generation,
+    Set<SyncSection>? sections, {
     bool apply = false,
   }) async {
     bool ready;
     try {
-      final action = apply ? applyNotes ?? reconcileNotes : reconcileNotes;
-      ready = await action?.call() ?? true;
+      ready = await _reconcileFiles(
+        sections ?? SyncSection.revisions,
+        apply: apply,
+      );
     } catch (_) {
       request.response.statusCode = 409;
       rethrow;
@@ -2052,6 +2203,7 @@ class _RemoteStore implements SyncStore {
   final String? runId;
   final _OutgoingSync? outgoing;
   bool _mirrorsProgress = false;
+  Set<SyncSection>? sections;
   bool initiatorResolves = false;
   Future<Map<String, dynamic>> _call(
     String path,
@@ -2086,6 +2238,10 @@ class _RemoteStore implements SyncStore {
         'initiatorResolves': service._offerInitiator,
         'preserveConflictOwner': preserveConflictOwner,
         if (service._advertised != null) 'receiveEndpoint': service._advertised,
+        if (service.data.store is SectionedSyncStore)
+          'sections': service._offeredSections
+              .map((section) => section.name)
+              .toList(),
       },
     });
     if (result['deviceId'] != peer.id ||
@@ -2094,6 +2250,19 @@ class _RemoteStore implements SyncStore {
       throw const LocalSyncException.forReason(LocalSyncFailure.matchVersions);
     }
     _mirrorsProgress = result['progress'] == true;
+    if (runId != null) {
+      final selected = result['sections'];
+      if (selected != null) {
+        sections = _decodeSections(selected);
+        if (!service._offeredSections.containsAll(sections!)) {
+          throw const FormatException('Peer selected unavailable categories.');
+        }
+      } else if (service._restrictsRevisions) {
+        throw const LocalSyncException.forReason(
+          LocalSyncFailure.matchVersions,
+        );
+      }
+    }
     initiatorResolves =
         service._offerInitiator && result['initiatorResolves'] == true;
     final name = result['name'];

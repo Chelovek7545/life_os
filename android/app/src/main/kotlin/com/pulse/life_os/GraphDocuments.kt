@@ -11,7 +11,9 @@ import android.provider.DocumentsContract.Document
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.util.Locale
 import java.util.UUID
@@ -167,6 +169,18 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
 
     private class NameCollision(name: String) : DocumentFailure(R.string.graph_file_exists, name)
 
+    private fun readPrefix(input: InputStream, limit: Int): ByteArray {
+        require(limit >= 0)
+        val result = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (result.size() < limit) {
+            val count = input.read(buffer, 0, minOf(buffer.size, limit - result.size()))
+            if (count <= 0) break
+            result.write(buffer, 0, count)
+        }
+        return result.toByteArray()
+    }
+
     private fun operate(call: MethodCall): Any? {
         val tree = Uri.parse(requireNotNull(call.argument<String>("tree")))
         if (!resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && it.isWritePermission }) {
@@ -183,8 +197,10 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
             "read" -> resolve(root, parts)?.let(::read)
             "readBytes" -> {
                 val entry = requireEntry(root, parts)
-                resolver.openInputStream(entry.uri)?.use { it.readBytes() }
-                    ?: throw DocumentFailure(R.string.graph_read_failed, entry.name)
+                val limit = call.argument<Int>("limit")
+                resolver.openInputStream(entry.uri)?.use { input ->
+                    if (limit == null) input.readBytes() else readPrefix(input, limit)
+                } ?: throw DocumentFailure(R.string.graph_read_failed, entry.name)
             }
             "writeNewBytes" -> {
                 val parent = requireEntry(root, parts.dropLast(1)).uri

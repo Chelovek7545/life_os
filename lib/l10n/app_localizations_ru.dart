@@ -2662,6 +2662,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get syncFieldPath => 'Путь к файлу';
 
   @override
+  String get syncChooseSections => 'Что синхронизировать';
+
+  @override
   String get syncFieldCardFile => 'Файл карточки';
 
   @override
