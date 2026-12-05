@@ -121,7 +121,7 @@ class TaskKanbanBoard extends StatelessWidget {
                                     task: item.task,
                                     projectTitle: item.project?.name,
                                     leftBorderColor: item.project == null
-                                        ? status.color
+                                        ? null
                                         : parseHexColor(item.project!.color),
                                     onTap: () => onOpen(item),
                                     onCheckChanged: () => onToggle(item.task),
