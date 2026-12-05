@@ -27,6 +27,8 @@ jobs:
       - name: Validate release version
         id: version
         run: python3 tool/ci/release_metadata.py
+      - name: Test startup checker
+        run: python3 -m unittest discover -s tool/ci -p 'test_*.py'
 
   build:
     name: Build ${{ matrix.platform }}
@@ -145,6 +147,29 @@ jobs:
           mkdir -p dist
           ditto -c -k --sequesterRsrc --keepParent "$app" "dist/Pulse-${RELEASE_VERSION}-macos-adhoc.zip"
           printf 'macOS: **ad-hoc build**, without Developer ID signing or notarization.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check packaged macOS application starts
+        if: matrix.platform == 'macos'
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          startup_dir="$RUNNER_TEMP/pulse-macos-startup"
+          mkdir -p "$startup_dir"
+          ditto -x -k "dist/Pulse-${RELEASE_VERSION}-macos-adhoc.zip" "$startup_dir"
+          python3 tool/ci/check_macos_startup.py \
+            --app "$startup_dir/Pulse.app" \
+            --seconds 30 \
+            --output build/ci/macos-startup
+
+      - name: Upload macOS startup diagnostics
+        if: always() && matrix.platform == 'macos'
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-startup-logs
+          path: build/ci/macos-startup/
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
 
       - name: Upload packaged application
         uses: actions/upload-artifact@v4
