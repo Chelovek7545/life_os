@@ -212,6 +212,18 @@ abstract class AppLocalizations {
   /// **'О программе'**
   String get aboutApp;
 
+  /// No description provided for @githubRepository.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исходный код на GitHub'**
+  String get githubRepository;
+
+  /// No description provided for @githubOpenError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть GitHub. Скопируйте ссылку и откройте её в браузере.'**
+  String get githubOpenError;
+
   /// No description provided for @graphSettings.
   ///
   /// In ru, this message translates to:

@@ -18,6 +18,8 @@
   "blurEffectHelp": "Blur the background behind translucent panels",
   "aboutSystem": "About",
   "aboutApp": "About the app",
+  "githubRepository": "Source code on GitHub",
+  "githubOpenError": "Could not open GitHub. Copy the link and open it in your browser.",
   "graphSettings": "Graph",
   "databaseSettings": "Database",
   "obsidianSettings": "Obsidian Integration",

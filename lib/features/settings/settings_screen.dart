@@ -2,6 +2,7 @@ import 'package:plugin_ui/plugin_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/l10n/l10n.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -11,6 +12,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  static final _githubUrl = Uri.https('github.com', '/Chelovek7545/life_os');
+
   // Локальные состояния настроек
   bool _isDarkMode = false;
   bool _notificationsEnabled = true;
@@ -113,14 +116,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
               showAboutDialog(
                 context: context,
                 applicationName: 'Pulse',
-                applicationVersion: '0.0.1',
+                applicationVersion: '0.1.0',
                 applicationLegalese: '© 2026 Developer',
+                children: [
+                  const SizedBox(height: 16),
+                  TextButton.icon(
+                    onPressed: _openGitHub,
+                    icon: const Icon(Icons.open_in_new),
+                    label: Text(l10n.githubRepository),
+                  ),
+                  SelectableText(
+                    _githubUrl.toString(),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               );
             },
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _openGitHub() async {
+    try {
+      if (await launchUrl(_githubUrl, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {
+      // Keep the repository URL available to copy if the browser cannot open.
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(context.l10n.githubOpenError)));
   }
 
   Widget _buildSectionHeader(BuildContext context, String title) {

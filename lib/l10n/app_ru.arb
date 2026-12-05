@@ -18,6 +18,8 @@
   "blurEffectHelp": "Включить размытие стеклянных панелей",
   "aboutSystem": "О системе",
   "aboutApp": "О программе",
+  "githubRepository": "Исходный код на GitHub",
+  "githubOpenError": "Не удалось открыть GitHub. Скопируйте ссылку и откройте её в браузере.",
   "graphSettings": "Граф",
   "databaseSettings": "База данных",
   "obsidianSettings": "Интеграция с Obsidian",

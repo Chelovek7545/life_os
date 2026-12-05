@@ -66,6 +66,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutApp => 'About the app';
 
   @override
+  String get githubRepository => 'Source code on GitHub';
+
+  @override
+  String get githubOpenError =>
+      'Could not open GitHub. Copy the link and open it in your browser.';
+
+  @override
   String get graphSettings => 'Graph';
 
   @override

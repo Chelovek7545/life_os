@@ -67,6 +67,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aboutApp => 'О программе';
 
   @override
+  String get githubRepository => 'Исходный код на GitHub';
+
+  @override
+  String get githubOpenError =>
+      'Не удалось открыть GitHub. Скопируйте ссылку и откройте её в браузере.';
+
+  @override
   String get graphSettings => 'Граф';
 
   @override

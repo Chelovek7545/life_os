@@ -4,6 +4,7 @@ import 'package:obsidian_plugin/obsidian_plugin.dart';
 import 'package:life_os/app/plugins/obsidian_ui.dart';
 import 'package:life_os/features/settings/vault_settings_adapter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/settings/settings_screen.dart';
 import 'package:life_os/l10n/app_localizations.dart';
@@ -147,7 +148,23 @@ void main() {
       },
     );
 
-    testWidgets('renders about section', (tester) async {
+    testWidgets('about dialog opens the GitHub repository externally', (
+      tester,
+    ) async {
+      final launches = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/url_launcher'),
+        (call) async {
+          launches.add(call);
+          return true;
+        },
+      );
+      addTearDown(() {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/url_launcher'),
+          null,
+        );
+      });
       await tester.pumpWidget(app());
 
       // 'О программе' уходит за экран после добавления секции Obsidian.
@@ -159,7 +176,68 @@ void main() {
 
       expect(find.text('О программе'), findsOneWidget);
       expect(find.byIcon(Icons.info_outline), findsOneWidget);
+      await tester.tap(find.text('О программе'));
+      await tester.pumpAndSettle();
+      expect(find.text('0.1.0'), findsOneWidget);
+      expect(
+        find.text('https://github.com/Chelovek7545/life_os'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Исходный код на GitHub'));
+      await tester.pumpAndSettle();
+      expect(launches, hasLength(1));
+      expect(launches.single.method, 'launch');
+      expect(
+        launches.single.arguments,
+        containsPair('url', 'https://github.com/Chelovek7545/life_os'),
+      );
+      expect(launches.single.arguments, containsPair('useWebView', false));
+      expect(launches.single.arguments, containsPair('useSafariVC', false));
     });
+
+    for (final throwsError in [false, true]) {
+      testWidgets('GitHub launch failure stays usable (throws: $throwsError)', (
+        tester,
+      ) async {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/url_launcher'),
+          (_) async {
+            if (throwsError) throw PlatformException(code: 'unavailable');
+            return false;
+          },
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/url_launcher'),
+            null,
+          );
+        });
+        await tester.pumpWidget(app(const Locale('en')));
+        await tester.scrollUntilVisible(
+          find.text('About the app'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('About the app'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Source code on GitHub'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(AboutDialog), findsOneWidget);
+        expect(
+          find.text('https://github.com/Chelovek7545/life_os'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Could not open GitHub. Copy the link and open it in your browser.',
+          ),
+          findsOneWidget,
+        );
+      });
+    }
 
     testWidgets(
       'Obsidian panel switch persists and restores the saved choice',
