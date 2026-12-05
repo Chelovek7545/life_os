@@ -1,0 +1,206 @@
+name: Release builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build_number: ${{ steps.version.outputs.build_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate release version
+        id: version
+        run: python3 tool/ci/release_metadata.py
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            os: windows-2022
+          - platform: macos
+            os: macos-15
+          - platform: android
+            os: ubuntu-24.04
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+
+      - name: Get locked dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate code
+        run: dart run build_runner build
+
+      - name: Prepare optional Android signing key
+        if: matrix.platform == 'android'
+        id: android_signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          names = ['KEYSTORE_BASE64', 'STORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD']
+          supplied = [bool(os.environ.get(name)) for name in names]
+          if any(supplied) and not all(supplied):
+              raise SystemExit('Set all four ANDROID signing secrets, or leave all four unset.')
+          signing = 'release' if all(supplied) else 'test'
+          if signing == 'release':
+              key = Path(os.environ['RUNNER_TEMP']) / 'pulse-release.jks'
+              key.write_bytes(base64.b64decode(os.environ['KEYSTORE_BASE64'], validate=True))
+              key.chmod(0o600)
+              with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as output:
+                  output.write(f'PULSE_ANDROID_KEYSTORE={key}\n')
+          else:
+              print('::warning::Android APK uses a temporary debug signing key. Do not distribute it as a stable release.')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write(f'signing={signing}\n')
+          PY
+
+      - name: Build Android APK
+        if: matrix.platform == 'android'
+        env:
+          PULSE_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PULSE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PULSE_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: flutter build apk --release --no-pub
+
+      - name: Package Android APK
+        if: matrix.platform == 'android'
+        shell: bash
+        env:
+          SIGNING: ${{ steps.android_signing.outputs.signing }}
+        run: |
+          mkdir -p dist
+          suffix=''
+          if [[ "$SIGNING" == 'test' ]]; then suffix='-test'; fi
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/Pulse-${RELEASE_VERSION}-android${suffix}.apk"
+          printf 'Android signing: **%s**\n' "$SIGNING" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build Windows
+        if: matrix.platform == 'windows'
+        run: flutter build windows --release --no-pub
+
+      - name: Package Windows with Visual C++ runtime
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: ./tool/ci/package_windows.ps1 -Version $env:RELEASE_VERSION
+
+      - name: Build macOS
+        if: matrix.platform == 'macos'
+        run: flutter build macos --release --no-pub
+
+      - name: Package macOS application
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          app='build/macos/Build/Products/Release/Pulse.app'
+          test -d "$app"
+          lipo -archs "$app/Contents/MacOS/Pulse"
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent "$app" "dist/Pulse-${RELEASE_VERSION}-macos-adhoc.zip"
+          printf 'macOS: **ad-hoc build**, without Developer ID signing or notarization.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload packaged application
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulse-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          overwrite: true
+
+  draft-release:
+    name: Create draft release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ github.ref_name }}
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pulse-*
+          merge-multiple: true
+          path: dist
+
+      - name: Create or update draft with all three applications
+        shell: bash
+        run: |
+          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 3
+          cat > release-notes.md <<'NOTES'
+          Windows: unpack the ZIP and run Pulse.exe. Keep the DLL files and data folder together.
+
+          Android: an APK ending in -test uses a temporary debug key. Configure the Android signing secrets before distributing updates.
+
+          macOS: the ZIP contains an ad-hoc signed Pulse.app, without Developer ID signing or Apple notarization. This is a trial build.
+
+          Review the Flutter CI results and test the applications on real devices before publishing this draft.
+          NOTES
+          if gh release view "$RELEASE_TAG" --json isDraft,assets > release.json 2>/dev/null; then
+            test "$(jq -r '.isDraft' release.json)" = 'true' || {
+              echo 'Refusing to replace assets of an already published release.' >&2
+              exit 1
+            }
+            for name in "Pulse-${RELEASE_VERSION}-android.apk" "Pulse-${RELEASE_VERSION}-android-test.apk"; do
+              if [[ ! -f "dist/$name" ]] && jq -e --arg name "$name" '.assets[] | select(.name == $name)' release.json >/dev/null; then
+                gh release delete-asset "$RELEASE_TAG" "$name" --yes
+              fi
+            done
+            gh release upload "$RELEASE_TAG" dist/* --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/* --verify-tag --draft \
+              --title "Pulse $RELEASE_VERSION" --notes-file release-notes.md
+          fi

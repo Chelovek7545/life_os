@@ -1,9 +1,16 @@
+import org.gradle.api.GradleException
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val releaseKeyStore = System.getenv("PULSE_ANDROID_KEYSTORE")?.takeIf { it.isNotBlank() }
+fun signingSecret(name: String): String =
+    System.getenv(name)?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("Missing release signing environment variable: $name")
 
 android {
     namespace = "com.pulse.life_os"
@@ -30,11 +37,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseKeyStore != null) {
+            create("release") {
+                storeFile = file(releaseKeyStore)
+                storePassword = signingSecret("PULSE_ANDROID_STORE_PASSWORD")
+                keyAlias = signingSecret("PULSE_ANDROID_KEY_ALIAS")
+                keyPassword = signingSecret("PULSE_ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Local and trial builds keep working before a release key is configured.
+            signingConfig = signingConfigs.getByName(
+                if (releaseKeyStore != null) "release" else "debug"
+            )
         }
     }
 }
