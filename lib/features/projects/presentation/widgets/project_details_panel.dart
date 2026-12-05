@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/features/tasks/presentation/components/task_kanban_board.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:projects_plugin/projects_logic.dart';
 import 'package:tasks_api/tasks_api.dart';
+import 'package:tasks_plugin/tasks_logic.dart' show TaskWithProject;
 
 import 'project_tree_row.dart';
 import 'project_task_menu.dart';
@@ -18,6 +20,8 @@ enum _CompletionFilter { all, open, completed }
 enum _DeadlineFilter { all, scheduled, overdue, none }
 
 enum _ProjectSort { original, name, deadline, progress }
+
+enum _TaskView { list, kanban }
 
 class ProjectDetailsPanel extends StatefulWidget {
   const ProjectDetailsPanel({
@@ -45,6 +49,7 @@ class ProjectDetailsPanel extends StatefulWidget {
 
 class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
   int _tab = 0;
+  _TaskView _taskView = _TaskView.list;
   _CompletionFilter _completion = _CompletionFilter.all;
   _DeadlineFilter _deadlineFilter = _DeadlineFilter.all;
   _ProjectSort _sort = _ProjectSort.original;
@@ -151,14 +156,16 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
     if (!_expanded.remove(id)) _expanded.add(id);
   });
 
-  Future<void> _toggleTask(Task task) async {
+  Future<void> _toggleTask(Task task) => _setTaskStatus(
+    task,
+    task.isCompleted ? TaskStatus.open : TaskStatus.done,
+  );
+
+  Future<void> _setTaskStatus(Task task, TaskStatus status) async {
     if (_saving.contains(task.id)) return;
     setState(() => _saving.add(task.id));
     try {
-      await widget.onTaskStatus(
-        task.id,
-        task.isCompleted ? TaskStatus.open : TaskStatus.done,
-      );
+      await widget.onTaskStatus(task.id, status);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -217,14 +224,16 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                   summary,
                   tabBar,
                   Expanded(
-                    child: CustomScrollView(
-                      key: PageStorageKey(
-                        'project.details.${project.id}.$_tab',
-                      ),
-                      primary: false,
-                      scrollBehavior: _scrollBehavior,
-                      slivers: [_content(project, constraints.maxWidth)],
-                    ),
+                    child: _tab == 1 && _taskView == _TaskView.kanban
+                        ? _kanban(project)
+                        : CustomScrollView(
+                            key: PageStorageKey(
+                              'project.details.${project.id}.$_tab',
+                            ),
+                            primary: false,
+                            scrollBehavior: _scrollBehavior,
+                            slivers: [_content(project, constraints.maxWidth)],
+                          ),
                   ),
                 ],
               );
@@ -234,6 +243,30 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       ),
     );
   }
+
+  Widget _kanban(Project project) => ScrollConfiguration(
+    behavior: _scrollBehavior,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: TaskKanbanBoard(
+        key: const ValueKey('projects.details.kanban'),
+        items: [
+          for (final task in _ordered(
+            widget.tree.branchTasks(project.id).where(_matches),
+          ))
+            TaskWithProject(
+              task: task,
+              project: widget.tree.projectForTask(task.id),
+            ),
+        ],
+        topPadding: 0,
+        stretchOverscroll: false,
+        onOpen: (item) => widget.onOpenTask(item.task),
+        onToggle: _toggleTask,
+        onMove: _setTaskStatus,
+      ),
+    ),
+  );
 
   Widget _content(Project project, double width) {
     final tree = widget.tree;
@@ -579,8 +612,14 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
     final side = compact ? 8.0 : 12.0;
     final actionSize = compact ? 36.0 : 44.0;
     final gap = compact ? 4.0 : 8.0;
+    final viewWidth = _tab == 1 ? actionSize * 2 + gap : 0.0;
     final tabsWidth =
-        width - side * 2 - actionSize * 2 - gap - (compact ? 6 : 16);
+        width -
+        side * 2 -
+        actionSize * 2 -
+        gap -
+        (compact ? 6 : 16) -
+        viewWidth;
     return Padding(
       padding: EdgeInsets.fromLTRB(side, 0, side, compact ? 8 : 12),
       child: Row(
@@ -602,6 +641,10 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
             ),
           ),
           SizedBox(width: compact ? 6 : 16),
+          if (_tab == 1) ...[
+            _taskViewSwitcher(size: actionSize),
+            SizedBox(width: gap),
+          ],
           _filterButton(size: actionSize),
           SizedBox(width: gap),
           _sortButton(size: actionSize),
@@ -609,6 +652,57 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       ),
     );
   }
+
+  Widget _taskViewSwitcher({required double size}) => Container(
+    key: const ValueKey('projects.details.task-view'),
+    width: size * 2,
+    height: size < 44 ? 40 : 44,
+    padding: const EdgeInsets.all(2),
+    decoration: BoxDecoration(
+      color: AppColors.surfaceContainer,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: AppColors.inputBorderGlass),
+    ),
+    child: Row(
+      children: [
+        for (final view in _TaskView.values)
+          Expanded(
+            child: IconButton(
+              key: ValueKey('projects.details.task-view.${view.name}'),
+              tooltip: view == _TaskView.list
+                  ? context.l10n.taskListView
+                  : context.l10n.taskKanbanView,
+              isSelected: _taskView == view,
+              style: IconButton.styleFrom(
+                minimumSize: Size.zero,
+                padding: const EdgeInsets.all(4),
+                foregroundColor: AppColors.onSurfaceVariant,
+                backgroundColor: _taskView == view
+                    ? AppColors.primary.withValues(alpha: .12)
+                    : Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+              selectedIcon: Icon(
+                view == _TaskView.list
+                    ? Icons.view_list_outlined
+                    : Icons.view_kanban_outlined,
+                color: AppColors.primary,
+                size: size < 44 ? 18 : 22,
+              ),
+              icon: Icon(
+                view == _TaskView.list
+                    ? Icons.view_list_outlined
+                    : Icons.view_kanban_outlined,
+                size: size < 44 ? 18 : 22,
+              ),
+              onPressed: () => setState(() => _taskView = view),
+            ),
+          ),
+      ],
+    ),
+  );
 
   Widget _actionFrame(Widget child, {bool active = false, double size = 44}) =>
       Container(
@@ -732,8 +826,9 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
         ? 12.0
         : 14.0;
     final iconsOnly =
-        compact &&
-        MediaQuery.textScalerOf(context).scale(fontSize) > fontSize * 1.4;
+        width < 240 ||
+        (compact &&
+            MediaQuery.textScalerOf(context).scale(fontSize) > fontSize * 1.4);
     final inline =
         width >= 400 && MediaQuery.textScalerOf(context).scale(14) <= 21;
     return Container(

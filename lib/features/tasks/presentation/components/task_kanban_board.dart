@@ -20,6 +20,7 @@ class TaskKanbanBoard extends StatelessWidget {
     required this.onToggle,
     required this.onMove,
     this.workLogs,
+    this.stretchOverscroll = true,
   });
   final List<TaskWithProject> items;
   final double topPadding;
@@ -27,6 +28,7 @@ class TaskKanbanBoard extends StatelessWidget {
   final ValueChanged<Task> onToggle;
   final void Function(Task task, TaskStatus status) onMove;
   final WorkLogsApi? workLogs;
+  final bool stretchOverscroll;
 
   static const _columns = [
     TaskStatus.open,
@@ -79,6 +81,7 @@ class TaskKanbanBoard extends StatelessWidget {
                           child: _KanbanColumnViewport(
                             status: status,
                             color: columnColor,
+                            stretchOverscroll: stretchOverscroll,
                             header: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -112,6 +115,7 @@ class TaskKanbanBoard extends StatelessWidget {
                                 itemBuilder: (context, index) {
                                   final item = tasks[index];
                                   Widget card([Widget? footer]) => TaskCard(
+                                    compact: width < 320,
                                     footer: footer,
                                     isSelected: false,
                                     task: item.task,
@@ -203,11 +207,13 @@ class _KanbanColumnViewport extends StatefulWidget {
     required this.color,
     required this.header,
     required this.tasks,
+    required this.stretchOverscroll,
   });
   final TaskStatus status;
   final Color color;
   final Widget header;
   final Widget tasks;
+  final bool stretchOverscroll;
   @override
   State<_KanbanColumnViewport> createState() => _KanbanColumnViewportState();
 }
@@ -232,6 +238,7 @@ class _KanbanColumnViewportState extends State<_KanbanColumnViewport> {
             behavior: AppScrollBehavior(
               fadeColor: widget.color,
               fadeStart: false,
+              stretchOverscroll: widget.stretchOverscroll,
             ),
             child: CustomScrollView(
               key: ValueKey(('kanban.list', widget.status)),
