@@ -590,11 +590,15 @@ void main() {
     final flushing = editor.flush().then((_) => flushed = true);
     for (var i = 0; i < 100 && !flushed; i++) {
       await tester.pump(const Duration(milliseconds: 10));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      );
     }
     expect(flushed, isTrue);
     await flushing;
-    final session = await app.graphStorageRepository.openCatalogCanvas(canvasId);
+    final session = await app.graphStorageRepository.openCatalogCanvas(
+      canvasId,
+    );
     final raw = (await session.read())!;
     await disposeTestApp(tester, app);
     expect(CanvasBoardDocument(raw).nodes, hasLength(2));
@@ -1215,6 +1219,89 @@ void main() {
       camera.viewportCenter,
     );
     await disposeTestApp(tester, app);
+  });
+
+  testWidgets('moved scaled cards stay put when frames and card sizes change', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.reset);
+    final inside = Task.blank().copyWith(title: 'Inside frame');
+    final outside = Task.blank().copyWith(title: 'Outside frame');
+    final (app, editor) = (await tester.runAsync(() async {
+      final app = await createTestApp(enableObsidian: false);
+      await app.tasksRepository.addTask(inside);
+      await app.tasksRepository.addTask(outside);
+      final pulse = app.pulseScreenViewModel;
+      final model = await pulse.openCanvas(
+        await pulse.createCanvas(title: 'Stable positions'),
+      );
+      await model.addCanvasEntity(inside.id, const Offset(-240, -120));
+      await model.addCanvasEntity(outside.id, const Offset(530, 180));
+      await model.createNote(position: const Offset(35, 25));
+      await model.groupCanvasSelection(
+        graph.GraphSelection(
+          nodeIds: [inside.id],
+          noteIds: [model.notes.single.id],
+        ),
+      );
+      await model.flush();
+      return (app, model);
+    }))!;
+    addTearDown(() => disposeTestApp(tester, app));
+    await tester.pumpWidget(
+      MaterialApp(home: LifeGraphScreen(viewModel: editor)),
+    );
+    await tester.pumpAndSettle();
+    final camera = tester
+        .widget<graph.GraphView>(find.byType(graph.GraphView))
+        .camera!;
+    Future<void> resizeCards(double scale) async {
+      await tester.tap(find.byTooltip('Настройки отображения'));
+      await tester.pumpAndSettle();
+      tester.widget<Slider>(find.byType(Slider).first).onChanged!(scale);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Применить'));
+      await tester.pumpAndSettle();
+    }
+
+    await resizeCards(1.2);
+    const delta = Offset(-70, 38);
+    final before = camera.screenBoundsOfNode(outside.id)!;
+    await tester.dragFrom(before.center, delta, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    final moved = camera.screenBoundsOfNode(outside.id)!;
+    expect((moved.topLeft - before.topLeft - delta).distance, lessThan(.01));
+    await tester.dragFrom(
+      tester.getCenter(find.text('Группа')),
+      const Offset(45, 28),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      (camera.screenBoundsOfNode(outside.id)!.topLeft - moved.topLeft).distance,
+      lessThan(.01),
+    );
+    await resizeCards(.8);
+    expect(
+      (camera.screenBoundsOfNode(outside.id)!.topLeft - moved.topLeft).distance,
+      lessThan(.01),
+    );
+    final note = editor.notes.single;
+    editor.commitNoteResize(
+      note.id,
+      note.size.width + 40,
+      note.size.height + 30,
+      position: note.position,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(
+      (camera.screenBoundsOfNode(outside.id)!.topLeft - moved.topLeft).distance,
+      lessThan(.01),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('note edge resize preserves opposite edges and saves geometry', (

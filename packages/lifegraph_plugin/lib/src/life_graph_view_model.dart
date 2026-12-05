@@ -1465,14 +1465,21 @@ class LifeGraphViewModel {
   void moveNode(String id, double x, double y) {
     if (!_accepting) return;
     if (_graphId == null) return;
-    Size size = const Size(176, 68);
+    gv.GraphNode? view;
     for (final n in graph) {
       if (n.id == id) {
-        size = n.size;
+        view = n;
         break;
       }
     }
-    _positions[id] = _clampPosition(Offset(x, y), size);
+    final position = _clampPosition(
+      Offset(x, y),
+      view?.size ?? const Size(176, 68),
+    );
+    _positions[id] = position;
+    // Frame drags and display scaling reuse this projection. Keep it current
+    // without emitting the whole graph on every pointer movement.
+    if (view != null) view.position = position;
   }
 
   /// Точка коммита драга: сохраняем позицию (с debounce).

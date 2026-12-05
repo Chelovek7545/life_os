@@ -310,6 +310,60 @@ void main() {
   );
 
   test(
+    'moved cards keep their positions across frame drags and resizes',
+    () async {
+      final app = await createTestApp(enableObsidian: false);
+      addTearDown(app.dispose);
+      final inside = Task.blank().copyWith(title: 'Inside');
+      final outside = Task.blank().copyWith(title: 'Outside');
+      await app.tasksRepository.addTask(inside);
+      await app.tasksRepository.addTask(outside);
+      final pulse = app.pulseScreenViewModel;
+      final canvas = await pulse.createCanvas(title: 'Moved cards');
+      final model = await pulse.openCanvas(canvas);
+      await model.addCanvasEntity(inside.id, const Offset(50, 70));
+      await model.addCanvasEntity(outside.id, const Offset(700, 70));
+      await model.createCanvasFrame(Offset.zero);
+      await model.createNote(position: const Offset(50, 380));
+      await model.flush();
+      final frame = model.canvasFrames.value.single;
+      final note = model.notes.single;
+      model.moveNode(inside.id, 100, 90);
+      model.commitMove(inside.id, 120, 95);
+      model.commitMove(outside.id, 900, 145);
+      final drag = model.startCanvasFrameDrag(frame.id)!;
+      drag.move(const Offset(60, -25));
+      drag.end();
+      Offset position(String id) =>
+          model.graph.singleWhere((node) => node.id == id).position;
+      expect(position(inside.id), const Offset(180, 70));
+      expect(position(outside.id), const Offset(900, 145));
+      model.commitNoteResize(note.id, 320, 240, position: note.position);
+      final resize = model.startCanvasFrameDrag(
+        frame.id,
+        resizeEdge: Alignment.topLeft,
+      )!;
+      resize.move(const Offset(-35, -20));
+      resize.end();
+      expect(position(inside.id), const Offset(180, 70));
+      expect(position(outside.id), const Offset(900, 145));
+      await model.dispose();
+      final reopened = await pulse.openCanvas(canvas);
+      expect(
+        reopened.graph.singleWhere((node) => node.id == inside.id).position,
+        const Offset(180, 70),
+      );
+      expect(
+        reopened.graph.singleWhere((node) => node.id == outside.id).position,
+        const Offset(900, 145),
+      );
+      expect(reopened.notes.single.position, note.position);
+      expect(reopened.notes.single.size, const Size(320, 240));
+      await reopened.dispose();
+    },
+  );
+
+  test(
     'canvases keep explicit membership, local links and live task data',
     () async {
       final app = await createTestApp(enableObsidian: false);
