@@ -51,3 +51,5 @@ app.*.map.json
 /models/
 __pycache__/
 .superdesign/
+docs/design/beginner-home-concept.png
+docs/design/beginner-home-concept.prompt.txt

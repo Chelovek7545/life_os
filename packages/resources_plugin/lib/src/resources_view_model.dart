@@ -169,13 +169,50 @@ class ResourcesViewModel extends ChangeNotifier {
   Future<bool> markdownNoteTitleExists(String title) =>
       _vault!.noteTitleExists(title);
 
-  Future<VaultNote> createMarkdownNote(String title, String text) =>
+  MarkdownNoteFoldersApi? get _folderFiles => _vault is MarkdownNoteFoldersApi
+      ? _vault as MarkdownNoteFoldersApi
+      : null;
+  bool get canOrganizeMarkdown => _folderFiles != null && canCreateMarkdown;
+  Future<String> createMarkdownFolder(String parentPath, String name) =>
       _enqueue(() {
-        if (!canCreateMarkdown) {
-          throw StateError('Выберите папку заметок в настройках графа.');
-        }
-        return _vault!.createNote(title, text);
+        final files = _folderFiles;
+        if (files == null) throw StateError('Папки заметок недоступны.');
+        return files.createNotesFolder(parentPath, name);
       });
+  Future<String> moveMarkdownNote(String path, String directory) => _enqueue(
+    () {
+      final files = _folderFiles;
+      if (files == null ||
+          !graphMarkdownState.notes.any((note) => note.absolutePath == path)) {
+        throw StateError('Заметка больше недоступна в папке Notes.');
+      }
+      return files.moveMarkdownNote(path, directory);
+    },
+  );
+  Future<bool> markdownNoteTitleExistsInFolder(
+    String directory,
+    String title,
+  ) =>
+      _folderFiles?.noteTitleExistsInFolder(directory, title) ??
+      markdownNoteTitleExists(title);
+
+  Future<VaultNote> createMarkdownNote(
+    String title,
+    String text, {
+    String? directory,
+  }) => _enqueue(() {
+    if (!canCreateMarkdown) {
+      throw StateError('Выберите папку заметок в настройках графа.');
+    }
+    if (directory != null &&
+        _folderFiles == null &&
+        directory != graphMarkdownState.vaultPath) {
+      throw StateError('Создание в папках недоступно для этого хранилища.');
+    }
+    return directory != null && _folderFiles != null
+        ? _folderFiles!.createNoteInFolder(directory, title, text)
+        : _vault!.createNote(title, text);
+  });
   Future<String> readNoteContent(String path) => _enqueue(() {
     final vault = _vault;
     if (vault == null) throw StateError('Vault plugin is unavailable.');

@@ -6230,6 +6230,72 @@ abstract class AppLocalizations {
   /// **'По прогрессу'**
   String get projectSortProgress;
 
+  /// No description provided for @newNotesFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая папка'**
+  String get newNotesFolder;
+
+  /// No description provided for @folderName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название папки'**
+  String get folderName;
+
+  /// No description provided for @folderNameConflict.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этой папке уже есть файл или папка с таким названием.'**
+  String get folderNameConflict;
+
+  /// No description provided for @folderInvalidName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Укажите допустимое имя папки без пути и специальных символов.'**
+  String get folderInvalidName;
+
+  /// No description provided for @folderCreateError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось создать папку: {details}'**
+  String folderCreateError(String details);
+
+  /// No description provided for @moveNoteToFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переместить в папку…'**
+  String get moveNoteToFolder;
+
+  /// No description provided for @noteMoveError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось переместить заметку: {details}'**
+  String noteMoveError(String details);
+
+  /// No description provided for @notesRootFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заметки'**
+  String get notesRootFolder;
+
+  /// No description provided for @emptyNotesFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пустая папка'**
+  String get emptyNotesFolder;
+
+  /// No description provided for @folderNoteCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заметок: {count}'**
+  String folderNoteCount(int count);
+
+  /// No description provided for @folderChildCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Папок: {count}'**
+  String folderChildCount(int count);
+
   /// No description provided for @projectExpand.
   ///
   /// In ru, this message translates to:

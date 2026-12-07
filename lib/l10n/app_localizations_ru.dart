@@ -3455,6 +3455,49 @@ class AppLocalizationsRu extends AppLocalizations {
   String get projectSortProgress => 'По прогрессу';
 
   @override
+  String get newNotesFolder => 'Новая папка';
+
+  @override
+  String get folderName => 'Название папки';
+
+  @override
+  String get folderNameConflict =>
+      'В этой папке уже есть файл или папка с таким названием.';
+
+  @override
+  String get folderInvalidName =>
+      'Укажите допустимое имя папки без пути и специальных символов.';
+
+  @override
+  String folderCreateError(String details) {
+    return 'Не удалось создать папку: $details';
+  }
+
+  @override
+  String get moveNoteToFolder => 'Переместить в папку…';
+
+  @override
+  String noteMoveError(String details) {
+    return 'Не удалось переместить заметку: $details';
+  }
+
+  @override
+  String get notesRootFolder => 'Заметки';
+
+  @override
+  String get emptyNotesFolder => 'Пустая папка';
+
+  @override
+  String folderNoteCount(int count) {
+    return 'Заметок: $count';
+  }
+
+  @override
+  String folderChildCount(int count) {
+    return 'Папок: $count';
+  }
+
+  @override
   String get projectExpand => 'Развернуть ветку';
 
   @override

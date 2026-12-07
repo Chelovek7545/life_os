@@ -173,6 +173,84 @@ void main() {
       throwsStateError,
     );
   });
+
+  test(
+    'Library folders keep real files and update open and closed Canvas links on move',
+    () async {
+      app = await createTestApp(enableObsidian: false);
+      final resources = app!.resourcesViewModel;
+      final root = resources.graphMarkdownState.vaultPath;
+      final folder = await resources.createMarkdownFolder(root, 'Учёба');
+      final nested = await resources.createMarkdownFolder(folder, 'Лекции');
+      final empty = await resources.createMarkdownFolder(root, 'Пустая');
+      final note = await resources.createMarkdownNote(
+        'Тема',
+        'original Markdown',
+      );
+      final inFolder = await resources.createMarkdownNote(
+        'Тема',
+        'different content',
+        directory: nested,
+      );
+      final firstBoard = await app!.pulseScreenViewModel.createCanvas(
+        title: 'Open',
+      );
+      final secondBoard = await app!.pulseScreenViewModel.createCanvas(
+        title: 'Closed',
+      );
+      final first = await app!.pulseScreenViewModel.openCanvas(firstBoard);
+      await first.createNoteWithText(
+        title: '',
+        text: '',
+        obsidianPath: note.absolutePath,
+      );
+      await first.flush();
+      final second = await app!.pulseScreenViewModel.openCanvas(secondBoard);
+      await second.createNoteWithText(
+        title: '',
+        text: '',
+        obsidianPath: note.absolutePath,
+      );
+      await second.dispose();
+      await expectLater(
+        resources.moveMarkdownNote(note.absolutePath, nested),
+        throwsA(isA<MarkdownNoteNameConflict>()),
+      );
+      expect(await File(note.absolutePath).readAsString(), 'original Markdown');
+      expect(
+        await File(inFolder.absolutePath).readAsString(),
+        'different content',
+      );
+      final changed = first.notesStream.firstWhere(
+        (notes) => notes.single.source!.path != note.absolutePath,
+      );
+      final path = await resources.moveMarkdownNote(note.absolutePath, folder);
+      await changed;
+      await first.flush();
+      expect(await File(note.absolutePath).exists(), isFalse);
+      expect(await File(path).readAsString(), 'original Markdown');
+      expect(first.notes.single.source!.path, path);
+      final reopened = await app!.pulseScreenViewModel.openCanvas(secondBoard);
+      expect(reopened.notes.single.source!.path, path);
+      expect(reopened.notes.single.text, 'original Markdown');
+      await app!.dispose();
+      app = await createTestApp(enableObsidian: false);
+      expect(
+        app!.resourcesViewModel.graphMarkdownState.directories,
+        containsAll([folder, nested, empty]),
+      );
+      expect(
+        app!.resourcesViewModel.graphMarkdownState.notes.map(
+          (note) => note.absolutePath,
+        ),
+        containsAll([path, inFolder.absolutePath]),
+      );
+      final afterRestart = await app!.pulseScreenViewModel.openCanvas(
+        firstBoard,
+      );
+      expect(afterRestart.notes.single.source!.path, path);
+    },
+  );
   test(
     'existing Notes files expose their content after opening the application',
     () async {

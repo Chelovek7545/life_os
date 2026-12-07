@@ -158,19 +158,25 @@ void main() {
         title: 'Заметка',
         text: 'Для второго устройства',
       );
-      await first.syncPlugin!.reconcileNotes!();
+      await first.syncPlugin!.reconcileSelectedFiles!({
+        SyncSection.graph,
+      }, afterReceive: false);
       final batch = await first.taskSyncStore.readFeed();
       expect(batch.entries.single.revision.entityType, 'canvasBoard');
       expect(second.pulseScreenViewModel.canvases, isEmpty);
       await second.taskSyncStore.receive(batch);
-      await second.syncPlugin!.applyNotes!();
+      await second.syncPlugin!.reconcileSelectedFiles!({
+        SyncSection.graph,
+      }, afterReceive: true);
       final copied = second.pulseScreenViewModel.canvases.single;
       expect(copied.id, canvas.id);
       expect(copied.title, canvas.title);
       expect(copied.cardCount, 1);
       final reopened = await second.pulseScreenViewModel.openCanvas(copied);
       expect(reopened.notes.single.text, contains('Для второго устройства'));
-      await second.syncPlugin!.applyNotes!();
+      await second.syncPlugin!.reconcileSelectedFiles!({
+        SyncSection.graph,
+      }, afterReceive: true);
       expect((await second.taskSyncStore.readFeed()).entries, hasLength(1));
     },
   );

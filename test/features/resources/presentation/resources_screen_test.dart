@@ -437,6 +437,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     final title = find.byKey(const ValueKey('markdown-rename-title'));
+    await tester.tap(find.text('Ideas'));
+    await tester.pumpAndSettle();
     final submit = find.widgetWithText(FilledButton, 'Переименовать');
     Future<void> openRename() async {
       await tester.tap(find.byTooltip('Действия заметки'));

@@ -33,8 +33,7 @@ class LanSyncService
     SyncNetworkSettings? networkSettings,
     SyncSectionSettings? sectionSettings,
     SyncAttachmentStore Function()? openAttachments,
-    Future<bool> Function(Set<SyncSection>, {required bool afterReceive})?
-    reconcileSelectedFiles,
+    this.reconcileSelectedFiles,
     ConflictSessionStore? conflictSessions,
     String deviceName = 'Устройство',
     Future<String?> Function()? resolveDeviceName,
@@ -44,6 +43,8 @@ class LanSyncService
     Set<String> dependencies = const {},
     bool deferNetworkStartup = false,
   });
+  final Future<bool> Function(Set<SyncSection>, {required bool afterReceive})?
+  reconcileSelectedFiles;
   final Future<bool> Function()? reconcileNotes;
   final Future<bool> Function()? applyNotes;
   Never _unsupported() =>

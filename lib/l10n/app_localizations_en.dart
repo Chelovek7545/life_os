@@ -3439,6 +3439,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectSortProgress => 'By progress';
 
   @override
+  String get newNotesFolder => 'New folder';
+
+  @override
+  String get folderName => 'Folder name';
+
+  @override
+  String get folderNameConflict =>
+      'A file or folder with this name already exists here.';
+
+  @override
+  String get folderInvalidName =>
+      'Enter a valid folder name without a path or special characters.';
+
+  @override
+  String folderCreateError(String details) {
+    return 'Could not create folder: $details';
+  }
+
+  @override
+  String get moveNoteToFolder => 'Move to folder…';
+
+  @override
+  String noteMoveError(String details) {
+    return 'Could not move note: $details';
+  }
+
+  @override
+  String get notesRootFolder => 'Notes';
+
+  @override
+  String get emptyNotesFolder => 'Empty folder';
+
+  @override
+  String folderNoteCount(int count) {
+    return 'Notes: $count';
+  }
+
+  @override
+  String folderChildCount(int count) {
+    return 'Folders: $count';
+  }
+
+  @override
   String get projectExpand => 'Expand branch';
 
   @override

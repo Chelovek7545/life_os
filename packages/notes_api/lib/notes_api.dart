@@ -33,11 +33,16 @@ class VaultState {
   VaultState({
     this.vaultPath = '',
     List<VaultNote> notes = const [],
+    List<String> directories = const [],
     this.isLoading = false,
     this.error,
-  }) : notes = List.unmodifiable(notes);
+  }) : notes = List.unmodifiable(notes),
+       directories = List.unmodifiable(directories);
   final String vaultPath;
   final List<VaultNote> notes;
+
+  /// Absolute paths of visible directories, including empty directories.
+  final List<String> directories;
   final bool isLoading;
   final String? error;
 }
@@ -75,6 +80,18 @@ class MarkdownNoteNameConflict implements Exception {
 abstract interface class NotesLibrarySourcesApi {
   VaultState get graphMarkdownState;
   VaultState? get obsidianState;
+}
+
+/// File operations restricted to the currently configured graph Notes folder.
+abstract interface class MarkdownNoteFoldersApi {
+  Future<String> createNotesFolder(String parentPath, String name);
+  Future<bool> noteTitleExistsInFolder(String directory, String title);
+  Future<VaultNote> createNoteInFolder(
+    String directory,
+    String title,
+    String content,
+  );
+  Future<String> moveMarkdownNote(String path, String directory);
 }
 
 abstract interface class VaultCanvasApi {

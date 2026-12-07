@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:life_os/core/theme/app_theme_by_claude.dart' as t;
+import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:notes_api/notes_api.dart';
@@ -10,10 +13,43 @@ import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'markdown_note_rename_dialog.dart';
+import 'markdown_folder_dialog.dart';
 
 const _accent = AppColors.primaryContainer;
 const _ink = Color(0xFFF4F3F2);
 const _muted = Color(0xFFB5B2B2);
+
+BoxDecoration _tileDecoration(bool highlighted) => BoxDecoration(
+  borderRadius: BorderRadius.circular(24),
+  border: Border.all(
+    color: highlighted ? _accent : Colors.white.withValues(alpha: .065),
+    width: highlighted ? 1.2 : 1,
+  ),
+  gradient: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: highlighted
+        ? [
+            const Color(0xFF512A1C),
+            const Color(0xFF171719),
+            const Color(0xFF121214),
+          ]
+        : [
+            const Color(0xFF242324),
+            const Color(0xFF19191B),
+            const Color(0xFF121214),
+          ],
+  ),
+  boxShadow: [
+    BoxShadow(
+      color: highlighted
+          ? _accent.withValues(alpha: .1)
+          : Colors.black.withValues(alpha: .1),
+      blurRadius: 20,
+      offset: const Offset(0, 6),
+    ),
+  ],
+);
 
 class MarkdownNotesPanel extends StatefulWidget {
   const MarkdownNotesPanel({
@@ -23,10 +59,14 @@ class MarkdownNotesPanel extends StatefulWidget {
     this.onCreate,
     this.onRename,
     this.onDelete,
+    this.onCreateFolder,
+    this.onMove,
   });
   final VaultState state;
   final Future<void> Function(VaultNote, {required bool editing}) onOpen;
-  final Future<VaultNote?> Function()? onCreate;
+  final Future<VaultNote?> Function(String directory)? onCreate;
+  final Future<String> Function(String directory, String name)? onCreateFolder;
+  final Future<String> Function(String path, String directory)? onMove;
   final Future<String> Function(String path, String title)? onRename;
   final Future<void> Function(VaultNote)? onDelete;
 
@@ -37,10 +77,157 @@ class MarkdownNotesPanel extends StatefulWidget {
 class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
   final _search = TextEditingController();
   String? _selectedPath;
+  String? _directory;
   bool _creating = false;
   bool _opening = false;
   bool _renaming = false;
   bool _deleting = false;
+  bool _organizing = false;
+
+  Set<String> get _directories {
+    final root = widget.state.vaultPath;
+    final result = <String>{};
+    if (root.isEmpty) return result;
+    for (final path in widget.state.directories) {
+      if (p.isWithin(root, path)) result.add(p.normalize(path));
+    }
+    for (final note in widget.state.notes) {
+      var parent = p.dirname(note.absolutePath);
+      while (p.isWithin(root, parent)) {
+        result.add(p.normalize(parent));
+        parent = p.dirname(parent);
+      }
+    }
+    return result;
+  }
+
+  String get _currentDirectory => _directory ?? widget.state.vaultPath;
+
+  @override
+  void didUpdateWidget(covariant MarkdownNotesPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!p.equals(oldWidget.state.vaultPath, widget.state.vaultPath) ||
+        (!widget.state.isLoading &&
+            _directory != null &&
+            !_directories.contains(_directory))) {
+      _directory = null;
+      _selectedPath = null;
+    }
+  }
+
+  void _openFolder(String path) => setState(() {
+    _directory = p.equals(path, widget.state.vaultPath)
+        ? null
+        : p.normalize(path);
+    _selectedPath = null;
+    _search.clear();
+  });
+
+  Future<void> _createFolder() async {
+    final create = widget.onCreateFolder;
+    if (create == null || _organizing) return;
+    _organizing = true;
+    final parent = _currentDirectory;
+    try {
+      await showCreateMarkdownFolderDialog(
+        context,
+        onCreate: (name) => create(parent, name),
+      );
+    } finally {
+      _organizing = false;
+    }
+  }
+
+  bool _canDrop(VaultNote note, String directory) =>
+      widget.onMove != null &&
+      !_organizing &&
+      !p.equals(p.dirname(note.absolutePath), directory) &&
+      (p.equals(directory, widget.state.vaultPath) ||
+          _directories.contains(p.normalize(directory))) &&
+      widget.state.notes.any(
+        (current) => p.equals(current.absolutePath, note.absolutePath),
+      );
+
+  Widget _folderDropTarget(
+    String directory, {
+    required Widget Function(bool accepting) builder,
+  }) => DragTarget<VaultNote>(
+    onWillAcceptWithDetails: (details) => _canDrop(details.data, directory),
+    onAcceptWithDetails: (details) => _move(details.data, directory: directory),
+    builder: (_, candidates, _) => builder(candidates.isNotEmpty),
+  );
+
+  Widget _folderBreadcrumb(String path, String label, {bool root = false}) =>
+      _folderDropTarget(
+        path,
+        builder: (accepting) {
+          final onPressed = p.equals(path, _currentDirectory)
+              ? null
+              : () => _openFolder(path);
+          final style = accepting
+              ? TextButton.styleFrom(
+                  backgroundColor: _accent.withValues(alpha: .16),
+                  foregroundColor: _accent,
+                )
+              : null;
+          return root
+              ? GlassPanel(
+                hasBlur: false,
+                child: TextButton.icon(
+                    key: const ValueKey('markdown-folder-root'),
+                    onPressed: onPressed,
+                    style: style,
+                    icon: const Icon(Icons.folder_open_outlined, size: 18),
+                    label: Text(label),
+                  ),
+              )
+              : GlassPanel(
+                hasBlur: false,
+                child: TextButton(
+                    onPressed: onPressed,
+                    style: style,
+                    child: Text(label),
+                  ),
+              );
+        },
+      );
+
+  Future<void> _move(VaultNote note, {String? directory}) async {
+    final move = widget.onMove;
+    if (move == null ||
+        _organizing ||
+        (directory != null && !_canDrop(note, directory))) {
+      return;
+    }
+    setState(() => _organizing = true);
+    try {
+      final destination =
+          directory ??
+          await showMarkdownFolderPicker(
+            context,
+            root: widget.state.vaultPath,
+            directories: _directories,
+            current: p.dirname(note.absolutePath),
+          );
+      if (destination == null || !mounted) return;
+      final path = await move(note.absolutePath, destination);
+      if (mounted) setState(() => _selectedPath = path);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is MarkdownNoteNameConflict
+                  ? context.l10n.noteNameConflict
+                  : context.l10n.noteMoveError(error.toString()),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _organizing = false);
+    }
+  }
 
   Future<void> _rename(VaultNote note) async {
     final rename = widget.onRename;
@@ -117,7 +304,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
     if (create == null || _creating) return;
     setState(() => _creating = true);
     try {
-      final note = await create();
+      final note = await create(_currentDirectory);
       if (mounted && note != null) {
         _search.clear();
         setState(() => _selectedPath = note.absolutePath);
@@ -157,14 +344,34 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
     final notes =
         files.values
             .where(
-              (note) =>
-                  query.isEmpty ||
-                  '${note.title} ${note.relativePath} ${note.content}'
-                      .toLowerCase()
-                      .contains(query),
+              (note) => (query.isEmpty
+                  ? p.equals(p.dirname(note.absolutePath), _currentDirectory)
+                  : p.isWithin(_currentDirectory, note.absolutePath) &&
+                        '${note.title} ${note.relativePath} ${note.content}'
+                            .toLowerCase()
+                            .contains(query)),
             )
             .toList()
           ..sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+    final folders =
+        _directories
+            .where(
+              (path) => query.isEmpty
+                  ? p.equals(p.dirname(path), _currentDirectory)
+                  : p.isWithin(_currentDirectory, path) &&
+                        p.basename(path).toLowerCase().contains(query),
+            )
+            .toList()
+          ..sort(
+            (a, b) => p
+                .basename(a)
+                .toLowerCase()
+                .compareTo(p.basename(b).toLowerCase()),
+          );
+    final entries = <({String path, VaultNote? note})>[
+      for (final path in folders) (path: path, note: null),
+      for (final note in notes) (path: note.absolutePath, note: note),
+    ];
     final selected = notes.any((note) => note.absolutePath == _selectedPath)
         ? _selectedPath
         : notes.firstOrNull?.absolutePath;
@@ -300,6 +507,17 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                     const SizedBox(width: 18),
                     SizedBox(width: 260, child: search),
                     const SizedBox(width: 20),
+                    if (widget.onCreateFolder != null) ...[
+                      IconButton(
+                        tooltip: context.l10n.newNotesFolder,
+                        onPressed: _createFolder,
+                        icon: const Icon(
+                          Icons.create_new_folder_outlined,
+                          color: _muted,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     create,
                   ],
                 )
@@ -308,16 +526,25 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                   children: [
                     Expanded(child: title),
                     const SizedBox(width: 12),
+                    if (widget.onCreateFolder != null)
+                      IconButton(
+                        tooltip: context.l10n.newNotesFolder,
+                        onPressed: _createFolder,
+                        icon: const Icon(
+                          Icons.create_new_folder_outlined,
+                          color: _muted,
+                        ),
+                      ),
                     create,
                   ],
                 ),
               const SizedBox(height: 10),
               Tooltip(
-                message: AndroidGraphFiles.displayPath(widget.state.vaultPath),
+                message: AndroidGraphFiles.displayPath(_currentDirectory),
                 child: Text(
                   widget.state.vaultPath.isEmpty
                       ? context.l10n.notesFolderNotSelected
-                      : AndroidGraphFiles.displayPath(widget.state.vaultPath),
+                      : AndroidGraphFiles.displayPath(_currentDirectory),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.bodySm.copyWith(
@@ -326,6 +553,51 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                   ),
                 ),
               ),
+              if (widget.state.vaultPath.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _folderBreadcrumb(
+                        widget.state.vaultPath,
+                        context.l10n.notesRootFolder,
+                        root: true,
+                      ),
+                      if (_directory != null)
+                        for (final (index, part)
+                            in p
+                                .split(
+                                  p.relative(
+                                    _directory!,
+                                    from: widget.state.vaultPath,
+                                  ),
+                                )
+                                .indexed) ...[
+                          const Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: _muted,
+                          ),
+                          _folderBreadcrumb(
+                            p.joinAll([
+                              widget.state.vaultPath,
+                              ...p
+                                  .split(
+                                    p.relative(
+                                      _directory!,
+                                      from: widget.state.vaultPath,
+                                    ),
+                                  )
+                                  .take(index + 1),
+                            ]),
+                            part,
+                          ),
+                        ],
+                    ],
+                  ),
+                ),
+              ],
               if (constraints.maxWidth < 1000) ...[
                 const SizedBox(height: 16),
                 search,
@@ -354,7 +626,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                     child: CircularProgressIndicator(color: _accent),
                   ),
                 )
-              else if (notes.isEmpty)
+              else if (entries.isEmpty)
                 SizedBox(
                   height: 230,
                   child: Center(
@@ -404,10 +676,10 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                         ((grid.maxWidth + 14) / (desiredHeight + 14))
                             .floor()
                             .clamp(1, 4);
-                    final rows = (notes.length / columns).ceil();
+                    final rows = (entries.length / columns).ceil();
                     final maximumRowFlex =
                         (columns ~/ 2) * 5 + (columns.isOdd ? 3 : 0);
-                    final single = notes.length == 1;
+                    final single = entries.length == 1;
                     final rowWidth = single
                         ? math.min(grid.maxWidth, desiredHeight)
                         : grid.maxWidth;
@@ -429,20 +701,66 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                         itemCount: rows,
                         separatorBuilder: (_, _) => const SizedBox(height: 14),
                         itemBuilder: (context, row) {
-                          Widget card(int index) => _MarkdownFileCard(
-                            key: ValueKey(notes[index].absolutePath),
-                            note: notes[index],
-                            root: widget.state.vaultPath,
-                            selected: notes[index].absolutePath == selected,
-                            onOpen: ({required editing}) =>
-                                _open(notes[index], editing: editing),
-                            onRename: widget.onRename == null
-                                ? null
-                                : () => _rename(notes[index]),
-                            onDelete: widget.onDelete == null || _deleting
-                                ? null
-                                : () => _delete(notes[index]),
-                          );
+                          Widget card(int index) {
+                            final entry = entries[index];
+                            final note = entry.note;
+                            if (note == null) {
+                              return _folderDropTarget(
+                                entry.path,
+                                builder: (accepting) => _MarkdownFolderCard(
+                                  key: ValueKey(entry.path),
+                                  path: entry.path,
+                                  dropHighlighted: accepting,
+                                  count: files.values
+                                      .where(
+                                        (note) => p.isWithin(
+                                          entry.path,
+                                          note.absolutePath,
+                                        ),
+                                      )
+                                      .length,
+                                  folderCount: _directories
+                                      .where(
+                                        (path) => p.equals(
+                                          p.dirname(path),
+                                          entry.path,
+                                        ),
+                                      )
+                                      .length,
+                                  onOpen: () => _openFolder(entry.path),
+                                ),
+                              );
+                            }
+                            final card = _MarkdownFileCard(
+                              key: ValueKey(note.absolutePath),
+                              note: note,
+                              root: widget.state.vaultPath,
+                              selected: note.absolutePath == selected,
+                              onOpen: ({required editing}) =>
+                                  _open(note, editing: editing),
+                              onRename: widget.onRename == null
+                                  ? null
+                                  : () => _rename(note),
+                              onMove: widget.onMove == null
+                                  ? null
+                                  : () => _move(note),
+                              onDelete: widget.onDelete == null || _deleting
+                                  ? null
+                                  : () => _delete(note),
+                            );
+                            return _MarkdownNoteDraggable(
+                              data: note,
+                              maxSimultaneousDrags:
+                                  widget.onMove != null && !_organizing ? 1 : 0,
+                              feedback: _MarkdownNoteDragPreview(note: note),
+                              childWhenDragging: Opacity(
+                                opacity: .35,
+                                child: card,
+                              ),
+                              child: Opacity(opacity: 1, child: card),
+                            );
+                          }
+
                           final index = row * columns;
                           return Align(
                             alignment: Alignment.topLeft,
@@ -468,7 +786,8 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                                                 : (row + column).isEven
                                                 ? 3
                                                 : 2,
-                                            child: index + column < notes.length
+                                            child:
+                                                index + column < entries.length
                                                 ? card(index + column)
                                                 : const SizedBox.shrink(),
                                           ),
@@ -490,6 +809,166 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
   }
 }
 
+class _MarkdownFolderCard extends StatefulWidget {
+  const _MarkdownFolderCard({
+    super.key,
+    required this.path,
+    required this.dropHighlighted,
+    required this.count,
+    required this.folderCount,
+    required this.onOpen,
+  });
+  final String path;
+  final bool dropHighlighted;
+  final int count;
+  final int folderCount;
+  final VoidCallback onOpen;
+  @override
+  State<_MarkdownFolderCard> createState() => _MarkdownFolderCardState();
+}
+
+class _MarkdownFolderCardState extends State<_MarkdownFolderCard> {
+  bool _hovered = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _hovered = true),
+    onExit: (_) => setState(() => _hovered = false),
+    cursor: SystemMouseCursors.click,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      decoration: _tileDecoration(_hovered || widget.dropHighlighted),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Center(
+                    child: Icon(
+                      widget.dropHighlighted
+                          ? Icons.folder_open_outlined
+                          : Icons.folder_outlined,
+                      size: 56,
+                      color: _hovered || widget.dropHighlighted
+                          ? _accent
+                          : AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  p.basename(widget.path),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodyMd.copyWith(
+                    color: _ink,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  widget.count == 0 && widget.folderCount == 0
+                      ? context.l10n.emptyNotesFolder
+                      : [
+                          context.l10n.folderNoteCount(widget.count),
+                          if (widget.folderCount > 0)
+                            context.l10n.folderChildCount(widget.folderCount),
+                        ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodySm.copyWith(
+                    color: _muted,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _MarkdownNoteDraggable extends Draggable<VaultNote> {
+  const _MarkdownNoteDraggable({
+    required super.data,
+    required super.child,
+    required super.feedback,
+    required super.childWhenDragging,
+    required super.maxSimultaneousDrags,
+  }) : super(dragAnchorStrategy: pointerDragAnchorStrategy, rootOverlay: true);
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) => _MarkdownNoteDragRecognizer()..onStart = onStart;
+}
+
+class _MarkdownNoteDragRecognizer extends ImmediateMultiDragGestureRecognizer {
+  final _longPress = DelayedMultiDragGestureRecognizer();
+
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent event) {
+    if (event.kind == PointerDeviceKind.touch ||
+        event.kind == PointerDeviceKind.stylus ||
+        event.kind == PointerDeviceKind.invertedStylus) {
+      _longPress.gestureSettings = gestureSettings;
+      return _longPress.createNewPointerState(event);
+    }
+    return super.createNewPointerState(event);
+  }
+
+  @override
+  void dispose() {
+    _longPress.dispose();
+    super.dispose();
+  }
+}
+
+class _MarkdownNoteDragPreview extends StatelessWidget {
+  const _MarkdownNoteDragPreview({required this.note});
+  final VaultNote note;
+
+  @override
+  Widget build(BuildContext context) => Transform.translate(
+    offset: const Offset(12, 12),
+    child: Material(
+      type: MaterialType.transparency,
+      child: Container(
+        key: const ValueKey('markdown-note-drag-feedback'),
+        width: 220,
+        padding: const EdgeInsets.all(16),
+        decoration: _tileDecoration(true),
+        child: Row(
+          children: [
+            const Icon(Icons.description_outlined, color: _accent, size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                p.basenameWithoutExtension(note.absolutePath),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodyMd.copyWith(
+                  color: _ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _MarkdownFileCard extends StatefulWidget {
   const _MarkdownFileCard({
     super.key,
@@ -499,6 +978,7 @@ class _MarkdownFileCard extends StatefulWidget {
     required this.onOpen,
     this.onRename,
     this.onDelete,
+    this.onMove,
   });
   final VaultNote note;
   final String root;
@@ -506,6 +986,7 @@ class _MarkdownFileCard extends StatefulWidget {
   final void Function({required bool editing}) onOpen;
   final VoidCallback? onRename;
   final VoidCallback? onDelete;
+  final VoidCallback? onMove;
   @override
   State<_MarkdownFileCard> createState() => _MarkdownFileCardState();
 }
@@ -526,39 +1007,7 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
         cursor: SystemMouseCursors.click,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: highlighted
-                  ? _accent
-                  : Colors.white.withValues(alpha: .065),
-              width: highlighted ? 1.2 : 1,
-            ),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: highlighted
-                  ? [
-                      const Color(0xFF512A1C),
-                      const Color(0xFF171719),
-                      const Color(0xFF121214),
-                    ]
-                  : [
-                      const Color(0xFF242324),
-                      const Color(0xFF19191B),
-                      const Color(0xFF121214),
-                    ],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: highlighted
-                    ? _accent.withValues(alpha: .1)
-                    : Colors.black.withValues(alpha: .1),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
+          decoration: _tileDecoration(highlighted),
           child: Material(
             type: MaterialType.transparency,
             borderRadius: BorderRadius.circular(24),
@@ -651,6 +1100,8 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                                 widget.onRename?.call();
                               } else if (action == 'delete') {
                                 widget.onDelete?.call();
+                              } else if (action == 'move') {
+                                widget.onMove?.call();
                               } else {
                                 await Clipboard.setData(
                                   ClipboardData(
@@ -685,6 +1136,12 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                                 Icons.content_copy_outlined,
                                 context.l10n.copyPath,
                               ),
+                              if (widget.onMove != null)
+                                _noteMenuItem(
+                                  'move',
+                                  Icons.drive_file_move_outlined,
+                                  context.l10n.moveNoteToFolder,
+                                ),
                               if (widget.onDelete != null) ...[
                                 PopupMenuDivider(
                                   height: 9,

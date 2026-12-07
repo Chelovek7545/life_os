@@ -15,6 +15,7 @@ class ObsidianVault
         CanvasStorageFoldersApi,
         MarkdownNoteSaveApi,
         MarkdownNoteDeleteApi,
+        MarkdownNoteFoldersApi,
         MarkdownNoteRenameApi {
   ObsidianVault({
     VaultFiles files = const LocalVaultFiles(),
@@ -36,6 +37,9 @@ class ObsidianVault
     );
     return VaultState(
       vaultPath: directory,
+      directories: state.directories
+          .where((path) => p.isWithin(directory, path))
+          .toList(),
       notes: [
         for (final note in state.notes)
           if (p.isWithin(directory, note.absolutePath)) note,
@@ -233,7 +237,12 @@ class ObsidianVault
     return _enqueue(() async {
       if (!_active || generation != _generation || vaultPath.isEmpty) return;
       _publish(
-        VaultState(vaultPath: vaultPath, notes: state.notes, isLoading: true),
+        VaultState(
+          vaultPath: vaultPath,
+          notes: state.notes,
+          directories: state.directories,
+          isLoading: true,
+        ),
       );
       await _scan(vaultPath, generation);
     });
@@ -257,13 +266,20 @@ class ObsidianVault
       }
       notes.sort((a, b) => a.relativePath.compareTo(b.relativePath));
       if (_active && generation == _generation)
-        _publish(VaultState(vaultPath: vaultPath, notes: notes));
+        _publish(
+          VaultState(
+            vaultPath: vaultPath,
+            notes: notes,
+            directories: directories,
+          ),
+        );
     } catch (error) {
       if (_active && generation == _generation) {
         _publish(
           VaultState(
             vaultPath: vaultPath,
             notes: state.notes,
+            directories: state.directories,
             error: error.toString(),
           ),
         );
@@ -338,6 +354,7 @@ class ObsidianVault
               VaultState(
                 vaultPath: state.vaultPath,
                 notes: state.notes,
+                directories: state.directories,
                 error: error.toString(),
               ),
             );
@@ -495,6 +512,7 @@ class ObsidianVault
       _publish(
         VaultState(
           vaultPath: state.vaultPath,
+          directories: state.directories,
           notes: [
             for (final note in state.notes)
               if (p.equals(note.absolutePath, p.absolute(path)))
@@ -546,6 +564,7 @@ class ObsidianVault
       _publish(
         VaultState(
           vaultPath: state.vaultPath,
+          directories: state.directories,
           notes: [
             for (final note in state.notes)
               if (!p.equals(note.absolutePath, target)) note,
@@ -597,7 +616,21 @@ class ObsidianVault
   }
 
   @override
-  Future<VaultNote> createNote(String title, String content) async {
+  Future<VaultNote> createNote(String title, String content) =>
+      _createNote(title, content);
+
+  @override
+  Future<VaultNote> createNoteInFolder(
+    String directory,
+    String title,
+    String content,
+  ) => _createNote(title, content, directory: directory);
+
+  Future<VaultNote> _createNote(
+    String title,
+    String content, {
+    String? directory,
+  }) async {
     _checkActive();
     final root = state.vaultPath;
     final selection = _vaultSelectionGeneration;
@@ -606,9 +639,8 @@ class ObsidianVault
         throw StateError('Vault изменён или не выбран.');
       }
       final name = _markdownNoteName(title);
-      final directory = _folderPath(root, _folders.notes);
-      await _files.createDirectory(directory);
-      final path = p.join(directory, name.fileName);
+      final selected = await _notesDirectory(directory);
+      final path = p.join(selected, name.fileName);
       await _writeNewMarkdown(path, content);
       final note = VaultNote(
         absolutePath: path,
@@ -618,9 +650,85 @@ class ObsidianVault
         content: content,
       );
       _publish(
-        VaultState(vaultPath: state.vaultPath, notes: [...state.notes, note]),
+        VaultState(
+          vaultPath: state.vaultPath,
+          notes: [...state.notes, note],
+          directories: state.directories,
+        ),
       );
       return note;
+    });
+  }
+
+  Future<String> _notesDirectory(String? path) async {
+    final root = state.vaultPath;
+    if (root.isEmpty) throw StateError('Папка Notes не выбрана.');
+    final notes = p.normalize(_folderPath(root, folders.notes));
+    final selected = p.normalize(path ?? notes);
+    if (!p.isAbsolute(selected) ||
+        !(p.equals(notes, selected) || p.isWithin(notes, selected))) {
+      throw ArgumentError('Выберите папку внутри Notes.');
+    }
+    await _files.createDirectory(notes);
+    if (await _files.type(selected, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      throw ArgumentError('Выбранная папка больше недоступна.');
+    }
+    final canonicalNotes = await _files.canonicalPath(notes);
+    final canonicalSelected = await _files.canonicalPath(selected);
+    final canonicalRoot = await _files.canonicalPath(root);
+    if (!(p.equals(canonicalRoot, canonicalNotes) ||
+            p.isWithin(canonicalRoot, canonicalNotes)) ||
+        !(p.equals(canonicalNotes, canonicalSelected) ||
+            p.isWithin(canonicalNotes, canonicalSelected))) {
+      throw ArgumentError('Папка находится за пределами Notes.');
+    }
+    return selected;
+  }
+
+  @override
+  Future<String> createNotesFolder(String parentPath, String name) {
+    _checkActive();
+    final selection = _vaultSelectionGeneration;
+    final notesRoot = _folders.notes;
+    final title = name.trim();
+    if (title.isEmpty ||
+        title.startsWith('.') ||
+        title.endsWith('.') ||
+        RegExp(r'[<>:"/\\|?*\x00-\x1f]').hasMatch(title)) {
+      return Future.error(
+        ArgumentError('Укажите допустимое имя папки без пути.'),
+      );
+    }
+    return _enqueue(() async {
+      if (selection != _vaultSelectionGeneration ||
+          notesRoot != _folders.notes) {
+        throw StateError('Папка Notes изменилась.');
+      }
+      final parent = await _notesDirectory(parentPath);
+      final path = p.join(parent, title);
+      if (await _files.type(path, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        throw const MarkdownNoteNameConflict();
+      }
+      await _files.createDirectory(path);
+      await _scan(state.vaultPath, _generation);
+      return path;
+    });
+  }
+
+  @override
+  Future<bool> noteTitleExistsInFolder(String directory, String title) {
+    _checkActive();
+    final selection = _vaultSelectionGeneration;
+    return _enqueue(() async {
+      if (selection != _vaultSelectionGeneration) {
+        throw StateError('Хранилище изменено.');
+      }
+      final selected = await _notesDirectory(directory);
+      return _markdownPathExists(
+        p.join(selected, _markdownNoteName(title).fileName),
+      );
     });
   }
 
@@ -706,6 +814,7 @@ class ObsidianVault
     _publish(
       VaultState(
         vaultPath: state.vaultPath,
+        directories: state.directories,
         notes: [
           for (final note in state.notes)
             if (p.equals(note.absolutePath, previous))
@@ -741,7 +850,6 @@ class ObsidianVault
     Future<void> Function(String previous, String next)? updateReferences,
   }) {
     _checkActive();
-    final selection = _vaultSelectionGeneration;
     final name = title.trim();
     final stem = p.extension(name).toLowerCase() == '.md'
         ? p.basenameWithoutExtension(name)
@@ -757,17 +865,65 @@ class ObsidianVault
         MarkdownNoteRenameValidation(MarkdownNoteRenameProblem.invalidName),
       );
     }
+    return _changeNotePath(
+      path,
+      (previous) async => p.join(p.dirname(previous), '$stem.md'),
+      updateReferences: updateReferences,
+    );
+  }
+
+  @override
+  Future<String> moveMarkdownNote(
+    String path,
+    String directory, {
+    Future<void> Function(String previous, String next)? updateReferences,
+  }) {
+    _checkActive();
+    return _changeNotePath(
+      path,
+      (previous) async {
+        final selected = await _notesDirectory(directory);
+        return p.join(selected, p.basename(previous));
+      },
+      notesOnly: true,
+      updateReferences: updateReferences,
+    );
+  }
+
+  Future<String> _changeNotePath(
+    String path,
+    Future<String> Function(String) destination, {
+    bool notesOnly = false,
+    Future<void> Function(String previous, String next)? updateReferences,
+  }) {
+    final selection = _vaultSelectionGeneration;
+    final notesFolder = _folders.notes;
     return _enqueue(() async {
       if (selection != _vaultSelectionGeneration) {
         throw StateError('Хранилище изменено.');
       }
       final previous = p.normalize(p.absolute(resolveNotePath(path)));
+      if (notesOnly) {
+        if (notesFolder != _folders.notes) {
+          throw StateError('Папка Notes изменилась.');
+        }
+        await _notesDirectory(p.dirname(previous));
+        final root = await _notesDirectory(null);
+        if (await _files.type(previous, followLinks: false) !=
+                FileSystemEntityType.file ||
+            !p.isWithin(
+              await _files.canonicalPath(root),
+              await _files.canonicalPath(previous),
+            )) {
+          throw ArgumentError('Перемещать можно только файлы из Notes.');
+        }
+      }
       if (p.extension(previous).toLowerCase() != '.md') {
         throw MarkdownNoteRenameValidation(
           MarkdownNoteRenameProblem.unsupportedFile,
         );
       }
-      final next = p.join(p.dirname(previous), '$stem.md');
+      final next = await destination(previous);
       if (p.equals(previous, next)) return previous;
       final content = await _readRequired(previous);
       await _writeNewMarkdown(

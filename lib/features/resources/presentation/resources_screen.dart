@@ -299,6 +299,10 @@ class _MarkdownNotesPanel extends StatelessWidget {
     onDelete: viewModel.canDeleteMarkdown
         ? (note) => viewModel.deleteMarkdownNote(note.absolutePath)
         : null,
+    onCreateFolder: viewModel.canOrganizeMarkdown
+        ? viewModel.createMarkdownFolder
+        : null,
+    onMove: viewModel.canOrganizeMarkdown ? viewModel.moveMarkdownNote : null,
     onOpen: (note, {required editing}) => _openFileNoteEditor(
       context,
       viewModel,
@@ -308,11 +312,15 @@ class _MarkdownNotesPanel extends StatelessWidget {
       startEditing: editing,
     ),
     onCreate: viewModel.canCreateMarkdown
-        ? () => showMarkdownNoteDialog(
+        ? (directory) => showMarkdownNoteDialog(
             context,
-            titleExists: viewModel.markdownNoteTitleExists,
-            onSave: (value) =>
-                viewModel.createMarkdownNote(value.title, value.text),
+            titleExists: (title) =>
+                viewModel.markdownNoteTitleExistsInFolder(directory, title),
+            onSave: (value) => viewModel.createMarkdownNote(
+              value.title,
+              value.text,
+              directory: directory,
+            ),
           )
         : null,
   );

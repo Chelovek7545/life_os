@@ -22,6 +22,7 @@ class GraphStorageRepository
         CanvasAttachmentsApi,
         MarkdownNoteSaveApi,
         MarkdownNoteDeleteApi,
+        MarkdownNoteFoldersApi,
         MarkdownNoteRenameApi {
   GraphStorageRepository({
     required this.target,
@@ -221,7 +222,29 @@ class GraphStorageRepository
   @override
   Stream<NotePathChange> watchNoteRenames() => _noteRenames.stream;
   @override
-  Future<String> renameMarkdownNote(String path, String title) {
+  Future<String> renameMarkdownNote(String path, String title) =>
+      _changeMarkdownPath(
+        path,
+        (owner, update) =>
+            owner.renameMarkdownNote(path, title, updateReferences: update),
+      );
+
+  @override
+  Future<String> moveMarkdownNote(String path, String directory) =>
+      _changeMarkdownPath(
+        path,
+        (owner, update) =>
+            owner.moveMarkdownNote(path, directory, updateReferences: update),
+      );
+
+  Future<String> _changeMarkdownPath(
+    String path,
+    Future<String> Function(
+      ObsidianVault owner,
+      Future<void> Function(String, String) update,
+    )
+    change,
+  ) {
     final owner = _reader(path);
     final root = owner.state.vaultPath;
     // A rename can hold one vault's queue while updating the other.
@@ -229,18 +252,14 @@ class GraphStorageRepository
       if (owner.state.vaultPath != root) {
         throw StateError('Хранилище заметок изменилось.');
       }
-      return owner.renameMarkdownNote(
-        path,
-        title,
-        updateReferences: (previous, next) async {
-          for (final files in {?_active, ?obsidian}) {
-            if (!identical(files, owner)) {
-              await files.remapNoteReferences(previous, next);
-            }
+      return change(owner, (previous, next) async {
+        for (final files in {?_active, ?obsidian}) {
+          if (!identical(files, owner)) {
+            await files.remapNoteReferences(previous, next);
           }
-          await onNoteRenamed?.call(previous, next);
-        },
-      );
+        }
+        await onNoteRenamed?.call(previous, next);
+      });
     });
     _copies.add(operation);
     _renames = operation.then<void>(
@@ -283,6 +302,7 @@ class GraphStorageRepository
     final seen = <String>{};
     return VaultState(
       vaultPath: current.vaultPath,
+      directories: {...current.directories, ...?external?.directories}.toList(),
       notes: [
         for (final note in [...current.notes, ...?external?.notes])
           if (seen.add(p.normalize(note.absolutePath))) note,
@@ -809,6 +829,18 @@ class GraphStorageRepository
   @override
   Future<VaultNote> createNote(String title, String text) =>
       _files.createNote(title, text);
+  @override
+  Future<String> createNotesFolder(String parentPath, String name) =>
+      _files.createNotesFolder(parentPath, name);
+  @override
+  Future<bool> noteTitleExistsInFolder(String directory, String title) =>
+      _files.noteTitleExistsInFolder(directory, title);
+  @override
+  Future<VaultNote> createNoteInFolder(
+    String directory,
+    String title,
+    String content,
+  ) => _files.createNoteInFolder(directory, title, content);
   @override
   Future<void> deleteMarkdownNote(String path) =>
       _files.deleteMarkdownNote(path);
