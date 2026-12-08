@@ -19,6 +19,28 @@ class ResourcesViewModel extends ChangeNotifier {
   }
   final NotesCatalog _notes;
   final VaultNotesApi? _vault;
+  final _properties = NotePropertiesIndex();
+  bool _indexDirty = true;
+
+  List<VaultNote> notesForProject(String id) {
+    _ensureProperties();
+    return _properties.forProject(id);
+  }
+
+  List<String> get noteTags {
+    _ensureProperties();
+    return _properties.tags;
+  }
+
+  void _ensureProperties() {
+    if (_indexDirty) {
+      _properties.replace(graphMarkdownState.notes);
+      _indexDirty = false;
+    }
+  }
+
+  NoteProperties noteProperties(VaultNote note) => _properties.properties(note);
+
   StreamSubscription<VaultState>? _vaultSubscription;
   StreamSubscription<List<NoteDocument>>? _notesSubscription;
   StreamSubscription<void>? _attachmentsSubscription;
@@ -101,6 +123,7 @@ class ResourcesViewModel extends ChangeNotifier {
       (_) {
         if (_disposed) return;
         _vaultError = null;
+        _indexDirty = true;
         unawaited(refreshAttachments());
         notifyListeners();
       },

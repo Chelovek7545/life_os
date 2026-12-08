@@ -29,9 +29,10 @@ enum _ProjectFilter {
 }
 
 class ProjectsScreen extends StatefulWidget {
-  const ProjectsScreen({super.key, required this.viewModel});
+  const ProjectsScreen({super.key, required this.viewModel, this.notesBuilder});
 
   final ProjectsViewModel viewModel;
+  final Widget Function(BuildContext, String)? notesBuilder;
 
   @override
   State<ProjectsScreen> createState() => _ProjectsScreenState();
@@ -676,6 +677,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 bottom: 16,
                 width: panelWidth,
                 child: ProjectDetailsPanel(
+                  notesBuilder: widget.notesBuilder,
                   key: ValueKey(selected.id),
                   tree: tree!,
                   projectId: selected.id,

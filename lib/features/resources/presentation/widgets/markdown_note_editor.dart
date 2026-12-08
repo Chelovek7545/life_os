@@ -1,13 +1,21 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/unsaved_changes_dialog.dart';
+import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:path/path.dart' as p;
+import 'package:notes_api/notes_api.dart';
+import 'package:projects_api/projects_api.dart';
+import 'note_properties_panel.dart';
+import 'markdown_formatting.dart';
+import 'markdown_formatting_toolbar.dart';
+import 'markdown_link_dialog.dart';
 
 import 'markdown_note_rename_dialog.dart';
 import 'markdown_source_field.dart';
@@ -21,6 +29,9 @@ class MarkdownNoteEditor extends StatefulWidget {
     required this.startEditing,
     this.onRename,
     this.onSave,
+    this.projects,
+    this.modifiedAt,
+    this.tagSuggestions,
   });
 
   final String title;
@@ -29,6 +40,9 @@ class MarkdownNoteEditor extends StatefulWidget {
   final bool startEditing;
   final Future<String> Function(String path, String title)? onRename;
   final Future<void> Function(String path, String text)? onSave;
+  final ProjectsQueries? projects;
+  final DateTime? modifiedAt;
+  final List<String> Function()? tagSuggestions;
 
   @override
   State<MarkdownNoteEditor> createState() => _MarkdownNoteEditorState();
@@ -62,7 +76,33 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   bool _saving = false;
   bool _renaming = false;
   bool _confirmingClose = false;
+  bool _propertiesExpanded = true;
   String? _error;
+  NoteProperties? _previewProperties;
+  String? _lastText;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastText = _controller.text;
+    _controller.addListener(_documentChanged);
+  }
+
+  void _documentChanged() {
+    if (_lastText != _controller.text) {
+      _lastText = _controller.text;
+      _error = null;
+    }
+    if (mounted) setState(() {});
+  }
+
+  NoteProperties get _properties {
+    final previous = _previewProperties;
+    if (previous != null && previous.source == _controller.text) {
+      return previous;
+    }
+    return _previewProperties = NoteProperties.parse(_controller.text);
+  }
 
   bool get _dirty =>
       widget.onSave != null && _controller.text != widget.initialContent;
@@ -93,6 +133,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
 
   @override
   void dispose() {
+    _controller.removeListener(_documentChanged);
     _controller.dispose();
     _sourceFocus.dispose();
     super.dispose();
@@ -138,59 +179,62 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope<void>(
-    canPop: !_saving && !_dirty,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) _requestClose();
-    },
-    child: Actions(
-      actions: {
-        DismissIntent: CallbackAction<DismissIntent>(
-          onInvoke: (_) {
-            _requestClose();
-            return null;
-          },
-        ),
+  Widget build(BuildContext context) {
+    return PopScope<void>(
+      canPop: !_saving && !_dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _requestClose();
       },
-      child: Focus(
-        autofocus: true,
-        child: Dialog(
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 16,
-          ),
-          backgroundColor: AppColors.surface,
-          surfaceTintColor: Colors.transparent,
-          elevation: 12,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: AppColors.borderGlass),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = math.min(1232.0, constraints.maxWidth);
-              final height = math.min(726.0, constraints.maxHeight);
-              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-              final roomy = width >= 1000 * textScale;
-              final canSplit = width >= 840 * textScale;
-              final minHeight = 420.0 * math.max(1.0, textScale);
-              return SingleChildScrollView(
-                physics: height < minHeight
-                    ? null
-                    : const NeverScrollableScrollPhysics(),
-                child: SizedBox(
-                  width: width,
-                  height: math.max(height, minHeight),
-                  child: _layout(context, roomy: roomy, canSplit: canSplit),
-                ),
-              );
+      child: Actions(
+        actions: {
+          DismissIntent: CallbackAction<DismissIntent>(
+            onInvoke: (_) {
+              _requestClose();
+              return null;
             },
+          ),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Dialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 16,
+            ),
+            backgroundColor: AppColors.surface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 12,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+              side: BorderSide(color: AppColors.borderGlass),
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = math.min(1232.0, constraints.maxWidth);
+                final height = math.min(726.0, constraints.maxHeight);
+                final textScale =
+                    MediaQuery.textScalerOf(context).scale(14) / 14;
+                final roomy = width >= 1000 * textScale;
+                final canSplit = width >= 840 * textScale;
+                final minHeight = 560.0 * math.max(1.0, textScale);
+                return SingleChildScrollView(
+                  physics: height < minHeight
+                      ? null
+                      : const NeverScrollableScrollPhysics(),
+                  child: SizedBox(
+                    width: width,
+                    height: math.max(height, minHeight),
+                    child: _layout(context, roomy: roomy, canSplit: canSplit),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _layout(
     BuildContext context, {
@@ -270,11 +314,61 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                         focused: _sourceFocus.hasFocus,
                         child: child!,
                       ),
-                      child: MarkdownSourceField(
-                        controller: _controller,
-                        focus: _sourceFocus,
-                        enabled: !_saving,
-                        onChanged: (_) => setState(() => _error = null),
+                      child: Column(
+                        children: [
+                          _optionsPanel(),
+                          Expanded(
+                            child: CallbackShortcuts(
+                              bindings: {
+                                for (final meta in [false, true]) ...{
+                                  SingleActivator(
+                                    LogicalKeyboardKey.keyZ,
+                                    control: !meta,
+                                    meta: meta,
+                                  ): () =>
+                                      _format(MarkdownFormat.undo),
+                                  SingleActivator(
+                                    LogicalKeyboardKey.keyZ,
+                                    control: !meta,
+                                    meta: meta,
+                                    shift: true,
+                                  ): () =>
+                                      _format(MarkdownFormat.redo),
+                                  SingleActivator(
+                                    LogicalKeyboardKey.keyY,
+                                    control: !meta,
+                                    meta: meta,
+                                  ): () =>
+                                      _format(MarkdownFormat.redo),
+                                  SingleActivator(
+                                    LogicalKeyboardKey.keyB,
+                                    control: !meta,
+                                    meta: meta,
+                                  ): () =>
+                                      _format(MarkdownFormat.bold),
+                                  SingleActivator(
+                                    LogicalKeyboardKey.keyI,
+                                    control: !meta,
+                                    meta: meta,
+                                  ): () =>
+                                      _format(MarkdownFormat.italic),
+                                  SingleActivator(
+                                    LogicalKeyboardKey.keyU,
+                                    control: !meta,
+                                    meta: meta,
+                                  ): () =>
+                                      _format(MarkdownFormat.underline),
+                                },
+                              },
+                              child: MarkdownSourceField(
+                                controller: _controller,
+                                focus: _sourceFocus,
+                                enabled: !_saving,
+                                onChanged: (_) {},
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -283,11 +377,13 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                   Expanded(
                     flex: 10,
                     child: _NotePane(
+                      key: const ValueKey('note-preview-pane'),
                       icon: Icons.visibility_outlined,
                       label: mode == _NoteMode.split
                           ? context.l10n.preview
                           : null,
-                      child: _preview(context, roomy: roomy),
+                      trailing: _propertiesToggle(),
+                      child: _previewWithProperties(context, roomy: roomy),
                     ),
                   ),
               ],
@@ -431,6 +527,228 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     );
   }
 
+  Widget _previewWithProperties(BuildContext context, {required bool roomy}) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Offstage(
+            offstage: !_propertiesExpanded,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: NotePropertiesPanel(
+                content: _controller.text,
+                projects: widget.projects,
+                tagSuggestions: widget.tagSuggestions,
+                modifiedAt: widget.modifiedAt,
+                onChanged: widget.onSave != null && !_saving
+                    ? (text) => _controller.text = text
+                    : null,
+              ),
+            ),
+          ),
+          Expanded(
+            child: ClipRect(child: _preview(context, roomy: roomy)),
+          ),
+        ],
+      );
+
+  Widget _propertiesToggle() => IconButton(
+    key: const ValueKey('note-properties-toggle'),
+    tooltip: _propertiesExpanded ? context.l10n.collapse : context.l10n.expand,
+    constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+    padding: const EdgeInsets.all(4),
+    style: IconButton.styleFrom(
+      foregroundColor: AppColors.onSurfaceVariant,
+      backgroundColor: AppColors.surfaceBright,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: AppColors.borderGlass),
+      ),
+    ),
+    icon: Icon(
+      _propertiesExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+      size: 18,
+    ),
+    onPressed: () {
+      FocusScope.of(context).unfocus();
+      setState(() => _propertiesExpanded = !_propertiesExpanded);
+    },
+  );
+
+  Widget _optionsPanel() {
+    final canEdit = widget.onSave != null && !_saving;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF252225), Color(0xFF1C1A1C)],
+        ),
+        border: Border(bottom: BorderSide(color: AppColors.borderGlass)),
+      ),
+      child: MarkdownFormattingToolbar(
+        enabled: canEdit && _properties.error == null,
+        canUndo: canEdit && _controller.canUndo,
+        canRedo: canEdit && _controller.canRedo,
+        editing: true,
+        preview: false,
+        onAction: _format,
+        onHeading: _heading,
+        onEdit: canEdit ? () => setState(() => _mode = _NoteMode.edit) : null,
+        onPreview: () {
+          _sourceFocus.unfocus();
+          setState(() => _mode = _NoteMode.preview);
+        },
+      ),
+    );
+  }
+
+  TextEditingValue? _formattingValue() {
+    if (widget.onSave == null || _saving || _properties.error != null) {
+      return null;
+    }
+    var value = _controller.value;
+    var selection = value.selection;
+    final bodyStart = value.text.length - _properties.body.length;
+    if (!selection.isValid || selection.end > value.text.length) {
+      selection = TextSelection.collapsed(offset: value.text.length);
+    }
+    if (selection.start < bodyStart) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.noteFormatBodyOnly)));
+      return null;
+    }
+    // A front matter block can end at EOF without a newline. Start a body line
+    // before applying a block command so the closing delimiter is preserved.
+    if (bodyStart > 0 &&
+        bodyStart == value.text.length &&
+        !value.text.endsWith('\n')) {
+      return TextEditingValue(
+        text: '${value.text}\n',
+        selection: TextSelection.collapsed(offset: value.text.length + 1),
+      );
+    }
+    return value.copyWith(selection: selection, composing: TextRange.empty);
+  }
+
+  void _focusSource() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _mode != _NoteMode.preview) _sourceFocus.requestFocus();
+  });
+
+  void _commitFormat(TextEditingValue result) {
+    _controller.value = result;
+    _focusSource();
+  }
+
+  void _heading(int level) {
+    final value = _formattingValue();
+    if (value != null) {
+      _commitFormat(prefixMarkdownLines(value, null, heading: level));
+    }
+  }
+
+  Future<void> _format(MarkdownFormat action) async {
+    if (widget.onSave == null || _saving) return;
+    if (action == MarkdownFormat.undo || action == MarkdownFormat.redo) {
+      if (action == MarkdownFormat.undo) {
+        _controller.undo();
+      } else {
+        _controller.redo();
+      }
+      return;
+    }
+    final value = _formattingValue();
+    if (value == null) return;
+    final sourceSnapshot = _controller.text;
+    final selected = value.selection.textInside(value.text);
+    final TextEditingValue result;
+    switch (action) {
+      case MarkdownFormat.bold:
+        result = wrapMarkdown(value, '**', '**');
+      case MarkdownFormat.italic:
+        result = wrapMarkdown(value, '*', '*');
+      case MarkdownFormat.underline:
+        result = wrapMarkdown(value, '<u>', '</u>');
+      case MarkdownFormat.strike:
+        result = wrapMarkdown(value, '~~', '~~');
+      case MarkdownFormat.inlineCode:
+        var marker = '`';
+        while (selected.contains(marker)) {
+          marker += '`';
+        }
+        final padded = selected.startsWith('`') || selected.endsWith('`');
+        result = wrapMarkdown(
+          value,
+          '$marker${padded ? ' ' : ''}',
+          '${padded ? ' ' : ''}$marker',
+        );
+      case MarkdownFormat.codeBlock:
+        var fence = '```';
+        while (selected.contains(fence)) {
+          fence += '`';
+        }
+        result = insertMarkdownBlock(
+          value,
+          '$fence\n$selected\n$fence',
+          caret: fence.length + 1,
+          selectionLength: selected.length,
+        );
+      case MarkdownFormat.bulletList:
+      case MarkdownFormat.numberedList:
+      case MarkdownFormat.taskList:
+      case MarkdownFormat.quote:
+        result = prefixMarkdownLines(value, action);
+      case MarkdownFormat.link:
+      case MarkdownFormat.image:
+        final link = await showMarkdownLinkDialog(
+          context,
+          image: action == MarkdownFormat.image,
+          initialLabel: selected,
+        );
+        if (link == null || !mounted || _controller.text != sourceSnapshot) {
+          return;
+        }
+        final uri = p.isAbsolute(link.address)
+            ? Uri.file(link.address)
+            : Uri.parse(link.address);
+        final address = uri
+            .toString()
+            .replaceAll('(', '%28')
+            .replaceAll(')', '%29');
+        final label = link.label
+            .replaceAll('\\', '\\\\')
+            .replaceAll('[', '\\[')
+            .replaceAll(']', '\\]');
+        final prefix = action == MarkdownFormat.image ? '![' : '[';
+        final replacement = '$prefix$label]($address)';
+        result = replaceMarkdown(
+          value,
+          value.selection.start,
+          value.selection.end,
+          replacement,
+          TextSelection(
+            baseOffset: value.selection.start + prefix.length,
+            extentOffset: value.selection.start + prefix.length + label.length,
+          ),
+        );
+      case MarkdownFormat.table:
+        final first = context.l10n.noteColumn(1);
+        final second = context.l10n.noteColumn(2);
+        result = insertMarkdownBlock(
+          value,
+          '| $first | $second |\n| --- | --- |\n|  |  |\n|  |  |',
+          caret: 2,
+          selectionLength: first.length,
+        );
+      case MarkdownFormat.undo:
+      case MarkdownFormat.redo:
+        return;
+    }
+    _commitFormat(result);
+  }
+
   Widget _preview(BuildContext context, {required bool roomy}) {
     if (_controller.text.trim().isEmpty) {
       return Center(
@@ -442,41 +760,45 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       color: AppColors.onSurface,
       fontFamilyFallback: const ['Inter'],
     );
-    return Markdown(
-      data: _controller.text,
-      selectable: true,
-      imageDirectory: Uri.directory(p.dirname(_path)).toString(),
-      padding: EdgeInsets.all(roomy ? 32 : 16),
-      styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-        p: body,
-        h1: heading.copyWith(
-          fontSize: roomy ? 32 : 28,
-          fontWeight: FontWeight.w700,
-        ),
-        h2: heading.copyWith(fontSize: 20),
-        h3: heading.copyWith(fontSize: 18),
-        a: body.copyWith(
-          color: AppColors.primary,
-          decoration: TextDecoration.underline,
-        ),
-        code: AppTypography.codeLabel.copyWith(
-          fontSize: 14,
-          color: AppColors.onSurface,
-          backgroundColor: AppColors.surfaceBright,
-        ),
-        checkbox: const TextStyle(color: AppColors.primary),
-        blockquote: body.copyWith(color: AppColors.onSurfaceVariant),
-        blockquotePadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 8,
-        ),
-        blockquoteDecoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: .05),
-          border: const Border(
-            left: BorderSide(color: AppColors.primary, width: 2),
+    return ScrollConfiguration(
+      behavior: const AppScrollBehavior(stretchOverscroll: false),
+      child: Markdown(
+        inlineSyntaxes: [MarkdownUnderlineSyntax()],
+        data: _properties.body,
+        selectable: true,
+        imageDirectory: Uri.directory(p.dirname(_path)).toString(),
+        padding: EdgeInsets.all(roomy ? 32 : 16),
+        styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+          p: body,
+          h1: heading.copyWith(
+            fontSize: roomy ? 32 : 28,
+            fontWeight: FontWeight.w700,
           ),
-        ),
-        blockSpacing: 14,
+          h2: heading.copyWith(fontSize: 20),
+          h3: heading.copyWith(fontSize: 18),
+          a: body.copyWith(
+            color: AppColors.primary,
+            decoration: TextDecoration.underline,
+          ),
+          code: AppTypography.codeLabel.copyWith(
+            fontSize: 14,
+            color: AppColors.onSurface,
+            backgroundColor: AppColors.surfaceBright,
+          ),
+          checkbox: const TextStyle(color: AppColors.primary),
+          blockquote: body.copyWith(color: AppColors.onSurfaceVariant),
+          blockquotePadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 8,
+          ),
+          blockquoteDecoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: .05),
+            border: const Border(
+              left: BorderSide(color: AppColors.primary, width: 2),
+            ),
+          ),
+          blockSpacing: 14,
+        )..styles['u'] = const TextStyle(decoration: TextDecoration.underline),
       ),
     );
   }
@@ -484,16 +806,19 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
 
 class _NotePane extends StatelessWidget {
   const _NotePane({
+    super.key,
     required this.icon,
     required this.label,
     required this.child,
     this.focused = false,
+    this.trailing,
   });
 
   final IconData icon;
   final String? label;
   final Widget child;
   final bool focused;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -508,32 +833,42 @@ class _NotePane extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (label case final label?)
+        if (label != null || trailing != null)
           DecoratedBox(
             decoration: BoxDecoration(
-              color: AppColors.surfaceBright,
-              border: Border(bottom: BorderSide(color: AppColors.borderGlass)),
+              color: label == null
+                  ? Colors.transparent
+                  : AppColors.surfaceBright,
+              border: label == null
+                  ? null
+                  : Border(bottom: BorderSide(color: AppColors.borderGlass)),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              padding: label == null
+                  ? const EdgeInsets.fromLTRB(8, 4, 6, 4)
+                  : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
-                  Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: AppTypography.bodySm.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.onSurface,
+                  if (label != null) ...[
+                    Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        label!,
+                        style: AppTypography.bodySm.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onSurface,
+                        ),
                       ),
                     ),
-                  ),
+                  ] else
+                    const Spacer(),
+                  ?trailing,
                 ],
               ),
             ),
           ),
-        Expanded(child: child),
+        Expanded(child: ClipRect(child: child)),
       ],
     ),
   );

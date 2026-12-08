@@ -870,6 +870,8 @@ void main() {
       expect(find.text('2.'), findsOneWidget);
       expect(find.byIcon(Icons.check_box), findsOneWidget);
       expect(find.byIcon(Icons.check_box_outline_blank), findsOneWidget);
+      await tester.drag(preview, const Offset(0, -300));
+      await tester.pumpAndSettle();
       expect(
         find.descendant(of: preview, matching: find.byType(Table)),
         findsOneWidget,

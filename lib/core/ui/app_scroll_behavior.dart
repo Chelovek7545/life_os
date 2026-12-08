@@ -44,10 +44,25 @@ class AppScrollBehavior extends MaterialScrollBehavior {
       fadeStart: fadeStart,
       child: reduceMotion || !stretchOverscroll
           ? child
-          : StretchingOverscrollIndicator(
-              axisDirection: details.direction,
-              clipBehavior: details.decorationClipBehavior ?? Clip.hardEdge,
-              child: child,
+          : NotificationListener<OverscrollIndicatorNotification>(
+              onNotification: (notification) {
+                final positions = controller.positions;
+                final position = positions.length == 1
+                    ? positions.single
+                    : null;
+                if (notification.depth == 0 &&
+                    position != null &&
+                    position.hasContentDimensions &&
+                    position.maxScrollExtent <= position.minScrollExtent) {
+                  notification.disallowIndicator();
+                }
+                return false;
+              },
+              child: StretchingOverscrollIndicator(
+                axisDirection: details.direction,
+                clipBehavior: details.decorationClipBehavior ?? Clip.hardEdge,
+                child: child,
+              ),
             ),
     );
   }
@@ -131,7 +146,9 @@ class _ScrollEdgeFadeState extends State<ScrollEdgeFade> {
         ? ownPosition
         : (positions.length == 1 ? positions.single : null);
     if (position != null) {
-      if (position.hasPixels && position.hasContentDimensions) {
+      if (position.hasPixels &&
+          position.hasContentDimensions &&
+          position.maxScrollExtent > position.minScrollExtent) {
         before = (position.extentBefore / widget.fadeExtent)
             .clamp(0, 1)
             .toDouble();

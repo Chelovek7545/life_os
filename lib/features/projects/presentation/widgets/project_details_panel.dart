@@ -33,6 +33,7 @@ class ProjectDetailsPanel extends StatefulWidget {
     required this.onOpenTask,
     required this.onTaskStatus,
     this.onCreateTask,
+    this.notesBuilder,
   });
 
   final ProjectTree tree;
@@ -42,6 +43,7 @@ class ProjectDetailsPanel extends StatefulWidget {
   final ValueChanged<Task> onOpenTask;
   final Future<void> Function(String, TaskStatus) onTaskStatus;
   final ValueChanged<TaskCreationRequest>? onCreateTask;
+  final Widget Function(BuildContext, String)? notesBuilder;
 
   @override
   State<ProjectDetailsPanel> createState() => _ProjectDetailsPanelState();
@@ -185,6 +187,7 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       context.l10n.projectStructure,
       context.l10n.tasks,
       context.l10n.projectDeadlines,
+      if (widget.notesBuilder != null) context.l10n.resourceNotes,
     ];
     return CallbackShortcuts(
       bindings: {
@@ -224,7 +227,9 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                   summary,
                   tabBar,
                   Expanded(
-                    child: _tab == 1 && _taskView == _TaskView.kanban
+                    child: _tab == 3 && widget.notesBuilder != null
+                        ? widget.notesBuilder!(context, project.id)
+                        : _tab == 1 && _taskView == _TaskView.kanban
                         ? _kanban(project)
                         : CustomScrollView(
                             key: PageStorageKey(
@@ -608,6 +613,12 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
   }
 
   Widget _toolbar(List<String> labels, double width) {
+    if (_tab == 3) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: _tabs(labels, width - 24),
+      );
+    }
     final compact = width < 600;
     final side = compact ? 8.0 : 12.0;
     final actionSize = compact ? 36.0 : 44.0;
@@ -818,6 +829,7 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       Icons.layers_outlined,
       Icons.check_box_outlined,
       Icons.calendar_today_outlined,
+      Icons.description_outlined,
     ];
     final compact = width < 360;
     final fontSize = width < 260

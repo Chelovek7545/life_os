@@ -9,6 +9,129 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get noteInvalidAddress => 'Enter a link address or file path';
+
+  @override
+  String get noteTextStyle => 'Text style';
+
+  @override
+  String get noteParagraph => 'Text';
+
+  @override
+  String noteHeading(int level) {
+    return 'Heading $level';
+  }
+
+  @override
+  String get noteBold => 'Bold';
+
+  @override
+  String get noteItalic => 'Italic';
+
+  @override
+  String get noteUnderline => 'Underline';
+
+  @override
+  String get noteStrike => 'Strikethrough';
+
+  @override
+  String get noteInlineCode => 'Inline code';
+
+  @override
+  String get noteCodeBlock => 'Code block';
+
+  @override
+  String get noteBulletList => 'Bulleted list';
+
+  @override
+  String get noteNumberedList => 'Numbered list';
+
+  @override
+  String get noteTaskList => 'Task list';
+
+  @override
+  String get noteQuote => 'Quote';
+
+  @override
+  String get noteInsertLink => 'Insert link';
+
+  @override
+  String get noteInsertImage => 'Insert image';
+
+  @override
+  String get noteInsertTable => 'Insert table';
+
+  @override
+  String get noteUndo => 'Undo';
+
+  @override
+  String get noteRedo => 'Redo';
+
+  @override
+  String get noteLinkAddress => 'Link address';
+
+  @override
+  String get noteImageAddress => 'Image address or path';
+
+  @override
+  String get noteLinkLabel => 'Label';
+
+  @override
+  String noteColumn(int number) {
+    return 'Column $number';
+  }
+
+  @override
+  String get noteFormatBodyOnly => 'Formatting applies to the note body.';
+
+  @override
+  String get noteTagsLabel => 'Tags';
+
+  @override
+  String get noteAllTags => 'All tags';
+
+  @override
+  String get notePropertiesTitle => 'Properties';
+
+  @override
+  String get noteCreatedLabel => 'Created';
+
+  @override
+  String get noteModifiedLabel => 'Modified';
+
+  @override
+  String get noteProjectLoading => 'Loading…';
+
+  @override
+  String get noteProjectUnavailable => 'Project unavailable';
+
+  @override
+  String get removeFromNote => 'Remove from note';
+
+  @override
+  String get noteAddTags => 'Add tags';
+
+  @override
+  String get noteLinkProject => 'Link project';
+
+  @override
+  String noteMissingProject(String id) {
+    return 'Unavailable project ($id)';
+  }
+
+  @override
+  String get noteProjectsLoadError => 'Unable to load projects';
+
+  @override
+  String noteYamlError(String details) {
+    return 'Invalid YAML properties. Edit the source: $details';
+  }
+
+  @override
+  String get projectNoLinkedNotes =>
+      'No linked notes yet. Add this project in a note\'s properties in Library.';
+
+  @override
   String get navPulse => 'PULSE';
 
   @override

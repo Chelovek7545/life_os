@@ -5,6 +5,7 @@ import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/hierarchy/heirarchy_view.dart';
 import 'package:life_os/core/ui/hierarchy/build_note_hierarchy.dart';
 import 'package:notes_api/notes_api.dart';
+import 'package:projects_api/projects_api.dart';
 import 'package:path/path.dart' as p;
 import 'widgets/markdown_note_editor.dart';
 import 'widgets/markdown_notes_panel.dart';
@@ -13,8 +14,9 @@ import 'package:life_os/features/lifegraph/presentation/widgets/markdown_note_di
 import 'package:resources_plugin/resources_plugin.dart' show ResourcesViewModel;
 
 class ResourcesScreen extends StatelessWidget {
-  const ResourcesScreen({super.key, required this.viewModel});
+  const ResourcesScreen({super.key, required this.viewModel, this.projects});
   final ResourcesViewModel viewModel;
+  final ProjectsQueries? projects;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -82,9 +84,11 @@ class ResourcesScreen extends StatelessWidget {
                     builder: (context, constraints) {
                       final obsidian = _ObsidianNotesPanel(
                         viewModel: viewModel,
+                        projects: projects,
                       );
                       final markdown = _MarkdownNotesPanel(
                         viewModel: viewModel,
+                        projects: projects,
                       );
                       if (constraints.maxWidth >= 840) {
                         return Row(
@@ -244,8 +248,9 @@ Widget _panelMessage(String text) => Padding(
 );
 
 class _ObsidianNotesPanel extends StatelessWidget {
-  const _ObsidianNotesPanel({required this.viewModel});
+  const _ObsidianNotesPanel({required this.viewModel, this.projects});
   final ResourcesViewModel viewModel;
+  final ProjectsQueries? projects;
 
   @override
   Widget build(BuildContext context) {
@@ -268,11 +273,12 @@ class _ObsidianNotesPanel extends StatelessWidget {
         emptyText: context.l10n.emptyVault,
         onNodeTap: (node) {
           if (node.data case final VaultNote note) {
-            _openFileNoteEditor(
+            openFileNoteEditor(
               context,
               viewModel,
               note.title,
               note.absolutePath,
+              projects: projects,
             );
           }
         },
@@ -288,11 +294,13 @@ class _ObsidianNotesPanel extends StatelessWidget {
 }
 
 class _MarkdownNotesPanel extends StatelessWidget {
-  const _MarkdownNotesPanel({required this.viewModel});
+  const _MarkdownNotesPanel({required this.viewModel, this.projects});
   final ResourcesViewModel viewModel;
+  final ProjectsQueries? projects;
 
   @override
   Widget build(BuildContext context) => MarkdownNotesPanel(
+    projects: projects,
     key: ValueKey(viewModel.graphMarkdownState.vaultPath),
     state: viewModel.graphMarkdownState,
     onRename: viewModel.canRenameMarkdown ? viewModel.renameMarkdownNote : null,
@@ -303,13 +311,14 @@ class _MarkdownNotesPanel extends StatelessWidget {
         ? viewModel.createMarkdownFolder
         : null,
     onMove: viewModel.canOrganizeMarkdown ? viewModel.moveMarkdownNote : null,
-    onOpen: (note, {required editing}) => _openFileNoteEditor(
+    onOpen: (note, {required editing}) => openFileNoteEditor(
       context,
       viewModel,
       p.basenameWithoutExtension(note.absolutePath),
       note.absolutePath,
       cachedContent: note.content,
       startEditing: editing,
+      projects: projects,
     ),
     onCreate: viewModel.canCreateMarkdown
         ? (directory) => showMarkdownNoteDialog(
@@ -326,13 +335,14 @@ class _MarkdownNotesPanel extends StatelessWidget {
   );
 }
 
-Future<void> _openFileNoteEditor(
+Future<void> openFileNoteEditor(
   BuildContext context,
   ResourcesViewModel viewModel,
   String title,
   String path, {
   String? cachedContent,
   bool startEditing = false,
+  ProjectsQueries? projects,
 }) async {
   String content;
   var readOnly = false;
@@ -357,7 +367,13 @@ Future<void> _openFileNoteEditor(
       title: title,
       path: path,
       initialContent: content,
+      modifiedAt: viewModel.vaultNotes
+          .where((note) => p.equals(note.absolutePath, path))
+          .firstOrNull
+          ?.modifiedAt,
       startEditing: startEditing,
+      tagSuggestions: () => viewModel.noteTags,
+      projects: projects,
       onRename: readOnly || !viewModel.canRenameMarkdown
           ? null
           : viewModel.renameMarkdownNote,

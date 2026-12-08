@@ -22,6 +22,34 @@ final _sourceStrut = StrutStyle.fromTextStyle(
 class MarkdownSourceController extends TextEditingController {
   MarkdownSourceController({super.text});
 
+  final _undo = <TextEditingValue>[];
+  final _redo = <TextEditingValue>[];
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+
+  @override
+  set value(TextEditingValue next) {
+    final previous = super.value;
+    if (previous.text != next.text) {
+      _undo.add(previous.copyWith(composing: TextRange.empty));
+      if (_undo.length > 100) _undo.removeAt(0);
+      _redo.clear();
+    }
+    super.value = next;
+  }
+
+  void undo() {
+    if (!canUndo) return;
+    _redo.add(value.copyWith(composing: TextRange.empty));
+    super.value = _undo.removeLast();
+  }
+
+  void redo() {
+    if (!canRedo) return;
+    _undo.add(value.copyWith(composing: TextRange.empty));
+    super.value = _redo.removeLast();
+  }
+
   static final _markers = RegExp(
     r'^ {0,3}(?:#{1,6}(?=[ \t]|$)|>|[-+*](?:[ \t]+\[[ xX]\])?(?=[ \t]|$)|\d+[.)](?=[ \t]|$))',
     multiLine: true,

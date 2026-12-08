@@ -1,4 +1,6 @@
 import 'package:projects_plugin/projects_plugin.dart';
+import 'package:resources_plugin/resources_plugin.dart';
+import 'package:life_os/features/projects/presentation/widgets/project_notes_panel.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:graph_api/graph_api.dart';
@@ -18,6 +20,7 @@ ProjectsPlugin createProjectsPlugin({
   required GraphCommandRegistry commands,
   required PluginUiRegistry ui,
   required GraphDeleteHandler delete,
+  ResourcesViewModel Function()? resources,
 }) {
   final card = graphNodePresentation(projectGraphComponent);
   final editor = graphNodeEditor(projectGraphComponent);
@@ -32,7 +35,16 @@ ProjectsPlugin createProjectsPlugin({
     screenLabel: (context) => context.l10n.navProjects,
     delete: delete,
     visuals: ProjectsUiBindings(
-      screen: (_, viewModel) => ProjectsScreen(viewModel: viewModel),
+      screen: (_, viewModel) => ProjectsScreen(
+        viewModel: viewModel,
+        notesBuilder: resources == null
+            ? null
+            : (context, id) => ProjectNotesPanel(
+                viewModel: resources(),
+                projects: projects,
+                projectId: id,
+              ),
+      ),
       nodeCard: card.builder,
       nodeSize: card.size,
       editor: editor.builder,

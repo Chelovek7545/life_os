@@ -5,6 +5,111 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/ui/app_scroll_behavior.dart';
 
 void main() {
+  testWidgets('short content does not stretch over fixed viewport edges', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    final item = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        scrollBehavior: const AppScrollBehavior(),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 200,
+              height: 200,
+              child: ListView(
+                controller: controller,
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    key: item,
+                    height: 50,
+                    child: const ColoredBox(color: Colors.red),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final normal = tester.getRect(find.byKey(item));
+    expect(controller.position.maxScrollExtent, 0);
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byType(ListView)),
+    );
+    await drag.moveBy(const Offset(0, 130));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getRect(find.byKey(item)), normal);
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byKey(item)), normal);
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+  });
+
+  testWidgets(
+    'short content has no top overlay during a transient overscroll',
+    (tester) async {
+      final controller = ScrollController();
+      final boundary = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          scrollBehavior: const AppScrollBehavior(
+            fadeColor: Colors.black,
+            stretchOverscroll: false,
+          ),
+          home: Scaffold(
+            body: Center(
+              child: RepaintBoundary(
+                key: boundary,
+                child: SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: ListView(
+                    controller: controller,
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    children: const [
+                      SizedBox(
+                        height: 200,
+                        child: ColoredBox(color: Color(0xFFFF0000)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(controller.position.maxScrollExtent, 0);
+      controller.jumpTo(14);
+      await tester.pump();
+      expect(controller.position.outOfRange, isTrue);
+      final red = await tester.runAsync(() async {
+        final image =
+            await (boundary.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary)
+                .toImage();
+        final bytes = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!.buffer.asUint8List();
+        final value = bytes[(200 + 100) * 4];
+        image.dispose();
+        return value;
+      });
+      expect(red, 255);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+    },
+  );
   testWidgets(
     'Material scroll keeps inertia and stretches content at the boundary',
     (tester) async {

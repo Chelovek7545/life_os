@@ -98,6 +98,234 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @noteInvalidAddress.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите адрес ссылки или путь к файлу'**
+  String get noteInvalidAddress;
+
+  /// No description provided for @noteTextStyle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Стиль текста'**
+  String get noteTextStyle;
+
+  /// No description provided for @noteParagraph.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текст'**
+  String get noteParagraph;
+
+  /// No description provided for @noteHeading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заголовок {level}'**
+  String noteHeading(int level);
+
+  /// No description provided for @noteBold.
+  ///
+  /// In ru, this message translates to:
+  /// **'Полужирный'**
+  String get noteBold;
+
+  /// No description provided for @noteItalic.
+  ///
+  /// In ru, this message translates to:
+  /// **'Курсив'**
+  String get noteItalic;
+
+  /// No description provided for @noteUnderline.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подчёркнутый'**
+  String get noteUnderline;
+
+  /// No description provided for @noteStrike.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зачёркнутый'**
+  String get noteStrike;
+
+  /// No description provided for @noteInlineCode.
+  ///
+  /// In ru, this message translates to:
+  /// **'Код в строке'**
+  String get noteInlineCode;
+
+  /// No description provided for @noteCodeBlock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Блок кода'**
+  String get noteCodeBlock;
+
+  /// No description provided for @noteBulletList.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маркированный список'**
+  String get noteBulletList;
+
+  /// No description provided for @noteNumberedList.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нумерованный список'**
+  String get noteNumberedList;
+
+  /// No description provided for @noteTaskList.
+  ///
+  /// In ru, this message translates to:
+  /// **'Список задач'**
+  String get noteTaskList;
+
+  /// No description provided for @noteQuote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Цитата'**
+  String get noteQuote;
+
+  /// No description provided for @noteInsertLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставить ссылку'**
+  String get noteInsertLink;
+
+  /// No description provided for @noteInsertImage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставить изображение'**
+  String get noteInsertImage;
+
+  /// No description provided for @noteInsertTable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставить таблицу'**
+  String get noteInsertTable;
+
+  /// No description provided for @noteUndo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменить'**
+  String get noteUndo;
+
+  /// No description provided for @noteRedo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get noteRedo;
+
+  /// No description provided for @noteLinkAddress.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес ссылки'**
+  String get noteLinkAddress;
+
+  /// No description provided for @noteImageAddress.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес или путь к изображению'**
+  String get noteImageAddress;
+
+  /// No description provided for @noteLinkLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подпись'**
+  String get noteLinkLabel;
+
+  /// No description provided for @noteColumn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Столбец {number}'**
+  String noteColumn(int number);
+
+  /// No description provided for @noteFormatBodyOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Форматирование доступно для основного текста заметки.'**
+  String get noteFormatBodyOnly;
+
+  /// No description provided for @noteTagsLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Теги'**
+  String get noteTagsLabel;
+
+  /// No description provided for @noteAllTags.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все теги'**
+  String get noteAllTags;
+
+  /// No description provided for @notePropertiesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свойства'**
+  String get notePropertiesTitle;
+
+  /// No description provided for @noteCreatedLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создано'**
+  String get noteCreatedLabel;
+
+  /// No description provided for @noteModifiedLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменено'**
+  String get noteModifiedLabel;
+
+  /// No description provided for @noteProjectLoading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузка…'**
+  String get noteProjectLoading;
+
+  /// No description provided for @noteProjectUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проект недоступен'**
+  String get noteProjectUnavailable;
+
+  /// No description provided for @removeFromNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать из заметки'**
+  String get removeFromNote;
+
+  /// No description provided for @noteAddTags.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить теги'**
+  String get noteAddTags;
+
+  /// No description provided for @noteLinkProject.
+  ///
+  /// In ru, this message translates to:
+  /// **'Связать с проектом'**
+  String get noteLinkProject;
+
+  /// No description provided for @noteMissingProject.
+  ///
+  /// In ru, this message translates to:
+  /// **'Недоступный проект ({id})'**
+  String noteMissingProject(String id);
+
+  /// No description provided for @noteProjectsLoadError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить проекты'**
+  String get noteProjectsLoadError;
+
+  /// No description provided for @noteYamlError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ошибка в свойствах YAML. Исправьте исходник: {details}'**
+  String noteYamlError(String details);
+
+  /// No description provided for @projectNoLinkedNotes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Связанных заметок пока нет. Добавьте этот проект в свойствах заметки в Library.'**
+  String get projectNoLinkedNotes;
+
   /// No description provided for @navPulse.
   ///
   /// In ru, this message translates to:

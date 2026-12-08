@@ -239,6 +239,7 @@ class DependencyContainer {
     );
     habitsPlugin = createHabitsPlugin(habits: habitsRepository, ui: ui);
     resourcesPlugin = createResourcesPlugin(
+      projects: projectsRepository,
       notes: graphNotesRepository,
       vault: graphStorageRepository,
       ui: ui,
@@ -315,6 +316,7 @@ class DependencyContainer {
           )
         : null;
     projectsPlugin = createProjectsPlugin(
+      resources: () => resourcesPlugin.viewModel,
       projects: projectsRepository,
       tasks: tasksRepository,
       contributors: graphContributors,

@@ -9,6 +9,130 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get noteInvalidAddress => 'Введите адрес ссылки или путь к файлу';
+
+  @override
+  String get noteTextStyle => 'Стиль текста';
+
+  @override
+  String get noteParagraph => 'Текст';
+
+  @override
+  String noteHeading(int level) {
+    return 'Заголовок $level';
+  }
+
+  @override
+  String get noteBold => 'Полужирный';
+
+  @override
+  String get noteItalic => 'Курсив';
+
+  @override
+  String get noteUnderline => 'Подчёркнутый';
+
+  @override
+  String get noteStrike => 'Зачёркнутый';
+
+  @override
+  String get noteInlineCode => 'Код в строке';
+
+  @override
+  String get noteCodeBlock => 'Блок кода';
+
+  @override
+  String get noteBulletList => 'Маркированный список';
+
+  @override
+  String get noteNumberedList => 'Нумерованный список';
+
+  @override
+  String get noteTaskList => 'Список задач';
+
+  @override
+  String get noteQuote => 'Цитата';
+
+  @override
+  String get noteInsertLink => 'Вставить ссылку';
+
+  @override
+  String get noteInsertImage => 'Вставить изображение';
+
+  @override
+  String get noteInsertTable => 'Вставить таблицу';
+
+  @override
+  String get noteUndo => 'Отменить';
+
+  @override
+  String get noteRedo => 'Повторить';
+
+  @override
+  String get noteLinkAddress => 'Адрес ссылки';
+
+  @override
+  String get noteImageAddress => 'Адрес или путь к изображению';
+
+  @override
+  String get noteLinkLabel => 'Подпись';
+
+  @override
+  String noteColumn(int number) {
+    return 'Столбец $number';
+  }
+
+  @override
+  String get noteFormatBodyOnly =>
+      'Форматирование доступно для основного текста заметки.';
+
+  @override
+  String get noteTagsLabel => 'Теги';
+
+  @override
+  String get noteAllTags => 'Все теги';
+
+  @override
+  String get notePropertiesTitle => 'Свойства';
+
+  @override
+  String get noteCreatedLabel => 'Создано';
+
+  @override
+  String get noteModifiedLabel => 'Изменено';
+
+  @override
+  String get noteProjectLoading => 'Загрузка…';
+
+  @override
+  String get noteProjectUnavailable => 'Проект недоступен';
+
+  @override
+  String get removeFromNote => 'Убрать из заметки';
+
+  @override
+  String get noteAddTags => 'Добавить теги';
+
+  @override
+  String get noteLinkProject => 'Связать с проектом';
+
+  @override
+  String noteMissingProject(String id) {
+    return 'Недоступный проект ($id)';
+  }
+
+  @override
+  String get noteProjectsLoadError => 'Не удалось загрузить проекты';
+
+  @override
+  String noteYamlError(String details) {
+    return 'Ошибка в свойствах YAML. Исправьте исходник: $details';
+  }
+
+  @override
+  String get projectNoLinkedNotes =>
+      'Связанных заметок пока нет. Добавьте этот проект в свойствах заметки в Library.';
+
+  @override
   String get navPulse => 'ПУЛЬС';
 
   @override

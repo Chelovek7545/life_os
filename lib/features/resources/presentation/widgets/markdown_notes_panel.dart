@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_theme_by_claude.dart' as t;
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:notes_api/notes_api.dart';
+import 'package:projects_api/projects_api.dart';
 import 'package:path/path.dart' as p;
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
@@ -61,8 +61,10 @@ class MarkdownNotesPanel extends StatefulWidget {
     this.onDelete,
     this.onCreateFolder,
     this.onMove,
+    this.projects,
   });
   final VaultState state;
+  final ProjectsQueries? projects;
   final Future<void> Function(VaultNote, {required bool editing}) onOpen;
   final Future<VaultNote?> Function(String directory)? onCreate;
   final Future<String> Function(String directory, String name)? onCreateFolder;
@@ -75,6 +77,17 @@ class MarkdownNotesPanel extends StatefulWidget {
 }
 
 class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
+  final _properties = NotePropertiesIndex();
+  String? _tagFilter;
+  String? _projectFilter;
+  late Stream<List<Project>>? _projects = widget.projects?.watchAllProjects();
+
+  @override
+  void initState() {
+    super.initState();
+    _properties.replace(widget.state.notes);
+  }
+
   final _search = TextEditingController();
   String? _selectedPath;
   String? _directory;
@@ -106,12 +119,20 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
   @override
   void didUpdateWidget(covariant MarkdownNotesPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.state.notes, widget.state.notes)) {
+      _properties.replace(widget.state.notes);
+    }
+    if (oldWidget.projects != widget.projects) {
+      _projects = widget.projects?.watchAllProjects();
+    }
     if (!p.equals(oldWidget.state.vaultPath, widget.state.vaultPath) ||
         (!widget.state.isLoading &&
             _directory != null &&
             !_directories.contains(_directory))) {
       _directory = null;
       _selectedPath = null;
+      _tagFilter = null;
+      _projectFilter = null;
     }
   }
 
@@ -172,23 +193,23 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
               : null;
           return root
               ? GlassPanel(
-                hasBlur: false,
-                child: TextButton.icon(
+                  hasBlur: false,
+                  child: TextButton.icon(
                     key: const ValueKey('markdown-folder-root'),
                     onPressed: onPressed,
                     style: style,
                     icon: const Icon(Icons.folder_open_outlined, size: 18),
                     label: Text(label),
                   ),
-              )
+                )
               : GlassPanel(
-                hasBlur: false,
-                child: TextButton(
+                  hasBlur: false,
+                  child: TextButton(
                     onPressed: onPressed,
                     style: style,
                     child: Text(label),
                   ),
-              );
+                );
         },
       );
 
@@ -344,22 +365,36 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
     final notes =
         files.values
             .where(
-              (note) => (query.isEmpty
-                  ? p.equals(p.dirname(note.absolutePath), _currentDirectory)
-                  : p.isWithin(_currentDirectory, note.absolutePath) &&
-                        '${note.title} ${note.relativePath} ${note.content}'
-                            .toLowerCase()
-                            .contains(query)),
+              (note) =>
+                  (_tagFilter == null ||
+                      _properties.properties(note).tags.contains(_tagFilter)) &&
+                  (_projectFilter == null ||
+                      _properties
+                          .properties(note)
+                          .projects
+                          .contains(_projectFilter)) &&
+                  (query.isEmpty && _tagFilter == null && _projectFilter == null
+                      ? p.equals(
+                          p.dirname(note.absolutePath),
+                          _currentDirectory,
+                        )
+                      : p.isWithin(_currentDirectory, note.absolutePath) &&
+                            '${note.title} ${note.relativePath} ${note.content}'
+                                .toLowerCase()
+                                .contains(query)),
             )
             .toList()
           ..sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
     final folders =
         _directories
             .where(
-              (path) => query.isEmpty
-                  ? p.equals(p.dirname(path), _currentDirectory)
-                  : p.isWithin(_currentDirectory, path) &&
-                        p.basename(path).toLowerCase().contains(query),
+              (path) =>
+                  _tagFilter == null &&
+                  _projectFilter == null &&
+                  (query.isEmpty
+                      ? p.equals(p.dirname(path), _currentDirectory)
+                      : p.isWithin(_currentDirectory, path) &&
+                            p.basename(path).toLowerCase().contains(query)),
             )
             .toList()
           ..sort(
@@ -602,6 +637,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                 const SizedBox(height: 16),
                 search,
               ],
+              _propertyFilters(),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 22),
                 child: Divider(
@@ -732,6 +768,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                               );
                             }
                             final card = _MarkdownFileCard(
+                              tags: _properties.properties(note).tags,
                               key: ValueKey(note.absolutePath),
                               note: note,
                               root: widget.state.vaultPath,
@@ -807,6 +844,221 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
       },
     );
   }
+
+  Widget _propertyFilters() {
+    final metadata = widget.state.notes.map(_properties.properties).toList();
+    final tags = {...metadata.expand((p) => p.tags), ?_tagFilter}.toList()
+      ..sort();
+    final ids = {
+      ...metadata.expand((p) => p.projects),
+      ?_projectFilter,
+    }.toList()..sort();
+    if (tags.isEmpty && ids.isEmpty) return const SizedBox.shrink();
+    return StreamBuilder<List<Project>>(
+      stream: _projects,
+      builder: (context, snapshot) {
+        final names = {
+          for (final p in snapshot.data ?? <Project>[]) p.id: p.name,
+        };
+        final projectLabels = {
+          for (final id in ids)
+            id: names[id] ?? context.l10n.noteMissingProject(id),
+        };
+        final sortedIds = ids.toList()
+          ..sort((a, b) => projectLabels[a]!.compareTo(projectLabels[b]!));
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (tags.isNotEmpty)
+                  _NotePropertyFilter(
+                    key: const ValueKey('notes.tag-filter'),
+                    icon: Icons.sell_outlined,
+                    label: context.l10n.noteTagsLabel,
+                    allLabel: context.l10n.noteAllTags,
+                    value: _tagFilter,
+                    options: {for (final tag in tags) tag: '#$tag'},
+                    maxWidth: math.min(280, constraints.maxWidth),
+                    onChanged: (value) => setState(() => _tagFilter = value),
+                  ),
+                if (ids.isNotEmpty)
+                  _NotePropertyFilter(
+                    key: const ValueKey('notes.project-filter'),
+                    icon: Icons.folder_outlined,
+                    label: context.l10n.projects,
+                    allLabel: context.l10n.allProjects,
+                    value: _projectFilter,
+                    options: {
+                      for (final id in sortedIds) id: projectLabels[id]!,
+                    },
+                    maxWidth: math.min(280, constraints.maxWidth),
+                    onChanged: (value) =>
+                        setState(() => _projectFilter = value),
+                  ),
+                if (_tagFilter != null || _projectFilter != null)
+                  TextButton.icon(
+                    key: const ValueKey('notes.filters-reset'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.onSurfaceVariant,
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      textStyle: AppTypography.bodySm.copyWith(fontSize: 12),
+                      shape: const StadiumBorder(),
+                    ),
+                    icon: const Icon(Icons.restart_alt, size: 16),
+                    label: Text(context.l10n.reset),
+                    onPressed: () => setState(() {
+                      _tagFilter = null;
+                      _projectFilter = null;
+                    }),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _NotePropertyFilter extends StatelessWidget {
+  const _NotePropertyFilter({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.allLabel,
+    required this.value,
+    required this.options,
+    required this.maxWidth,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String label;
+  final String allLabel;
+  final String? value;
+  final Map<String, String> options;
+  final double maxWidth;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = value != null;
+    final caption = options[value] ?? allLabel;
+    final color = active ? AppColors.primary : AppColors.onSurface;
+    final entries = options.entries.toList();
+    final menuWidth = math.min(320.0, MediaQuery.sizeOf(context).width - 32);
+    final textStyle = AppTypography.bodySm.copyWith(
+      color: color,
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      height: 1.4,
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: PopupMenuTheme(
+        data: AppMenuStyles.popup,
+        child: Material(
+          color: active
+              ? AppColors.primary.withValues(alpha: .08)
+              : AppColors.surfaceBright,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: active
+                  ? AppColors.primary.withValues(alpha: .35)
+                  : AppColors.inputBorderGlass,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: PopupMenuButton<int>(
+            tooltip: '$label: $caption',
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 6),
+            constraints: BoxConstraints(
+              minWidth: math.min(240, menuWidth),
+              maxWidth: menuWidth,
+            ),
+            onSelected: (index) =>
+                onChanged(index < 0 ? null : entries[index].key),
+            itemBuilder: (_) => [
+              _item(-1, allLabel, selected: !active, all: true),
+              const PopupMenuDivider(height: 8),
+              for (final (index, entry) in entries.indexed)
+                _item(index, entry.value, selected: entry.key == value),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: color),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textStyle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.expand_more, size: 16, color: color),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  PopupMenuItem<int> _item(
+    int index,
+    String caption, {
+    required bool selected,
+    bool all = false,
+  }) => PopupMenuItem(
+    value: index,
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      decoration: BoxDecoration(
+        color: selected ? AppColors.primary.withValues(alpha: .08) : null,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            all ? Icons.filter_alt_off_outlined : icon,
+            size: 17,
+            color: selected ? AppColors.primary : AppColors.onSurfaceVariant,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              caption,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.bodySm.copyWith(
+                fontSize: 13,
+                height: 1.4,
+                color: selected ? AppColors.primary : AppColors.onSurface,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (selected)
+            const Icon(Icons.check, size: 17, color: AppColors.primary)
+          else
+            const SizedBox(width: 17),
+        ],
+      ),
+    ),
+  );
 }
 
 class _MarkdownFolderCard extends StatefulWidget {
@@ -973,6 +1225,7 @@ class _MarkdownFileCard extends StatefulWidget {
   const _MarkdownFileCard({
     super.key,
     required this.note,
+    this.tags = const [],
     required this.root,
     required this.selected,
     required this.onOpen,
@@ -981,6 +1234,7 @@ class _MarkdownFileCard extends StatefulWidget {
     this.onMove,
   });
   final VaultNote note;
+  final List<String> tags;
   final String root;
   final bool selected;
   final void Function({required bool editing}) onOpen;
@@ -1069,6 +1323,16 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                     Expanded(
                       child: _MarkdownPreview(text: widget.note.content),
                     ),
+                    if (widget.tags.isNotEmpty)
+                      Text(
+                        widget.tags.map((t) => '#$t').join('  '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySm.copyWith(
+                          color: AppColors.primary,
+                          fontSize: 12,
+                        ),
+                      ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
