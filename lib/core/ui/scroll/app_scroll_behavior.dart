@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'compression_overscroll.dart';
 
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior({
@@ -32,7 +33,9 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>
-      const ClampingScrollPhysics(parent: RangeMaintainingScrollPhysics());
+      const AlwaysScrollableScrollPhysics(
+        parent: ClampingScrollPhysics(parent: RangeMaintainingScrollPhysics()),
+      );
 
   @override
   Widget buildScrollbar(
@@ -52,23 +55,36 @@ class AppScrollBehavior extends MaterialScrollBehavior {
         (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
         (MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
     final stretch = stretchOverscroll && !reduceMotion;
-    final result = stretch
-        ? StretchingOverscrollIndicator(
-            axisDirection: details.direction,
-            clipBehavior: details.decorationClipBehavior ?? Clip.hardEdge,
-            child: child,
-          )
-        : child;
-    if (!fadeStart && !fadeEnd) return result;
-    return _ScrollFade(
-      controller: details.controller,
-      direction: details.direction,
-      fadeColor: fadeColor,
-      extent: fadeExtent,
-      fadeStart: fadeStart,
-      fadeEnd: fadeEnd,
-      child: result,
-    );
+    Widget result = child;
+    if (stretch) {
+      result = CompressionOverscroll(
+        direction: details.direction,
+        child: StretchingOverscrollIndicator(
+          axisDirection: details.direction,
+          clipBehavior: Clip.hardEdge,
+          notificationPredicate: (notification) =>
+              notification.depth == 0 &&
+              (notification is! OverscrollNotification ||
+                  (notification.metrics.hasContentDimensions &&
+                      notification.metrics.maxScrollExtent -
+                              notification.metrics.minScrollExtent >
+                          .5)),
+          child: result,
+        ),
+      );
+    }
+    if (fadeStart || fadeEnd) {
+      result = _ScrollFade(
+        controller: details.controller,
+        direction: details.direction,
+        fadeColor: fadeColor,
+        extent: fadeExtent,
+        fadeStart: fadeStart,
+        fadeEnd: fadeEnd,
+        child: result,
+      );
+    }
+    return ClipRect(child: result);
   }
 }
 

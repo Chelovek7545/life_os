@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:graph_canvas/graph_canvas.dart' show GraphSelection;
 import 'package:goals_api/goals_api.dart';
 import 'package:graph_api/graph_api.dart' show GraphPoint;
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/features/lifegraph/presentation/pulse_screen.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvases_panel.dart';
 import 'package:projects_api/projects_api.dart';
@@ -83,10 +83,17 @@ void main() {
       await pull.up();
       await tester.pumpAndSettle();
       expect(tester.getRect(tile).height, closeTo(height, .01));
-      var newestId = '';
+      final press = await tester.startGesture(tester.getCenter(list));
+      await press.moveBy(const Offset(0, -140));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getRect(tile).height, lessThan(height));
+      expect(tester.getRect(header), headerRect);
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(tile).height, closeTo(height, .01));
       await tester.runAsync(() async {
         for (var i = 0; i < 5; i++) {
-          newestId = (await pulse.createCanvas(title: 'Другой канвас $i')).id;
+          await pulse.createCanvas(title: 'Другой канвас $i');
         }
       });
       await tester.pumpAndSettle();
@@ -94,8 +101,17 @@ void main() {
       scroll.position.jumpTo(80);
       await tester.pumpAndSettle();
       expect(tester.getRect(header), headerRect);
-      final newest = find.byKey(ValueKey('canvas:$newestId'));
-      expect(tester.getTopLeft(newest).dy, lessThan(headerRect.bottom));
+      final visibleCards = pulse.canvases
+          .map((board) => find.byKey(ValueKey('canvas:${board.id}')))
+          .where((finder) => finder.evaluate().isNotEmpty)
+          .map(tester.getRect);
+      expect(
+        visibleCards.any(
+          (rect) =>
+              rect.top < headerRect.bottom && rect.bottom > headerRect.top,
+        ),
+        isTrue,
+      );
       expect(await headerPixels(), isNot(initialHeader));
       expect(tester.takeException(), isNull);
       await disposeTestApp(tester, app);

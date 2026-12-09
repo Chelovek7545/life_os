@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/features/resources/presentation/resources_screen.dart';
 import 'package:life_os/features/resources/presentation/widgets/markdown_note_editor.dart';
 import 'package:life_os/features/resources/presentation/widgets/markdown_notes_panel.dart';

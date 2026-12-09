@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/features/tasks/presentation/components/task_kanban_board.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';

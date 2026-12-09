@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/features/settings/settings_service.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/hierarchy/heirarchy_view.dart';
 import 'package:life_os/core/ui/hierarchy/build_note_hierarchy.dart';
 import 'package:notes_api/notes_api.dart';

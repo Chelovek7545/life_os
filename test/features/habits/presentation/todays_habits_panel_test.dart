@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 
 void main() {
   testWidgets('a shared controller keeps each viewport fade independent', (
@@ -402,7 +402,9 @@ void main() {
     );
   }
 
-  testWidgets('short content uses standard Material stretch', (tester) async {
+  testWidgets('short content stretches gently towards its start', (
+    tester,
+  ) async {
     final controller = ScrollController();
     final item = GlobalKey();
     await tester.pumpWidget(
@@ -676,11 +678,23 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(controller.position.physics, isA<ClampingScrollPhysics>());
+      expect(
+        controller.position.physics.applyBoundaryConditions(
+          controller.position,
+          -20,
+        ),
+        -20,
+      );
       expect(find.byType(StretchingOverscrollIndicator), findsOneWidget);
       rebuild(() => reduce = true);
       await tester.pumpAndSettle();
-      expect(controller.position.physics, isA<ClampingScrollPhysics>());
+      expect(
+        controller.position.physics.applyBoundaryConditions(
+          controller.position,
+          -20,
+        ),
+        -20,
+      );
       expect(find.byType(StretchingOverscrollIndicator), findsNothing);
       rebuild(() {
         reduce = false;

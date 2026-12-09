@@ -10,7 +10,7 @@ import 'package:goals_api/goals_api.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
 import 'package:graph_components/graph_components.dart';
 import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/pill_switcher.dart';
 import 'package:life_os/features/lifegraph/presentation/canvas_export.dart';
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';

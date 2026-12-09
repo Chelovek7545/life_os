@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:life_os/app/dependency_container.dart';
 import 'package:life_os/core/theme/app_theme.dart';
 import 'package:life_os/main_screen.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:life_os/l10n/graph_ui_delegate.dart';
@@ -28,7 +28,9 @@ class MyApp extends StatelessWidget {
         AppGraphCanvasDelegate(),
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      scrollBehavior: const AppScrollBehavior(),
+      scrollBehavior: const AppScrollBehavior(
+
+      ),
       //      themeMode: ThemeMode.dark,
       theme: AppTheme.darkTheme,
       // ThemeData(

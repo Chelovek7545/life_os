@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 
 /// Типы уведомлений и их стили

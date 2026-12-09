@@ -3,7 +3,7 @@ import 'package:plugin_ui/plugin_ui.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/features/projects/presentation/widgets/project_card.dart';
 import 'package:life_os/features/projects/presentation/widgets/project_editing_card.dart';

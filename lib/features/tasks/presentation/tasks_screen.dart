@@ -19,7 +19,7 @@ import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/ui/task_drag.dart';
 import 'components/task_hierarchy.dart';
 import 'package:life_os/core/ui/task_work_logs.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:life_os/l10n/l10n.dart';
