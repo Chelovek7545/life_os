@@ -7,7 +7,6 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/unsaved_changes_dialog.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:path/path.dart' as p;
 import 'package:notes_api/notes_api.dart';
@@ -546,9 +545,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
               ),
             ),
           ),
-          Expanded(
-            child: ClipRect(child: _preview(context, roomy: roomy)),
-          ),
+          Expanded(child: _preview(context, roomy: roomy)),
         ],
       );
 
@@ -760,46 +757,43 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       color: AppColors.onSurface,
       fontFamilyFallback: const ['Inter'],
     );
-    return ScrollConfiguration(
-      behavior: const AppScrollBehavior(stretchOverscroll: false),
-      child: Markdown(
-        inlineSyntaxes: [MarkdownUnderlineSyntax()],
-        data: _properties.body,
-        selectable: true,
-        imageDirectory: Uri.directory(p.dirname(_path)).toString(),
-        padding: EdgeInsets.all(roomy ? 32 : 16),
-        styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-          p: body,
-          h1: heading.copyWith(
-            fontSize: roomy ? 32 : 28,
-            fontWeight: FontWeight.w700,
+    return Markdown(
+      inlineSyntaxes: [MarkdownUnderlineSyntax()],
+      data: _properties.body,
+      selectable: true,
+      imageDirectory: Uri.directory(p.dirname(_path)).toString(),
+      padding: EdgeInsets.all(roomy ? 32 : 16),
+      styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+        p: body,
+        h1: heading.copyWith(
+          fontSize: roomy ? 32 : 28,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: heading.copyWith(fontSize: 20),
+        h3: heading.copyWith(fontSize: 18),
+        a: body.copyWith(
+          color: AppColors.primary,
+          decoration: TextDecoration.underline,
+        ),
+        code: AppTypography.codeLabel.copyWith(
+          fontSize: 14,
+          color: AppColors.onSurface,
+          backgroundColor: AppColors.surfaceBright,
+        ),
+        checkbox: const TextStyle(color: AppColors.primary),
+        blockquote: body.copyWith(color: AppColors.onSurfaceVariant),
+        blockquotePadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 8,
+        ),
+        blockquoteDecoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: .05),
+          border: const Border(
+            left: BorderSide(color: AppColors.primary, width: 2),
           ),
-          h2: heading.copyWith(fontSize: 20),
-          h3: heading.copyWith(fontSize: 18),
-          a: body.copyWith(
-            color: AppColors.primary,
-            decoration: TextDecoration.underline,
-          ),
-          code: AppTypography.codeLabel.copyWith(
-            fontSize: 14,
-            color: AppColors.onSurface,
-            backgroundColor: AppColors.surfaceBright,
-          ),
-          checkbox: const TextStyle(color: AppColors.primary),
-          blockquote: body.copyWith(color: AppColors.onSurfaceVariant),
-          blockquotePadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 8,
-          ),
-          blockquoteDecoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: .05),
-            border: const Border(
-              left: BorderSide(color: AppColors.primary, width: 2),
-            ),
-          ),
-          blockSpacing: 14,
-        )..styles['u'] = const TextStyle(decoration: TextDecoration.underline),
-      ),
+        ),
+        blockSpacing: 14,
+      )..styles['u'] = const TextStyle(decoration: TextDecoration.underline),
     );
   }
 }
@@ -868,7 +862,7 @@ class _NotePane extends StatelessWidget {
               ),
             ),
           ),
-        Expanded(child: ClipRect(child: child)),
+        Expanded(child: child),
       ],
     ),
   );

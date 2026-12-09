@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,7 +81,141 @@ Widget app(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('short scrollable Preview does not stretch into its top edge', (
+  for (final width in [360.0, 1100.0]) {
+    testWidgets(
+      'project notes inherit global fade and keep the header fixed at $width',
+      (tester) async {
+        await tester.binding.setSurfaceSize(Size(width, 700));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final project = Project.create(name: 'Pulse');
+        final projects = _Projects([project]);
+        List<VaultNote> notes(int count) => List.generate(
+          count,
+          (i) => VaultNote(
+            absolutePath: '/Notes/Note $i.md',
+            relativePath: 'Note $i.md',
+            title: 'Note $i',
+            modifiedAt: DateTime(2026, 12, 9).subtract(Duration(minutes: i)),
+            content: '---\nprojects: [${project.id}]\n---\nBody',
+          ),
+        );
+        final files = _Files(notes(20));
+        final model = ResourcesViewModel(notes: _Notes(), vault: files);
+        addTearDown(() {
+          model.dispose();
+          unawaited(files.data.close());
+        });
+        final boundary = GlobalKey();
+        await tester.pumpWidget(
+          MaterialApp(
+            scrollBehavior: const AppScrollBehavior(showScrollbar: false),
+            theme: ThemeData.dark().copyWith(
+              cardTheme: const CardThemeData(
+                color: Color(0xFFFF0000),
+                margin: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(),
+              ),
+            ),
+            locale: const Locale('ru'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: Center(
+                child: RepaintBoundary(
+                  key: boundary,
+                  child: SizedBox(
+                    width: 420,
+                    height: 600,
+                    child: ProjectDetailsPanel(
+                      tree: ProjectTree([project], []),
+                      projectId: project.id,
+                      onClose: () {},
+                      onEdit: (_) {},
+                      onOpenTask: (_) {},
+                      onTaskStatus: (_, _) async {},
+                      notesBuilder: (_, id) => ProjectNotesPanel(
+                        viewModel: model,
+                        projects: projects,
+                        projectId: id,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('projects.details.tab.3')));
+        await tester.pumpAndSettle();
+        final list = find.byKey(ValueKey('project.notes.${project.id}'));
+        final scroll = tester.state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)),
+        );
+        final listTop =
+            (tester.getTopLeft(list).dy -
+                    tester.getTopLeft(find.byKey(boundary)).dy)
+                .round();
+        final listHeight = tester.getSize(list).height.floor();
+        Future<({List<int> header, List<int> top, List<int> bottom})>
+        pixels() async => (await tester.runAsync(() async {
+          final image =
+              await (boundary.currentContext!.findRenderObject()!
+                      as RenderRepaintBoundary)
+                  .toImage();
+          final data = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!.buffer.asUint8List();
+          int red(int y) => data[(y * image.width + 14) * 4];
+          final result = (
+            header: data.take(image.width * listTop * 4).toList(),
+            top: List.generate(8, (i) => red(listTop + i + 1)),
+            bottom: List.generate(8, (i) => red(listTop + listHeight - i - 2)),
+          );
+          image.dispose();
+          return result;
+        }))!;
+        final initial = await pixels();
+        expect(initial.bottom.every((red) => red < 120), isTrue);
+        scroll.position.jumpTo(100);
+        await tester.pumpAndSettle();
+        final middle = await pixels();
+        expect(middle.header, initial.header);
+        expect(middle.top.every((red) => red < 120), isTrue);
+        final gesture = await tester.startGesture(tester.getCenter(list));
+        scroll.position.jumpTo(0);
+        await tester.pumpAndSettle();
+        await gesture.moveBy(const Offset(0, 140));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect((await pixels()).header, initial.header);
+        await gesture.up();
+        await tester.pumpAndSettle();
+        files.data.add(
+          files._state = VaultState(vaultPath: '/Notes', notes: notes(1)),
+        );
+        await tester.pumpAndSettle();
+        expect(scroll.position.maxScrollExtent, 0);
+        expect(find.text('Note 0'), findsOneWidget);
+        final card = find.ancestor(
+          of: find.text('Note 0'),
+          matching: find.byType(Card),
+        );
+        final cardBefore = tester.getRect(card);
+        final shortPull = await tester.startGesture(tester.getCenter(list));
+        await shortPull.moveBy(const Offset(0, 140));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.getRect(card).height, greaterThan(cardBefore.height));
+        expect((await pixels()).header, initial.header);
+        await shortPull.up();
+        await tester.pumpAndSettle();
+        expect(tester.getRect(card).height, closeTo(cardBefore.height, .01));
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  testWidgets('Preview inherits Material stretch and keeps its header fixed', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(600, 700));
@@ -121,10 +257,11 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(preview));
     await gesture.moveBy(const Offset(0, -160));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.getRect(first), before);
+    expect(tester.getRect(first).height, greaterThan(before.height));
     expect(tester.getRect(toggle), toggleBefore);
     await gesture.up();
     await tester.pumpAndSettle();
+    expect(tester.getRect(first), before);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

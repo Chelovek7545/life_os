@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart';
 import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 
 import '../life_graph_screen.dart';
@@ -48,9 +47,38 @@ class CanvasesPanel extends StatefulWidget {
 class _CanvasesPanelState extends State<CanvasesPanel> {
   static final _searchBlur = ImageFilter.blur(sigmaX: 8, sigmaY: 8);
 
+  final _headerSizeKey = GlobalKey();
+  double _headerHeight = 0;
+  bool _headerMeasureQueued = false;
+
   String _query = '';
   _CanvasFilter _filter = _CanvasFilter.all;
   _CanvasSort _sort = _CanvasSort.recent;
+
+  @override
+  void initState() {
+    super.initState();
+    _measureHeader();
+  }
+
+  @override
+  void didUpdateWidget(covariant CanvasesPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.embedded != widget.embedded) _measureHeader();
+  }
+
+  void _measureHeader() {
+    if (_headerMeasureQueued) return;
+    _headerMeasureQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _headerMeasureQueued = false;
+      if (!mounted) return;
+      final box = _headerSizeKey.currentContext?.findRenderObject();
+      if (box is RenderBox && box.hasSize && box.size.height != _headerHeight) {
+        setState(() => _headerHeight = box.size.height);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) => StreamBuilder<List<CanvasSummary>>(
@@ -84,6 +112,7 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
             _ => 1,
           };
           final header = Padding(
+            key: const ValueKey('canvases.header'),
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -93,42 +122,16 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
               ],
             ),
           );
-          return CustomScrollView(
+          final cards = CustomScrollView(
+            key: const ValueKey('canvases.cards'),
             primary: false,
             shrinkWrap: widget.embedded,
             physics: widget.embedded
                 ? const NeverScrollableScrollPhysics()
-                : null,
-            scrollBehavior: AppScrollBehavior(
-              fadeColor: AppColors.surfaceDim,
-              fadeStart: widget.embedded,
-              stretchOverscroll: false,
-            ),
+                : const AlwaysScrollableScrollPhysics(),
             slivers: [
-              if (widget.embedded)
-                SliverToBoxAdapter(child: header)
-              else
-                PinnedHeaderSliver(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          AppColors.surfaceDim,
-                          AppColors.surfaceDim.withValues(alpha: .85),
-                          AppColors.surfaceDim.withValues(alpha: .48),
-                          AppColors.surfaceDim.withValues(alpha: 0),
-                        ],
-                        stops: const [0, .35, .76, 1],
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      child: header,
-                    ),
-                  ),
-                ),
+              if (!widget.embedded)
+                SliverToBoxAdapter(child: SizedBox(height: _headerHeight + 24)),
               if (snapshot.hasError)
                 SliverPadding(
                   padding: const EdgeInsets.all(12),
@@ -176,12 +179,7 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                 )
               else
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    12,
-                    widget.embedded ? 12 : 0,
-                    12,
-                    18,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
                   sliver: SliverGrid.builder(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: columns,
@@ -205,6 +203,55 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                     ),
                   ),
                 ),
+            ],
+          );
+          if (widget.embedded) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [header, const SizedBox(height: 12), cards],
+            );
+          }
+          return Stack(
+            children: [
+              Positioned.fill(child: cards),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: _headerHeight + 24,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: const ValueKey('canvases.header.gradient'),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AppColors.surfaceDim,
+                          AppColors.surfaceDim.withValues(alpha: .85),
+                          AppColors.surfaceDim.withValues(alpha: .48),
+                          AppColors.surfaceDim.withValues(alpha: 0),
+                        ],
+                        stops: const [0, .35, .76, 1],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.topCenter,
+                child: NotificationListener<SizeChangedLayoutNotification>(
+                  onNotification: (_) {
+                    _measureHeader();
+                    return false;
+                  },
+                  child: SizeChangedLayoutNotifier(
+                    key: _headerSizeKey,
+                    child: header,
+                  ),
+                ),
+              ),
             ],
           );
         },

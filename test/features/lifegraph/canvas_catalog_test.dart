@@ -1,9 +1,12 @@
+import 'dart:ui' as ui;
 import 'package:core_contracts/core_contracts.dart' show StorageException;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graph_canvas/graph_canvas.dart' show GraphSelection;
 import 'package:goals_api/goals_api.dart';
 import 'package:graph_api/graph_api.dart' show GraphPoint;
+import 'package:life_os/core/ui/app_scroll_behavior.dart';
 import 'package:life_os/features/lifegraph/presentation/pulse_screen.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvases_panel.dart';
 import 'package:projects_api/projects_api.dart';
@@ -15,6 +18,89 @@ import '../../support/test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'canvas cards scroll beneath the fixed gradient header and keep stretching',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(380, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final app = (await tester.runAsync(() async {
+        final container = await createTestApp(enableObsidian: false);
+        await container.pulseScreenViewModel.createCanvas(title: 'Один канвас');
+        return container;
+      }))!;
+      final pulse = app.pulseScreenViewModel;
+      final boundary = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          scrollBehavior: const AppScrollBehavior(),
+          theme: ThemeData.dark(),
+          home: Scaffold(
+            body: RepaintBoundary(
+              key: boundary,
+              child: CanvasesPanel(model: pulse),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final list = find.byType(CustomScrollView);
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: list, matching: find.byType(Scrollable)).first,
+      );
+      expect(scroll.position.maxScrollExtent, 0);
+      final tile = find.byKey(ValueKey('canvas:${pulse.canvases.single.id}'));
+      final height = tester.getSize(tile).height;
+      final header = find.byKey(const ValueKey('canvases.header'));
+      final headerRect = tester.getRect(header);
+      final gradient = find.byKey(const ValueKey('canvases.header.gradient'));
+      expect(tester.getRect(gradient).top, headerRect.top);
+      expect(tester.getRect(gradient).bottom, greaterThan(headerRect.bottom));
+      expect(tester.getTopLeft(tile).dy, tester.getBottomLeft(gradient).dy);
+      Future<List<int>> headerPixels() async =>
+          (await tester.runAsync(() async {
+            final image =
+                await (boundary.currentContext!.findRenderObject()!
+                        as RenderRepaintBoundary)
+                    .toImage();
+            final data = (await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            ))!.buffer.asUint8List();
+            final headerBottom =
+                (headerRect.bottom - tester.getTopLeft(find.byKey(boundary)).dy)
+                    .floor();
+            final result = data.take(image.width * headerBottom * 4).toList();
+            image.dispose();
+            return result;
+          }))!;
+      final initialHeader = await headerPixels();
+      final pull = await tester.startGesture(tester.getCenter(list));
+      await pull.moveBy(const Offset(0, 140));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getRect(tile).height, greaterThan(height));
+      expect(tester.getRect(header), headerRect);
+      expect(await headerPixels(), initialHeader);
+      await pull.up();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(tile).height, closeTo(height, .01));
+      var newestId = '';
+      await tester.runAsync(() async {
+        for (var i = 0; i < 5; i++) {
+          newestId = (await pulse.createCanvas(title: 'Другой канвас $i')).id;
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(scroll.position.maxScrollExtent, greaterThan(0));
+      scroll.position.jumpTo(80);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(header), headerRect);
+      final newest = find.byKey(ValueKey('canvas:$newestId'));
+      expect(tester.getTopLeft(newest).dy, lessThan(headerRect.bottom));
+      expect(await headerPixels(), isNot(initialHeader));
+      expect(tester.takeException(), isNull);
+      await disposeTestApp(tester, app);
+    },
+  );
 
   test(
     'canvas hierarchy arrows persist goals, projects, tasks and subtasks',
