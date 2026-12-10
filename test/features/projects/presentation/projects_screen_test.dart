@@ -158,6 +158,34 @@ void main() {
       expect(find.byType(ProjectCard), findsNWidgets(2));
     });
 
+    testWidgets('project details resize by their edge, clamp and reset', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1600, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final project = createMockProject(name: 'Resizable project');
+      viewModel._stateController.add(ProjectsLoaded(projects: [project]));
+      await tester.pumpWidget(createWidget());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Resizable project'));
+      await tester.pumpAndSettle();
+      final panel = find.byType(ProjectDetailsPanel);
+      final handle = find.byKey(const ValueKey('project.panel.resize'));
+      final before = tester.getSize(panel).width;
+      await tester.drag(handle, const Offset(-160, 0));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(panel).width, greaterThan(before + 120));
+      await tester.drag(handle, const Offset(2000, 0));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(panel).width, 420);
+      await tester.tap(handle);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tap(handle);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(panel).width, before);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('shows new project button', (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 1600));
       addTearDown(() => tester.binding.setSurfaceSize(null));

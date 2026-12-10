@@ -228,6 +228,7 @@ class CanvasAttachmentPreview extends StatefulWidget {
     this.cache,
     this.modifiedAt,
     this.changes,
+    this.imageFit = BoxFit.contain,
   });
 
   final String path;
@@ -238,6 +239,7 @@ class CanvasAttachmentPreview extends StatefulWidget {
   final CanvasAttachmentCache? cache;
   final DateTime? modifiedAt;
   final Stream<void>? changes;
+  final BoxFit imageFit;
 
   @override
   State<CanvasAttachmentPreview> createState() =>
@@ -335,7 +337,7 @@ class _CanvasAttachmentPreviewState extends State<CanvasAttachmentPreview> {
       if (content is Uint8List) {
         final picture = Image.memory(
           content,
-          fit: BoxFit.contain,
+          fit: widget.imageFit,
           gaplessPlayback: true,
           errorBuilder: (_, _, _) => const InvalidCanvasData(),
         );

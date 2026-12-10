@@ -7,8 +7,8 @@ import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/canvas_attachment_preview.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:notes_api/notes_api.dart';
-import 'package:path/path.dart' as p;
 import 'package:life_os/features/resources/presentation/resource_file_opener.dart';
+import 'project_resource_browser.dart';
 
 class ProjectResourcesPanel extends StatefulWidget {
   const ProjectResourcesPanel({
@@ -36,7 +36,7 @@ class _ProjectResourcesPanelState extends State<ProjectResourcesPanel> {
   final _cache = CanvasAttachmentCache();
   StreamSubscription<void>? _subscription;
   List<ProjectResource> _items = const [];
-  String _query = '';
+  Set<String> _pinned = {};
   String? _error;
   bool _loading = true;
   bool _busy = false;
@@ -59,6 +59,7 @@ class _ProjectResourcesPanelState extends State<ProjectResourcesPanel> {
       _generation++;
       _cache.clear();
       _items = const [];
+      _pinned = {};
       _loading = true;
       _busy = false;
       _error = null;
@@ -85,9 +86,11 @@ class _ProjectResourcesPanelState extends State<ProjectResourcesPanel> {
     final request = ++_request;
     try {
       final items = await widget.api.resourcesForProject(widget.projectId);
+      final pinned = await widget.api.pinnedResourceIds(widget.projectId);
       if (mounted && request == _request) {
         setState(() {
           _items = items;
+          _pinned = pinned;
           _loading = false;
           _error = null;
         });
@@ -260,7 +263,34 @@ class _ProjectResourcesPanelState extends State<ProjectResourcesPanel> {
     return _run(() async {
       switch (action) {
         case 'import':
-          final files = await (widget.pickFiles?.call() ?? openFiles());
+        case 'image':
+        case 'table':
+          final files =
+              await (widget.pickFiles?.call() ??
+                  openFiles(
+                    acceptedTypeGroups: switch (action) {
+                      'image' => [
+                        const XTypeGroup(
+                          label: 'Images',
+                          extensions: [
+                            'png',
+                            'jpg',
+                            'jpeg',
+                            'webp',
+                            'gif',
+                            'bmp',
+                          ],
+                        ),
+                      ],
+                      'table' => [
+                        const XTypeGroup(
+                          label: 'Tables',
+                          extensions: ['csv', 'xlsx', 'xls'],
+                        ),
+                      ],
+                      _ => const [],
+                    },
+                  ));
           if (mounted && generation == _generation) await _import(files);
         case 'link':
           await _chooseResource();
@@ -269,6 +299,19 @@ class _ProjectResourcesPanelState extends State<ProjectResourcesPanel> {
           if (mounted && generation == _generation) {
             await widget.onOpenCanvas?.call(context, canvas.id);
           }
+        case 'note':
+          final title = await _noteTitle();
+          if (title == null || !mounted || generation != _generation) return;
+          final note = await api.createProjectNote(projectId, title);
+          if (mounted && generation == _generation) {
+            await widget.onOpenNote(note);
+          }
+        case 'pin':
+          await api.setResourcePinned(
+            projectId,
+            item!,
+            !_pinned.contains(item.key),
+          );
         case 'copy':
           await api.copyResource(projectId, item!);
         case 'detach':
@@ -281,151 +324,85 @@ class _ProjectResourcesPanelState extends State<ProjectResourcesPanel> {
     });
   }
 
+  Future<String?> _noteTitle() => showDialog<String>(
+    context: context,
+    builder: (_) => const _ResourceNoteTitleDialog(),
+  );
+
   @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final items = _items
-        .where(
-          (item) => item.title.toLowerCase().contains(_query.toLowerCase()),
-        )
-        .toList();
-    return DropTarget(
-      onDragEntered: (_) => setState(() => _dropping = true),
-      onDragExited: (_) => setState(() => _dropping = false),
-      onDragDone: (details) {
-        setState(() => _dropping = false);
-        unawaited(_run(() => _import(details.files)));
-      },
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          border: _dropping
-              ? Border.all(color: AppColors.primary, width: 2)
-              : null,
-        ),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: l10n.resourceSearch,
-                        prefixIcon: const Icon(Icons.search, size: 20),
-                      ),
-                      onChanged: (value) => setState(() => _query = value),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  PopupMenuButton<String>(
-                    enabled: !_busy,
-                    tooltip: l10n.resourceLinkExisting,
-                    onSelected: _action,
-                    icon: const Icon(Icons.add, color: AppColors.primary),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'import',
-                        child: Text(l10n.resourceAddFile),
-                      ),
-                      PopupMenuItem(
-                        value: 'link',
-                        child: Text(l10n.resourceLinkExisting),
-                      ),
-                      PopupMenuItem(
-                        value: 'create',
-                        child: Text(l10n.resourceCreateCanvas),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            if (_loading || _busy) const LinearProgressIndicator(minHeight: 2),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            Expanded(
-              child: items.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          l10n.projectNoResources,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      key: ValueKey('project.resources.${widget.projectId}'),
-                      padding: const EdgeInsets.all(12),
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final item = items[index];
-                        return Material(
-                          color: AppColors.surfaceContainerLow,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            side: BorderSide(color: AppColors.borderGlass),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                            key: ValueKey('${item.kind.name}:${item.id}'),
-                            leading: Icon(
-                              _icon(item),
-                              color: AppColors.primary,
-                            ),
-                            title: Text(
-                              item.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              item.available
-                                  ? p.basename(item.path)
-                                  : l10n.resourceUnavailable,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            onTap: _busy || !item.available
-                                ? null
-                                : () => _action('open', item),
-                            trailing: PopupMenuButton<String>(
-                              enabled: !_busy,
-                              onSelected: (action) => _action(action, item),
-                              itemBuilder: (_) => [
-                                if (item.kind == ResourceKind.canvas)
-                                  PopupMenuItem(
-                                    value: 'extend',
-                                    child: Text(l10n.resourceExtendCanvas),
-                                  ),
-                                if (item.available)
-                                  PopupMenuItem(
-                                    value: 'copy',
-                                    child: Text(l10n.resourceCopy),
-                                  ),
-                                PopupMenuItem(
-                                  value: 'detach',
-                                  child: Text(l10n.resourceDetach),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => DropTarget(
+    onDragEntered: (_) => setState(() => _dropping = true),
+    onDragExited: (_) => setState(() => _dropping = false),
+    onDragDone: (details) {
+      setState(() => _dropping = false);
+      unawaited(_run(() => _import(details.files)));
+    },
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: _dropping
+            ? Border.all(color: AppColors.primary, width: 2)
+            : null,
       ),
-    );
+      child: ProjectResourceBrowser(
+        key: ValueKey(widget.projectId),
+        items: _items,
+        pinned: _pinned,
+        busy: _busy,
+        loading: _loading,
+        error: _error,
+        attachments: widget.attachments,
+        cache: _cache,
+        onAction: _action,
+      ),
+    ),
+  );
+}
+
+class _ResourceNoteTitleDialog extends StatefulWidget {
+  const _ResourceNoteTitleDialog();
+  @override
+  State<_ResourceNoteTitleDialog> createState() =>
+      _ResourceNoteTitleDialogState();
+}
+
+class _ResourceNoteTitleDialogState extends State<_ResourceNoteTitleDialog> {
+  final controller = TextEditingController();
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(context.l10n.resourceNewNote),
+    content: SizedBox(
+      width: 360,
+      child: TextField(
+        controller: controller,
+        autofocus: true,
+        decoration: InputDecoration(hintText: context.l10n.resourceNoteTitle),
+        onSubmitted: (value) {
+          if (value.trim().isNotEmpty) {
+            Navigator.pop(context, value.trim());
+          }
+        },
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(context.l10n.close),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (controller.text.trim().isNotEmpty) {
+            Navigator.pop(context, controller.text.trim());
+          }
+        },
+        child: Text(context.l10n.create),
+      ),
+    ],
+  );
 }

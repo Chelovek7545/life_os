@@ -14,6 +14,7 @@ import 'package:path/path.dart' as p;
 import 'package:plugin_runtime/plugin_runtime.dart';
 
 import 'resource_links_store.dart';
+import 'project_resource_pins_store.dart';
 
 class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
   ProjectResourcesRepository({
@@ -108,7 +109,11 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
   Future<void> flush() async => _operations;
 
   Future<T> withResourceSync<T>(Future<T> Function() action) =>
-      _enqueue(action);
+      _enqueue(() async {
+        final result = await action();
+        _changes.add(null);
+        return result;
+      });
 
   Future<void> reconcileLocal() => _enqueue(() async {
     if (storage.attachmentsPath.isEmpty) return;
@@ -143,6 +148,10 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
     if (storage.attachmentsPath.isEmpty) return [];
     await _activateScope();
     final attachments = await storage.listAttachments();
+    final modified = {
+      for (final item in attachments)
+        links.storedPath(item.path): item.modifiedAt,
+    };
     final registered = await links.files();
     final allLinks = await links.links();
     _properties.replace(storage.graphMarkdownState.notes);
@@ -164,6 +173,7 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
               await storage.files.type(links.resolvePath(file.localPath)) ==
               FileSystemEntityType.file,
           linked: !p.isWithin(links.scope, links.resolvePath(file.localPath)),
+          modifiedAt: modified[file.localPath],
         ),
       for (final attachment in attachments)
         if (!registered.any(
@@ -176,6 +186,7 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
             path: attachment.path,
             fileType: fileType(attachment.path),
             linked: attachment.linked,
+            modifiedAt: attachment.modifiedAt,
           ),
       for (final note in storage.graphMarkdownState.notes)
         ProjectResource(
@@ -184,6 +195,9 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
           title: note.title,
           path: note.absolutePath,
           projectIds: _properties.properties(note).projects,
+          tags: _properties.properties(note).tags,
+          modifiedAt: note.modifiedAt,
+          previewText: _properties.properties(note).body,
         ),
       for (final canvas in pulse().canvases)
         ProjectResource(
@@ -192,6 +206,8 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
           title: canvas.title,
           path: (await storage.openCatalogCanvas(canvas.id)).path,
           projectIds: canvas.projectIds,
+          modifiedAt: canvas.updatedAt,
+          canvasPreview: canvas.preview.data,
         ),
     ];
     items.sort(
@@ -373,6 +389,52 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
   });
 
   @override
+  Future<ProjectResource> createProjectNote(String projectId, String title) =>
+      _enqueue(() async {
+        await links.checkProject(projectId);
+        final note = await storage.createNote(
+          title,
+          NoteProperties.parse('').withProjects([projectId]),
+        );
+        return ProjectResource(
+          id: note.absolutePath,
+          kind: ResourceKind.note,
+          title: note.title,
+          path: note.absolutePath,
+          projectIds: [projectId],
+          modifiedAt: note.modifiedAt,
+        );
+      });
+
+  late final _pins = ProjectResourcePinsStore(storage);
+
+  String _pinKey(ProjectResource resource) => resource.kind == ResourceKind.note
+      ? 'note:${links.storedPath(resource.path)}'
+      : resource.key;
+
+  @override
+  Future<Set<String>> pinnedResourceIds(String projectId) => _enqueue(() async {
+    final pins = await _pins.read(projectId);
+    return {
+      for (final key in pins)
+        key.startsWith('note:')
+            ? 'note:${links.resolvePath(key.substring(5))}'
+            : key,
+    };
+  });
+
+  @override
+  Future<void> setResourcePinned(
+    String projectId,
+    ProjectResource resource,
+    bool pinned,
+  ) => _enqueue(() async {
+    await links.checkProject(projectId);
+    await _pins.set(projectId, _pinKey(resource), pinned);
+    _changes.add(null);
+  });
+
+  @override
   Future<void> extendProjectCanvas(String projectId, String canvasId) =>
       _enqueue(() => _extend(projectId, canvasId));
 
@@ -500,6 +562,7 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
           await _setMembership(job.projectId, item, false);
         }
       }
+      await _pins.clear(job.projectId);
       await links.completeCleanup(job.projectId);
     }
   }

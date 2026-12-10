@@ -3653,7 +3653,86 @@ class AppLocalizationsRu extends AppLocalizations {
   String get resourceOpenExternal => 'Открыть файл';
 
   @override
-  String get resourceSearch => 'Поиск ресурсов';
+  String get resourceSearch => 'Поиск ресурсов...';
+
+  @override
+  String get resourceAll => 'Все ресурсы';
+
+  @override
+  String get resourceCategoryNotes => 'Заметки';
+
+  @override
+  String get resourceCategoryCanvases => 'Канвасы / Графы';
+
+  @override
+  String get resourceCategoryImages => 'Изображения';
+
+  @override
+  String get resourceCategoryTables => 'Таблицы';
+
+  @override
+  String get resourceCategoryDocuments => 'Документы (PDF)';
+
+  @override
+  String get resourceCategoryOther => 'Другое';
+
+  @override
+  String get resourceSortUpdated => 'Изменено ↓';
+
+  @override
+  String get resourceSortName => 'Название';
+
+  @override
+  String get resourceSortType => 'Тип';
+
+  @override
+  String get resourceSort => 'Сортировка ресурсов';
+
+  @override
+  String get resourceGridView => 'Сетка';
+
+  @override
+  String get resourceListView => 'Список';
+
+  @override
+  String get resourceNewNote => 'Новая заметка';
+
+  @override
+  String get resourceNoteTitle => 'Название заметки';
+
+  @override
+  String get resourceNewCanvas => 'Новый канвас';
+
+  @override
+  String get resourceAddImage => 'Добавить фото';
+
+  @override
+  String get resourceAddTable => 'Добавить таблицу';
+
+  @override
+  String get resourceUpload => 'Загрузить файл';
+
+  @override
+  String get resourcePinned => 'Закреплённые';
+
+  @override
+  String get resourcePin => 'Закрепить';
+
+  @override
+  String get resourceUnpin => 'Открепить';
+
+  @override
+  String get resourceNoMatches => 'По выбранным фильтрам ничего не найдено';
+
+  @override
+  String get resourceHideSidebar => 'Скрыть категории ресурсов';
+
+  @override
+  String get resourceShowSidebar => 'Показать категории ресурсов';
+
+  @override
+  String get projectResizePanel =>
+      'Потяните, чтобы изменить ширину панели. Двойной клик — сброс';
 
   @override
   String get resourceSyncLimit =>

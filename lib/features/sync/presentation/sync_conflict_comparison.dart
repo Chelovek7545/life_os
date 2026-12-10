@@ -32,6 +32,7 @@ String syncEntityKind(AppLocalizations l10n, String type) => switch (type) {
   'sticker' => l10n.syncSticker,
   'canvasNode' => l10n.syncNodePosition,
   'canvasBoard' => l10n.syncCanvasBoard,
+  'resourcePin' => l10n.resourcePinned,
   _ => l10n.syncRecord,
 };
 
@@ -43,6 +44,8 @@ String syncRevisionTitle(
   final data = _payload(revision);
   if (data == null) return names[revision.key] ?? l10n.syncDeletion;
   return switch (revision.entityType) {
+    'resourcePin' =>
+      names['project/${data['projectId']}'] ?? l10n.resourcePinned,
     'canvasBoard' =>
       names['sphere/${data['sphereId']}'] ??
           syncEntityKind(l10n, revision.entityType),

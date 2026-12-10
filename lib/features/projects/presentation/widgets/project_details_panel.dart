@@ -14,6 +14,7 @@ import 'project_tree_row.dart';
 import 'project_task_menu.dart';
 import 'project_overview_header.dart';
 import 'project_tree_surface.dart';
+import 'project_resource_view_controls.dart';
 
 enum _CompletionFilter { all, open, completed }
 
@@ -50,6 +51,14 @@ class ProjectDetailsPanel extends StatefulWidget {
 }
 
 class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
+  final _resourceView = ProjectResourceViewController();
+
+  @override
+  void dispose() {
+    _resourceView.dispose();
+    super.dispose();
+  }
+
   int _tab = 0;
   _TaskView _taskView = _TaskView.list;
   _CompletionFilter _completion = _CompletionFilter.all;
@@ -222,25 +231,30 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                 child: _projectMenu(project.id, summaryContent),
               );
               final tabBar = _toolbar(tabs, constraints.maxWidth);
-              return Column(
-                children: [
-                  summary,
-                  tabBar,
-                  Expanded(
-                    child: _tab == 3 && widget.notesBuilder != null
-                        ? widget.notesBuilder!(context, project.id)
-                        : _tab == 1 && _taskView == _TaskView.kanban
-                        ? _kanban(project)
-                        : CustomScrollView(
-                            key: PageStorageKey(
-                              'project.details.${project.id}.$_tab',
+              return ProjectResourceViewScope(
+                controller: _resourceView,
+                child: Column(
+                  children: [
+                    summary,
+                    tabBar,
+                    Expanded(
+                      child: _tab == 3 && widget.notesBuilder != null
+                          ? widget.notesBuilder!(context, project.id)
+                          : _tab == 1 && _taskView == _TaskView.kanban
+                          ? _kanban(project)
+                          : CustomScrollView(
+                              key: PageStorageKey(
+                                'project.details.${project.id}.$_tab',
+                              ),
+                              primary: false,
+                              scrollBehavior: _scrollBehavior,
+                              slivers: [
+                                _content(project, constraints.maxWidth),
+                              ],
                             ),
-                            primary: false,
-                            scrollBehavior: _scrollBehavior,
-                            slivers: [_content(project, constraints.maxWidth)],
-                          ),
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               );
             },
           ),
@@ -613,24 +627,16 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
   }
 
   Widget _toolbar(List<String> labels, double width) {
-    if (_tab == 3) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: _tabs(labels, width - 24),
-      );
-    }
     final compact = width < 600;
     final side = compact ? 8.0 : 12.0;
     final actionSize = compact ? 36.0 : 44.0;
     final gap = compact ? 4.0 : 8.0;
-    final viewWidth = _tab == 1 ? actionSize * 2 + gap : 0.0;
-    final tabsWidth =
-        width -
-        side * 2 -
-        actionSize * 2 -
-        gap -
-        (compact ? 6 : 16) -
-        viewWidth;
+    final actionsWidth = actionSize * 4 + gap * 3;
+    final separation = compact ? 6.0 : 16.0;
+    final tabsWidth = (width - side * 2 - actionsWidth - separation).clamp(
+      0.0,
+      width,
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(side, 0, side, compact ? 8 : 12),
       child: Row(
@@ -638,27 +644,35 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: compact
-                      ? tabsWidth
-                      : (width * .74).clamp(0, tabsWidth),
-                ),
-                child: _tabs(
-                  labels,
-                  compact ? tabsWidth : (width * .74).clamp(0, tabsWidth),
-                ),
+              child: SizedBox(
+                width: tabsWidth,
+                child: _tabs(labels, tabsWidth),
               ),
             ),
           ),
-          SizedBox(width: compact ? 6 : 16),
-          if (_tab == 1) ...[
-            _taskViewSwitcher(size: actionSize),
-            SizedBox(width: gap),
-          ],
-          _filterButton(size: actionSize),
-          SizedBox(width: gap),
-          _sortButton(size: actionSize),
+          SizedBox(width: separation),
+          SizedBox(
+            width: actionsWidth,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (_tab == 3)
+                  ProjectResourceViewControls(
+                    controller: _resourceView,
+                    size: actionSize,
+                  )
+                else ...[
+                  if (_tab == 1) ...[
+                    _taskViewSwitcher(size: actionSize),
+                    SizedBox(width: gap),
+                  ],
+                  _filterButton(size: actionSize),
+                  SizedBox(width: gap),
+                  _sortButton(size: actionSize),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );

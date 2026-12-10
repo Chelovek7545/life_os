@@ -927,6 +927,7 @@ IconData _entityIcon(String type) => switch (type) {
   'note' => Icons.description_outlined,
   'canvasNode' || 'canvasBoard' => Icons.hub_outlined,
   'sticker' => Icons.sticky_note_2_outlined,
+  'resourcePin' => Icons.push_pin_outlined,
   _ => Icons.article_outlined,
 };
 

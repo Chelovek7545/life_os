@@ -24,6 +24,7 @@ class SyncPayload {
     'canvasBoard',
     'resourceFile',
     'resourceLink',
+    'resourcePin',
   ];
   static const schema5Types = {'habit', 'habitEntry', 'note'};
   static const externalNotes = {'note', 'sticker'};
@@ -31,6 +32,7 @@ class SyncPayload {
       externalNotes.contains(type) ||
       type == 'canvasBoard' ||
       type == 'resourceLink' ||
+      type == 'resourcePin' ||
       type == 'resourceFile';
   static const externalEntities = {
     ...externalNotes,
@@ -38,6 +40,7 @@ class SyncPayload {
     'canvasBoard',
     'resourceFile',
     'resourceLink',
+    'resourcePin',
   };
   static const canvasTypes = {'canvasNode', 'canvasBoard'};
   static String key(String type, String id) {
@@ -71,9 +74,13 @@ class SyncPayload {
     'canvasBoard' => SyncCanvasBoard.decode(text).id,
     'resourceFile' => SyncResourceFile.decode(text).id,
     'resourceLink' => SyncResourceLink.decode(text).id,
+    'resourcePin' => SyncResourcePin.decode(text).id,
     _ => throw const FormatException('Unsupported entity type.'),
   };
   static List<String> dependencies(String type, String text) {
+    if (type == 'resourcePin') {
+      return [key('project', SyncResourcePin.decode(text).projectId)];
+    }
     if (type == 'resourceLink') {
       final link = SyncResourceLink.decode(text);
       return [

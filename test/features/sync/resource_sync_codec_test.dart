@@ -37,6 +37,23 @@ void main() {
     HierarchySyncCodec.project(project),
   );
 
+  test('pins require schema 14, portable paths and an existing project', () {
+    final pin = SyncResourcePin(project.id, 'note', 'Folder/Note.md');
+    final r = revision('pin', 'resourcePin', pin.id, pin.encode(), schema: 14);
+    expect(SyncResourcePin(project.id, 'note', 'folder/note.md').id, pin.id);
+    expect(SyncResourcePin.decode(pin.encode()).encode(), pin.encode());
+    expect(
+      () => SyncResourcePin(project.id, 'note', '../outside.md'),
+      throwsFormatException,
+    );
+    expect(
+      () => revision('old-pin', 'resourcePin', pin.id, pin.encode()).validate(),
+      throwsFormatException,
+    );
+    expect(SyncGraph([r]).pending, contains(r.id));
+    expect(SyncGraph([r, ownerRevision]).pending, isEmpty);
+  });
+
   test('resource payloads reject unknown fields and require schema 13', () {
     expect(SyncResourceFile.decode(file.encode()).encode(), file.encode());
     expect(SyncResourceLink.decode(link.encode()).encode(), link.encode());

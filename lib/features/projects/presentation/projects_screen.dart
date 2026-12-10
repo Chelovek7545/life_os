@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
@@ -66,6 +67,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   String _query = '';
   final _searchController = TextEditingController();
   String? _selectedId;
+  double? _detailsWidth;
   final _expanded = <String>{};
   List<Project>? _projectSnapshot;
   List<Task>? _taskSnapshot;
@@ -651,7 +653,8 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       final compact = constraints.maxWidth < 1100;
       final panelWidth = compact
           ? constraints.maxWidth
-          : (constraints.maxWidth * .5).clamp(480.0, 760.0);
+          : (_detailsWidth ?? (constraints.maxWidth * .5).clamp(480.0, 760.0))
+                .clamp(420.0, constraints.maxWidth - 280);
       return PopScope(
         canPop: selected == null,
         onPopInvokedWithResult: (didPop, _) {
@@ -693,6 +696,24 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                   onCreateTask: _createTask,
                 ),
               ),
+            if (selected != null && !compact)
+              Positioned(
+                top: 24,
+                bottom: 24,
+                right: panelWidth - 8,
+                width: 16,
+                child: _ProjectPanelResizeHandle(
+                  width: panelWidth,
+                  maximum: constraints.maxWidth - 280,
+                  onResize: (width) => setState(
+                    () => _detailsWidth = width.clamp(
+                      420.0,
+                      constraints.maxWidth - 280,
+                    ),
+                  ),
+                  onReset: () => setState(() => _detailsWidth = null),
+                ),
+              ),
           ],
         ),
       );
@@ -722,6 +743,87 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           },
         );
       },
+    ),
+  );
+}
+
+class _ProjectPanelResizeHandle extends StatefulWidget {
+  const _ProjectPanelResizeHandle({
+    required this.width,
+    required this.maximum,
+    required this.onResize,
+    required this.onReset,
+  });
+  final double width;
+  final double maximum;
+  final ValueChanged<double> onResize;
+  final VoidCallback onReset;
+  @override
+  State<_ProjectPanelResizeHandle> createState() =>
+      _ProjectPanelResizeHandleState();
+}
+
+class _ProjectPanelResizeHandleState extends State<_ProjectPanelResizeHandle> {
+  double _startWidth = 0, _startX = 0;
+  bool _active = false;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: context.l10n.projectResizePanel,
+    value: '${widget.width.round()}',
+    increasedValue:
+        '${(widget.width + 24).clamp(420.0, widget.maximum).round()}',
+    decreasedValue:
+        '${(widget.width - 24).clamp(420.0, widget.maximum).round()}',
+    onIncrease: widget.width < widget.maximum
+        ? () => widget.onResize(widget.width + 24)
+        : null,
+    onDecrease: widget.width > 420
+        ? () => widget.onResize(widget.width - 24)
+        : null,
+    child: Focus(
+      onFocusChange: (focused) => setState(() => _active = focused),
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent || event is KeyRepeatEvent) {
+          if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+            widget.onResize(widget.width + 24);
+            return KeyEventResult.handled;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+            widget.onResize(widget.width - 24);
+            return KeyEventResult.handled;
+          }
+        }
+        return KeyEventResult.ignored;
+      },
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeLeftRight,
+        onEnter: (_) => setState(() => _active = true),
+        onExit: (_) => setState(() => _active = false),
+        child: GestureDetector(
+          key: const ValueKey('project.panel.resize'),
+          behavior: HitTestBehavior.opaque,
+          onDoubleTap: widget.onReset,
+          onHorizontalDragStart: (details) {
+            _startWidth = widget.width;
+            _startX = details.globalPosition.dx;
+          },
+          onHorizontalDragUpdate: (details) => widget.onResize(
+            _startWidth + _startX - details.globalPosition.dx,
+          ),
+          child: Tooltip(
+            message: context.l10n.projectResizePanel,
+            child: Center(
+              child: Container(
+                width: _active ? 3 : 1,
+                decoration: BoxDecoration(
+                  color: _active ? AppColors.primary : AppColors.borderGlass,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

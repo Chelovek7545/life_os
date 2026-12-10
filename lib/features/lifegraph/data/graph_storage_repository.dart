@@ -634,6 +634,29 @@ class GraphStorageRepository
     final boards = await files.type(directory) == FileSystemEntityType.directory
         ? await files.list(directory)
         : const <VaultEntry>[];
+    final oldResourceViews = p.join(directory, '.resource-views');
+    final nextResourceViews = p.join(
+      nextRoot,
+      destination.folders.boards,
+      '.resource-views',
+    );
+    if (!p.equals(oldResourceViews, nextResourceViews) &&
+        await files.type(oldResourceViews) == FileSystemEntityType.directory) {
+      for (final entry in await files.list(oldResourceViews)) {
+        if (entry.type != FileSystemEntityType.file ||
+            !RegExp(r'^[A-Za-z0-9_-]+\.json$').hasMatch(entry.name)) {
+          continue;
+        }
+        final target = p.join(nextResourceViews, entry.name);
+        if (await files.type(target) != FileSystemEntityType.notFound) continue;
+        final original = p.join(oldResourceViews, entry.name);
+        final content = await files.read(original);
+        if (content == null) {
+          throw FileSystemException('Настройки ресурсов недоступны', original);
+        }
+        plans[target] = (original, content, content);
+      }
+    }
     for (final file in boards) {
       if (file.type != FileSystemEntityType.file ||
           p.extension(file.name) != '.canvas' ||

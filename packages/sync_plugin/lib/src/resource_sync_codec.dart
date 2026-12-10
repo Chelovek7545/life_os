@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'sync_attachment.dart';
+import 'markdown_sync_codec.dart';
 
 class SyncResourceFile {
   SyncResourceFile(this.id, this.fileType, this.attachment) {
@@ -59,5 +60,48 @@ class SyncResourceLink {
       throw const FormatException('Noncanonical resource link.');
     }
     return link;
+  }
+}
+
+class SyncResourcePin {
+  SyncResourcePin(this.projectId, this.kind, this.resourceId) {
+    final identifier = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
+    if (!identifier.hasMatch(projectId) ||
+        !{'file', 'note', 'canvas'}.contains(kind) ||
+        (kind == 'note'
+            ? !MarkdownSyncNote.isPortable(resourceId)
+            : !identifier.hasMatch(resourceId))) {
+      throw const FormatException('Invalid resource pin.');
+    }
+  }
+  final String projectId, kind, resourceId;
+  String get id => sha256
+      .convert(
+        utf8.encode(
+          jsonEncode([
+            projectId,
+            kind,
+            kind == 'note' ? resourceId.toLowerCase() : resourceId,
+          ]),
+        ),
+      )
+      .toString();
+  String encode() => jsonEncode({
+    'id': id,
+    'projectId': projectId,
+    'kind': kind,
+    'resourceId': resourceId,
+  });
+  factory SyncResourcePin.decode(String text) {
+    final map = jsonDecode(text) as Map<String, dynamic>;
+    final result = SyncResourcePin(
+      map['projectId'] as String,
+      map['kind'] as String,
+      map['resourceId'] as String,
+    );
+    if (result.encode() != text) {
+      throw const FormatException('Noncanonical resource pin.');
+    }
+    return result;
   }
 }

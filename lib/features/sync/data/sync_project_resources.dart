@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:life_os/core/database/database.dart';
 import 'package:life_os/features/lifegraph/data/graph_storage_repository.dart';
 import 'package:life_os/features/resources/data/resource_links_store.dart';
+import 'package:life_os/features/resources/data/project_resource_pins_store.dart';
 import 'package:obsidian_plugin/obsidian_plugin.dart';
 import 'package:path/path.dart' as p;
 import 'package:sync_plugin/sync_logic.dart';
@@ -22,6 +23,94 @@ class SyncProjectResources {
   final GraphStorageRepository storage;
   final ResourceLinksStore links;
   final Future<void> Function(String previous, String next)? remapReferences;
+  late final _pins = ProjectResourcePinsStore(storage);
+
+  SyncResourcePin? _portablePin(String projectId, String key) {
+    final colon = key.indexOf(':');
+    if (colon < 1) return null;
+    final kind = key.substring(0, colon);
+    var id = key.substring(colon + 1);
+    if (kind == 'note') {
+      final path = links.resolvePath(id);
+      final notesRoot = storage.graphMarkdownState.vaultPath;
+      if (notesRoot.isEmpty || !p.isWithin(notesRoot, path)) return null;
+      id = p.posix.joinAll(p.split(p.relative(path, from: notesRoot)));
+      if (!MarkdownSyncNote.isPortable(id)) return null;
+    }
+    return SyncResourcePin(projectId, kind, id);
+  }
+
+  String _localPinKey(SyncResourcePin pin) {
+    if (pin.kind != 'note') return '${pin.kind}:${pin.resourceId}';
+    final notesRoot = storage.graphMarkdownState.vaultPath;
+    final candidate = p.joinAll([notesRoot, ...p.posix.split(pin.resourceId)]);
+    final listed = storage.graphMarkdownState.notes
+        .where(
+          (note) =>
+              p.posix
+                  .joinAll(
+                    p.split(p.relative(note.absolutePath, from: notesRoot)),
+                  )
+                  .toLowerCase() ==
+              pin.resourceId.toLowerCase(),
+        )
+        .firstOrNull;
+    return 'note:${links.storedPath(listed?.absolutePath ?? candidate)}';
+  }
+
+  Future<bool> _reconcilePins() async {
+    final owners = {
+      for (final row in await store.db.select(store.db.projects).get()) row.id,
+    };
+    final local = <String, SyncResourcePin>{};
+    for (final entry in (await _pins.all()).entries) {
+      if (!owners.contains(entry.key)) continue;
+      for (final key in entry.value) {
+        final pin = _portablePin(entry.key, key);
+        if (pin != null) local[pin.id] = pin;
+      }
+    }
+    final plans = await store.stageExternalNotes('resourcePin', [
+      (
+        scope:
+            'resourcePins:${links.scope}:${storage.graphMarkdownState.vaultPath}',
+        idPrefix: null,
+        payloads: local.map((id, pin) => MapEntry(id, pin.encode())),
+        captureDeletes: true,
+      ),
+    ]);
+    if (plans.isEmpty) return true;
+    final known = {...local};
+    for (final row in await store.db.select(store.db.syncRevisions).get()) {
+      final revision = SyncRevision.decode(row.body);
+      if (revision.entityType == 'resourcePin' && revision.payload != null) {
+        final pin = SyncResourcePin.decode(revision.payload!);
+        known[pin.id] = pin;
+      }
+    }
+    var ready = true;
+    final graph = await store.state();
+    for (final plan in plans) {
+      final pin = known[plan.target.entityId];
+      if (pin == null) {
+        ready = false;
+        continue;
+      }
+      final deletedOwner =
+          graph.winner('project/${pin.projectId}')?.deleted == true;
+      if (!owners.contains(pin.projectId) && !deletedOwner) {
+        ready = false;
+        continue;
+      }
+      await _pins.set(
+        pin.projectId,
+        _localPinKey(pin),
+        !deletedOwner && plan.target.payload != null,
+      );
+      await store.checkpointNote(plan.scope, plan.target);
+    }
+    return ready;
+  }
 
   String _snapshotPath(SyncResourceFile file) => p.join(
     storage.state.vaultPath,
@@ -220,7 +309,8 @@ class SyncProjectResources {
       }
       await store.checkpointNote(plan.scope, plan.target);
     }
-    return ready || !afterReceive;
+    final pinsReady = await _reconcilePins();
+    return (ready && pinsReady) || !afterReceive;
   }
 
   Future<bool> _applyFile(SyncResourceFile file) async {

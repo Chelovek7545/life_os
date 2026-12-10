@@ -80,12 +80,14 @@ void main() {
         Uint8List.fromList(utf8.encode('a,b\n1,2')),
       );
       final nextRoot = p.join(directory.path, 'OtherPulse');
+      await api.setResourcePinned(project.id, original, true);
       await app.graphStorageRepository.selectTarget(
         GraphStorageTarget(mode: GraphStorageMode.local, localPath: nextRoot),
       );
       await api.flush();
       final next = (await api.resourcesForProject(project.id)).single;
       expect(next.id, original.id);
+      expect(await api.pinnedResourceIds(project.id), {next.key});
       expect(p.isWithin(nextRoot, next.path), isTrue);
       expect(await File(next.path).readAsString(), 'a,b\n1,2');
       expect(await File(original.path).exists(), isTrue);
@@ -225,6 +227,41 @@ void main() {
         ).exists(),
         isFalse,
       );
+    },
+  );
+
+  test(
+    'project note creation links YAML; pins survive reopening the app',
+    () async {
+      final note = await app.projectResourcesRepository.createProjectNote(
+        project.id,
+        'New resource',
+      );
+      final text = await app.graphStorageRepository.readContent(note.path);
+      expect(NoteProperties.parse(text).projects, [project.id]);
+      await app.projectResourcesRepository.setResourcePinned(
+        project.id,
+        note,
+        true,
+      );
+      final root = p.join(directory.path, 'Pulse');
+      await app.dispose();
+      app = await createResourceTestApp(root);
+      await app.projectsRepository.addProject(project);
+      expect(
+        await app.projectResourcesRepository.pinnedResourceIds(project.id),
+        {note.key},
+      );
+      await app.projectResourcesRepository.setResourcePinned(
+        project.id,
+        note,
+        false,
+      );
+      expect(
+        await app.projectResourcesRepository.pinnedResourceIds(project.id),
+        isEmpty,
+      );
+      expect(await File(note.path).exists(), isTrue);
     },
   );
 }

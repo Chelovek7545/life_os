@@ -28,6 +28,10 @@ class ProjectResource {
     this.projectIds = const [],
     this.available = true,
     this.linked = false,
+    this.tags = const [],
+    this.modifiedAt,
+    this.previewText,
+    this.canvasPreview,
   });
 
   final String id;
@@ -38,6 +42,11 @@ class ProjectResource {
   final List<String> projectIds;
   final bool available;
   final bool linked;
+  final List<String> tags;
+  final DateTime? modifiedAt;
+  final String? previewText;
+  final Map<String, dynamic>? canvasPreview;
+  String get key => '${kind.name}:$id';
 }
 
 abstract interface class ProjectResourcesApi {
@@ -57,5 +66,12 @@ abstract interface class ProjectResourcesApi {
     ProjectResource resource,
   );
   Future<ProjectResource> createProjectCanvas(String projectId);
+  Future<ProjectResource> createProjectNote(String projectId, String title);
+  Future<Set<String>> pinnedResourceIds(String projectId);
+  Future<void> setResourcePinned(
+    String projectId,
+    ProjectResource resource,
+    bool pinned,
+  );
   Future<void> extendProjectCanvas(String projectId, String canvasId);
 }

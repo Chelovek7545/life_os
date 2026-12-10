@@ -94,6 +94,111 @@ void main() {
   );
 
   test(
+    'legacy file, note and canvas pins sync with local paths; unpin and repin are idempotent',
+    () async {
+      final note = await a.projectResourcesRepository.createProjectNote(
+        project.id,
+        'Pinned note',
+      );
+      final canvas = await a.projectResourcesRepository.createProjectCanvas(
+        project.id,
+      );
+      for (final item in [resource, note, canvas]) {
+        await a.projectResourcesRepository.setResourcePinned(
+          project.id,
+          item,
+          true,
+        );
+      }
+      await exchange();
+      final remoteNotePath = p.join(
+        b.graphStorageRepository.graphMarkdownState.vaultPath,
+        p.basename(note.path),
+      );
+      expect(await b.projectResourcesRepository.pinnedResourceIds(project.id), {
+        resource.key,
+        canvas.key,
+        'note:$remoteNotePath',
+      });
+      await a.projectResourcesRepository.setResourcePinned(
+        project.id,
+        resource,
+        false,
+      );
+      await exchange();
+      expect(
+        await b.projectResourcesRepository.pinnedResourceIds(project.id),
+        isNot(contains(resource.key)),
+      );
+      await a.projectResourcesRepository.setResourcePinned(
+        project.id,
+        resource,
+        true,
+      );
+      await exchange();
+      final before = (await b.taskSyncStore.state()).heads.keys
+          .where((key) => key.startsWith('resourcePin/'))
+          .length;
+      await exchange();
+      expect(
+        await b.projectResourcesRepository.pinnedResourceIds(project.id),
+        contains(resource.key),
+      );
+      expect(
+        (await b.taskSyncStore.state()).heads.keys.where(
+          (key) => key.startsWith('resourcePin/'),
+        ),
+        hasLength(before),
+      );
+      expect(
+        (await b.taskSyncStore.state()).heads.entries.where(
+          (e) => e.key.startsWith('resourcePin/') && e.value.length > 1,
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'independent pin edits on two devices merge without replacing the project set',
+    () async {
+      final copy = await a.projectResourcesRepository.copyResource(
+        project.id,
+        resource,
+      );
+      await a.projectResourcesRepository.setResourcePinned(
+        project.id,
+        resource,
+        true,
+      );
+      await exchange();
+      await a.projectResourcesRepository.setResourcePinned(
+        project.id,
+        resource,
+        false,
+      );
+      await b.projectResourcesRepository.setResourcePinned(
+        project.id,
+        copy,
+        true,
+      );
+      await exchange();
+      expect(await a.projectResourcesRepository.pinnedResourceIds(project.id), {
+        copy.key,
+      });
+      expect(await b.projectResourcesRepository.pinnedResourceIds(project.id), {
+        copy.key,
+      });
+      expect(
+        (await a.taskSyncStore.state()).heads.entries.where(
+          (e) => e.key.startsWith('resourcePin/') && e.value.length > 1,
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
     'unlink and reattach propagate without deleting bytes or duplicating links',
     () async {
       await exchange();
@@ -116,6 +221,57 @@ void main() {
         resource.id,
       );
       expect(await b.taskSyncStore.readPending(), isEmpty);
+    },
+  );
+
+  test(
+    'concurrent pin edits use conflict resolution without resurrecting an unpin',
+    () async {
+      await a.projectResourcesRepository.setResourcePinned(
+        project.id,
+        resource,
+        true,
+      );
+      await exchange();
+      await a.projectResourcesRepository.setResourcePinned(
+        project.id,
+        resource,
+        false,
+      );
+      await a.projectResourcesSync.reconcile();
+      await b.projectResourcesRepository.setResourcePinned(
+        project.id,
+        resource,
+        false,
+      );
+      await b.projectResourcesSync.reconcile();
+      await b.projectResourcesRepository.setResourcePinned(
+        project.id,
+        resource,
+        true,
+      );
+      await b.projectResourcesSync.reconcile();
+      await exchange();
+      final pin = SyncResourcePin(project.id, 'file', resource.id);
+      final heads =
+          (await a.taskSyncStore.state()).heads['resourcePin/${pin.id}']!;
+      expect(heads, hasLength(2));
+      final unpin = heads.singleWhere((head) => head.deleted);
+      await a.taskSyncStore.resolve(
+        unpin,
+        heads.map((head) => head.id).toSet(),
+      );
+      await exchange();
+      await exchange();
+      expect(
+        await a.projectResourcesRepository.pinnedResourceIds(project.id),
+        isEmpty,
+      );
+      expect(
+        await b.projectResourcesRepository.pinnedResourceIds(project.id),
+        isEmpty,
+      );
+      expect(await b.taskSyncStore.readConflicts(), isEmpty);
     },
   );
 
@@ -205,6 +361,16 @@ void main() {
       final second = Project.create(name: 'Второй проект');
       await a.projectsRepository.addProject(second);
       await a.projectResourcesRepository.attachResource(second.id, resource);
+      await a.projectResourcesRepository.setResourcePinned(
+        project.id,
+        resource,
+        true,
+      );
+      await a.projectResourcesRepository.setResourcePinned(
+        second.id,
+        resource,
+        true,
+      );
       await exchange();
       await a.projectsRepository.deleteProject(project.id);
       await exchange();
@@ -216,6 +382,13 @@ void main() {
       expect(surviving.id, resource.id);
       expect(await File(surviving.path).exists(), isTrue);
       expect(await b.taskSyncStore.readPending(), isEmpty);
+      expect(
+        await b.projectResourcesRepository.pinnedResourceIds(project.id),
+        isEmpty,
+      );
+      expect(await b.projectResourcesRepository.pinnedResourceIds(second.id), {
+        resource.key,
+      });
     },
   );
 }

@@ -3636,7 +3636,86 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resourceOpenExternal => 'Open file';
 
   @override
-  String get resourceSearch => 'Search resources';
+  String get resourceSearch => 'Search resources...';
+
+  @override
+  String get resourceAll => 'All resources';
+
+  @override
+  String get resourceCategoryNotes => 'Notes';
+
+  @override
+  String get resourceCategoryCanvases => 'Canvases / Graphs';
+
+  @override
+  String get resourceCategoryImages => 'Images';
+
+  @override
+  String get resourceCategoryTables => 'Tables';
+
+  @override
+  String get resourceCategoryDocuments => 'Documents (PDF)';
+
+  @override
+  String get resourceCategoryOther => 'Other';
+
+  @override
+  String get resourceSortUpdated => 'Updated ↓';
+
+  @override
+  String get resourceSortName => 'Name';
+
+  @override
+  String get resourceSortType => 'Type';
+
+  @override
+  String get resourceSort => 'Sort resources';
+
+  @override
+  String get resourceGridView => 'Grid view';
+
+  @override
+  String get resourceListView => 'List view';
+
+  @override
+  String get resourceNewNote => 'New note';
+
+  @override
+  String get resourceNoteTitle => 'Note title';
+
+  @override
+  String get resourceNewCanvas => 'New canvas';
+
+  @override
+  String get resourceAddImage => 'Add image';
+
+  @override
+  String get resourceAddTable => 'Add table';
+
+  @override
+  String get resourceUpload => 'Upload file';
+
+  @override
+  String get resourcePinned => 'Pinned';
+
+  @override
+  String get resourcePin => 'Pin';
+
+  @override
+  String get resourceUnpin => 'Unpin';
+
+  @override
+  String get resourceNoMatches => 'No resources match your filters';
+
+  @override
+  String get resourceHideSidebar => 'Hide resource categories';
+
+  @override
+  String get resourceShowSidebar => 'Show resource categories';
+
+  @override
+  String get projectResizePanel =>
+      'Drag to resize the project panel. Double-click to reset';
 
   @override
   String get resourceSyncLimit =>

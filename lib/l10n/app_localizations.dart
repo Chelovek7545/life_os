@@ -6587,8 +6587,164 @@ abstract class AppLocalizations {
   /// No description provided for @resourceSearch.
   ///
   /// In ru, this message translates to:
-  /// **'Поиск ресурсов'**
+  /// **'Поиск ресурсов...'**
   String get resourceSearch;
+
+  /// No description provided for @resourceAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все ресурсы'**
+  String get resourceAll;
+
+  /// No description provided for @resourceCategoryNotes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заметки'**
+  String get resourceCategoryNotes;
+
+  /// No description provided for @resourceCategoryCanvases.
+  ///
+  /// In ru, this message translates to:
+  /// **'Канвасы / Графы'**
+  String get resourceCategoryCanvases;
+
+  /// No description provided for @resourceCategoryImages.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изображения'**
+  String get resourceCategoryImages;
+
+  /// No description provided for @resourceCategoryTables.
+  ///
+  /// In ru, this message translates to:
+  /// **'Таблицы'**
+  String get resourceCategoryTables;
+
+  /// No description provided for @resourceCategoryDocuments.
+  ///
+  /// In ru, this message translates to:
+  /// **'Документы (PDF)'**
+  String get resourceCategoryDocuments;
+
+  /// No description provided for @resourceCategoryOther.
+  ///
+  /// In ru, this message translates to:
+  /// **'Другое'**
+  String get resourceCategoryOther;
+
+  /// No description provided for @resourceSortUpdated.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменено ↓'**
+  String get resourceSortUpdated;
+
+  /// No description provided for @resourceSortName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название'**
+  String get resourceSortName;
+
+  /// No description provided for @resourceSortType.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тип'**
+  String get resourceSortType;
+
+  /// No description provided for @resourceSort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сортировка ресурсов'**
+  String get resourceSort;
+
+  /// No description provided for @resourceGridView.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сетка'**
+  String get resourceGridView;
+
+  /// No description provided for @resourceListView.
+  ///
+  /// In ru, this message translates to:
+  /// **'Список'**
+  String get resourceListView;
+
+  /// No description provided for @resourceNewNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая заметка'**
+  String get resourceNewNote;
+
+  /// No description provided for @resourceNoteTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название заметки'**
+  String get resourceNoteTitle;
+
+  /// No description provided for @resourceNewCanvas.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новый канвас'**
+  String get resourceNewCanvas;
+
+  /// No description provided for @resourceAddImage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить фото'**
+  String get resourceAddImage;
+
+  /// No description provided for @resourceAddTable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить таблицу'**
+  String get resourceAddTable;
+
+  /// No description provided for @resourceUpload.
+  ///
+  /// In ru, this message translates to:
+  /// **'Загрузить файл'**
+  String get resourceUpload;
+
+  /// No description provided for @resourcePinned.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закреплённые'**
+  String get resourcePinned;
+
+  /// No description provided for @resourcePin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрепить'**
+  String get resourcePin;
+
+  /// No description provided for @resourceUnpin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открепить'**
+  String get resourceUnpin;
+
+  /// No description provided for @resourceNoMatches.
+  ///
+  /// In ru, this message translates to:
+  /// **'По выбранным фильтрам ничего не найдено'**
+  String get resourceNoMatches;
+
+  /// No description provided for @resourceHideSidebar.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть категории ресурсов'**
+  String get resourceHideSidebar;
+
+  /// No description provided for @resourceShowSidebar.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать категории ресурсов'**
+  String get resourceShowSidebar;
+
+  /// No description provided for @projectResizePanel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Потяните, чтобы изменить ширину панели. Двойной клик — сброс'**
+  String get projectResizePanel;
 
   /// No description provided for @resourceSyncLimit.
   ///
