@@ -44,6 +44,7 @@ import 'widgets/canvas_visuals.dart';
 import 'widgets/canvas_note_preview.dart';
 import 'widgets/canvas_editor_chrome.dart';
 import 'widgets/canvas_editor_panels.dart';
+import 'widgets/canvas_search.dart';
 import 'widgets/canvas_entity_editor.dart';
 import 'canvas_export.dart';
 
@@ -85,6 +86,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   final graph.GraphViewCamera _camera = graph.GraphViewCamera();
   final _attachmentCache = CanvasAttachmentCache();
   final MenuController _canvasSwitchMenu = MenuController();
+  late final _canvasSearch = CanvasSearchController();
   final _editorBoundsKey = GlobalKey();
   final _toolsBoundsKey = GlobalKey();
   String? _syncedSphereId;
@@ -265,6 +267,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   @override
   void dispose() {
+    _canvasSearch.dispose();
     _attachmentCache.dispose();
     super.dispose();
     unawaited(_filters.close());
@@ -285,6 +288,10 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop || _closing) return;
         final deleted = widget.viewModel.canvasDeleted.value;
+        if (!deleted && result == null && _canvasSearch.isExpanded) {
+          _canvasSearch.close();
+          return;
+        }
         if (!deleted && result == null && _canvasSwitchMenu.isOpen) {
           _canvasSwitchMenu.close();
           return;
@@ -329,8 +336,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
               children: [
                 Positioned.fill(
                   child: Listener(
-                    onPointerSignal: (_) => _closeCanvasSwitchMenu(),
-                    onPointerPanZoomStart: (_) => _closeCanvasSwitchMenu(),
+                    onPointerSignal: (_) => _closeCanvasMenus(),
+                    onPointerPanZoomStart: (_) => _closeCanvasMenus(),
                     child: ValueListenableBuilder<bool>(
                       valueListenable: widget.viewModel.canvasDeleted,
                       builder: (context, deleted, _) => deleted
@@ -688,7 +695,21 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       );
       final status = _SaveBadge(viewModel: widget.viewModel, compact: !wide);
       final actions = <Widget>[
-        tool(Icons.search, context.l10n.searchCanvas, _searchCanvas),
+        Flexible(
+          child: ListenableBuilder(
+            listenable: _canvasSearch,
+            builder: (_, _) => StreamBuilder<List<graph.GraphNote>>(
+              stream: widget.viewModel.notesStream,
+              builder: (_, _) => CanvasSearchControl(
+                controller: _canvasSearch,
+                cards: _canvasSearch.isExpanded
+                    ? _canvasSearchCards()
+                    : const [],
+                onSelected: (result) => unawaited(_selectSearchResult(result)),
+              ),
+            ),
+          ),
+        ),
         tool(
           Icons.filter_alt_outlined,
           context.l10n.canvasFilters,
@@ -753,12 +774,21 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           children[index],
         ],
       ];
+      final actionRow = ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: math.max(160, constraints.maxWidth - (wide ? 185 : 28)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: spaced(actions, Axis.horizontal),
+        ),
+      );
       return Stack(
         children: [
           Positioned(
             top: 14,
             left: 14,
-            right: wide ? 350 : 14,
+            right: 14,
             child: Row(
               children: [
                 tool(
@@ -767,28 +797,36 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                   () => Navigator.of(context).maybePop(),
                 ),
                 const SizedBox(width: gap),
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 300),
-                    child: CanvasSwitchMenu(
-                      title: widget.viewModel.canvasTitle!,
-                      compact: !wide,
-                      canvases: widget.canvasChoices,
-                      currentId: widget.viewModel.currentCanvasId,
-                      controller: _canvasSwitchMenu,
-                      onSelected: _switchCanvas,
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      child: LayoutBuilder(
+                        builder: (_, navigation) => CanvasSwitchMenu(
+                          title: widget.viewModel.canvasTitle!,
+                          compact: !wide || navigation.maxWidth < 240,
+                          canvases: widget.canvasChoices,
+                          currentId: widget.viewModel.currentCanvasId,
+                          controller: _canvasSwitchMenu,
+                          onSelected: _switchCanvas,
+                        ),
+                      ),
                     ),
                   ),
                 ),
+                if (wide) ...[const SizedBox(width: 12), actionRow],
                 if (!wide) ...[const SizedBox(width: gap), status],
               ],
             ),
           ),
-          Positioned(
-            top: wide ? 14 : 14 + toolSize + gap,
-            right: 14,
-            child: Row(children: spaced(actions, Axis.horizontal)),
-          ),
+          if (!wide)
+            Positioned(
+              top: 14 + toolSize + gap,
+              left: 14,
+              right: 14,
+              child: Align(alignment: Alignment.centerRight, child: actionRow),
+            ),
           Positioned(
             top: toolInset,
             bottom: toolInset,
@@ -903,8 +941,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     _camera.setSelectionMode(_canvasTool == _CanvasTool.frame);
   }
 
-  void _closeCanvasSwitchMenu() {
+  void _closeCanvasMenus() {
     if (_canvasSwitchMenu.isOpen) _canvasSwitchMenu.close();
+    _canvasSearch.close();
   }
 
   Future<void> _switchCanvas(CanvasSummary next) async {
@@ -912,18 +951,22 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     await Navigator.of(context).maybePop(next);
   }
 
-  Future<void> _searchCanvas({bool notesOnly = false}) async {
+  void _searchCanvas({bool notesOnly = false}) {
+    if (_canvasSwitchMenu.isOpen) _canvasSwitchMenu.close();
+    _canvasSearch.open(notesOnly: notesOnly);
+  }
+
+  List<CanvasSearchResult> _canvasSearchCards() {
     final model = widget.viewModel;
-    final cards = <CanvasSearchResult>[
-      if (!notesOnly)
-        for (final view in model.graph)
-          if (model.nodeById(view.id) case final node?)
-            (
-              id: node.id,
-              kind: node.kind,
-              title: node.title,
-              details: node.subtitle,
-            ),
+    return <CanvasSearchResult>[
+      for (final view in model.graph)
+        if (model.nodeById(view.id) case final node?)
+          (
+            id: node.id,
+            kind: node.kind,
+            title: node.title,
+            details: node.subtitle,
+          ),
       for (final note in model.notes)
         (
           id: note.id,
@@ -939,8 +982,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     context.l10n.blankSticker,
         ),
     ];
-    final result = await showCanvasSearch(context, cards, notesOnly: notesOnly);
-    if (result == null || !mounted || model.isClosing) return;
+  }
+
+  Future<void> _selectSearchResult(CanvasSearchResult result) async {
+    final model = widget.viewModel;
+    if (!mounted || model.isClosing) return;
     final note = result.kind == 'note';
     final included = note
         ? _filters.value.includesKind('note')
@@ -949,7 +995,16 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       _applyFilters(const CanvasFilters());
       await WidgetsBinding.instance.endOfFrame;
     }
-    if (mounted) _camera.focusCard(result.id, note: note);
+    // Let the keyboard dismiss before calculating the viewport's center.
+    final deadline = DateTime.now().add(const Duration(milliseconds: 600));
+    while (mounted &&
+        View.of(context).viewInsets.bottom > 0 &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+    }
+    if (mounted && !model.isClosing) {
+      _camera.focusCard(result.id, note: note, zoom: true);
+    }
   }
 
   void _applyFilters(CanvasFilters filters) =>

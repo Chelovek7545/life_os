@@ -319,15 +319,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(task.title), findsNothing);
 
+    camera.zoomBy(.4 / camera.scale.value);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Поиск по канвасу'));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const ValueKey('canvas-search-results')), findsNothing);
     await tester.enterText(find.byType(TextField), 'экспорт');
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text(task.title).last);
     await tester.pumpAndSettle();
     final bounds = view.camera!.screenBoundsOfNode(task.id)!;
     expect(bounds.center.dx, closeTo(600, .5));
     expect(bounds.center.dy, closeTo(390, .5));
+    expect(camera.scale.value, greaterThan(.4));
 
     await tester.tapAt(
       bounds.center,
@@ -451,6 +456,61 @@ void main() {
     expect(tester.takeException(), isNull);
     await disposeTestApp(tester, app);
   });
+
+  for (final width in [360.0, 720.0]) {
+    testWidgets('inline search fits the canvas toolbar at $width', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 640);
+      addTearDown(tester.view.reset);
+      final task = Task.blank().copyWith(title: 'Найти карточку');
+      final (app, editor) = (await tester.runAsync(() async {
+        final app = await createTestApp(enableObsidian: false);
+        await app.tasksRepository.addTask(task);
+        final pulse = app.pulseScreenViewModel;
+        final board = await pulse.createCanvas(title: 'Рабочая доска');
+        final editor = await pulse.openCanvas(board);
+        await editor.addCanvasEntity(task.id, const Offset(4000, 2000));
+        return (app, editor);
+      }))!;
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(),
+            home: LifeGraphScreen(viewModel: editor),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        final field = find.byKey(const ValueKey('canvas-search-field'));
+        expect(field, findsOneWidget);
+        final control = find.byKey(const ValueKey('canvas-search-control'));
+        final bounds = tester.getRect(control);
+        expect(bounds.left, greaterThanOrEqualTo(width < 660 ? 14 : 52));
+        expect(bounds.right, lessThan(width - 90));
+        expect(bounds.width, greaterThan(120));
+        await tester.enterText(field, 'найти');
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(ValueKey('canvas-search-result-${task.id}')),
+        );
+        await tester.pumpAndSettle();
+        final camera = tester
+            .widget<graph.GraphView>(find.byType(graph.GraphView))
+            .camera!;
+        final center = camera.screenBoundsOfNode(task.id)!.center;
+        expect(center.dx, closeTo(width / 2, .5));
+        expect(center.dy, closeTo(320, .5));
+        expect(tester.takeException(), isNull);
+      } finally {
+        await disposeTestApp(tester, app);
+      }
+    });
+  }
 
   testWidgets('narrow editor can switch boards inside the canvas flow', (
     tester,

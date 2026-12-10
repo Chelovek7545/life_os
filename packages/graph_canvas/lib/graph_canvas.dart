@@ -538,7 +538,7 @@ abstract class _CameraDelegate {
   void zoomBy(double factor);
   void revealNodeById(String id);
   void editFrameLabel(String id);
-  void focusCard(String id, {required bool note});
+  void focusCard(String id, {required bool note, required bool zoom});
   void centerNodeIn(String id, Rect screenArea);
   Rect? screenBoundsOfNode(String id);
   Rect? get screenViewport;
@@ -568,8 +568,9 @@ class GraphViewCamera {
   void editFrameLabel(String id) => _delegate?.editFrameLabel(id);
 
   /// Unfolds ancestor branches and centers the card in the viewport.
-  void focusCard(String id, {bool note = false}) =>
-      _delegate?.focusCard(id, note: note);
+  /// With [zoom], fits the card at a readable scale within the viewport.
+  void focusCard(String id, {bool note = false, bool zoom = false}) =>
+      _delegate?.focusCard(id, note: note, zoom: zoom);
 
   /// Centers the node within a screen region, zooming out if it needs room.
   void centerNodeIn(String id, Rect screenArea) =>
@@ -1928,14 +1929,16 @@ class _GraphViewState extends State<GraphView>
   }
 
   @override
-  void focusCard(String id, {required bool note}) {
+  void focusCard(String id, {required bool note, required bool zoom}) {
     final box = _viewerBox;
     if (box == null) return;
     final Offset point;
+    final Size cardSize;
     if (note) {
       final card = _notes[id];
       if (card == null) return;
       point = (card.position & card.size).center;
+      cardSize = card.size;
       _setSelection({}, {id});
     } else {
       final card = _nodes[id];
@@ -1951,10 +1954,21 @@ class _GraphViewState extends State<GraphView>
         parent = branch.parentId;
       }
       point = (card.position & card.size).center;
+      cardSize = card.size;
       _setSelection({id}, {});
     }
     setState(() {});
-    _centerCamera(point, box.size.center(Offset.zero));
+    final scale = _ctrl.value.getMaxScaleOnAxis();
+    final fit = math.min(
+      box.size.width * .65 / cardSize.width,
+      box.size.height * .65 / cardSize.height,
+    );
+    final targetScale = fit.clamp(_minScale, math.min(1.35, widget.maxScale));
+    _centerCamera(
+      point,
+      box.size.center(Offset.zero),
+      factor: zoom ? targetScale / scale : 1,
+    );
   }
 
   @override
