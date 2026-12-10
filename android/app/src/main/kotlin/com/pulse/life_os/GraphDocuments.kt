@@ -5,6 +5,9 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.net.Uri
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
+import java.io.File
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -73,6 +76,26 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
         }
         files.setMethodCallHandler { call, result ->
             try {
+                if (call.method == "open" || call.method == "openLocal") {
+                    val uri = Uri.parse(operate(call) as String)
+                    val name = call.argument<String>("path") ?: call.argument<List<String>>("parts")?.lastOrNull().orEmpty()
+                    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+                        ?: resolver.getType(uri) ?: "application/octet-stream"
+                    activity.runOnUiThread {
+                        try {
+                            activity.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, mime)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            })
+                            result.success(true)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            result.success(false)
+                        } catch (error: Exception) {
+                            result.error("open_file", error.message, null)
+                        }
+                    }
+                    return@setMethodCallHandler
+                }
                 result.success(operate(call))
             } catch (error: SecurityException) {
                 result.error("folder_access", resourcesFor(call).getString(R.string.graph_folder_permission_lost), null)
@@ -182,6 +205,18 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
     }
 
     private fun operate(call: MethodCall): Any? {
+        if (call.method == "openLocal") {
+            val source = File(requireNotNull(call.argument<String>("path"))).canonicalFile
+            require(source.isFile) { "Resource file is unavailable" }
+            val documents = File(activity.applicationInfo.dataDir, "app_flutter").canonicalFile
+            val target = if (source.path.startsWith(documents.path + File.separator)) source else {
+                val cache = File(activity.cacheDir, "resource_open").apply { mkdirs() }
+                File(cache, source.name).also {
+                    if (it.canonicalFile != source) source.copyTo(it, overwrite = true)
+                }
+            }
+            return FileProvider.getUriForFile(activity, "${activity.packageName}.resource_files", target).toString()
+        }
         val tree = Uri.parse(requireNotNull(call.argument<String>("tree")))
         if (!resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && it.isWritePermission }) {
             throw SecurityException("Folder permission was revoked")
@@ -190,6 +225,10 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
         if (!parts.all(::validName)) throw DocumentFailure(R.string.graph_invalid_relative_path)
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         return when (call.method) {
+            "open" -> requireEntry(root, parts).let {
+                require(it.type == "file") { "Resource is not a file" }
+                it.uri.toString()
+            }
             "type" -> resolve(root, parts)?.type ?: "missing"
             "list" -> children(requireEntry(root, parts).uri).map {
                 mapOf("name" to it.name, "type" to it.type, "modifiedAt" to it.modifiedAt)

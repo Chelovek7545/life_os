@@ -13,7 +13,7 @@ import 'package:life_os/features/sync/data/drift_sync_store.dart';
 import 'package:life_os/features/sync/data/drift_conflict_sessions.dart';
 import 'package:life_os/features/sync/data/sync_markdown_files.dart';
 import 'package:life_os/features/sync/data/sync_canvas_boards.dart';
-import 'package:life_os/features/sync/data/sync_canvas_attachments.dart';
+import 'package:life_os/features/sync/data/sync_project_resources.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:agent_bridge/agent_bridge.dart';
@@ -53,6 +53,10 @@ import 'package:life_os/features/tasks/data/telegram_task_queries.dart';
 import 'package:life_os/features/lifegraph/data/graph_positions_repository.dart';
 import 'package:life_os/features/lifegraph/data/graph_notes_repository.dart';
 import 'package:life_os/features/lifegraph/data/graph_storage_repository.dart';
+import 'package:life_os/features/resources/data/resource_links_store.dart';
+import 'package:life_os/features/resources/data/project_resources_repository.dart';
+import 'package:life_os/features/lifegraph/presentation/widgets/canvases_panel.dart'
+    show openCanvasBoard;
 import 'package:life_os/features/lifegraph/data/canvas_graph_data.dart';
 import 'package:life_os/features/lifegraph/data/memory_canvas_catalog.dart';
 import 'package:life_os/features/lifegraph/data/graph_preferences_migration.dart';
@@ -168,6 +172,7 @@ class DependencyContainer {
       onNoteRenamed: (previous, next) =>
           graphNotesRepository.renameSource(previous, next),
       beforeSwitch: () async {
+        await projectResourcesRepository.flush();
         await Future.wait([
           lifeGraphPlugin.viewModel.closeGraphs(),
           resourcesPlugin.viewModel.flush(),
@@ -238,12 +243,37 @@ class DependencyContainer {
       },
     );
     habitsPlugin = createHabitsPlugin(habits: habitsRepository, ui: ui);
+    resourceLinksStore = ResourceLinksStore(
+      this.database,
+      rootPath: () => graphStorageRepository.attachmentsPath.isEmpty
+          ? ''
+          : p.dirname(graphStorageRepository.attachmentsPath),
+    );
+    projectResourcesRepository = ProjectResourcesRepository(
+      links: resourceLinksStore,
+      storage: graphStorageRepository,
+      pulse: () => lifeGraphPlugin.viewModel,
+    );
+    projectResourcesSync = SyncProjectResources(
+      taskSyncStore,
+      graphStorageRepository,
+      resourceLinksStore,
+      remapReferences: (previous, next) async {
+        final pulse = lifeGraphPlugin.viewModel;
+        await pulse.flushGraphs();
+        await graphStorageRepository.remapResourceReferences(previous, next);
+        await pulse.refreshSyncedCanvas(
+          pulse.canvases.map((canvas) => canvas.id).toSet(),
+        );
+      },
+    );
     resourcesPlugin = createResourcesPlugin(
+      projectResources: projectResourcesRepository,
       projects: projectsRepository,
       notes: graphNotesRepository,
       vault: graphStorageRepository,
       ui: ui,
-      dependencies: {'graph.storage'},
+      dependencies: {'graph.storage', 'project.resources'},
     );
     Future<bool> reconcileFiles(
       Set<SyncSection> sections, {
@@ -259,6 +289,15 @@ class DependencyContainer {
         ]);
       }
 
+      var resourcesReady = true;
+      if (sections.contains(SyncSection.projects)) {
+        await projectResourcesRepository.reconcileLocal();
+        await flushEdits();
+        resourcesReady = await projectResourcesRepository.withResourceSync(
+          () => projectResourcesSync.reconcile(afterReceive: afterReceive),
+        );
+      }
+
       final ready =
           !notes ||
           await SyncMarkdownFiles(
@@ -266,7 +305,7 @@ class DependencyContainer {
             graphStorageRepository,
             flushEdits: flushEdits,
           ).reconcile();
-      if (!boards) return ready;
+      if (!boards) return ready && resourcesReady;
       if (!notes) await flushEdits();
       await pulse.reloadCanvases();
       final known = {
@@ -283,7 +322,7 @@ class DependencyContainer {
         refresh: pulse.refreshSyncedCanvas,
         afterReceive: afterReceive,
       );
-      return ready;
+      return ready && resourcesReady;
     }
 
     syncPlugin = enableSync && !kIsWeb
@@ -293,7 +332,7 @@ class DependencyContainer {
             networkSettings: const AppSyncNetworkSettings(),
             sectionSettings: const AppSyncNetworkSettings(),
             openAttachments: () =>
-                SyncCanvasAttachments(graphStorageRepository),
+                ResourceAttachmentTransfer(projectResourcesSync),
             data: taskSyncStore,
             conflictSessions: DriftConflictSessions(taskSyncStore),
             secrets: syncSecrets ?? SecureSyncSecrets(),
@@ -316,6 +355,15 @@ class DependencyContainer {
           )
         : null;
     projectsPlugin = createProjectsPlugin(
+      openResourceCanvas: (context, id) async {
+        final model = lifeGraphPlugin.viewModel;
+        await model.reloadCanvases();
+        final canvas = model.canvases
+            .where((canvas) => canvas.id == id)
+            .firstOrNull;
+        if (canvas == null) throw StateError('Канвас больше недоступен.');
+        if (context.mounted) await openCanvasBoard(context, model, canvas);
+      },
       resources: () => resourcesPlugin.viewModel,
       projects: projectsRepository,
       tasks: tasksRepository,
@@ -387,6 +435,7 @@ class DependencyContainer {
       graphStorageRepository,
       if (localBotService != null) registerTelegramUi(localBotService!, ui),
       ...lifeGraphPlugin.plugins,
+      projectResourcesRepository,
       ...resourcesPlugin.plugins,
       ...projectsPlugin.plugins,
       ...habitsPlugin.plugins,
@@ -440,6 +489,9 @@ class DependencyContainer {
   final GraphPreferenceSource? legacyGraphPreferences;
   late final ObsidianVault? obsidianRepository;
   late final GraphStorageRepository graphStorageRepository;
+  late final ResourceLinksStore resourceLinksStore;
+  late final ProjectResourcesRepository projectResourcesRepository;
+  late final SyncProjectResources projectResourcesSync;
   GraphBuilder get graphBuilder => lifeGraphPlugin.graphBuilder;
   late final GraphContributorRegistry graphContributors;
   late final GraphNodePresentationRegistry graphPresentations;

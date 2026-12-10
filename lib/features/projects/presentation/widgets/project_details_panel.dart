@@ -187,7 +187,7 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       context.l10n.projectStructure,
       context.l10n.tasks,
       context.l10n.projectDeadlines,
-      if (widget.notesBuilder != null) context.l10n.resourceNotes,
+      if (widget.notesBuilder != null) context.l10n.projectResources,
     ];
     return CallbackShortcuts(
       bindings: {

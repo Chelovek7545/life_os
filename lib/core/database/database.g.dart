@@ -7002,6 +7002,863 @@ class SyncConflictRequestsCompanion
   }
 }
 
+class $ResourcesTable extends Resources
+    with TableInfo<$ResourcesTable, ResourceLinkModel> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ResourcesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityTypeMeta = const VerificationMeta(
+    'entityType',
+  );
+  @override
+  late final GeneratedColumn<String> entityType = GeneratedColumn<String>(
+    'entity_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileTypeMeta = const VerificationMeta(
+    'fileType',
+  );
+  @override
+  late final GeneratedColumn<String> fileType = GeneratedColumn<String>(
+    'file_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _filePathMeta = const VerificationMeta(
+    'filePath',
+  );
+  @override
+  late final GeneratedColumn<String> filePath = GeneratedColumn<String>(
+    'file_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    entityId,
+    entityType,
+    fileType,
+    filePath,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'resources';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ResourceLinkModel> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('entity_type')) {
+      context.handle(
+        _entityTypeMeta,
+        entityType.isAcceptableOrUnknown(data['entity_type']!, _entityTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityTypeMeta);
+    }
+    if (data.containsKey('file_type')) {
+      context.handle(
+        _fileTypeMeta,
+        fileType.isAcceptableOrUnknown(data['file_type']!, _fileTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileTypeMeta);
+    }
+    if (data.containsKey('file_path')) {
+      context.handle(
+        _filePathMeta,
+        filePath.isAcceptableOrUnknown(data['file_path']!, _filePathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_filePathMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entityType, entityId, filePath};
+  @override
+  ResourceLinkModel map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ResourceLinkModel(
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      entityType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_type'],
+      )!,
+      fileType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_type'],
+      )!,
+      filePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_path'],
+      )!,
+    );
+  }
+
+  @override
+  $ResourcesTable createAlias(String alias) {
+    return $ResourcesTable(attachedDatabase, alias);
+  }
+}
+
+class ResourceLinkModel extends DataClass
+    implements Insertable<ResourceLinkModel> {
+  final String entityId;
+  final String entityType;
+  final String fileType;
+  final String filePath;
+  const ResourceLinkModel({
+    required this.entityId,
+    required this.entityType,
+    required this.fileType,
+    required this.filePath,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['entity_id'] = Variable<String>(entityId);
+    map['entity_type'] = Variable<String>(entityType);
+    map['file_type'] = Variable<String>(fileType);
+    map['file_path'] = Variable<String>(filePath);
+    return map;
+  }
+
+  ResourcesCompanion toCompanion(bool nullToAbsent) {
+    return ResourcesCompanion(
+      entityId: Value(entityId),
+      entityType: Value(entityType),
+      fileType: Value(fileType),
+      filePath: Value(filePath),
+    );
+  }
+
+  factory ResourceLinkModel.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ResourceLinkModel(
+      entityId: serializer.fromJson<String>(json['entityId']),
+      entityType: serializer.fromJson<String>(json['entityType']),
+      fileType: serializer.fromJson<String>(json['fileType']),
+      filePath: serializer.fromJson<String>(json['filePath']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'entityId': serializer.toJson<String>(entityId),
+      'entityType': serializer.toJson<String>(entityType),
+      'fileType': serializer.toJson<String>(fileType),
+      'filePath': serializer.toJson<String>(filePath),
+    };
+  }
+
+  ResourceLinkModel copyWith({
+    String? entityId,
+    String? entityType,
+    String? fileType,
+    String? filePath,
+  }) => ResourceLinkModel(
+    entityId: entityId ?? this.entityId,
+    entityType: entityType ?? this.entityType,
+    fileType: fileType ?? this.fileType,
+    filePath: filePath ?? this.filePath,
+  );
+  ResourceLinkModel copyWithCompanion(ResourcesCompanion data) {
+    return ResourceLinkModel(
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      entityType: data.entityType.present
+          ? data.entityType.value
+          : this.entityType,
+      fileType: data.fileType.present ? data.fileType.value : this.fileType,
+      filePath: data.filePath.present ? data.filePath.value : this.filePath,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ResourceLinkModel(')
+          ..write('entityId: $entityId, ')
+          ..write('entityType: $entityType, ')
+          ..write('fileType: $fileType, ')
+          ..write('filePath: $filePath')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(entityId, entityType, fileType, filePath);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ResourceLinkModel &&
+          other.entityId == this.entityId &&
+          other.entityType == this.entityType &&
+          other.fileType == this.fileType &&
+          other.filePath == this.filePath);
+}
+
+class ResourcesCompanion extends UpdateCompanion<ResourceLinkModel> {
+  final Value<String> entityId;
+  final Value<String> entityType;
+  final Value<String> fileType;
+  final Value<String> filePath;
+  final Value<int> rowid;
+  const ResourcesCompanion({
+    this.entityId = const Value.absent(),
+    this.entityType = const Value.absent(),
+    this.fileType = const Value.absent(),
+    this.filePath = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ResourcesCompanion.insert({
+    required String entityId,
+    required String entityType,
+    required String fileType,
+    required String filePath,
+    this.rowid = const Value.absent(),
+  }) : entityId = Value(entityId),
+       entityType = Value(entityType),
+       fileType = Value(fileType),
+       filePath = Value(filePath);
+  static Insertable<ResourceLinkModel> custom({
+    Expression<String>? entityId,
+    Expression<String>? entityType,
+    Expression<String>? fileType,
+    Expression<String>? filePath,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (entityId != null) 'entity_id': entityId,
+      if (entityType != null) 'entity_type': entityType,
+      if (fileType != null) 'file_type': fileType,
+      if (filePath != null) 'file_path': filePath,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ResourcesCompanion copyWith({
+    Value<String>? entityId,
+    Value<String>? entityType,
+    Value<String>? fileType,
+    Value<String>? filePath,
+    Value<int>? rowid,
+  }) {
+    return ResourcesCompanion(
+      entityId: entityId ?? this.entityId,
+      entityType: entityType ?? this.entityType,
+      fileType: fileType ?? this.fileType,
+      filePath: filePath ?? this.filePath,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (entityType.present) {
+      map['entity_type'] = Variable<String>(entityType.value);
+    }
+    if (fileType.present) {
+      map['file_type'] = Variable<String>(fileType.value);
+    }
+    if (filePath.present) {
+      map['file_path'] = Variable<String>(filePath.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ResourcesCompanion(')
+          ..write('entityId: $entityId, ')
+          ..write('entityType: $entityType, ')
+          ..write('fileType: $fileType, ')
+          ..write('filePath: $filePath, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ResourceFilesTable extends ResourceFiles
+    with TableInfo<$ResourceFilesTable, ResourceFileModel> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ResourceFilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<String> scope = GeneratedColumn<String>(
+    'scope',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _localPathMeta = const VerificationMeta(
+    'localPath',
+  );
+  @override
+  late final GeneratedColumn<String> localPath = GeneratedColumn<String>(
+    'local_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileTypeMeta = const VerificationMeta(
+    'fileType',
+  );
+  @override
+  late final GeneratedColumn<String> fileType = GeneratedColumn<String>(
+    'file_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<String> version = GeneratedColumn<String>(
+    'version',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    scope,
+    localPath,
+    fileType,
+    version,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'resource_files';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ResourceFileModel> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('scope')) {
+      context.handle(
+        _scopeMeta,
+        scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_scopeMeta);
+    }
+    if (data.containsKey('local_path')) {
+      context.handle(
+        _localPathMeta,
+        localPath.isAcceptableOrUnknown(data['local_path']!, _localPathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_localPathMeta);
+    }
+    if (data.containsKey('file_type')) {
+      context.handle(
+        _fileTypeMeta,
+        fileType.isAcceptableOrUnknown(data['file_type']!, _fileTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileTypeMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id, scope};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {scope, localPath},
+  ];
+  @override
+  ResourceFileModel map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ResourceFileModel(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      scope: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope'],
+      )!,
+      localPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_path'],
+      )!,
+      fileType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_type'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}version'],
+      ),
+    );
+  }
+
+  @override
+  $ResourceFilesTable createAlias(String alias) {
+    return $ResourceFilesTable(attachedDatabase, alias);
+  }
+}
+
+class ResourceFileModel extends DataClass
+    implements Insertable<ResourceFileModel> {
+  final String id;
+  final String scope;
+  final String localPath;
+  final String fileType;
+  final String? version;
+  const ResourceFileModel({
+    required this.id,
+    required this.scope,
+    required this.localPath,
+    required this.fileType,
+    this.version,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['scope'] = Variable<String>(scope);
+    map['local_path'] = Variable<String>(localPath);
+    map['file_type'] = Variable<String>(fileType);
+    if (!nullToAbsent || version != null) {
+      map['version'] = Variable<String>(version);
+    }
+    return map;
+  }
+
+  ResourceFilesCompanion toCompanion(bool nullToAbsent) {
+    return ResourceFilesCompanion(
+      id: Value(id),
+      scope: Value(scope),
+      localPath: Value(localPath),
+      fileType: Value(fileType),
+      version: version == null && nullToAbsent
+          ? const Value.absent()
+          : Value(version),
+    );
+  }
+
+  factory ResourceFileModel.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ResourceFileModel(
+      id: serializer.fromJson<String>(json['id']),
+      scope: serializer.fromJson<String>(json['scope']),
+      localPath: serializer.fromJson<String>(json['localPath']),
+      fileType: serializer.fromJson<String>(json['fileType']),
+      version: serializer.fromJson<String?>(json['version']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'scope': serializer.toJson<String>(scope),
+      'localPath': serializer.toJson<String>(localPath),
+      'fileType': serializer.toJson<String>(fileType),
+      'version': serializer.toJson<String?>(version),
+    };
+  }
+
+  ResourceFileModel copyWith({
+    String? id,
+    String? scope,
+    String? localPath,
+    String? fileType,
+    Value<String?> version = const Value.absent(),
+  }) => ResourceFileModel(
+    id: id ?? this.id,
+    scope: scope ?? this.scope,
+    localPath: localPath ?? this.localPath,
+    fileType: fileType ?? this.fileType,
+    version: version.present ? version.value : this.version,
+  );
+  ResourceFileModel copyWithCompanion(ResourceFilesCompanion data) {
+    return ResourceFileModel(
+      id: data.id.present ? data.id.value : this.id,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      localPath: data.localPath.present ? data.localPath.value : this.localPath,
+      fileType: data.fileType.present ? data.fileType.value : this.fileType,
+      version: data.version.present ? data.version.value : this.version,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ResourceFileModel(')
+          ..write('id: $id, ')
+          ..write('scope: $scope, ')
+          ..write('localPath: $localPath, ')
+          ..write('fileType: $fileType, ')
+          ..write('version: $version')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, scope, localPath, fileType, version);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ResourceFileModel &&
+          other.id == this.id &&
+          other.scope == this.scope &&
+          other.localPath == this.localPath &&
+          other.fileType == this.fileType &&
+          other.version == this.version);
+}
+
+class ResourceFilesCompanion extends UpdateCompanion<ResourceFileModel> {
+  final Value<String> id;
+  final Value<String> scope;
+  final Value<String> localPath;
+  final Value<String> fileType;
+  final Value<String?> version;
+  final Value<int> rowid;
+  const ResourceFilesCompanion({
+    this.id = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.fileType = const Value.absent(),
+    this.version = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ResourceFilesCompanion.insert({
+    required String id,
+    required String scope,
+    required String localPath,
+    required String fileType,
+    this.version = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       scope = Value(scope),
+       localPath = Value(localPath),
+       fileType = Value(fileType);
+  static Insertable<ResourceFileModel> custom({
+    Expression<String>? id,
+    Expression<String>? scope,
+    Expression<String>? localPath,
+    Expression<String>? fileType,
+    Expression<String>? version,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (scope != null) 'scope': scope,
+      if (localPath != null) 'local_path': localPath,
+      if (fileType != null) 'file_type': fileType,
+      if (version != null) 'version': version,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ResourceFilesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? scope,
+    Value<String>? localPath,
+    Value<String>? fileType,
+    Value<String?>? version,
+    Value<int>? rowid,
+  }) {
+    return ResourceFilesCompanion(
+      id: id ?? this.id,
+      scope: scope ?? this.scope,
+      localPath: localPath ?? this.localPath,
+      fileType: fileType ?? this.fileType,
+      version: version ?? this.version,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (scope.present) {
+      map['scope'] = Variable<String>(scope.value);
+    }
+    if (localPath.present) {
+      map['local_path'] = Variable<String>(localPath.value);
+    }
+    if (fileType.present) {
+      map['file_type'] = Variable<String>(fileType.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<String>(version.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ResourceFilesCompanion(')
+          ..write('id: $id, ')
+          ..write('scope: $scope, ')
+          ..write('localPath: $localPath, ')
+          ..write('fileType: $fileType, ')
+          ..write('version: $version, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ResourceCleanupJobsTable extends ResourceCleanupJobs
+    with TableInfo<$ResourceCleanupJobsTable, ResourceCleanupJob> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ResourceCleanupJobsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [projectId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'resource_cleanup_jobs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ResourceCleanupJob> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {projectId};
+  @override
+  ResourceCleanupJob map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ResourceCleanupJob(
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+    );
+  }
+
+  @override
+  $ResourceCleanupJobsTable createAlias(String alias) {
+    return $ResourceCleanupJobsTable(attachedDatabase, alias);
+  }
+}
+
+class ResourceCleanupJob extends DataClass
+    implements Insertable<ResourceCleanupJob> {
+  final String projectId;
+  const ResourceCleanupJob({required this.projectId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['project_id'] = Variable<String>(projectId);
+    return map;
+  }
+
+  ResourceCleanupJobsCompanion toCompanion(bool nullToAbsent) {
+    return ResourceCleanupJobsCompanion(projectId: Value(projectId));
+  }
+
+  factory ResourceCleanupJob.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ResourceCleanupJob(
+      projectId: serializer.fromJson<String>(json['projectId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{'projectId': serializer.toJson<String>(projectId)};
+  }
+
+  ResourceCleanupJob copyWith({String? projectId}) =>
+      ResourceCleanupJob(projectId: projectId ?? this.projectId);
+  ResourceCleanupJob copyWithCompanion(ResourceCleanupJobsCompanion data) {
+    return ResourceCleanupJob(
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ResourceCleanupJob(')
+          ..write('projectId: $projectId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => projectId.hashCode;
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ResourceCleanupJob && other.projectId == this.projectId);
+}
+
+class ResourceCleanupJobsCompanion extends UpdateCompanion<ResourceCleanupJob> {
+  final Value<String> projectId;
+  final Value<int> rowid;
+  const ResourceCleanupJobsCompanion({
+    this.projectId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ResourceCleanupJobsCompanion.insert({
+    required String projectId,
+    this.rowid = const Value.absent(),
+  }) : projectId = Value(projectId);
+  static Insertable<ResourceCleanupJob> custom({
+    Expression<String>? projectId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (projectId != null) 'project_id': projectId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ResourceCleanupJobsCompanion copyWith({
+    Value<String>? projectId,
+    Value<int>? rowid,
+  }) {
+    return ResourceCleanupJobsCompanion(
+      projectId: projectId ?? this.projectId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ResourceCleanupJobsCompanion(')
+          ..write('projectId: $projectId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7026,6 +7883,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $SyncConflictSettingsTable(this);
   late final $SyncConflictRequestsTable syncConflictRequests =
       $SyncConflictRequestsTable(this);
+  late final $ResourcesTable resources = $ResourcesTable(this);
+  late final $ResourceFilesTable resourceFiles = $ResourceFilesTable(this);
+  late final $ResourceCleanupJobsTable resourceCleanupJobs =
+      $ResourceCleanupJobsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7047,6 +7908,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     syncNoteCheckpoints,
     syncConflictSettings,
     syncConflictRequests,
+    resources,
+    resourceFiles,
+    resourceCleanupJobs,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -11625,6 +12489,533 @@ typedef $$SyncConflictRequestsTableProcessedTableManager =
       SyncConflictRequest,
       PrefetchHooks Function()
     >;
+typedef $$ResourcesTableCreateCompanionBuilder =
+    ResourcesCompanion Function({
+      required String entityId,
+      required String entityType,
+      required String fileType,
+      required String filePath,
+      Value<int> rowid,
+    });
+typedef $$ResourcesTableUpdateCompanionBuilder =
+    ResourcesCompanion Function({
+      Value<String> entityId,
+      Value<String> entityType,
+      Value<String> fileType,
+      Value<String> filePath,
+      Value<int> rowid,
+    });
+
+class $$ResourcesTableFilterComposer
+    extends Composer<_$AppDatabase, $ResourcesTable> {
+  $$ResourcesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileType => $composableBuilder(
+    column: $table.fileType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ResourcesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ResourcesTable> {
+  $$ResourcesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileType => $composableBuilder(
+    column: $table.fileType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ResourcesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ResourcesTable> {
+  $$ResourcesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fileType =>
+      $composableBuilder(column: $table.fileType, builder: (column) => column);
+
+  GeneratedColumn<String> get filePath =>
+      $composableBuilder(column: $table.filePath, builder: (column) => column);
+}
+
+class $$ResourcesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ResourcesTable,
+          ResourceLinkModel,
+          $$ResourcesTableFilterComposer,
+          $$ResourcesTableOrderingComposer,
+          $$ResourcesTableAnnotationComposer,
+          $$ResourcesTableCreateCompanionBuilder,
+          $$ResourcesTableUpdateCompanionBuilder,
+          (
+            ResourceLinkModel,
+            BaseReferences<_$AppDatabase, $ResourcesTable, ResourceLinkModel>,
+          ),
+          ResourceLinkModel,
+          PrefetchHooks Function()
+        > {
+  $$ResourcesTableTableManager(_$AppDatabase db, $ResourcesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ResourcesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ResourcesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ResourcesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> entityId = const Value.absent(),
+                Value<String> entityType = const Value.absent(),
+                Value<String> fileType = const Value.absent(),
+                Value<String> filePath = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ResourcesCompanion(
+                entityId: entityId,
+                entityType: entityType,
+                fileType: fileType,
+                filePath: filePath,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String entityId,
+                required String entityType,
+                required String fileType,
+                required String filePath,
+                Value<int> rowid = const Value.absent(),
+              }) => ResourcesCompanion.insert(
+                entityId: entityId,
+                entityType: entityType,
+                fileType: fileType,
+                filePath: filePath,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ResourcesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ResourcesTable,
+      ResourceLinkModel,
+      $$ResourcesTableFilterComposer,
+      $$ResourcesTableOrderingComposer,
+      $$ResourcesTableAnnotationComposer,
+      $$ResourcesTableCreateCompanionBuilder,
+      $$ResourcesTableUpdateCompanionBuilder,
+      (
+        ResourceLinkModel,
+        BaseReferences<_$AppDatabase, $ResourcesTable, ResourceLinkModel>,
+      ),
+      ResourceLinkModel,
+      PrefetchHooks Function()
+    >;
+typedef $$ResourceFilesTableCreateCompanionBuilder =
+    ResourceFilesCompanion Function({
+      required String id,
+      required String scope,
+      required String localPath,
+      required String fileType,
+      Value<String?> version,
+      Value<int> rowid,
+    });
+typedef $$ResourceFilesTableUpdateCompanionBuilder =
+    ResourceFilesCompanion Function({
+      Value<String> id,
+      Value<String> scope,
+      Value<String> localPath,
+      Value<String> fileType,
+      Value<String?> version,
+      Value<int> rowid,
+    });
+
+class $$ResourceFilesTableFilterComposer
+    extends Composer<_$AppDatabase, $ResourceFilesTable> {
+  $$ResourceFilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileType => $composableBuilder(
+    column: $table.fileType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ResourceFilesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ResourceFilesTable> {
+  $$ResourceFilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileType => $composableBuilder(
+    column: $table.fileType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ResourceFilesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ResourceFilesTable> {
+  $$ResourceFilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<String> get localPath =>
+      $composableBuilder(column: $table.localPath, builder: (column) => column);
+
+  GeneratedColumn<String> get fileType =>
+      $composableBuilder(column: $table.fileType, builder: (column) => column);
+
+  GeneratedColumn<String> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+}
+
+class $$ResourceFilesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ResourceFilesTable,
+          ResourceFileModel,
+          $$ResourceFilesTableFilterComposer,
+          $$ResourceFilesTableOrderingComposer,
+          $$ResourceFilesTableAnnotationComposer,
+          $$ResourceFilesTableCreateCompanionBuilder,
+          $$ResourceFilesTableUpdateCompanionBuilder,
+          (
+            ResourceFileModel,
+            BaseReferences<
+              _$AppDatabase,
+              $ResourceFilesTable,
+              ResourceFileModel
+            >,
+          ),
+          ResourceFileModel,
+          PrefetchHooks Function()
+        > {
+  $$ResourceFilesTableTableManager(_$AppDatabase db, $ResourceFilesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ResourceFilesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ResourceFilesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ResourceFilesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> scope = const Value.absent(),
+                Value<String> localPath = const Value.absent(),
+                Value<String> fileType = const Value.absent(),
+                Value<String?> version = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ResourceFilesCompanion(
+                id: id,
+                scope: scope,
+                localPath: localPath,
+                fileType: fileType,
+                version: version,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String scope,
+                required String localPath,
+                required String fileType,
+                Value<String?> version = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ResourceFilesCompanion.insert(
+                id: id,
+                scope: scope,
+                localPath: localPath,
+                fileType: fileType,
+                version: version,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ResourceFilesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ResourceFilesTable,
+      ResourceFileModel,
+      $$ResourceFilesTableFilterComposer,
+      $$ResourceFilesTableOrderingComposer,
+      $$ResourceFilesTableAnnotationComposer,
+      $$ResourceFilesTableCreateCompanionBuilder,
+      $$ResourceFilesTableUpdateCompanionBuilder,
+      (
+        ResourceFileModel,
+        BaseReferences<_$AppDatabase, $ResourceFilesTable, ResourceFileModel>,
+      ),
+      ResourceFileModel,
+      PrefetchHooks Function()
+    >;
+typedef $$ResourceCleanupJobsTableCreateCompanionBuilder =
+    ResourceCleanupJobsCompanion Function({
+      required String projectId,
+      Value<int> rowid,
+    });
+typedef $$ResourceCleanupJobsTableUpdateCompanionBuilder =
+    ResourceCleanupJobsCompanion Function({
+      Value<String> projectId,
+      Value<int> rowid,
+    });
+
+class $$ResourceCleanupJobsTableFilterComposer
+    extends Composer<_$AppDatabase, $ResourceCleanupJobsTable> {
+  $$ResourceCleanupJobsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ResourceCleanupJobsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ResourceCleanupJobsTable> {
+  $$ResourceCleanupJobsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ResourceCleanupJobsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ResourceCleanupJobsTable> {
+  $$ResourceCleanupJobsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+}
+
+class $$ResourceCleanupJobsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ResourceCleanupJobsTable,
+          ResourceCleanupJob,
+          $$ResourceCleanupJobsTableFilterComposer,
+          $$ResourceCleanupJobsTableOrderingComposer,
+          $$ResourceCleanupJobsTableAnnotationComposer,
+          $$ResourceCleanupJobsTableCreateCompanionBuilder,
+          $$ResourceCleanupJobsTableUpdateCompanionBuilder,
+          (
+            ResourceCleanupJob,
+            BaseReferences<
+              _$AppDatabase,
+              $ResourceCleanupJobsTable,
+              ResourceCleanupJob
+            >,
+          ),
+          ResourceCleanupJob,
+          PrefetchHooks Function()
+        > {
+  $$ResourceCleanupJobsTableTableManager(
+    _$AppDatabase db,
+    $ResourceCleanupJobsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ResourceCleanupJobsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ResourceCleanupJobsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ResourceCleanupJobsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> projectId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ResourceCleanupJobsCompanion(
+                projectId: projectId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String projectId,
+                Value<int> rowid = const Value.absent(),
+              }) => ResourceCleanupJobsCompanion.insert(
+                projectId: projectId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ResourceCleanupJobsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ResourceCleanupJobsTable,
+      ResourceCleanupJob,
+      $$ResourceCleanupJobsTableFilterComposer,
+      $$ResourceCleanupJobsTableOrderingComposer,
+      $$ResourceCleanupJobsTableAnnotationComposer,
+      $$ResourceCleanupJobsTableCreateCompanionBuilder,
+      $$ResourceCleanupJobsTableUpdateCompanionBuilder,
+      (
+        ResourceCleanupJob,
+        BaseReferences<
+          _$AppDatabase,
+          $ResourceCleanupJobsTable,
+          ResourceCleanupJob
+        >,
+      ),
+      ResourceCleanupJob,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11660,4 +13051,10 @@ class $AppDatabaseManager {
       $$SyncConflictSettingsTableTableManager(_db, _db.syncConflictSettings);
   $$SyncConflictRequestsTableTableManager get syncConflictRequests =>
       $$SyncConflictRequestsTableTableManager(_db, _db.syncConflictRequests);
+  $$ResourcesTableTableManager get resources =>
+      $$ResourcesTableTableManager(_db, _db.resources);
+  $$ResourceFilesTableTableManager get resourceFiles =>
+      $$ResourceFilesTableTableManager(_db, _db.resourceFiles);
+  $$ResourceCleanupJobsTableTableManager get resourceCleanupJobs =>
+      $$ResourceCleanupJobsTableTableManager(_db, _db.resourceCleanupJobs);
 }

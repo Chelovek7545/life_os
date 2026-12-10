@@ -43,6 +43,10 @@ class AndroidGraphFiles extends LocalVaultFiles {
 
   bool _isShared(String path) => p.isWithin(_root, path);
 
+  Future<bool> openFile(String path) async => _isShared(path)
+      ? await _invoke<bool>('open', path) ?? false
+      : await _channel.invokeMethod<bool>('openLocal', {'path': path}) ?? false;
+
   Future<T?> _invoke<T>(
     String method,
     String path, [

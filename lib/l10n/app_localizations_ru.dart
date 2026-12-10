@@ -3622,6 +3622,44 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get projectResources => 'Ресурсы';
+
+  @override
+  String get projectNoResources =>
+      'Добавьте файлы, заметки или канвасы проекта';
+
+  @override
+  String get resourceAddFile => 'Добавить файл';
+
+  @override
+  String get resourceLinkExisting => 'Привязать ресурс';
+
+  @override
+  String get resourceCreateCanvas => 'Создать канвас проекта';
+
+  @override
+  String get resourceExtendCanvas => 'Дополнить из проекта';
+
+  @override
+  String get resourceDetach => 'Отвязать от проекта';
+
+  @override
+  String get resourceCopy => 'Создать копию';
+
+  @override
+  String get resourceUnavailable => 'Источник недоступен';
+
+  @override
+  String get resourceOpenExternal => 'Открыть файл';
+
+  @override
+  String get resourceSearch => 'Поиск ресурсов';
+
+  @override
+  String get resourceSyncLimit =>
+      'Файл сохранён локально. Синхронизация поддерживает вложения до 32 МиБ.';
+
+  @override
   String get projectExpand => 'Развернуть ветку';
 
   @override

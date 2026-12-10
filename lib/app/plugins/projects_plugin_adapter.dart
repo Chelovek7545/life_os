@@ -1,4 +1,5 @@
 import 'package:projects_plugin/projects_plugin.dart';
+import 'package:flutter/widgets.dart';
 import 'package:resources_plugin/resources_plugin.dart';
 import 'package:life_os/features/projects/presentation/widgets/project_notes_panel.dart';
 import 'package:projects_api/projects_api.dart';
@@ -21,6 +22,7 @@ ProjectsPlugin createProjectsPlugin({
   required PluginUiRegistry ui,
   required GraphDeleteHandler delete,
   ResourcesViewModel Function()? resources,
+  Future<void> Function(BuildContext, String)? openResourceCanvas,
 }) {
   final card = graphNodePresentation(projectGraphComponent);
   final editor = graphNodeEditor(projectGraphComponent);
@@ -43,6 +45,7 @@ ProjectsPlugin createProjectsPlugin({
                 viewModel: resources(),
                 projects: projects,
                 projectId: id,
+                onOpenCanvas: openResourceCanvas,
               ),
       ),
       nodeCard: card.builder,

@@ -498,10 +498,30 @@ class ObsidianVault
 
   @override
   Future<void> writeContent(String absolutePath, String content) async {
+    return _editContent(absolutePath, (_) => content);
+  }
+
+  Future<void> setNoteProject(String path, String projectId, bool attached) =>
+      _editContent(path, (source) {
+        final properties = NoteProperties.parse(source);
+        final projects = properties.projects.toSet();
+        if (attached) {
+          projects.add(projectId);
+        } else {
+          projects.remove(projectId);
+        }
+        return properties.withProjects(projects);
+      });
+
+  Future<void> _editContent(
+    String absolutePath,
+    String Function(String) edit,
+  ) async {
     _checkActive();
     return _enqueue(() async {
       final path = resolveNotePath(absolutePath);
       final expected = await _readRequired(path);
+      final content = edit(expected);
       if (!await _files.replace(path, content, expected: expected)) {
         throw FileSystemException(
           'Заметка изменилась во время сохранения',

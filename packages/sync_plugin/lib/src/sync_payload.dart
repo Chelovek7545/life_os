@@ -6,6 +6,7 @@ import 'markdown_sync_codec.dart';
 import 'sticker_sync_codec.dart';
 import 'task_sync_codec.dart';
 import 'work_log_sync_codec.dart';
+import 'resource_sync_codec.dart';
 
 class SyncPayload {
   static const types = [
@@ -21,15 +22,22 @@ class SyncPayload {
     'sticker',
     'canvasNode',
     'canvasBoard',
+    'resourceFile',
+    'resourceLink',
   ];
   static const schema5Types = {'habit', 'habitEntry', 'note'};
   static const externalNotes = {'note', 'sticker'};
   static bool canRestoreDeleted(String type) =>
-      externalNotes.contains(type) || type == 'canvasBoard';
+      externalNotes.contains(type) ||
+      type == 'canvasBoard' ||
+      type == 'resourceLink' ||
+      type == 'resourceFile';
   static const externalEntities = {
     ...externalNotes,
     'canvasNode',
     'canvasBoard',
+    'resourceFile',
+    'resourceLink',
   };
   static const canvasTypes = {'canvasNode', 'canvasBoard'};
   static String key(String type, String id) {
@@ -61,9 +69,18 @@ class SyncPayload {
     'sticker' => SyncSticker.decode(text).id,
     'canvasNode' => SyncCanvasPlacement.decode(text).id,
     'canvasBoard' => SyncCanvasBoard.decode(text).id,
+    'resourceFile' => SyncResourceFile.decode(text).id,
+    'resourceLink' => SyncResourceLink.decode(text).id,
     _ => throw const FormatException('Unsupported entity type.'),
   };
   static List<String> dependencies(String type, String text) {
+    if (type == 'resourceLink') {
+      final link = SyncResourceLink.decode(text);
+      return [
+        key('resourceFile', link.fileId),
+        key(link.entityType, link.entityId),
+      ];
+    }
     if (type == 'habitEntry') {
       return [key('habit', HabitSyncCodec.decodeEntry(text).habitId)];
     }

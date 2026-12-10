@@ -7,7 +7,7 @@ import 'sync_payload.dart';
 import 'sticker_sync_codec.dart';
 
 class SyncRevision {
-  static const supportedSchema = 12;
+  static const supportedSchema = 13;
   static const maxPayloadBytes = 1024 * 1024;
 
   SyncRevision({
@@ -45,6 +45,8 @@ class SyncRevision {
         (schemaVersion < 3 && !['task', 'workLog'].contains(entityType)) ||
         (schemaVersion < 5 && SyncPayload.schema5Types.contains(entityType)) ||
         (schemaVersion < 6 && entityType == 'sticker') ||
+        (schemaVersion < 13 &&
+            (entityType == 'resourceFile' || entityType == 'resourceLink')) ||
         (entityType == 'canvasNode' &&
             (schemaVersion < 8 || payload == null)) ||
         (entityType == 'canvasBoard' &&
@@ -255,10 +257,13 @@ class SyncGraph {
       final tagsByName = <String, List<String>>{};
       for (final key in alive) {
         final r = winner(key)!;
-        if (SyncPayload.dependencies(
-          r.entityType,
-          r.payload!,
-        ).any((dep) => !alive.contains(dep))) {
+        if (SyncPayload.dependencies(r.entityType, r.payload!).any(
+          (dep) =>
+              !alive.contains(dep) &&
+              !(r.entityType == 'resourceLink' &&
+                  dep.startsWith('project/') &&
+                  winner(dep)?.deleted == true),
+        )) {
           invalid.add(unit(r));
         }
         if (r.entityType == 'task') {
@@ -404,7 +409,7 @@ enum SyncSection {
   List<String> get entityTypes => switch (this) {
     notes => ['note'],
     tasks => ['task', 'workLog', 'tag'],
-    projects => ['project'],
+    projects => ['project', 'resourceFile', 'resourceLink'],
     graph => ['goal', 'sphere', 'sticker', 'canvasNode', 'canvasBoard'],
     habits => ['habit', 'habitEntry'],
     attachments => [],
@@ -413,7 +418,7 @@ enum SyncSection {
   static SyncSection forEntity(String type) => switch (type) {
     'note' => notes,
     'task' || 'workLog' || 'tag' => tasks,
-    'project' => projects,
+    'project' || 'resourceFile' || 'resourceLink' => projects,
     'goal' || 'sphere' || 'sticker' || 'canvasNode' || 'canvasBoard' => graph,
     'habit' || 'habitEntry' => habits,
     _ => throw const FormatException('Unknown sync section.'),

@@ -27,6 +27,12 @@ class CanvasSummary {
   final String? sourceId;
   final String? sourceKind;
 
+  List<String> get projectIds =>
+      (preview.data['pulse'] is Map &&
+          preview.data['pulse']['projects'] is List)
+      ? (preview.data['pulse']['projects'] as List).whereType<String>().toList()
+      : const [];
+
   static CanvasSummary? read(String id, String raw, {String? legacyTitle}) {
     final document = CanvasBoardDocument(raw)..validateScope(id);
     final metadata = document.data['pulse'];

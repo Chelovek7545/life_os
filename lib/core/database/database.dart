@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'dart:io';
 import 'sync_tables.dart';
+import 'resource_tables.dart';
 
 part 'database.g.dart';
 
@@ -168,6 +169,9 @@ class HabitEntries extends Table {
     SyncNoteCheckpoints,
     SyncConflictSettings,
     SyncConflictRequests,
+    Resources,
+    ResourceFiles,
+    ResourceCleanupJobs,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -195,6 +199,14 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  Future<void> _createResourceTriggers() => customStatement('''
+    CREATE TRIGGER IF NOT EXISTS resources_after_project_delete AFTER DELETE ON projects
+    BEGIN
+      INSERT OR IGNORE INTO resource_cleanup_jobs(project_id) VALUES (OLD.id);
+      DELETE FROM resources WHERE entity_type = 'project' AND entity_id = OLD.id;
+    END
+  ''');
+
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
@@ -204,11 +216,27 @@ class AppDatabase extends _$AppDatabase {
       onCreate: (Migrator m) async {
         await m.createAll();
         await _createSyncProjectionTriggers();
+        await _createResourceTriggers();
         await customStatement(
           'CREATE UNIQUE INDEX tags_sync_id_unique ON tags(sync_id)',
         );
       },
       onUpgrade: (Migrator m, int from, int to) async {
+        if (from < 19) {
+          final existing = (await customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table'",
+          ).get()).map((row) => row.read<String>('name')).toSet();
+          if (!existing.contains('resources')) {
+            await m.createTable(resources);
+          }
+          if (!existing.contains('resource_files')) {
+            await m.createTable(resourceFiles);
+          }
+          if (!existing.contains('resource_cleanup_jobs')) {
+            await m.createTable(resourceCleanupJobs);
+          }
+          await _createResourceTriggers();
+        }
         if (from < 16) {
           final columns = await customSelect('PRAGMA table_info(tasks)').get();
           if (!columns.any(
@@ -329,7 +357,7 @@ class TaskTagEntries extends Table {
 }
 
 const databaseFileName = 'tasks.sqlite';
-const databaseSchemaVersion = 18;
+const databaseSchemaVersion = 19;
 
 Future<Directory> defaultDatabaseDirectory() =>
     getApplicationDocumentsDirectory();

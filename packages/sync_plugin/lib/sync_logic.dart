@@ -10,4 +10,5 @@ export 'src/canvas_board_sync_codec.dart';
 export 'src/sync_payload.dart';
 export 'src/local_sync_contracts.dart';
 export 'src/sync_attachment.dart';
+export 'src/resource_sync_codec.dart';
 export 'src/conflict_session.dart';

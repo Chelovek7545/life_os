@@ -1,6 +1,7 @@
 export 'src/canvas_note.dart';
 export 'src/canvas_attachment.dart';
 export 'src/note_properties.dart';
+export 'src/project_resource.dart';
 
 class NoteReference {
   const NoteReference({required this.sourceId, required this.path});

@@ -6524,6 +6524,78 @@ abstract class AppLocalizations {
   /// **'Папок: {count}'**
   String folderChildCount(int count);
 
+  /// No description provided for @projectResources.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ресурсы'**
+  String get projectResources;
+
+  /// No description provided for @projectNoResources.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавьте файлы, заметки или канвасы проекта'**
+  String get projectNoResources;
+
+  /// No description provided for @resourceAddFile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить файл'**
+  String get resourceAddFile;
+
+  /// No description provided for @resourceLinkExisting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Привязать ресурс'**
+  String get resourceLinkExisting;
+
+  /// No description provided for @resourceCreateCanvas.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать канвас проекта'**
+  String get resourceCreateCanvas;
+
+  /// No description provided for @resourceExtendCanvas.
+  ///
+  /// In ru, this message translates to:
+  /// **'Дополнить из проекта'**
+  String get resourceExtendCanvas;
+
+  /// No description provided for @resourceDetach.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отвязать от проекта'**
+  String get resourceDetach;
+
+  /// No description provided for @resourceCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать копию'**
+  String get resourceCopy;
+
+  /// No description provided for @resourceUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Источник недоступен'**
+  String get resourceUnavailable;
+
+  /// No description provided for @resourceOpenExternal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть файл'**
+  String get resourceOpenExternal;
+
+  /// No description provided for @resourceSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск ресурсов'**
+  String get resourceSearch;
+
+  /// No description provided for @resourceSyncLimit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл сохранён локально. Синхронизация поддерживает вложения до 32 МиБ.'**
+  String get resourceSyncLimit;
+
   /// No description provided for @projectExpand.
   ///
   /// In ru, this message translates to:

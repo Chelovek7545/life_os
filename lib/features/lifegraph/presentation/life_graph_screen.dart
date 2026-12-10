@@ -1,4 +1,5 @@
 import 'package:graph_ui/graph_ui.dart';
+import 'package:life_os/features/resources/presentation/resource_file_opener.dart';
 import 'package:graph_api/graph_api.dart'
     show GraphLinkType, GraphNodeData, graphPredecessorIds;
 import 'dart:async';
@@ -442,6 +443,25 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                   noteBuilder: (context, state) {
                     final model = widget.viewModel;
                     final source = state.note.source;
+                    if (source?.sourceId == 'canvas') {
+                      return graph.DefaultNoteCard(
+                        state: state,
+                        theme: AppGraphThemes.dark,
+                        title: state.note.text,
+                        preview: Center(
+                          child: Icon(
+                            Icons.account_tree_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 42,
+                          ),
+                        ),
+                        onOpen: () => _openAttachment(state.note),
+                        onContextMenu:
+                            state.selected && state.selectionCount > 1
+                            ? state.onSelectionContextMenu
+                            : (position) => _showNoteMenu(state, position),
+                      );
+                    }
                     if (source?.sourceId == 'unsupported') {
                       return graph.DefaultNoteCard(
                         state: state,
@@ -466,7 +486,17 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                         title: p.basename(source.path),
                         interactivePreview:
                             tablePreview && _canvasTool != _CanvasTool.hand,
-                        preview: model.attachments == null
+                        preview:
+                            source.sourceId == 'attachment' &&
+                                canvasAttachmentKind(source.path) == null
+                            ? Center(
+                                child: Icon(
+                                  Icons.insert_drive_file_outlined,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  size: 42,
+                                ),
+                              )
+                            : model.attachments == null
                             ? Center(
                                 child: Text(
                                   context.l10n.attachmentPreviewError,
@@ -1084,6 +1114,37 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     final storage = widget.viewModel.attachments;
     final source = note.source;
     if (storage == null || source == null) return;
+    if (source.sourceId == 'canvas') {
+      final id = p.basenameWithoutExtension(source.path);
+      final target = widget.canvasChoices
+          .where((canvas) => canvas.id == id)
+          .firstOrNull;
+      if (target != null) {
+        Navigator.of(context).pop(target);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.resourceUnavailable)),
+        );
+      }
+      return;
+    }
+    if (source.sourceId == 'attachment' &&
+        canvasAttachmentKind(source.path) == null) {
+      try {
+        if (!await openResourceFile(source.path) && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.resourceUnavailable)),
+          );
+        }
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error.toString())));
+        }
+      }
+      return;
+    }
     await showCanvasAttachment(
       context,
       name: p.basename(source.path),
@@ -2059,6 +2120,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   Future<void> _showNoteMenu(graph.NoteState state, Offset position) async {
     state.select();
     if (state.note.source?.sourceId == 'attachment' ||
+        state.note.source?.sourceId == 'canvas' ||
         state.note.source?.sourceId == 'attachment-link' ||
         state.note.source?.sourceId == 'unsupported') {
       final action = await showCanvasContextMenu<CanvasNodeAction>(
@@ -2067,6 +2129,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         title: p.basename(state.note.source!.path),
         actions: [
           if (state.note.source?.sourceId == 'attachment' ||
+              state.note.source?.sourceId == 'canvas' ||
               state.note.source?.sourceId == 'attachment-link')
             CanvasContextOption(
               CanvasNodeAction.edit,

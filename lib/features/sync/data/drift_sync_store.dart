@@ -144,6 +144,7 @@ class DriftSyncStore
         );
 
   static int _version(String type, String? payload, {bool grouped = false}) {
+    if (type == 'resourceFile' || type == 'resourceLink') return 13;
     if (type == 'canvasBoard') return payload == null ? 11 : 12;
     if (type == 'canvasNode') return 8;
     if (type == 'sticker') {

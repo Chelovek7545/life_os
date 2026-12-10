@@ -3605,6 +3605,44 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get projectResources => 'Resources';
+
+  @override
+  String get projectNoResources =>
+      'Add files, notes or canvases to this project';
+
+  @override
+  String get resourceAddFile => 'Add file';
+
+  @override
+  String get resourceLinkExisting => 'Link resource';
+
+  @override
+  String get resourceCreateCanvas => 'Create project canvas';
+
+  @override
+  String get resourceExtendCanvas => 'Add missing project items';
+
+  @override
+  String get resourceDetach => 'Unlink from project';
+
+  @override
+  String get resourceCopy => 'Create a copy';
+
+  @override
+  String get resourceUnavailable => 'Source unavailable';
+
+  @override
+  String get resourceOpenExternal => 'Open file';
+
+  @override
+  String get resourceSearch => 'Search resources';
+
+  @override
+  String get resourceSyncLimit =>
+      'File saved locally. Attachment sync supports files up to 32 MiB.';
+
+  @override
   String get projectExpand => 'Expand branch';
 
   @override

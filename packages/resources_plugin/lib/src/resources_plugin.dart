@@ -11,6 +11,7 @@ class ResourcesPlugin {
     required Widget Function(BuildContext, ResourcesViewModel) screen,
     String Function(BuildContext context)? screenLabel,
     this._vault,
+    this._projectResources,
     Set<String> dependencies = const {},
   }) {
     plugins = List.unmodifiable([
@@ -32,6 +33,7 @@ class ResourcesPlugin {
   }
   final NotesCatalog _notes;
   final VaultNotesApi? _vault;
+  final ProjectResourcesApi? _projectResources;
   late final List<AppPlugin> plugins;
   ResourcesViewModel? _model;
   ResourcesViewModel get viewModel =>
@@ -51,6 +53,7 @@ class _ResourcesLifecycle implements AppPlugin {
     final model = ResourcesViewModel(
       notes: module._notes,
       vault: module._vault,
+      projectResources: module._projectResources,
       autoInitialize: false,
     );
     module._model = model;

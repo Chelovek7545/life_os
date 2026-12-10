@@ -6,6 +6,7 @@ class ResourcesViewModel extends ChangeNotifier {
   ResourcesViewModel({
     required this._notes,
     this._vault,
+    this.projectResources,
     bool autoInitialize = true,
   }) {
     if (autoInitialize) {
@@ -19,6 +20,7 @@ class ResourcesViewModel extends ChangeNotifier {
   }
   final NotesCatalog _notes;
   final VaultNotesApi? _vault;
+  final ProjectResourcesApi? projectResources;
   final _properties = NotePropertiesIndex();
   bool _indexDirty = true;
 

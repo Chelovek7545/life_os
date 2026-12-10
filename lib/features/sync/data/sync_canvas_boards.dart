@@ -171,6 +171,19 @@ class _BoardFile {
         details[_localPath] == true && node['text'] == _placeholderText;
     details.remove('cachedText');
     details.remove(_notesPath);
+    if (details['sourceId'] == 'canvas' &&
+        file != null &&
+        _relativeFile(file)) {
+      final id = p.posix.basenameWithoutExtension(file);
+      if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(id)) {
+        throw const FormatException('Invalid linked canvas ID.');
+      }
+      return {
+        ...node,
+        'file': '$id.canvas',
+        'pulse': {...details, 'canvasLink': id},
+      };
+    }
     if (!isFile && external is! String && !alreadyLocal) {
       return details.containsKey(_localPath)
           ? {...node, 'pulse': details..remove(_localPath)}
@@ -271,6 +284,17 @@ class _BoardFile {
     final localFile = details[_localPath] == true;
     details.remove('externalPath');
     final normalized = {...node, if (metadata is Map) 'pulse': details};
+    if (details['canvasLink'] case final String id) {
+      if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(id)) {
+        throw const FormatException('Invalid linked canvas ID.');
+      }
+      final target = await paths.storage.openCatalogCanvas(id);
+      return {
+        ...normalized,
+        'type': 'file',
+        'file': session.notePath(target.path),
+      };
+    }
     if (localFile) {
       final original = existing?['pulse'];
       final originalExternal = original is Map

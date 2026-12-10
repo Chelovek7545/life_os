@@ -1527,3 +1527,20 @@ NotePropertiesIndex хранится в памяти ResourcesViewModel и га�
 Фабрика notesBuilder соединяет детали проекта с ProjectNotesPanel через адаптер
 приложения. Пакеты проектов сохраняют прежние зависимости. Обратный индекс
 строится по Markdown активной Notes и подпапок и обновляется файловым потоком.
+
+## Ресурсы проектов (09.12.2026)
+
+Функция расширяет существующие модули без нового этапа архитектурного дробления.
+Вкладка «Ресурсы» проекта объединяет обычные файлы из Resources (SQLite v19),
+Markdown по YAML projects и канвасы по JSON pulse.projects. Файловые связи
+Markdown/Canvas не дублируются в Resources. Служебные ResourceFiles и
+ResourceCleanupJobs отвечают за постоянную идентичность и возобновляемую очистку.
+Четыре бизнес-поля Resources — entityId/entityType/fileType/filePath.
+
+ProjectResourcesApi находится в notes_api. Реализация и Drift-адаптер принадлежат
+приложению; ресурсы и Projects получают контракт через конструкторы/фабрику.
+Прямой зависимости resources_plugin на lifegraph_plugin нет. Файловый движок
+сохраняет YAML/JSON через прежние очереди/CAS, Pulse координирует правку открытых
+досок. Sync v13 разделяет постоянный файл, его байты и привязку к владельцу.
+
+Описание каталогов, таблиц и ответственности: [project-resources.md](project-resources.md).

@@ -224,7 +224,9 @@ class CanvasBoardDocument {
       try {
         final file = node['file'] as String;
         source = NoteReference(
-          sourceId: metadata['sourceId'] == 'attachment-link'
+          sourceId: metadata['sourceId'] == 'canvas'
+              ? 'canvas'
+              : metadata['sourceId'] == 'attachment-link'
               ? 'attachment-link'
               : metadata['sourceId'] != 'attachment' &&
                     file.toLowerCase().endsWith('.md')
@@ -255,7 +257,9 @@ class CanvasBoardDocument {
       y: (node['y'] as num).toDouble(),
       width: (node['width'] as num).toDouble(),
       height: (node['height'] as num).toDouble(),
-      index: metadata['noteIndex'] is int ? metadata['noteIndex'] as int : index,
+      index: metadata['noteIndex'] is int
+          ? metadata['noteIndex'] as int
+          : index,
     );
   }
 

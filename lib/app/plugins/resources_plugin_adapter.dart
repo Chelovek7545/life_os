@@ -10,12 +10,14 @@ ResourcesPlugin createResourcesPlugin({
   required PluginUiRegistry ui,
   VaultNotesApi? vault,
   ProjectsQueries? projects,
+  ProjectResourcesApi? projectResources,
   Set<String> dependencies = const {},
 }) => ResourcesPlugin(
   notes: notes,
   ui: ui,
   screenLabel: (context) => context.l10n.navLibrary,
   vault: vault,
+  projectResources: projectResources,
   dependencies: dependencies,
   screen: (_, model) => ResourcesScreen(viewModel: model, projects: projects),
 );

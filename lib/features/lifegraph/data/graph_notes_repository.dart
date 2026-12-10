@@ -31,7 +31,14 @@ class GraphNotesRepository
     final path = source == null
         ? null
         : _renamedPaths[p.normalize(source.path)];
-    if (source == null || path == null || source.sourceId != 'obsidian') {
+    if (source == null ||
+        path == null ||
+        !const {
+          'obsidian',
+          'attachment',
+          'attachment-link',
+          'canvas',
+        }.contains(source.sourceId)) {
       return note;
     }
     return CanvasNote(

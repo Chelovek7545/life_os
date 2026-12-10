@@ -249,10 +249,75 @@ class PulseScreenViewModel {
   Future<List<GraphNodeData>> canvasSources() =>
       _enqueue(() => graphBuilder.watchCanvasEntities('catalog').first);
 
+  Future<void> editCanvasDocument(
+    String id,
+    void Function(Map<String, dynamic> document, CanvasBoardSession session)
+    edit,
+  ) => _enqueue(() async {
+    final store = canvasStore ?? (throw StateError('Канвасы недоступны.'));
+    for (final graph in _graphs.toList()) {
+      if (!graph.isClosing && graph.currentCanvasId == id) await graph.flush();
+    }
+    final session = await store.openCatalogCanvas(id);
+    final raw = await session.read();
+    if (raw == null || await session.isDeleted()) {
+      throw StateError('Канвас больше недоступен.');
+    }
+    final document = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    edit(document, session);
+    final metadata = Map<String, dynamic>.from(document['pulse'] as Map? ?? {});
+    metadata['updatedAt'] = DateTime.now().toUtc().toIso8601String();
+    document['pulse'] = metadata;
+    await session.write(
+      const JsonEncoder.withIndent('  ').convert(document),
+      expected: raw,
+    );
+    for (final graph in _graphs.toList()) {
+      if (!graph.isClosing) await graph.refreshSyncedCanvas({id});
+    }
+    if (notesRepository is CanvasNotesCatalog) {
+      await (notesRepository as CanvasNotesCatalog).refreshCanvasNotes(id);
+    }
+    await _loadCanvases();
+  });
+
+  Future<CanvasSummary> copyCanvas(String id, {required String projectId}) =>
+      _enqueue(() async {
+        final store = canvasStore ?? (throw StateError('Канвасы недоступны.'));
+        for (final graph in _graphs.toList()) {
+          if (!graph.isClosing && graph.currentCanvasId == id) {
+            await graph.flush();
+          }
+        }
+        final original = await store.openCatalogCanvas(id);
+        final raw = await original.read();
+        if (raw == null || await original.isDeleted()) {
+          throw StateError('Канвас больше недоступен.');
+        }
+        final data = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        final metadata = Map<String, dynamic>.from(data['pulse'] as Map? ?? {});
+        final nextId = 'board-${const Uuid().v4()}';
+        metadata.remove('sphereId');
+        metadata.addAll({
+          'version': 1,
+          'canvasId': nextId,
+          'title': '${metadata['title'] ?? 'Канвас'} — копия',
+          'projects': [projectId],
+          'updatedAt': DateTime.now().toUtc().toIso8601String(),
+        });
+        data['pulse'] = metadata;
+        final next = await store.openCatalogCanvas(nextId);
+        final content = const JsonEncoder.withIndent('  ').convert(data);
+        await next.write(content, expected: null);
+        await _loadCanvases();
+        return CanvasSummary.read(nextId, content)!;
+      });
+
   Future<CanvasSummary> createCanvas({
     required String title,
     String? sourceId,
     Set<String> selectedIds = const {},
+    List<String> projectIds = const [],
   }) => _enqueue(() async {
     final store = canvasStore ?? (throw StateError('Канвасы недоступны.'));
     final name = title.trim();
@@ -305,6 +370,7 @@ class PulseScreenViewModel {
         'version': 1,
         'canvasId': id,
         'title': name,
+        if (projectIds.isNotEmpty) 'projects': projectIds,
         'updatedAt': DateTime.now().toUtc().toIso8601String(),
         'sourceId': ?source?.id,
         'sourceKind': ?source?.kind,

@@ -104,6 +104,7 @@ Map<String, Object?> createCanvasDocument({
     if (source != null &&
         source.sourceId != 'obsidian' &&
         source.sourceId != 'attachment' &&
+        source.sourceId != 'canvas' &&
         source.sourceId != 'attachment-link') {
       throw UnsupportedError('Unsupported note source: ${source.sourceId}');
     }
@@ -124,6 +125,7 @@ Map<String, Object?> createCanvasDocument({
         'noteIndex': note.index,
         if (source != null) 'cachedText': note.text,
         if (source?.sourceId == 'attachment' ||
+            source?.sourceId == 'canvas' ||
             source?.sourceId == 'attachment-link')
           'sourceId': source!.sourceId,
         if (source != null && relative == null) 'externalPath': source.path,

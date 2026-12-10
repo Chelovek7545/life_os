@@ -1319,6 +1319,8 @@ class LanSyncService
       await remote.hello(preserveConflictOwner: preserveOwner);
       check();
       final sections = remote.sections ?? SyncSection.revisions;
+      await _reconcileFiles(sections);
+      check();
       final files = sections.contains(SyncSection.attachments)
           ? await _planAttachments(
               remote,
@@ -1331,8 +1333,6 @@ class LanSyncService
         await remote!.progress(progress);
       }
 
-      check();
-      await _reconcileFiles(sections);
       check();
       late SyncTransferProgress revisions;
       await SyncEngine().exchange(
@@ -1670,6 +1670,8 @@ class LanSyncService
           initiatorResolves ? (peerId: peer.id, deviceId: peer.id) : null,
         );
       }
+      _trusted(peer, generation);
+      await _reconcileFiles(sections ?? SyncSection.revisions);
       _trusted(peer, generation);
     } catch (_) {
       if (_incoming == (id: id, peerId: peer.id)) {

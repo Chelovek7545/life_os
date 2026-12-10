@@ -215,6 +215,25 @@ class GraphStorageRepository
     return (binary as VaultBinaryFiles).readBytes(path, limit: limit);
   }
 
+  Future<void> remapResourceReferences(String previous, String next) {
+    _check();
+    final epoch = _rootEpoch;
+    final operation = _renames.then((_) async {
+      if (epoch != _rootEpoch) throw StateError('Папка Pulse изменилась.');
+      for (final owner in {?_active, ?obsidian}) {
+        await owner.remapNoteReferences(previous, next);
+      }
+      await onNoteRenamed?.call(previous, next);
+      return next;
+    });
+    _renames = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    _copies.add(operation);
+    return operation.whenComplete(() => _copies.remove(operation));
+  }
+
   StreamSubscription<NotePathChange>? _activeRenames;
   StreamSubscription<NotePathChange>? _obsidianRenames;
   @override
@@ -821,6 +840,8 @@ class GraphStorageRepository
 
   @override
   Future<String> readContent(String path) => _reader(path).readContent(path);
+  Future<void> setNoteProject(String path, String projectId, bool attached) =>
+      _reader(path).setNoteProject(path, projectId, attached);
   @override
   Future<void> writeContent(String path, String text) =>
       _reader(path).writeContent(path, text);
@@ -878,7 +899,9 @@ class GraphStorageRepository
     _check();
     if (_active == null || state.vaultPath.isEmpty) {
       final fallback = volatileFallback;
-      if (fallback == null) throw StateError('Выберите папку Pulse для канвасов.');
+      if (fallback == null) {
+        throw StateError('Выберите папку Pulse для канвасов.');
+      }
       final epoch = _rootEpoch;
       final session = await fallback.openCatalogCanvas(id);
       return _GraphBoardSession(session, () {
