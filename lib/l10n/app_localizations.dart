@@ -5420,6 +5420,276 @@ abstract class AppLocalizations {
   /// **'Объединить вручную'**
   String get syncMergeManually;
 
+  /// No description provided for @syncNoteMergeHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите строки с каждого устройства. Можно оставить строки обеих версий, убрать фрагмент или отредактировать результат перед сохранением.'**
+  String get syncNoteMergeHelp;
+
+  /// No description provided for @syncMergeCommonLines.
+  ///
+  /// In ru, this message translates to:
+  /// **'Общие строки сохраняются автоматически.'**
+  String get syncMergeCommonLines;
+
+  /// No description provided for @syncMergeResult.
+  ///
+  /// In ru, this message translates to:
+  /// **'Итоговая заметка'**
+  String get syncMergeResult;
+
+  /// No description provided for @syncMergeEmptyLine.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пустая строка'**
+  String get syncMergeEmptyLine;
+
+  /// No description provided for @syncMergeFragment.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фрагмент {number}'**
+  String syncMergeFragment(int number);
+
+  /// No description provided for @syncMergeUseFragment.
+  ///
+  /// In ru, this message translates to:
+  /// **'Взять из «{name}»'**
+  String syncMergeUseFragment(String name);
+
+  /// No description provided for @syncMergeSkipFragment.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать фрагмент'**
+  String get syncMergeSkipFragment;
+
+  /// No description provided for @syncMergeEditedHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'В итоговом тексте есть ручные правки. Сбросьте их, чтобы вернуться к выбору строк.'**
+  String get syncMergeEditedHelp;
+
+  /// No description provided for @syncMergeResetEdits.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить правки результата'**
+  String get syncMergeResetEdits;
+
+  /// No description provided for @syncMergeAcceptLeft.
+  ///
+  /// In ru, this message translates to:
+  /// **'Принять всё слева'**
+  String get syncMergeAcceptLeft;
+
+  /// No description provided for @syncMergeAcceptRight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Принять всё справа'**
+  String get syncMergeAcceptRight;
+
+  /// No description provided for @syncMergeAutomatic.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автообъединение'**
+  String get syncMergeAutomatic;
+
+  /// No description provided for @syncMergeAutoHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Применить независимые правки относительно общей версии. Пересекающиеся изменения выберите вручную.'**
+  String get syncMergeAutoHelp;
+
+  /// No description provided for @syncMergeNoBase.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для автообъединения нужна общая версия в истории синхронизации.'**
+  String get syncMergeNoBase;
+
+  /// No description provided for @syncMergeSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Найти в заметке…'**
+  String get syncMergeSearch;
+
+  /// No description provided for @syncMergeDisplay.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вид сравнения'**
+  String get syncMergeDisplay;
+
+  /// No description provided for @syncMergeLineNumbers.
+  ///
+  /// In ru, this message translates to:
+  /// **'Номера строк'**
+  String get syncMergeLineNumbers;
+
+  /// No description provided for @syncMergeBoth.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оставить обе строки'**
+  String get syncMergeBoth;
+
+  /// No description provided for @syncMergeChooseLine.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать версию строки'**
+  String get syncMergeChooseLine;
+
+  /// No description provided for @syncMergeFromVersion.
+  ///
+  /// In ru, this message translates to:
+  /// **'из {name}'**
+  String syncMergeFromVersion(String name);
+
+  /// No description provided for @syncMergeCombined.
+  ///
+  /// In ru, this message translates to:
+  /// **'Объединено'**
+  String get syncMergeCombined;
+
+  /// No description provided for @syncMergeVersion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Версия {name}'**
+  String syncMergeVersion(String name);
+
+  /// No description provided for @syncMergeLineCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, =0{0 строк} one{{count} строка} few{{count} строки} many{{count} строк} other{{count} строки}}'**
+  String syncMergeLineCount(int count);
+
+  /// No description provided for @syncMergeReady.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово к сохранению'**
+  String get syncMergeReady;
+
+  /// No description provided for @syncMergePreview.
+  ///
+  /// In ru, this message translates to:
+  /// **'Предпросмотр'**
+  String get syncMergePreview;
+
+  /// No description provided for @syncMergeEditResult.
+  ///
+  /// In ru, this message translates to:
+  /// **'Редактировать итоговую заметку'**
+  String get syncMergeEditResult;
+
+  /// No description provided for @syncDiffTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Конфликт синхронизации'**
+  String get syncDiffTitle;
+
+  /// No description provided for @syncDiffAllLeft.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всё слева'**
+  String get syncDiffAllLeft;
+
+  /// No description provided for @syncDiffAllRight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всё справа'**
+  String get syncDiffAllRight;
+
+  /// No description provided for @syncDiffConflicts.
+  ///
+  /// In ru, this message translates to:
+  /// **'Конфликты'**
+  String get syncDiffConflicts;
+
+  /// No description provided for @syncDiffSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск по тексту'**
+  String get syncDiffSearch;
+
+  /// No description provided for @syncDiffRemaining.
+  ///
+  /// In ru, this message translates to:
+  /// **'{pending} из {total} осталось'**
+  String syncDiffRemaining(int pending, int total);
+
+  /// No description provided for @syncDiffResolved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Решено {resolved} из {total} конфликтов'**
+  String syncDiffResolved(int resolved, int total);
+
+  /// No description provided for @syncDiffAllResolved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все конфликты решены'**
+  String get syncDiffAllResolved;
+
+  /// No description provided for @syncDiffUnresolved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Решение не выбрано'**
+  String get syncDiffUnresolved;
+
+  /// No description provided for @syncDiffUnresolvedRow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не выбрана версия'**
+  String get syncDiffUnresolvedRow;
+
+  /// No description provided for @syncDiffCycleHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Строка {number}: {state}. Нажмите, чтобы сменить решение'**
+  String syncDiffCycleHint(int number, String state);
+
+  /// No description provided for @syncDiffClickHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нажмите на значок, чтобы сменить решение'**
+  String get syncDiffClickHint;
+
+  /// No description provided for @syncDiffNoResults.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет подходящих строк'**
+  String get syncDiffNoResults;
+
+  /// No description provided for @syncDiffDraft.
+  ///
+  /// In ru, this message translates to:
+  /// **'Черновик'**
+  String get syncDiffDraft;
+
+  /// No description provided for @syncDiffApply.
+  ///
+  /// In ru, this message translates to:
+  /// **'Применить'**
+  String get syncDiffApply;
+
+  /// No description provided for @syncDiffDraftSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Черновик слияния сохранён на этом устройстве'**
+  String get syncDiffDraftSaved;
+
+  /// No description provided for @syncDiffDraftFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить или открыть черновик слияния'**
+  String get syncDiffDraftFailed;
+
+  /// No description provided for @syncDiffDiscardTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить правки результата?'**
+  String get syncDiffDiscardTitle;
+
+  /// No description provided for @syncDiffDiscardBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменение решения для строки заменит текст, который вы отредактировали вручную.'**
+  String get syncDiffDiscardBody;
+
   /// No description provided for @syncConfirmDeletion.
   ///
   /// In ru, this message translates to:

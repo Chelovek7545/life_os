@@ -162,6 +162,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
   bool _addingDevice = false;
   bool _showQr = false;
   bool _showConflicts = false;
+  bool _mergingNote = false;
   late final int _generation;
 
   @override
@@ -502,11 +503,21 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
               ),
             );
 
+      final narrowNote = _mergingNote && MediaQuery.sizeOf(context).width < 680;
       return Dialog(
-        shape: RoundedRectangleBorder(side: BorderSide(color: Colors.transparent)),
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: Colors.transparent),
+        ),
         alignment: Alignment.topCenter,
-        insetPadding: const EdgeInsets.all(AppSpacing.md),
-        constraints: _showConflicts
+        insetPadding: _mergingNote
+            ? EdgeInsets.symmetric(
+                horizontal: narrowNote ? 8 : 24,
+                vertical: narrowNote ? 12 : 32,
+              )
+            : const EdgeInsets.all(AppSpacing.md),
+        constraints: _mergingNote
+            ? const BoxConstraints(maxWidth: 1120, maxHeight: 1120)
+            : _showConflicts
             ? const BoxConstraints(maxWidth: 1320, maxHeight: 820)
             : const BoxConstraints(maxWidth: 752),
         backgroundColor: Colors.transparent,
@@ -518,23 +529,31 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
           child: FadeTransition(
             opacity: entrance,
             child: GlassPanel(
-              borderRadius: 28,
+              borderRadius: _mergingNote ? (narrowNote ? 16 : 24) : 28,
               blurLevel: 20,
-              borderColor: AppColors.borderGlass,
-              color: _showConflicts
+              borderColor: _mergingNote
+                  ? const Color(0x14FFFFFF)
+                  : AppColors.borderGlass,
+              color: _mergingNote
+                  ? const Color(0xFF141212)
+                  : _showConflicts
                   ? const Color(0xF41A1A20)
                   : const Color(0xE7201A1D),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(27),
+                borderRadius: BorderRadius.circular(
+                  _mergingNote ? (narrowNote ? 15 : 23) : 27,
+                ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: Alignment.topLeft,
-                      radius: 1.25,
-                      colors: _showConflicts
-                          ? const [Color(0x4A494653), Color(0x17141419)]
-                          : const [Color(0x46593329), Color(0x17141419)],
-                    ),
+                    gradient: _mergingNote
+                        ? null
+                        : RadialGradient(
+                            center: Alignment.topLeft,
+                            radius: 1.25,
+                            colors: _showConflicts
+                                ? const [Color(0x4A494653), Color(0x17141419)]
+                                : const [Color(0x46593329), Color(0x17141419)],
+                          ),
                   ),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
@@ -544,6 +563,9 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                           isCurrent: widget.isCurrent,
                           onBack: () => setState(() => _showConflicts = false),
                           onClose: () => Navigator.pop(context),
+                          onNoteMergeChanged: (value) {
+                            if (mounted) setState(() => _mergingNote = value);
+                          },
                         );
                       }
                       final compact = constraints.maxWidth < 480;

@@ -2961,6 +2961,169 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncMergeManually => 'Merge manually';
 
   @override
+  String get syncNoteMergeHelp =>
+      'Select lines from each device. You can keep lines from both versions, omit a fragment, or edit the result before saving.';
+
+  @override
+  String get syncMergeCommonLines => 'Shared lines are kept automatically.';
+
+  @override
+  String get syncMergeResult => 'Resulting note';
+
+  @override
+  String get syncMergeEmptyLine => 'Empty line';
+
+  @override
+  String syncMergeFragment(int number) {
+    return 'Fragment $number';
+  }
+
+  @override
+  String syncMergeUseFragment(String name) {
+    return 'Use $name';
+  }
+
+  @override
+  String get syncMergeSkipFragment => 'Omit fragment';
+
+  @override
+  String get syncMergeEditedHelp =>
+      'The result contains manual edits. Reset these edits to resume selecting lines.';
+
+  @override
+  String get syncMergeResetEdits => 'Reset result edits';
+
+  @override
+  String get syncMergeAcceptLeft => 'Accept all from left';
+
+  @override
+  String get syncMergeAcceptRight => 'Accept all from right';
+
+  @override
+  String get syncMergeAutomatic => 'Auto merge';
+
+  @override
+  String get syncMergeAutoHelp =>
+      'Apply independent changes from the common version. Review overlapping edits manually.';
+
+  @override
+  String get syncMergeNoBase =>
+      'Auto merge requires a common version in the sync history.';
+
+  @override
+  String get syncMergeSearch => 'Find in note…';
+
+  @override
+  String get syncMergeDisplay => 'Comparison display';
+
+  @override
+  String get syncMergeLineNumbers => 'Line numbers';
+
+  @override
+  String get syncMergeBoth => 'Keep both lines';
+
+  @override
+  String get syncMergeChooseLine => 'Choose the line version';
+
+  @override
+  String syncMergeFromVersion(String name) {
+    return 'from $name';
+  }
+
+  @override
+  String get syncMergeCombined => 'Merged';
+
+  @override
+  String syncMergeVersion(String name) {
+    return 'Version $name';
+  }
+
+  @override
+  String syncMergeLineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '1 line',
+      zero: '0 lines',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncMergeReady => 'Ready to save';
+
+  @override
+  String get syncMergePreview => 'Preview';
+
+  @override
+  String get syncMergeEditResult => 'Edit resulting note';
+
+  @override
+  String get syncDiffTitle => 'Sync conflict';
+
+  @override
+  String get syncDiffAllLeft => 'All from left';
+
+  @override
+  String get syncDiffAllRight => 'All from right';
+
+  @override
+  String get syncDiffConflicts => 'Conflicts';
+
+  @override
+  String get syncDiffSearch => 'Search text';
+
+  @override
+  String syncDiffRemaining(int pending, int total) {
+    return '$pending of $total remaining';
+  }
+
+  @override
+  String syncDiffResolved(int resolved, int total) {
+    return '$resolved of $total conflicts resolved';
+  }
+
+  @override
+  String get syncDiffAllResolved => 'All conflicts resolved';
+
+  @override
+  String get syncDiffUnresolved => 'No decision selected';
+
+  @override
+  String get syncDiffUnresolvedRow => 'No version selected';
+
+  @override
+  String syncDiffCycleHint(int number, String state) {
+    return 'Line $number: $state. Click to change the decision';
+  }
+
+  @override
+  String get syncDiffClickHint => 'Click an icon to change the decision';
+
+  @override
+  String get syncDiffNoResults => 'No matching lines';
+
+  @override
+  String get syncDiffDraft => 'Draft';
+
+  @override
+  String get syncDiffApply => 'Apply';
+
+  @override
+  String get syncDiffDraftSaved => 'Merge draft saved on this device';
+
+  @override
+  String get syncDiffDraftFailed => 'Could not save or open the merge draft';
+
+  @override
+  String get syncDiffDiscardTitle => 'Reset result edits?';
+
+  @override
+  String get syncDiffDiscardBody =>
+      'Changing a line decision will replace the text you edited manually.';
+
+  @override
   String get syncConfirmDeletion => 'Confirm deletion';
 
   @override

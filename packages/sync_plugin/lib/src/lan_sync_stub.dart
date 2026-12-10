@@ -14,7 +14,8 @@ class LanSyncService
         AppPlugin,
         LocalSyncControl,
         ConflictModeControl,
-        SyncSectionControl {
+        SyncSectionControl,
+        SyncNoteMergeBaseReader {
   @override
   int get generation => 0;
   @override
@@ -98,6 +99,9 @@ class LanSyncService
   Future<void> revoke(String id) async => _unsupported();
   @override
   Future<Map<String, List<SyncRevision>>> conflicts() async => _unsupported();
+  @override
+  Future<SyncRevision?> noteMergeBase(Set<String> revisionIds) async =>
+      _unsupported();
   @override
   Future<void> resolve(
     SyncRevision chosen,

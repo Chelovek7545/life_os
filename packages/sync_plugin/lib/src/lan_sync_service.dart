@@ -216,7 +216,8 @@ class LanSyncService
         AppPlugin,
         LocalSyncControl,
         ConflictModeControl,
-        SyncSectionControl {
+        SyncSectionControl,
+        SyncNoteMergeBaseReader {
   LanSyncService({
     required this.data,
     required this.secrets,
@@ -1408,6 +1409,15 @@ class LanSyncService
 
   @override
   Future<Map<String, List<SyncRevision>>> conflicts() => data.conflicts();
+
+  @override
+  Future<SyncRevision?> noteMergeBase(Set<String> revisionIds) async {
+    final reader = data;
+    return reader is SyncNoteMergeBaseReader
+        ? (reader as SyncNoteMergeBaseReader).noteMergeBase(revisionIds)
+        : null;
+  }
+
   @override
   Future<Map<String, String>> entityNames({bool liveOnly = false}) =>
       data.entityNames(liveOnly: liveOnly);

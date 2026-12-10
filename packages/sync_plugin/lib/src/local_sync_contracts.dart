@@ -23,6 +23,10 @@ abstract interface class SyncSectionControl {
 
 typedef SyncIssueCounts = ({int conflicts, int pending});
 
+abstract interface class SyncNoteMergeBaseReader {
+  Future<SyncRevision?> noteMergeBase(Set<String> revisionIds);
+}
+
 abstract interface class LocalSyncData {
   SyncStore get store;
   Future<SyncIdentity?> existingIdentity();

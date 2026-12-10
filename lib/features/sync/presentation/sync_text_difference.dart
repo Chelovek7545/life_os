@@ -145,10 +145,28 @@ void _markChangedLines(
   Set<int> leftChanges,
   Set<int> rightChanges,
 ) {
+  final matches = syncTextLineMatches(left, right);
+  final leftMatches = {for (final match in matches) match.$1};
+  final rightMatches = {for (final match in matches) match.$2};
+  leftChanges.addAll(
+    Iterable<int>.generate(
+      left.length,
+    ).where((index) => !leftMatches.contains(index)),
+  );
+  rightChanges.addAll(
+    Iterable<int>.generate(
+      right.length,
+    ).where((index) => !rightMatches.contains(index)),
+  );
+}
+
+List<(int, int)> syncTextLineMatches(List<String> left, List<String> right) {
+  final matches = <(int, int)>[];
   var start = 0;
   var leftEnd = left.length;
   var rightEnd = right.length;
   while (start < leftEnd && start < rightEnd && left[start] == right[start]) {
+    matches.add((start, start));
     start++;
   }
   while (leftEnd > start &&
@@ -160,13 +178,10 @@ void _markChangedLines(
   final height = leftEnd - start;
   final width = rightEnd - start;
   if (height == 0 || width == 0 || height * width > 200000) {
-    leftChanges.addAll(
-      Iterable<int>.generate(height, (index) => start + index),
-    );
-    rightChanges.addAll(
-      Iterable<int>.generate(width, (index) => start + index),
-    );
-    return;
+    for (var index = 0; index < left.length - leftEnd; index++) {
+      matches.add((leftEnd + index, rightEnd + index));
+    }
+    return matches;
   }
 
   final stride = width + 1;
@@ -184,18 +199,17 @@ void _markChangedLines(
   while (row < height && column < width) {
     final index = row * stride + column;
     if (left[row + start] == right[column + start]) {
+      matches.add((row + start, column + start));
       row++;
       column++;
     } else if (lengths[index + stride] >= lengths[index + 1]) {
-      leftChanges.add(start + row++);
+      row++;
     } else {
-      rightChanges.add(start + column++);
+      column++;
     }
   }
-  while (row < height) {
-    leftChanges.add(start + row++);
+  for (var index = 0; index < left.length - leftEnd; index++) {
+    matches.add((leftEnd + index, rightEnd + index));
   }
-  while (column < width) {
-    rightChanges.add(start + column++);
-  }
+  return matches;
 }

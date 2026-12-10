@@ -21,6 +21,7 @@ class DriftSyncStore
     implements
         SyncStore,
         SectionedSyncStore,
+        SyncNoteMergeBaseReader,
         TaskMutationJournal,
         LocalSyncData {
   DriftSyncStore(this.db);
@@ -72,6 +73,40 @@ class DriftSyncStore
   Future<List<SyncRevision>> pendingRevisions() => readPending();
   @override
   Future<Map<String, List<SyncRevision>>> conflicts() => readConflicts();
+
+  @override
+  Future<SyncRevision?> noteMergeBase(Set<String> revisionIds) =>
+      db.transaction(() async {
+        if (revisionIds.length < 2) return null;
+        final notes = {
+          for (final revision in await _revisions())
+            if (revision.entityType == 'note') revision.id: revision,
+        };
+        if (revisionIds.any((id) => notes[id] == null || notes[id]!.deleted) ||
+            revisionIds.map((id) => notes[id]!.key).toSet().length != 1) {
+          return null;
+        }
+        Set<String>? common;
+        for (final id in revisionIds) {
+          final ancestors = <String>{};
+          final pending = [id];
+          while (pending.isNotEmpty) {
+            final next = pending.removeLast();
+            if (!ancestors.add(next)) continue;
+            final revision = notes[next];
+            if (revision == null) return null;
+            pending.addAll(revision.parents);
+          }
+          common = common == null ? ancestors : common.intersection(ancestors);
+        }
+        final latest = {...common!};
+        for (final id in common) {
+          latest.removeAll(notes[id]!.parents);
+        }
+        if (latest.length != 1) return null;
+        final base = notes[latest.single]!;
+        return base.deleted ? null : base;
+      });
   @override
   Future<Map<String, String>> entityNames({bool liveOnly = false}) =>
       db.transaction(() async {

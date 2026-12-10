@@ -2977,6 +2977,173 @@ class AppLocalizationsRu extends AppLocalizations {
   String get syncMergeManually => 'Объединить вручную';
 
   @override
+  String get syncNoteMergeHelp =>
+      'Выберите строки с каждого устройства. Можно оставить строки обеих версий, убрать фрагмент или отредактировать результат перед сохранением.';
+
+  @override
+  String get syncMergeCommonLines => 'Общие строки сохраняются автоматически.';
+
+  @override
+  String get syncMergeResult => 'Итоговая заметка';
+
+  @override
+  String get syncMergeEmptyLine => 'Пустая строка';
+
+  @override
+  String syncMergeFragment(int number) {
+    return 'Фрагмент $number';
+  }
+
+  @override
+  String syncMergeUseFragment(String name) {
+    return 'Взять из «$name»';
+  }
+
+  @override
+  String get syncMergeSkipFragment => 'Убрать фрагмент';
+
+  @override
+  String get syncMergeEditedHelp =>
+      'В итоговом тексте есть ручные правки. Сбросьте их, чтобы вернуться к выбору строк.';
+
+  @override
+  String get syncMergeResetEdits => 'Сбросить правки результата';
+
+  @override
+  String get syncMergeAcceptLeft => 'Принять всё слева';
+
+  @override
+  String get syncMergeAcceptRight => 'Принять всё справа';
+
+  @override
+  String get syncMergeAutomatic => 'Автообъединение';
+
+  @override
+  String get syncMergeAutoHelp =>
+      'Применить независимые правки относительно общей версии. Пересекающиеся изменения выберите вручную.';
+
+  @override
+  String get syncMergeNoBase =>
+      'Для автообъединения нужна общая версия в истории синхронизации.';
+
+  @override
+  String get syncMergeSearch => 'Найти в заметке…';
+
+  @override
+  String get syncMergeDisplay => 'Вид сравнения';
+
+  @override
+  String get syncMergeLineNumbers => 'Номера строк';
+
+  @override
+  String get syncMergeBoth => 'Оставить обе строки';
+
+  @override
+  String get syncMergeChooseLine => 'Выбрать версию строки';
+
+  @override
+  String syncMergeFromVersion(String name) {
+    return 'из $name';
+  }
+
+  @override
+  String get syncMergeCombined => 'Объединено';
+
+  @override
+  String syncMergeVersion(String name) {
+    return 'Версия $name';
+  }
+
+  @override
+  String syncMergeLineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count строки',
+      many: '$count строк',
+      few: '$count строки',
+      one: '$count строка',
+      zero: '0 строк',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncMergeReady => 'Готово к сохранению';
+
+  @override
+  String get syncMergePreview => 'Предпросмотр';
+
+  @override
+  String get syncMergeEditResult => 'Редактировать итоговую заметку';
+
+  @override
+  String get syncDiffTitle => 'Конфликт синхронизации';
+
+  @override
+  String get syncDiffAllLeft => 'Всё слева';
+
+  @override
+  String get syncDiffAllRight => 'Всё справа';
+
+  @override
+  String get syncDiffConflicts => 'Конфликты';
+
+  @override
+  String get syncDiffSearch => 'Поиск по тексту';
+
+  @override
+  String syncDiffRemaining(int pending, int total) {
+    return '$pending из $total осталось';
+  }
+
+  @override
+  String syncDiffResolved(int resolved, int total) {
+    return 'Решено $resolved из $total конфликтов';
+  }
+
+  @override
+  String get syncDiffAllResolved => 'Все конфликты решены';
+
+  @override
+  String get syncDiffUnresolved => 'Решение не выбрано';
+
+  @override
+  String get syncDiffUnresolvedRow => 'Не выбрана версия';
+
+  @override
+  String syncDiffCycleHint(int number, String state) {
+    return 'Строка $number: $state. Нажмите, чтобы сменить решение';
+  }
+
+  @override
+  String get syncDiffClickHint => 'Нажмите на значок, чтобы сменить решение';
+
+  @override
+  String get syncDiffNoResults => 'Нет подходящих строк';
+
+  @override
+  String get syncDiffDraft => 'Черновик';
+
+  @override
+  String get syncDiffApply => 'Применить';
+
+  @override
+  String get syncDiffDraftSaved =>
+      'Черновик слияния сохранён на этом устройстве';
+
+  @override
+  String get syncDiffDraftFailed =>
+      'Не удалось сохранить или открыть черновик слияния';
+
+  @override
+  String get syncDiffDiscardTitle => 'Сбросить правки результата?';
+
+  @override
+  String get syncDiffDiscardBody =>
+      'Изменение решения для строки заменит текст, который вы отредактировали вручную.';
+
+  @override
   String get syncConfirmDeletion => 'Подтвердить удаление';
 
   @override

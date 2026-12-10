@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:sync_plugin/sync_logic.dart';
@@ -9,6 +10,7 @@ import 'package:sync_plugin/sync_logic.dart';
 import 'sync_conflict_comparison.dart';
 import 'sync_failure_label.dart';
 import 'sync_text_difference.dart';
+import 'sync_note_merge_editor.dart';
 
 const _conflictAccent = Color(0xFFFF923F);
 
@@ -19,11 +21,13 @@ class SyncConflictsPanel extends StatefulWidget {
     required this.isCurrent,
     required this.onBack,
     required this.onClose,
+    this.onNoteMergeChanged,
   });
 
   final LocalSyncControl control;
   final bool Function() isCurrent;
   final VoidCallback onBack, onClose;
+  final ValueChanged<bool>? onNoteMergeChanged;
 
   @override
   State<SyncConflictsPanel> createState() => _SyncConflictsPanelState();
@@ -39,9 +43,12 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
   bool _loading = true, _saving = false, _reloadRequired = false;
   bool _showAllFields = true;
   Map<SyncFieldDifference, int>? _mergeChoices;
+  SyncNoteMergeDraft? _noteMergeDraft;
+  Map<String, String?> _noteBases = {};
   StreamSubscription<LocalSyncState>? _sync;
   late LocalSyncState _previousSync;
   bool _refreshPending = false;
+  bool _draftBusy = false;
 
   List<SyncRevision> get _versions => _groups[_group] ?? const [];
   bool get _hasDeletion => _versions.any((revision) => revision.deleted);
@@ -88,9 +95,11 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
     final previous = _previousSync;
     _previousSync = state;
     if (previous.canResolveConflicts && !state.canResolveConflicts) {
+      if (_noteMergeDraft != null) widget.onNoteMergeChanged?.call(false);
       setState(() {
         _selectedVersionId = null;
         _mergeChoices = null;
+        _noteMergeDraft = null;
       });
     }
     if (previous.conflictCount != state.conflictCount ||
@@ -123,10 +132,27 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
         control.conflicts(),
         control.entityNames(),
       ).wait;
+      final bases = <String, String?>{};
+      if (control is SyncNoteMergeBaseReader) {
+        for (final entry in groups.entries) {
+          if (entry.value.isEmpty ||
+              entry.value.first.entityType != 'note' ||
+              entry.value.any((version) => version.deleted)) {
+            continue;
+          }
+          final base = await (control as SyncNoteMergeBaseReader).noteMergeBase(
+            entry.value.map((version) => version.id).toSet(),
+          );
+          bases[entry.key] = base == null
+              ? null
+              : MarkdownSyncNote.decode(base.payload!).text;
+        }
+      }
       if (!mounted || !widget.isCurrent()) return;
       setState(() {
         final previous = _versions;
         _names = names;
+        _noteBases = bases;
         final device = control.state.deviceId;
         _groups = {
           for (final entry in groups.entries)
@@ -166,9 +192,12 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
   }
 
   void _selectGroup(String? key) {
+    final hadNoteMerge = _noteMergeDraft != null;
     _group = key;
     _selectedVersionId = null;
     _mergeChoices = null;
+    _noteMergeDraft = null;
+    if (hadNoteMerge) widget.onNoteMergeChanged?.call(false);
     _updateComparison();
   }
 
@@ -225,7 +254,10 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
     } catch (error) {
       if (!mounted || !widget.isCurrent()) return;
       setState(() {
-        _reloadRequired = mergedPayload == null;
+        _reloadRequired =
+            mergedPayload == null ||
+            error is LocalSyncException &&
+                error.reason == LocalSyncFailure.conflictChanged;
         _error = (context) => _message(
           context,
           error,
@@ -244,8 +276,19 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
     final versions = _versions;
     final choices = _mergeChoices;
     if (choices == null || versions.isEmpty) return;
+    if (versions.first.entityType == 'note' &&
+        _noteMergeDraft?.canApply != true) {
+      return;
+    }
     try {
-      final payload = buildMergedSyncPayload(versions, choices);
+      var payload = buildMergedSyncPayload(versions, choices);
+      if (versions.first.entityType == 'note') {
+        final note = MarkdownSyncNote.decode(payload);
+        payload = MarkdownSyncNote(
+          note.path,
+          _noteMergeDraft?.text ?? note.text,
+        ).encode();
+      }
       unawaited(_apply(versions.first, mergedPayload: payload));
     } on LocalSyncException catch (error) {
       setState(() => _error = (context) => labelSyncFailure(context, error));
@@ -256,6 +299,79 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
 
   String _message(BuildContext context, Object error, String fallback) =>
       error is LocalSyncException ? labelSyncFailure(context, error) : fallback;
+
+  String _draftKey(List<SyncRevision> versions) =>
+      'sync.note-diff.${widget.control.state.deviceId}.${versions.first.key}';
+
+  Future<void> _startMerge() async {
+    if (_versions.first.entityType != 'note') {
+      setState(() {
+        _mergeChoices = {};
+        _error = null;
+      });
+      return;
+    }
+    final versions = List<SyncRevision>.of(_versions);
+    final group = _group;
+    setState(() => _draftBusy = true);
+    try {
+      final draft = SyncNoteMergeDraft([
+        for (final version in versions)
+          MarkdownSyncNote.decode(version.payload!).text,
+      ], baseText: _noteBases[group]);
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getString(_draftKey(versions));
+      if (saved != null) {
+        draft.restore(saved, versions.map((version) => version.id).toList());
+      }
+      if (!mounted ||
+          !widget.isCurrent() ||
+          _group != group ||
+          _versions.map((version) => version.id).join(',') !=
+              versions.map((version) => version.id).join(',')) {
+        return;
+      }
+      setState(() {
+        _mergeChoices = {};
+        _noteMergeDraft = draft;
+        _error = null;
+      });
+      widget.onNoteMergeChanged?.call(true);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = (context) => context.l10n.syncDiffDraftFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _draftBusy = false);
+    }
+  }
+
+  Future<void> _saveNoteDraft() async {
+    final draft = _noteMergeDraft;
+    if (draft == null || _draftBusy || _saving) return;
+    final versions = List<SyncRevision>.of(_versions);
+    setState(() => _draftBusy = true);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (!await preferences.setString(
+        _draftKey(versions),
+        draft.encode(versions.map((version) => version.id).toList()),
+      )) {
+        throw StateError('Draft write failed.');
+      }
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(context.l10n.syncDiffDraftSaved)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = (context) => context.l10n.syncDiffDraftFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _draftBusy = false);
+    }
+  }
 
   List<String> _sources(LocalSyncState state, List<SyncRevision> versions) {
     final peers = {
@@ -278,202 +394,241 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<LocalSyncState>(
-    stream: widget.control.states,
-    initialData: widget.control.state,
-    builder: (context, snapshot) {
-      final state = snapshot.data ?? widget.control.state;
-      final versions = _versions;
-      final sources = _sources(state, versions);
-      final choices = _mergeChoices;
-      final selectedVersion = versions
-          .where((version) => version.id == _selectedVersionId)
-          .firstOrNull;
-      final locked =
-          _loading ||
-          _saving ||
-          state.busy ||
-          _reloadRequired ||
-          !state.canResolveConflicts;
-      final ownerName = state.peers
-          .where((peer) => peer.id == state.conflictOwnerId)
-          .firstOrNull
-          ?.name;
-      final theme = Theme.of(context);
+  Widget build(BuildContext context) => ScrollConfiguration(
+    behavior: syncConflictScrollBehavior,
+    child: StreamBuilder<LocalSyncState>(
+      stream: widget.control.states,
+      initialData: widget.control.state,
+      builder: (context, snapshot) {
+        final state = snapshot.data ?? widget.control.state;
+        final versions = _versions;
+        final sources = _sources(state, versions);
+        final choices = _mergeChoices;
+        final selectedVersion = versions
+            .where((version) => version.id == _selectedVersionId)
+            .firstOrNull;
+        final locked =
+            _loading ||
+            _saving ||
+            _draftBusy ||
+            state.busy ||
+            _reloadRequired ||
+            !state.canResolveConflicts;
+        final ownerName = state.peers
+            .where((peer) => peer.id == state.conflictOwnerId)
+            .firstOrNull
+            ?.name;
+        final theme = Theme.of(context);
 
-      return LayoutBuilder(
-        builder: (_, constraints) {
-          final scrollTogether = constraints.maxHeight < 390;
-          final sidebar =
-              _groups.isNotEmpty &&
-              constraints.maxWidth >= 878 &&
-              !scrollTogether;
-          final inset = constraints.maxWidth < 480 ? 12.0 : 20.0;
-          final comparisonWidth =
-              constraints.maxWidth - inset * 2 - (sidebar ? 242 : 0);
-          final labelWidth =
-              versions.length <= 3 &&
-                  comparisonWidth >= 144 + versions.length * 164
-              ? 130.0
-              : 0.0;
-          final columns =
-              versions.length <= 3 &&
-              (comparisonWidth - labelWidth) >= versions.length * 164;
-          final devices = [
-            for (final (index, version) in versions.indexed)
-              _DeviceColumnHeading(
-                name: sources[index],
-                local: version.deviceId == state.deviceId,
-                deleted: version.deleted,
-                selected: choices == null && version.id == _selectedVersionId,
-                onPressed: locked || choices != null || !_canChoose(version)
-                    ? null
-                    : () => setState(() => _selectedVersionId = version.id),
-              ),
-          ];
-          final comparison = [
-            if (_loading || _saving) const LinearProgressIndicator(),
-            if (!state.canResolveConflicts && versions.isNotEmpty)
-              _ConflictSurface(
-                child: Text(
-                  ownerName == null
-                      ? context.l10n.syncOwnerDecides
-                      : context.l10n.syncOwnerDeviceDecides(ownerName),
-                ),
-              ),
-            if (state.deliveringConflict)
-              _ConflictSurface(
-                child: Text(context.l10n.syncResolutionPendingDelivery),
-              ),
-            if (_error?.call(context) case final message?)
-              _ConflictSurface(
-                child: Text(
-                  message,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ),
-            if (!_loading && !_reloadRequired && versions.isEmpty)
-              _ConflictSurface(child: Text(context.l10n.syncNoConflicts)),
-            if (versions.isNotEmpty) ...[
-              _recordHeading(theme),
-              if (columns)
-                _ComparisonRow(labelWidth: labelWidth, children: devices)
-              else
-                Column(
-                  spacing: 8,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: devices,
-                ),
-              if (_differences.isEmpty)
-                _ConflictSurface(child: Text(context.l10n.syncVersionsMatch)),
-              for (final section in _differences) ...[
-                if (section.title case final title?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(title, style: theme.textTheme.titleSmall),
-                  ),
-                for (final field in section.fields)
-                  _ConflictField(
-                    key: ObjectKey(field.values),
-                    field: field,
-                    sources: sources,
-                    columns: columns,
-                    labelWidth: labelWidth,
+        return ColoredBox(
+          color: _noteMergeDraft == null
+              ? Colors.transparent
+              : const Color(0xFF141212),
+          child: LayoutBuilder(
+            builder: (_, constraints) {
+              final scrollTogether = constraints.maxHeight < 390;
+              final sidebar =
+                  _noteMergeDraft == null &&
+                  _groups.isNotEmpty &&
+                  constraints.maxWidth >= 878 &&
+                  !scrollTogether;
+              final inset = constraints.maxWidth < 480 ? 12.0 : 20.0;
+              final comparisonWidth =
+                  constraints.maxWidth - inset * 2 - (sidebar ? 242 : 0);
+              final labelWidth =
+                  versions.length <= 3 &&
+                      comparisonWidth >= 144 + versions.length * 164
+                  ? 130.0
+                  : 0.0;
+              final columns =
+                  versions.length <= 3 &&
+                  (comparisonWidth - labelWidth) >= versions.length * 164;
+              final devices = [
+                for (final (index, version) in versions.indexed)
+                  _DeviceColumnHeading(
+                    name: sources[index],
+                    local: version.deviceId == state.deviceId,
+                    deleted: version.deleted,
                     selected:
-                        choices != null && field.changed && field.path != null
-                        ? choices[field] ?? 0
-                        : null,
-                    onSelect:
-                        choices != null &&
-                            field.changed &&
-                            field.path != null &&
-                            !locked
-                        ? (index) => setState(() {
-                            choices[field] = index;
-                            _error = null;
-                          })
-                        : null,
+                        choices == null && version.id == _selectedVersionId,
+                    onPressed: locked || choices != null || !_canChoose(version)
+                        ? null
+                        : () => setState(() => _selectedVersionId = version.id),
                   ),
-              ],
-            ],
-          ];
-          final header = _header(
-            theme,
-            state.busy,
-            inset,
-            constraints.maxWidth >= 900,
-          );
-          final footer = versions.isEmpty
-              ? null
-              : _footer(theme, selectedVersion, locked, inset);
-          final navigation = sidebar || _groups.length > 1
-              ? _navigation(theme, sidebar, inset)
-              : null;
-          if (scrollTogether) {
-            return ListView(
-              key: ValueKey(_group),
-              shrinkWrap: true,
-              primary: false,
-              children: [
-                header,
-                ?navigation,
-                const SizedBox(height: 12),
-                for (final item in comparison)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(inset, 0, inset, 8),
-                    child: item,
+              ];
+              final mergingNote =
+                  choices != null && versions.firstOrNull?.entityType == 'note';
+              final comparison = [
+                if (_loading || _saving) const LinearProgressIndicator(),
+                if (!state.canResolveConflicts && versions.isNotEmpty)
+                  _ConflictSurface(
+                    child: Text(
+                      ownerName == null
+                          ? context.l10n.syncOwnerDecides
+                          : context.l10n.syncOwnerDeviceDecides(ownerName),
+                    ),
                   ),
-                ?footer,
-              ],
-            );
-          }
-          final detail = Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Flexible(
-                child: ListView.separated(
+                if (state.deliveringConflict)
+                  _ConflictSurface(
+                    child: Text(context.l10n.syncResolutionPendingDelivery),
+                  ),
+                if (_error?.call(context) case final message?)
+                  _ConflictSurface(
+                    child: Text(
+                      message,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                if (!_loading && !_reloadRequired && versions.isEmpty)
+                  _ConflictSurface(child: Text(context.l10n.syncNoConflicts)),
+                if (versions.isNotEmpty) ...[
+                  if (!mergingNote) _recordHeading(theme),
+                  if (!mergingNote && columns)
+                    _ComparisonRow(labelWidth: labelWidth, children: devices)
+                  else if (!mergingNote)
+                    Column(
+                      spacing: 8,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: devices,
+                    ),
+                  if (_differences.isEmpty)
+                    _ConflictSurface(
+                      child: Text(context.l10n.syncVersionsMatch),
+                    ),
+                  if (mergingNote)
+                    SyncNoteMergeEditor(
+                      key: ObjectKey(_noteMergeDraft),
+                      draft: _noteMergeDraft!,
+                      sources: sources,
+                      enabled: !locked,
+                      fileName: MarkdownSyncNote.decode(
+                        versions.first.payload!,
+                      ).path,
+                      localSources: [
+                        for (final version in versions)
+                          version.deviceId == state.deviceId,
+                      ],
+                      onClose: widget.onClose,
+                      onChanged: () => setState(() {}),
+                    )
+                  else
+                    for (final section in _differences) ...[
+                      if (section.title case final title?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(title, style: theme.textTheme.titleSmall),
+                        ),
+                      for (final field in section.fields)
+                        _ConflictField(
+                          key: ObjectKey(field.values),
+                          field: field,
+                          sources: sources,
+                          columns: columns,
+                          labelWidth: labelWidth,
+                          selected:
+                              choices != null &&
+                                  field.changed &&
+                                  field.path != null
+                              ? choices[field] ?? 0
+                              : null,
+                          onSelect:
+                              choices != null &&
+                                  field.changed &&
+                                  field.path != null &&
+                                  !locked
+                              ? (index) => setState(() {
+                                  choices[field] = index;
+                                  _error = null;
+                                })
+                              : null,
+                        ),
+                    ],
+                ],
+              ];
+              final header = _header(
+                theme,
+                state.busy,
+                inset,
+                constraints.maxWidth >= 900,
+              );
+              final footer = versions.isEmpty
+                  ? null
+                  : _footer(theme, selectedVersion, locked, inset);
+              final navigation =
+                  _noteMergeDraft == null && (sidebar || _groups.length > 1)
+                  ? _navigation(theme, sidebar, inset)
+                  : null;
+              if (scrollTogether) {
+                return ListView(
                   key: ValueKey(_group),
                   shrinkWrap: true,
                   primary: false,
-                  padding: EdgeInsets.fromLTRB(inset, 12, inset, 14),
-                  itemCount: comparison.length,
-                  itemBuilder: (_, index) => comparison[index],
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                ),
-              ),
-              ?footer,
-            ],
-          );
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              header,
-              if (!sidebar) ?navigation,
-              Flexible(
-                child: sidebar
-                    ? Stack(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(left: 242),
-                            child: detail,
-                          ),
-                          Positioned(
-                            top: 0,
-                            bottom: 0,
-                            left: 0,
-                            child: navigation!,
-                          ),
-                        ],
-                      )
-                    : detail,
-              ),
-            ],
-          );
-        },
-      );
-    },
+                  children: [
+                    if (!mergingNote) header,
+                    ?navigation,
+                    if (!mergingNote) const SizedBox(height: 12),
+                    for (final item in comparison)
+                      Padding(
+                        padding: mergingNote
+                            ? EdgeInsets.zero
+                            : EdgeInsets.fromLTRB(inset, 0, inset, 8),
+                        child: item,
+                      ),
+                    ?footer,
+                  ],
+                );
+              }
+              final detail = Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(
+                    child: ListView.separated(
+                      key: ValueKey(_group),
+                      shrinkWrap: true,
+                      primary: false,
+                      padding: mergingNote
+                          ? EdgeInsets.zero
+                          : EdgeInsets.fromLTRB(inset, 12, inset, 14),
+                      itemCount: comparison.length,
+                      itemBuilder: (_, index) => comparison[index],
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    ),
+                  ),
+                  ?footer,
+                ],
+              );
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!mergingNote) header,
+                  if (!sidebar) ?navigation,
+                  Flexible(
+                    child: sidebar
+                        ? Stack(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(left: 242),
+                                child: detail,
+                              ),
+                              Positioned(
+                                top: 0,
+                                bottom: 0,
+                                left: 0,
+                                child: navigation!,
+                              ),
+                            ],
+                          )
+                        : detail,
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    ),
   );
 
   Widget _header(ThemeData theme, bool busy, double inset, bool wide) =>
@@ -646,7 +801,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                 ),
             ],
           ),
-          if (_mergeChoices != null)
+          if (_mergeChoices != null && type != 'note')
             Text(
               context.l10n.syncChooseChangedValues,
               style: theme.textTheme.bodySmall,
@@ -771,6 +926,21 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
     bool locked,
     double inset,
   ) {
+    final noteDraft = _noteMergeDraft;
+    if (noteDraft != null) {
+      return SyncNoteMergeFooter(
+        draft: noteDraft,
+        enabled: !locked,
+        onCancel: () => setState(() {
+          _noteMergeDraft = null;
+          _mergeChoices = null;
+          _error = null;
+          widget.onNoteMergeChanged?.call(false);
+        }),
+        onDraft: _saveNoteDraft,
+        onApply: _saveMerge,
+      );
+    }
     final versions = _versions;
     final choices = _mergeChoices;
     final changedLabels = {
@@ -870,6 +1040,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                       ? null
                       : () => setState(() {
                           _mergeChoices = null;
+                          _noteMergeDraft = null;
                           _error = null;
                         }),
                   child: Text(context.l10n.cancel),
@@ -884,12 +1055,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                 if (canMerge)
                   OutlinedButton(
                     style: secondaryStyle,
-                    onPressed: locked
-                        ? null
-                        : () => setState(() {
-                            _mergeChoices = {};
-                            _error = null;
-                          }),
+                    onPressed: locked ? null : _startMerge,
                     child: Text(context.l10n.syncMergeManually),
                   ),
                 FilledButton.icon(

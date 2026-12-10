@@ -1097,11 +1097,29 @@ void main() {
       await b.resolve(
         chosenNote,
         noteConflict.map((version) => version.id).toSet(),
+        mergedPayload: MarkdownSyncNote(
+          MarkdownSyncNote.decode(chosenNote.payload!).path,
+          'Правка ПК\nПравка планшета',
+        ).encode(),
       );
       await b.synchronize(peer);
       expect(
         await filesA.readContent(original.absolutePath),
-        'Правка планшета',
+        'Правка ПК\nПравка планшета',
+      );
+      expect(await received.readAsString(), 'Правка ПК\nПравка планшета');
+      final resolved = (await bData.heads(chosenNote.key)).single;
+      expect(
+        resolved.parents.toSet(),
+        noteConflict.map((version) => version.id).toSet(),
+      );
+      await expectLater(
+        b.resolve(
+          chosenNote,
+          noteConflict.map((version) => version.id).toSet(),
+          mergedPayload: chosenNote.payload,
+        ),
+        throwsA(isA<LocalSyncException>()),
       );
       expect(
         (await habitsA.getEntry(habit.id, nextDay))!.status,
@@ -1116,7 +1134,7 @@ void main() {
       final renamedA = File(
         p.join(directory.path, 'pc', 'Notes', 'Новое имя.md'),
       );
-      expect(await renamedA.readAsString(), 'Правка планшета');
+      expect(await renamedA.readAsString(), 'Правка ПК\nПравка планшета');
       expect(await File(original.absolutePath).exists(), isFalse);
       await filesB.deleteMarkdownNote(renamed);
       await habitsB.deleteHabit(habit.id);

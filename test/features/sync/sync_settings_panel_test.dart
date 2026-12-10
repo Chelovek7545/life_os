@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:ui' as ui;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/features/sync/presentation/sync_completion_notice.dart';
 import 'package:life_os/features/sync/presentation/sync_conflicts_panel.dart';
+import 'package:life_os/features/sync/presentation/sync_note_merge_editor.dart';
+import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/scroll/compression_overscroll.dart';
 import 'package:life_os/features/sync/presentation/sync_quick_action.dart';
 import 'package:life_os/features/sync/presentation/sync_pairing_qr.dart';
 import 'package:life_os/features/sync/presentation/sync_radar.dart';
@@ -154,7 +158,10 @@ class _Control implements LocalSyncControl {
 
 void main() {
   late _Control control;
-  setUp(() => control = _Control());
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    control = _Control();
+  });
   tearDown(() => control.events.close());
 
   void reduceMotion(WidgetTester tester) {
@@ -1040,6 +1047,442 @@ void main() {
       expect(find.text('Синхронизация'), findsOneWidget);
     },
   );
+  testWidgets(
+    'note diff cycles decisions, blocks incomplete apply and preserves a saved draft',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.binding.setSurfaceSize(const Size(1100, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const note = MarkdownSyncNote('Plan.md', '');
+      control.variants = {
+        'note/${note.id}': [
+          for (final (id, text) in [
+            ('a', '# Plan\nLocal line\nTail local\n# End\n'),
+            ('b', '# Plan\nRemote line\nTail remote\n# End\n'),
+          ])
+            SyncRevision(
+              id: id,
+              deviceId: id,
+              entityId: note.id,
+              entityType: 'note',
+              schemaVersion: 5,
+              parents: [],
+              payload: MarkdownSyncNote(note.path, text).encode(),
+            ),
+        ],
+      };
+      control.state = LocalSyncState(
+        enrolled: true,
+        deviceId: 'a',
+        conflictCount: 1,
+      );
+      final locale = ValueNotifier(const Locale('en'));
+      addTearDown(locale.dispose);
+      await tester.pumpWidget(
+        localizedPanel(
+          locale,
+          SyncConflictsPanel(
+            control: control,
+            isCurrent: () => true,
+            onBack: () {},
+            onClose: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Merge manually'));
+      await tester.pumpAndSettle();
+      final apply = find.byKey(const ValueKey('merge-apply'));
+      expect(tester.widget<TextButton>(apply).onPressed, isNull);
+      final editor = tester.widget<SyncNoteMergeEditor>(
+        find.byType(SyncNoteMergeEditor),
+      );
+      for (final row in editor.draft.rows.where((row) => !row.changed)) {
+        expect(
+          find.byKey(ValueKey('merge-choice-${row.block}-${row.line}')),
+          findsNothing,
+        );
+      }
+      final changed = editor.draft.rows.where((row) => row.changed).toList();
+      for (final (index, row) in changed.indexed) {
+        final choice = find.byKey(
+          ValueKey('merge-choice-${row.block}-${row.line}'),
+        );
+        await tester.ensureVisible(choice);
+        for (var click = 0; click < (index == 0 ? 2 : 3); click++) {
+          await tester.tap(choice);
+          await tester.pumpAndSettle();
+        }
+      }
+      expect(find.byType(PopupMenuButton<int>), findsNothing);
+      expect(
+        editor.draft.text,
+        '# Plan\nRemote line\nTail local\nTail remote\n# End\n',
+      );
+      expect(control.calls, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('merge-save-draft')));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Merge manually'));
+      await tester.pumpAndSettle();
+      final restored = tester
+          .widget<SyncNoteMergeEditor>(find.byType(SyncNoteMergeEditor))
+          .draft;
+      expect(
+        restored.text,
+        '# Plan\nRemote line\nTail local\nTail remote\n# End\n',
+      );
+      expect(restored.canApply, isTrue);
+      await tester.binding.setSurfaceSize(const Size(360, 760));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SyncNoteMergeEditor>(find.byType(SyncNoteMergeEditor))
+            .enabled,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<SyncNoteMergeEditor>(find.byType(SyncNoteMergeEditor))
+            .draft
+            .canApply,
+        isTrue,
+      );
+      final firstRow = restored.rows.first;
+      final left = find.byKey(
+        ValueKey('merge-line-${firstRow.block}-0-${firstRow.line}'),
+      );
+      final right = find.byKey(
+        ValueKey('merge-line-${firstRow.block}-1-${firstRow.line}'),
+      );
+      await tester.ensureVisible(left);
+      expect(tester.getTopLeft(left).dx, lessThan(tester.getTopLeft(right).dx));
+      final edit = find.byKey(const ValueKey('merge-edit-result'));
+      await tester.ensureVisible(edit);
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(edit).onPressed, isNotNull);
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      const text = '# Plan\nFinal edits\n# End\n';
+      await tester.enterText(
+        find.byKey(const ValueKey('sync-note-merge-result')),
+        text,
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(restored.text, text);
+      locale.value = const Locale('ru');
+      await tester.pumpAndSettle();
+      expect(control.calls, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('merge-apply')));
+      await tester.pumpAndSettle();
+      expect(MarkdownSyncNote.decode(control.resolvedPayload!).text, text);
+      expect(control.resolvedBasis, {'a', 'b'});
+      expect(control.calls, ['resolve:a']);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('note diff confirms replacement of manually edited text', (
+    tester,
+  ) async {
+    final locale = ValueNotifier(const Locale('en'));
+    addTearDown(locale.dispose);
+    final draft = SyncNoteMergeDraft([
+      'same\nlocal\nend\n',
+      'same\nremote\nend\n',
+    ]);
+    await tester.pumpWidget(
+      localizedPanel(
+        locale,
+        SingleChildScrollView(
+          child: SyncNoteMergeEditor(
+            draft: draft,
+            sources: const ['PC', 'Tablet'],
+            enabled: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('merge-all-0')));
+    await tester.pumpAndSettle();
+    final edit = find.byKey(const ValueKey('merge-edit-result'));
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('sync-note-merge-result')),
+      'Handwritten',
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Save'));
+    await tester.pumpAndSettle();
+    final allRight = find.byKey(const ValueKey('merge-all-1'));
+    await tester.ensureVisible(allRight);
+    await tester.tap(allRight);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(draft.text, 'Handwritten');
+    await tester.tap(allRight);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reset result edits'));
+    await tester.pumpAndSettle();
+    expect(draft.text, 'same\nremote\nend\n');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'note diff automatically applies safe changes and filters without changing the result',
+    (tester) async {
+      final locale = ValueNotifier(const Locale('en'));
+      addTearDown(locale.dispose);
+      final draft = SyncNoteMergeDraft([
+        'new A\nold B\nleft C\n',
+        'old A\nnew B\nright C\n',
+      ], baseText: 'old A\nold B\nold C\n');
+      await tester.pumpWidget(
+        localizedPanel(
+          locale,
+          SingleChildScrollView(
+            child: SyncNoteMergeEditor(
+              draft: draft,
+              sources: const ['PC', 'Tablet'],
+              enabled: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(draft.text, 'new A\nnew B\n');
+      expect(draft.conflicts.length, 1);
+      final search = find.byKey(const ValueKey('merge-search'));
+      await tester.enterText(search, 'right C');
+      await tester.pumpAndSettle();
+      final comparison = find.byKey(const ValueKey('merge-comparison'));
+      expect(
+        find.descendant(
+          of: comparison,
+          matching: find.text('new A', findRichText: true),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: comparison,
+          matching: find.text('right C', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      expect(draft.unresolvedCount, 1);
+      await tester.enterText(search, '');
+      await tester.tap(find.byKey(const ValueKey('merge-all-1')));
+      await tester.pumpAndSettle();
+      expect(draft.text, 'new A\nnew B\nright C\n');
+      await tester.tap(find.byKey(const ValueKey('merge-conflicts-filter')));
+      await tester.pumpAndSettle();
+      expect(draft.text, 'new A\nnew B\nright C\n');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'note diff survives dialog resizing and keeps two aligned columns at large text scale',
+    (tester) async {
+      reduceMotion(tester);
+      await tester.binding.setSurfaceSize(const Size(1200, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final locale = ValueNotifier(const Locale('en'));
+      addTearDown(locale.dispose);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const note = MarkdownSyncNote('Scale.md', '');
+      control.variants = {
+        'note/${note.id}': [
+          for (final id in ['a', 'b'])
+            SyncRevision(
+              id: id,
+              deviceId: id,
+              entityId: note.id,
+              entityType: 'note',
+              schemaVersion: 5,
+              parents: [],
+              payload: MarkdownSyncNote(
+                note.path,
+                List.generate(
+                  40,
+                  (line) =>
+                      '$id: line $line with words wrapping across the column',
+                ).join('\n'),
+              ).encode(),
+            ),
+        ],
+      };
+      control.state = LocalSyncState(
+        enrolled: true,
+        deviceId: 'a',
+        conflictCount: 1,
+      );
+      await tester.pumpWidget(
+        localizedPanel(locale, SyncQuickAction(control: control)),
+      );
+      await tester.tap(find.byType(IconButton).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Conflicts: 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Merge manually'));
+      await tester.pumpAndSettle();
+      final draft = tester
+          .widget<SyncNoteMergeEditor>(find.byType(SyncNoteMergeEditor))
+          .draft;
+      expect(
+        tester.widget<Dialog>(find.byType(Dialog)).constraints!.maxWidth,
+        1120,
+      );
+      final first = draft.rows.first;
+      final choice = find.byKey(
+        ValueKey('merge-choice-${first.block}-${first.line}'),
+      );
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      expect(draft.unresolvedCount, 39);
+      final list = find.byKey(const ValueKey('merge-comparison'));
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: list, matching: find.byType(Scrollable)).first,
+      );
+      scroll.position.jumpTo(64);
+      await tester.pumpAndSettle();
+      final offset = scroll.position.pixels;
+      final next = draft.rows[3];
+      await tester.tap(
+        find.byKey(ValueKey('merge-choice-${next.block}-${next.line}')),
+      );
+      await tester.pumpAndSettle();
+      expect(scroll.position.pixels, offset);
+      expect(tester.takeException(), isNull);
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+      final editor = tester.widget<SyncNoteMergeEditor>(
+        find.byType(SyncNoteMergeEditor),
+      );
+      expect(
+        MediaQuery.textScalerOf(
+          tester.element(find.byType(SyncNoteMergeEditor)),
+        ).scale(12),
+        24,
+      );
+      expect(identical(editor.draft, draft), isTrue);
+      expect(draft.unresolvedCount, 38);
+      final left = tester.getRect(
+        find.byKey(ValueKey('merge-line-${next.block}-0-${next.line}')),
+      );
+      final right = tester.getRect(
+        find.byKey(ValueKey('merge-line-${next.block}-1-${next.line}')),
+      );
+      expect(left.top, right.top);
+      expect(left.height, right.height);
+      expect(left.left, lessThan(right.left));
+      final horizontal = find.byWidgetPredicate(
+        (widget) =>
+            widget is SingleChildScrollView &&
+            widget.scrollDirection == Axis.horizontal,
+      );
+      expect(horizontal, findsOneWidget);
+      final horizontalScroll = tester.state<ScrollableState>(
+        find
+            .descendant(of: horizontal, matching: find.byType(Scrollable))
+            .first,
+      );
+      expect(horizontalScroll.position.maxScrollExtent, greaterThan(0));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('merge-close')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncNoteMergeEditor), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'conflict window uses clamped scrolling without compression or stretching',
+    (tester) async {
+      final note = MarkdownSyncNote(
+        'Scroll.md',
+        List.generate(40, (index) => 'local $index').join('\n'),
+      );
+      control.variants = {
+        'note/${note.id}': [
+          for (final id in ['a', 'b'])
+            SyncRevision(
+              id: id,
+              deviceId: id,
+              entityId: note.id,
+              entityType: 'note',
+              schemaVersion: 5,
+              parents: [],
+              payload: MarkdownSyncNote(
+                note.path,
+                id == 'a' ? note.text : note.text.replaceAll('local', 'remote'),
+              ).encode(),
+            ),
+        ],
+      };
+      control.state = LocalSyncState(
+        enrolled: true,
+        deviceId: 'a',
+        conflictCount: 1,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          scrollBehavior: const AppScrollBehavior(),
+          home: Scaffold(
+            body: SyncConflictsPanel(
+              control: control,
+              isCurrent: () => true,
+              onBack: () {},
+              onClose: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Merge manually'));
+      await tester.pumpAndSettle();
+      final panel = find.byType(SyncConflictsPanel);
+      expect(
+        find.descendant(
+          of: panel,
+          matching: find.byType(CompressionOverscroll),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: panel,
+          matching: find.byType(StretchingOverscrollIndicator),
+        ),
+        findsNothing,
+      );
+      final list = find.byKey(const ValueKey('merge-comparison'));
+      await tester.ensureVisible(list);
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: list, matching: find.byType(Scrollable)).first,
+      );
+      expect(scroll.position.physics, isA<ClampingScrollPhysics>());
+      await tester.dragFrom(
+        tester.getTopLeft(list) + const Offset(70, 40),
+        const Offset(0, 180),
+      );
+      await tester.pumpAndSettle();
+      expect(scroll.position.pixels, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('wide conflict panel keeps the list beside aligned versions', (
     tester,
   ) async {
