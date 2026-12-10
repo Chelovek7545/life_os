@@ -241,7 +241,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final preview = find.byType(Markdown);
+    final preview = find.byWidgetPredicate((widget) => widget is Markdown);
     final state = tester.state<ScrollableState>(
       find.descendant(of: preview, matching: find.byType(Scrollable)).first,
     );
@@ -255,7 +255,8 @@ void main() {
     final toggle = find.byKey(const ValueKey('note-properties-toggle'));
     final toggleBefore = tester.getRect(toggle);
     final gesture = await tester.startGesture(tester.getCenter(preview));
-    await gesture.moveBy(const Offset(0, -160));
+    await gesture.moveBy(const Offset(0, -24));
+    await gesture.moveBy(const Offset(0, -136));
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.getRect(first).height, greaterThan(before.height));
     expect(tester.getRect(toggle), toggleBefore);

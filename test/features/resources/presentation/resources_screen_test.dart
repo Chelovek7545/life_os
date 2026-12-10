@@ -365,7 +365,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final field = find.byKey(const ValueKey('resource-note-body'));
-      final preview = find.byType(Markdown);
+      final preview = find.byWidgetPredicate((widget) => widget is Markdown);
       expect(
         tester.getRect(field).right,
         lessThan(tester.getRect(preview).left),
@@ -652,7 +652,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Offline'));
       await tester.pumpAndSettle();
-      expect(find.byType(Markdown), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((widget) => widget is Markdown),
+        findsOneWidget,
+      );
       expect(find.text('Body of Offline', findRichText: true), findsWidgets);
       expect(find.text('Редактирование'), findsNothing);
       expect(find.text('Сохранить'), findsNothing);
@@ -861,7 +864,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Graph file'));
       await tester.pumpAndSettle();
-      final preview = find.byType(Markdown);
+      final preview = find.byWidgetPredicate((widget) => widget is Markdown);
       final field = find.byKey(const ValueKey('resource-note-body'));
       expect(field, findsNothing);
       expect(find.text('План', findRichText: true), findsWidgets);

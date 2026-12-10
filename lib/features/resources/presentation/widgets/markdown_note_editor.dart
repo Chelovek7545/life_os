@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widget_previews.dart';
@@ -67,6 +68,10 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     text: widget.initialContent,
   );
   final _sourceFocus = FocusNode();
+  late final _previewScroll = ScrollController();
+  ThemeData? _previewTheme;
+  bool? _previewRoomy;
+  MarkdownStyleSheet? _previewStyle;
   late String _path = widget.path;
   late String _title = widget.title;
   late var _mode = widget.startEditing && widget.onSave != null
@@ -135,6 +140,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     _controller.removeListener(_documentChanged);
     _controller.dispose();
     _sourceFocus.dispose();
+    _previewScroll.dispose();
     super.dispose();
   }
 
@@ -218,6 +224,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                 final canSplit = width >= 840 * textScale;
                 final minHeight = 560.0 * math.max(1.0, textScale);
                 return SingleChildScrollView(
+                  primary: false,
                   physics: height < minHeight
                       ? null
                       : const NeverScrollableScrollPhysics(),
@@ -382,7 +389,12 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                           ? context.l10n.preview
                           : null,
                       trailing: _propertiesToggle(),
-                      child: _previewWithProperties(context, roomy: roomy),
+                      overlayContent: _propertiesOverlay(),
+                      overlayBuilder: (headerInset) => _preview(
+                        context,
+                        roomy: roomy,
+                        headerInset: headerInset,
+                      ),
                     ),
                   ),
               ],
@@ -526,29 +538,38 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     );
   }
 
-  Widget _previewWithProperties(BuildContext context, {required bool roomy}) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Offstage(
-            offstage: !_propertiesExpanded,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              child: NotePropertiesPanel(
-                content: _controller.text,
-                projects: widget.projects,
-                tagSuggestions: widget.tagSuggestions,
-                modifiedAt: widget.modifiedAt,
-                onChanged: widget.onSave != null && !_saving
-                    ? (text) => _controller.text = text
-                    : null,
-              ),
-            ),
-          ),
-          Expanded(child: _preview(context, roomy: roomy)),
-        ],
+  Widget _propertiesOverlay() => Listener(
+    onPointerSignal: (event) {
+      if (event is! PointerScrollEvent || !_previewScroll.hasClients) return;
+      final position = _previewScroll.position;
+      final target = (position.pixels + event.scrollDelta.dy).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
       );
-
+      if (target == position.pixels) return;
+      GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+        if (mounted && _previewScroll.hasClients) {
+          _previewScroll.position.pointerScroll(event.scrollDelta.dy);
+        }
+      });
+    },
+    child: Offstage(
+      offstage: !_propertiesExpanded,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+        child: NotePropertiesPanel(
+          content: _controller.text,
+          projects: widget.projects,
+          tagSuggestions: widget.tagSuggestions,
+          modifiedAt: widget.modifiedAt,
+          scrollable: false,
+          onChanged: widget.onSave != null && !_saving
+              ? (text) => _controller.text = text
+              : null,
+        ),
+      ),
+    ),
+  );
   Widget _propertiesToggle() => IconButton(
     key: const ValueKey('note-properties-toggle'),
     tooltip: _propertiesExpanded ? context.l10n.collapse : context.l10n.expand,
@@ -746,56 +767,109 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     _commitFormat(result);
   }
 
-  Widget _preview(BuildContext context, {required bool roomy}) {
-    if (_controller.text.trim().isEmpty) {
-      return Center(
-        child: Text(context.l10n.emptyNote, style: AppTypography.bodySm),
-      );
+  Widget _preview(
+    BuildContext context, {
+    required bool roomy,
+    required double headerInset,
+  }) => _PreviewMarkdown(
+    key: const ValueKey('note-preview-document'),
+    controller: _previewScroll,
+    inlineSyntaxes: [MarkdownUnderlineSyntax()],
+    data: _properties.body,
+    imageDirectory: Uri.directory(p.dirname(_path)).toString(),
+    padding: EdgeInsets.only(
+      top: headerInset + (roomy ? 32 : 24),
+      bottom: roomy ? 32 : 16,
+    ),
+    contentInset: roomy ? 32 : 16,
+    emptyChild: Text(context.l10n.emptyNote, style: AppTypography.bodySm),
+    styleSheet: _previewStyleSheet(context, roomy: roomy),
+  );
+
+  MarkdownStyleSheet _previewStyleSheet(
+    BuildContext context, {
+    required bool roomy,
+  }) {
+    final theme = Theme.of(context);
+    if (_previewTheme == theme &&
+        _previewRoomy == roomy &&
+        _previewStyle != null) {
+      return _previewStyle!;
     }
     final body = AppTypography.bodyMd.copyWith(color: AppColors.onSurface);
     final heading = AppTypography.headlineLgMobile.copyWith(
       color: AppColors.onSurface,
       fontFamilyFallback: const ['Inter'],
     );
-    return Markdown(
-      inlineSyntaxes: [MarkdownUnderlineSyntax()],
-      data: _properties.body,
-      selectable: true,
-      imageDirectory: Uri.directory(p.dirname(_path)).toString(),
-      padding: EdgeInsets.all(roomy ? 32 : 16),
-      styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-        p: body,
-        h1: heading.copyWith(
-          fontSize: roomy ? 32 : 28,
-          fontWeight: FontWeight.w700,
+    _previewTheme = theme;
+    _previewRoomy = roomy;
+    return _previewStyle = MarkdownStyleSheet.fromTheme(theme).copyWith(
+      p: body,
+      h1: heading.copyWith(
+        fontSize: roomy ? 32 : 28,
+        fontWeight: FontWeight.w700,
+      ),
+      h2: heading.copyWith(fontSize: 20),
+      h3: heading.copyWith(fontSize: 18),
+      a: body.copyWith(
+        color: AppColors.primary,
+        decoration: TextDecoration.underline,
+      ),
+      code: AppTypography.codeLabel.copyWith(
+        fontSize: 14,
+        color: AppColors.onSurface,
+        backgroundColor: AppColors.surfaceBright,
+      ),
+      checkbox: const TextStyle(color: AppColors.primary),
+      blockquote: body.copyWith(color: AppColors.onSurfaceVariant),
+      blockquotePadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 8,
+      ),
+      blockquoteDecoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: .05),
+        border: const Border(
+          left: BorderSide(color: AppColors.primary, width: 2),
         ),
-        h2: heading.copyWith(fontSize: 20),
-        h3: heading.copyWith(fontSize: 18),
-        a: body.copyWith(
-          color: AppColors.primary,
-          decoration: TextDecoration.underline,
-        ),
-        code: AppTypography.codeLabel.copyWith(
-          fontSize: 14,
-          color: AppColors.onSurface,
-          backgroundColor: AppColors.surfaceBright,
-        ),
-        checkbox: const TextStyle(color: AppColors.primary),
-        blockquote: body.copyWith(color: AppColors.onSurfaceVariant),
-        blockquotePadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 8,
-        ),
-        blockquoteDecoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: .05),
-          border: const Border(
-            left: BorderSide(color: AppColors.primary, width: 2),
-          ),
-        ),
-        blockSpacing: 14,
-      )..styles['u'] = const TextStyle(decoration: TextDecoration.underline),
-    );
+      ),
+      blockSpacing: 14,
+    )..styles['u'] = const TextStyle(decoration: TextDecoration.underline);
   }
+}
+
+// Keep Markdown's parsed blocks and lazy viewport. SelectionArea avoids an
+// EditableText scrollable per paragraph stealing drags from the document.
+class _PreviewMarkdown extends Markdown {
+  const _PreviewMarkdown({
+    super.key,
+    required super.data,
+    super.inlineSyntaxes,
+    super.imageDirectory,
+    super.styleSheet,
+    super.controller,
+    required super.padding,
+    required this.contentInset,
+    required this.emptyChild,
+  });
+  final Widget emptyChild;
+  final double contentInset;
+
+  @override
+  Widget build(BuildContext context, List<Widget>? children) => SelectionArea(
+    child: super.build(context, [
+      if (children == null || children.isEmpty)
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: contentInset),
+          child: emptyChild,
+        )
+      else
+        for (final child in children)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: contentInset),
+            child: child,
+          ),
+    ]),
+  );
 }
 
 class _NotePane extends StatelessWidget {
@@ -803,16 +877,61 @@ class _NotePane extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
-    required this.child,
+    this.child,
     this.focused = false,
     this.trailing,
-  });
+    this.overlayContent,
+    this.overlayBuilder,
+  }) : assert((child == null) != (overlayBuilder == null));
 
   final IconData icon;
   final String? label;
-  final Widget child;
+  final Widget? child;
   final bool focused;
   final Widget? trailing;
+  final Widget? overlayContent;
+  final Widget Function(double headerInset)? overlayBuilder;
+
+  Widget _header({bool overlay = false}) {
+    final content = Padding(
+      padding: label == null
+          ? const EdgeInsets.fromLTRB(8, 4, 6, 4)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          if (label != null) ...[
+            IgnorePointer(
+              child: Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: IgnorePointer(
+                child: Text(
+                  label!,
+                  style: AppTypography.bodySm.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ] else
+            const Spacer(),
+          ?trailing,
+        ],
+      ),
+    );
+    if (overlay) return content;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: label == null ? Colors.transparent : AppColors.surfaceBright,
+        border: label == null
+            ? null
+            : Border(bottom: BorderSide(color: AppColors.borderGlass)),
+      ),
+      child: content,
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Material(
@@ -824,48 +943,102 @@ class _NotePane extends StatelessWidget {
       ),
     ),
     clipBehavior: Clip.antiAlias,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (label != null || trailing != null)
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: label == null
-                  ? Colors.transparent
-                  : AppColors.surfaceBright,
-              border: label == null
-                  ? null
-                  : Border(bottom: BorderSide(color: AppColors.borderGlass)),
+    child: overlayBuilder != null
+        ? _PreviewViewport(
+            header: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [_header(overlay: true), ?overlayContent],
             ),
-            child: Padding(
-              padding: label == null
-                  ? const EdgeInsets.fromLTRB(8, 4, 6, 4)
-                  : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  if (label != null) ...[
-                    Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        label!,
-                        style: AppTypography.bodySm.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.onSurface,
-                        ),
-                      ),
-                    ),
-                  ] else
-                    const Spacer(),
-                  ?trailing,
-                ],
+            builder: overlayBuilder!,
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (label != null || trailing != null) _header(),
+              Expanded(child: child!),
+            ],
+          ),
+  );
+}
+
+class _PreviewViewport extends StatefulWidget {
+  const _PreviewViewport({required this.header, required this.builder});
+  final Widget header;
+  final Widget Function(double headerInset) builder;
+  @override
+  State<_PreviewViewport> createState() => _PreviewViewportState();
+}
+
+class _PreviewViewportState extends State<_PreviewViewport> {
+  final _headerKey = GlobalKey();
+  double _headerHeight = 0;
+  bool _queued = false;
+
+  void _measure() {
+    if (_queued) return;
+    _queued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _queued = false;
+      if (!mounted) return;
+      final box = _headerKey.currentContext?.findRenderObject();
+      if (box is RenderBox && box.hasSize && box.size.height != _headerHeight) {
+        setState(() => _headerHeight = box.size.height);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _measure();
+    return Stack(
+      children: [
+        Positioned.fill(child: widget.builder(_headerHeight)),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: _headerHeight + 24,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              key: const ValueKey('note-preview-overlay-gradient'),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppColors.surfaceContainerLow,
+                    AppColors.surfaceContainerLow.withValues(alpha: .96),
+                    AppColors.surfaceContainerLow.withValues(alpha: .75),
+                    AppColors.surfaceContainerLow.withValues(alpha: 0),
+                  ],
+                  stops: [
+                    0,
+                    .5,
+                    math.max(.5, _headerHeight / (_headerHeight + 24)),
+                    1,
+                  ],
+                ),
               ),
             ),
           ),
-        Expanded(child: child),
+        ),
+        Align(
+          alignment: Alignment.topCenter,
+          child: NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              _measure();
+              return false;
+            },
+            child: SizeChangedLayoutNotifier(
+              key: _headerKey,
+              child: widget.header,
+            ),
+          ),
+        ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _ModePicker extends StatelessWidget {

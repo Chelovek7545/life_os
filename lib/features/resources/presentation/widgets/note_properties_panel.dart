@@ -15,12 +15,14 @@ class NotePropertiesPanel extends StatefulWidget {
     this.modifiedAt,
     this.onChanged,
     this.tagSuggestions,
+    this.scrollable = true,
   });
   final String content;
   final ProjectsQueries? projects;
   final DateTime? modifiedAt;
   final ValueChanged<String>? onChanged;
   final List<String> Function()? tagSuggestions;
+  final bool scrollable;
   @override
   State<NotePropertiesPanel> createState() => _NotePropertiesPanelState();
 }
@@ -189,47 +191,42 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
                   ),
                 ],
               ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 160),
-                child: SingleChildScrollView(
-                  child: properties.error != null
-                      ? Text(
-                          context.l10n.noteYamlError(properties.error!),
-                          style: _labelStyle.copyWith(
-                            color: Theme.of(context).colorScheme.error,
+              child: _viewport(
+                properties.error != null
+                    ? Text(
+                        context.l10n.noteYamlError(properties.error!),
+                        style: _labelStyle.copyWith(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      )
+                    : wide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 3, child: fields),
+                          Container(
+                            width: 1,
+                            height: 64,
+                            margin: const EdgeInsets.symmetric(horizontal: 16),
+                            color: Colors.white.withValues(alpha: .08),
                           ),
-                        )
-                      : wide
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(flex: 3, child: fields),
-                            Container(
-                              width: 1,
-                              height: 64,
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
+                          Expanded(flex: 2, child: dates),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          fields,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Divider(
+                              height: 1,
                               color: Colors.white.withValues(alpha: .08),
                             ),
-                            Expanded(flex: 2, child: dates),
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            fields,
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Divider(
-                                height: 1,
-                                color: Colors.white.withValues(alpha: .08),
-                              ),
-                            ),
-                            dates,
-                          ],
-                        ),
-                ),
+                          ),
+                          dates,
+                        ],
+                      ),
               ),
             );
           },
@@ -237,6 +234,13 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
       },
     );
   }
+
+  Widget _viewport(Widget child) => widget.scrollable
+      ? ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 160),
+          child: SingleChildScrollView(primary: false, child: child),
+        )
+      : child;
 
   TextStyle get _labelStyle =>
       AppTypography.bodySm.copyWith(color: _muted, fontSize: 12, height: 1.25);

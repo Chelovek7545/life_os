@@ -66,7 +66,11 @@ void main() {
         findsNothing,
       );
       expect(
-        tester.widget<Markdown>(find.byType(Markdown)).data,
+        tester
+            .widget<Markdown>(
+              find.byWidgetPredicate((widget) => widget is Markdown),
+            )
+            .data,
         'Alpha **Beta**',
       );
       await tester.tap(find.widgetWithText(TextButton, 'Редактирование'));
@@ -177,7 +181,14 @@ void main() {
     expect(source(tester).text, '**&amp;**');
     await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Markdown>(find.byType(Markdown)).data, '**&amp;**');
+    expect(
+      tester
+          .widget<Markdown>(
+            find.byWidgetPredicate((widget) => widget is Markdown),
+          )
+          .data,
+      '**&amp;**',
+    );
     expect(find.byKey(const ValueKey('note-formatting-toolbar')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
