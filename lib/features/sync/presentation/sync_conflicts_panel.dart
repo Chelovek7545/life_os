@@ -4,7 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
+import 'sync_ui_style.dart';
+import 'sync_diff_icon.dart';
 import 'package:sync_plugin/sync_logic.dart';
 
 import 'sync_conflict_comparison.dart';
@@ -12,7 +13,7 @@ import 'sync_failure_label.dart';
 import 'sync_text_difference.dart';
 import 'sync_note_merge_editor.dart';
 
-const _conflictAccent = Color(0xFFFF923F);
+const _conflictAccent = SyncUi.peach;
 
 class SyncConflictsPanel extends StatefulWidget {
   const SyncConflictsPanel({
@@ -394,240 +395,248 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => ScrollConfiguration(
-    behavior: syncConflictScrollBehavior,
-    child: StreamBuilder<LocalSyncState>(
-      stream: widget.control.states,
-      initialData: widget.control.state,
-      builder: (context, snapshot) {
-        final state = snapshot.data ?? widget.control.state;
-        final versions = _versions;
-        final sources = _sources(state, versions);
-        final choices = _mergeChoices;
-        final selectedVersion = versions
-            .where((version) => version.id == _selectedVersionId)
-            .firstOrNull;
-        final locked =
-            _loading ||
-            _saving ||
-            _draftBusy ||
-            state.busy ||
-            _reloadRequired ||
-            !state.canResolveConflicts;
-        final ownerName = state.peers
-            .where((peer) => peer.id == state.conflictOwnerId)
-            .firstOrNull
-            ?.name;
-        final theme = Theme.of(context);
+  Widget build(BuildContext context) => SyncUiScope(
+    child: ScrollConfiguration(
+      behavior: syncConflictScrollBehavior,
+      child: StreamBuilder<LocalSyncState>(
+        stream: widget.control.states,
+        initialData: widget.control.state,
+        builder: (context, snapshot) {
+          final state = snapshot.data ?? widget.control.state;
+          final versions = _versions;
+          final sources = _sources(state, versions);
+          final choices = _mergeChoices;
+          final selectedVersion = versions
+              .where((version) => version.id == _selectedVersionId)
+              .firstOrNull;
+          final locked =
+              _loading ||
+              _saving ||
+              _draftBusy ||
+              state.busy ||
+              _reloadRequired ||
+              !state.canResolveConflicts;
+          final ownerName = state.peers
+              .where((peer) => peer.id == state.conflictOwnerId)
+              .firstOrNull
+              ?.name;
+          final theme = Theme.of(context);
 
-        return ColoredBox(
-          color: _noteMergeDraft == null
-              ? Colors.transparent
-              : const Color(0xFF141212),
-          child: LayoutBuilder(
-            builder: (_, constraints) {
-              final scrollTogether = constraints.maxHeight < 390;
-              final sidebar =
-                  _noteMergeDraft == null &&
-                  _groups.isNotEmpty &&
-                  constraints.maxWidth >= 878 &&
-                  !scrollTogether;
-              final inset = constraints.maxWidth < 480 ? 12.0 : 20.0;
-              final comparisonWidth =
-                  constraints.maxWidth - inset * 2 - (sidebar ? 242 : 0);
-              final labelWidth =
-                  versions.length <= 3 &&
-                      comparisonWidth >= 144 + versions.length * 164
-                  ? 130.0
-                  : 0.0;
-              final columns =
-                  versions.length <= 3 &&
-                  (comparisonWidth - labelWidth) >= versions.length * 164;
-              final devices = [
-                for (final (index, version) in versions.indexed)
-                  _DeviceColumnHeading(
-                    name: sources[index],
-                    local: version.deviceId == state.deviceId,
-                    deleted: version.deleted,
-                    selected:
-                        choices == null && version.id == _selectedVersionId,
-                    onPressed: locked || choices != null || !_canChoose(version)
-                        ? null
-                        : () => setState(() => _selectedVersionId = version.id),
-                  ),
-              ];
-              final mergingNote =
-                  choices != null && versions.firstOrNull?.entityType == 'note';
-              final comparison = [
-                if (_loading || _saving) const LinearProgressIndicator(),
-                if (!state.canResolveConflicts && versions.isNotEmpty)
-                  _ConflictSurface(
-                    child: Text(
-                      ownerName == null
-                          ? context.l10n.syncOwnerDecides
-                          : context.l10n.syncOwnerDeviceDecides(ownerName),
+          return ColoredBox(
+            color: _noteMergeDraft == null
+                ? Colors.transparent
+                : const Color(0xFF141212),
+            child: LayoutBuilder(
+              builder: (_, constraints) {
+                final scrollTogether = constraints.maxHeight < 390;
+                final sidebar =
+                    _noteMergeDraft == null &&
+                    _groups.isNotEmpty &&
+                    constraints.maxWidth >= 878 &&
+                    !scrollTogether;
+                final inset = constraints.maxWidth < 480 ? 12.0 : 20.0;
+                final comparisonWidth =
+                    constraints.maxWidth - inset * 2 - (sidebar ? 242 : 0);
+                final labelWidth =
+                    versions.length <= 3 &&
+                        comparisonWidth >= 144 + versions.length * 164
+                    ? 130.0
+                    : 0.0;
+                final columns =
+                    versions.length <= 3 &&
+                    (comparisonWidth - labelWidth) >= versions.length * 164;
+                final devices = [
+                  for (final (index, version) in versions.indexed)
+                    _DeviceColumnHeading(
+                      name: sources[index],
+                      local: version.deviceId == state.deviceId,
+                      deleted: version.deleted,
+                      selected:
+                          choices == null && version.id == _selectedVersionId,
+                      onPressed:
+                          locked || choices != null || !_canChoose(version)
+                          ? null
+                          : () =>
+                                setState(() => _selectedVersionId = version.id),
                     ),
-                  ),
-                if (state.deliveringConflict)
-                  _ConflictSurface(
-                    child: Text(context.l10n.syncResolutionPendingDelivery),
-                  ),
-                if (_error?.call(context) case final message?)
-                  _ConflictSurface(
-                    child: Text(
-                      message,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ),
-                if (!_loading && !_reloadRequired && versions.isEmpty)
-                  _ConflictSurface(child: Text(context.l10n.syncNoConflicts)),
-                if (versions.isNotEmpty) ...[
-                  if (!mergingNote) _recordHeading(theme),
-                  if (!mergingNote && columns)
-                    _ComparisonRow(labelWidth: labelWidth, children: devices)
-                  else if (!mergingNote)
-                    Column(
-                      spacing: 8,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: devices,
-                    ),
-                  if (_differences.isEmpty)
+                ];
+                final mergingNote =
+                    choices != null &&
+                    versions.firstOrNull?.entityType == 'note';
+                final comparison = [
+                  if (_loading || _saving) const LinearProgressIndicator(),
+                  if (!state.canResolveConflicts && versions.isNotEmpty)
                     _ConflictSurface(
-                      child: Text(context.l10n.syncVersionsMatch),
+                      child: Text(
+                        ownerName == null
+                            ? context.l10n.syncOwnerDecides
+                            : context.l10n.syncOwnerDeviceDecides(ownerName),
+                      ),
                     ),
-                  if (mergingNote)
-                    SyncNoteMergeEditor(
-                      key: ObjectKey(_noteMergeDraft),
-                      draft: _noteMergeDraft!,
-                      sources: sources,
-                      enabled: !locked,
-                      fileName: MarkdownSyncNote.decode(
-                        versions.first.payload!,
-                      ).path,
-                      localSources: [
-                        for (final version in versions)
-                          version.deviceId == state.deviceId,
+                  if (state.deliveringConflict)
+                    _ConflictSurface(
+                      child: Text(context.l10n.syncResolutionPendingDelivery),
+                    ),
+                  if (_error?.call(context) case final message?)
+                    _ConflictSurface(
+                      child: Text(
+                        message,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ),
+                  if (!_loading && !_reloadRequired && versions.isEmpty)
+                    _ConflictSurface(child: Text(context.l10n.syncNoConflicts)),
+                  if (versions.isNotEmpty) ...[
+                    if (!mergingNote) _recordHeading(theme),
+                    if (!mergingNote && columns)
+                      _ComparisonRow(labelWidth: labelWidth, children: devices)
+                    else if (!mergingNote)
+                      Column(
+                        spacing: 8,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: devices,
+                      ),
+                    if (_differences.isEmpty)
+                      _ConflictSurface(
+                        child: Text(context.l10n.syncVersionsMatch),
+                      ),
+                    if (mergingNote)
+                      SyncNoteMergeEditor(
+                        key: ObjectKey(_noteMergeDraft),
+                        draft: _noteMergeDraft!,
+                        sources: sources,
+                        enabled: !locked,
+                        fileName: MarkdownSyncNote.decode(
+                          versions.first.payload!,
+                        ).path,
+                        localSources: [
+                          for (final version in versions)
+                            version.deviceId == state.deviceId,
+                        ],
+                        onClose: widget.onClose,
+                        onChanged: () => setState(() {}),
+                      )
+                    else
+                      for (final section in _differences) ...[
+                        if (section.title case final title?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              title,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                        for (final field in section.fields)
+                          _ConflictField(
+                            key: ObjectKey(field.values),
+                            field: field,
+                            sources: sources,
+                            columns: columns,
+                            labelWidth: labelWidth,
+                            selected:
+                                choices != null &&
+                                    field.changed &&
+                                    field.path != null
+                                ? choices[field] ?? 0
+                                : null,
+                            onSelect:
+                                choices != null &&
+                                    field.changed &&
+                                    field.path != null &&
+                                    !locked
+                                ? (index) => setState(() {
+                                    choices[field] = index;
+                                    _error = null;
+                                  })
+                                : null,
+                          ),
                       ],
-                      onClose: widget.onClose,
-                      onChanged: () => setState(() {}),
-                    )
-                  else
-                    for (final section in _differences) ...[
-                      if (section.title case final title?)
+                  ],
+                ];
+                final header = _header(
+                  theme,
+                  state.busy,
+                  inset,
+                  constraints.maxWidth >= 900,
+                );
+                final footer = versions.isEmpty
+                    ? null
+                    : _footer(theme, selectedVersion, locked, inset);
+                final navigation =
+                    _noteMergeDraft == null && (sidebar || _groups.length > 1)
+                    ? _navigation(theme, sidebar, inset)
+                    : null;
+                if (scrollTogether) {
+                  return ListView(
+                    key: ValueKey(_group),
+                    shrinkWrap: true,
+                    primary: false,
+                    children: [
+                      if (!mergingNote) header,
+                      ?navigation,
+                      if (!mergingNote) const SizedBox(height: 12),
+                      for (final item in comparison)
                         Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(title, style: theme.textTheme.titleSmall),
+                          padding: mergingNote
+                              ? EdgeInsets.zero
+                              : EdgeInsets.fromLTRB(inset, 0, inset, 8),
+                          child: item,
                         ),
-                      for (final field in section.fields)
-                        _ConflictField(
-                          key: ObjectKey(field.values),
-                          field: field,
-                          sources: sources,
-                          columns: columns,
-                          labelWidth: labelWidth,
-                          selected:
-                              choices != null &&
-                                  field.changed &&
-                                  field.path != null
-                              ? choices[field] ?? 0
-                              : null,
-                          onSelect:
-                              choices != null &&
-                                  field.changed &&
-                                  field.path != null &&
-                                  !locked
-                              ? (index) => setState(() {
-                                  choices[field] = index;
-                                  _error = null;
-                                })
-                              : null,
-                        ),
+                      ?footer,
                     ],
-                ],
-              ];
-              final header = _header(
-                theme,
-                state.busy,
-                inset,
-                constraints.maxWidth >= 900,
-              );
-              final footer = versions.isEmpty
-                  ? null
-                  : _footer(theme, selectedVersion, locked, inset);
-              final navigation =
-                  _noteMergeDraft == null && (sidebar || _groups.length > 1)
-                  ? _navigation(theme, sidebar, inset)
-                  : null;
-              if (scrollTogether) {
-                return ListView(
-                  key: ValueKey(_group),
-                  shrinkWrap: true,
-                  primary: false,
+                  );
+                }
+                final detail = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!mergingNote) header,
-                    ?navigation,
-                    if (!mergingNote) const SizedBox(height: 12),
-                    for (final item in comparison)
-                      Padding(
+                    Flexible(
+                      child: ListView.separated(
+                        key: ValueKey(_group),
+                        shrinkWrap: true,
+                        primary: false,
                         padding: mergingNote
                             ? EdgeInsets.zero
-                            : EdgeInsets.fromLTRB(inset, 0, inset, 8),
-                        child: item,
+                            : EdgeInsets.fromLTRB(inset, 12, inset, 14),
+                        itemCount: comparison.length,
+                        itemBuilder: (_, index) => comparison[index],
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
                       ),
+                    ),
                     ?footer,
                   ],
                 );
-              }
-              final detail = Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Flexible(
-                    child: ListView.separated(
-                      key: ValueKey(_group),
-                      shrinkWrap: true,
-                      primary: false,
-                      padding: mergingNote
-                          ? EdgeInsets.zero
-                          : EdgeInsets.fromLTRB(inset, 12, inset, 14),
-                      itemCount: comparison.length,
-                      itemBuilder: (_, index) => comparison[index],
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!mergingNote) header,
+                    if (!sidebar) ?navigation,
+                    Flexible(
+                      child: sidebar
+                          ? Stack(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 242),
+                                  child: detail,
+                                ),
+                                Positioned(
+                                  top: 0,
+                                  bottom: 0,
+                                  left: 0,
+                                  child: navigation!,
+                                ),
+                              ],
+                            )
+                          : detail,
                     ),
-                  ),
-                  ?footer,
-                ],
-              );
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!mergingNote) header,
-                  if (!sidebar) ?navigation,
-                  Flexible(
-                    child: sidebar
-                        ? Stack(
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(left: 242),
-                                child: detail,
-                              ),
-                              Positioned(
-                                top: 0,
-                                bottom: 0,
-                                left: 0,
-                                child: navigation!,
-                              ),
-                            ],
-                          )
-                        : detail,
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-      },
+                  ],
+                );
+              },
+            ),
+          );
+        },
+      ),
     ),
   );
 
@@ -635,7 +644,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       Container(
         padding: EdgeInsets.fromLTRB(inset - 6, 12, inset - 6, 12),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.borderGlass)),
+          border: Border(bottom: BorderSide(color: SyncUi.border)),
         ),
         child: Row(
           spacing: 8,
@@ -643,19 +652,19 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
             IconButton(
               tooltip: context.l10n.syncBackToSync,
               onPressed: widget.onBack,
-              icon: const Icon(Icons.arrow_back_rounded),
+              icon: const SyncDiffIcon(Icons.arrow_back_rounded),
             ),
             if (wide)
               Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
                   color: _conflictAccent.withValues(alpha: .14),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
+                child: const SyncDiffIcon(
                   Icons.sync_rounded,
                   color: _conflictAccent,
-                  size: 28,
+                  size: 22,
                 ),
               ),
             Expanded(
@@ -668,8 +677,8 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                     Text(
                       context.l10n.syncConflictResolution,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontSize: wide ? 22 : 15,
-                        fontWeight: FontWeight.w700,
+                        fontSize: wide ? 24 : 18,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     if (_groups.isNotEmpty)
@@ -695,7 +704,11 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                       mainAxisSize: MainAxisSize.min,
                       spacing: 6,
                       children: [
-                        Icon(Icons.square_rounded, size: 12, color: color),
+                        SyncDiffIcon(
+                          Icons.square_rounded,
+                          size: 12,
+                          color: color,
+                        ),
                         Text(label, style: theme.textTheme.bodySmall),
                       ],
                     ),
@@ -704,12 +717,12 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
             IconButton(
               tooltip: context.l10n.syncRefreshConflicts,
               onPressed: _loading || _saving || busy ? null : _load,
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const SyncDiffIcon(Icons.refresh_rounded),
             ),
             IconButton(
               tooltip: context.l10n.close,
               onPressed: widget.onClose,
-              icon: const Icon(Icons.close_rounded),
+              icon: const SyncDiffIcon(Icons.close_rounded),
             ),
           ],
         ),
@@ -739,7 +752,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(10),
-                  child: Icon(
+                  child: SyncDiffIcon(
                     _entityIcon(type),
                     color: _conflictAccent,
                     size: 22,
@@ -758,9 +771,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                     ),
                     Text(
                       _titles[_group] ?? syncEntityKind(context.l10n, type),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: SyncUi.type(18, weight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -777,7 +788,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
                 children: [
-                  Icon(
+                  SyncDiffIcon(
                     Icons.compare_arrows_rounded,
                     size: 18,
                     color: count > 0
@@ -818,15 +829,13 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       final type = group.value.first.entityType;
       final active = group.key == _group;
       return Material(
-        color: active
-            ? _conflictAccent.withValues(alpha: .11)
-            : AppColors.surfaceGlass,
+        color: active ? _conflictAccent.withValues(alpha: .11) : SyncUi.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
             color: active
                 ? _conflictAccent.withValues(alpha: .46)
-                : AppColors.borderGlass,
+                : SyncUi.border,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -841,11 +850,11 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
               child: Row(
                 spacing: 8,
                 children: [
-                  Icon(
+                  SyncDiffIcon(
                     _entityIcon(type),
                     size: 18,
                     color: active
-                        ? AppColors.primary
+                        ? SyncUi.peach
                         : theme.colorScheme.onSurfaceVariant,
                   ),
                   Expanded(
@@ -883,8 +892,8 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
         ? Container(
             width: 242,
             decoration: BoxDecoration(
-              color: AppColors.surfaceGlass,
-              border: Border(right: BorderSide(color: AppColors.borderGlass)),
+              color: SyncUi.surface,
+              border: Border(right: BorderSide(color: SyncUi.border)),
             ),
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             child: Column(
@@ -955,24 +964,13 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
             (field) => field.changed && field.path != null,
           ),
         );
-    final primaryStyle = FilledButton.styleFrom(
-      backgroundColor: _conflictAccent,
-      foregroundColor: AppColors.surfaceDim,
-      textStyle: theme.textTheme.labelLarge,
-      minimumSize: const Size(0, 42),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-    );
-    final secondaryStyle = OutlinedButton.styleFrom(
-      foregroundColor: theme.colorScheme.onSurface,
-      textStyle: theme.textTheme.labelLarge,
-      backgroundColor: AppColors.surfaceGlass,
-      minimumSize: const Size(0, 42),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-    );
+    final primaryStyle = SyncUi.capsule(primary: true);
+    final secondaryStyle = SyncUi.capsule();
     return Container(
       padding: EdgeInsets.fromLTRB(inset, 10, inset, 14),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.borderGlass)),
+        color: SyncUi.surface,
+        border: Border(top: BorderSide(color: SyncUi.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -991,7 +989,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
               child: Row(
                 spacing: 8,
                 children: [
-                  const Icon(
+                  const SyncDiffIcon(
                     Icons.info_outline,
                     color: _conflictAccent,
                     size: 18,
@@ -1047,7 +1045,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                 ),
                 FilledButton.icon(
                   style: primaryStyle,
-                  icon: const Icon(Icons.check_rounded, size: 18),
+                  icon: const SyncDiffIcon(Icons.check_rounded, size: 18),
                   onPressed: locked ? null : _saveMerge,
                   label: Text(context.l10n.syncSaveMerge),
                 ),
@@ -1060,7 +1058,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                   ),
                 FilledButton.icon(
                   style: primaryStyle,
-                  icon: const Icon(Icons.check_rounded, size: 18),
+                  icon: const SyncDiffIcon(Icons.check_rounded, size: 18),
                   onPressed:
                       locked ||
                           selectedVersion == null ||
@@ -1105,9 +1103,9 @@ class _ConflictSurface extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: AppColors.surfaceGlass,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppColors.borderGlass),
+      color: SyncUi.surface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: SyncUi.border),
     ),
     child: child,
   );
@@ -1138,7 +1136,7 @@ class _ComparisonRow extends StatelessWidget {
             child: changed
                 ? const Padding(
                     padding: EdgeInsets.only(top: 10),
-                    child: Icon(
+                    child: SyncDiffIcon(
                       Icons.compare_arrows_rounded,
                       color: _conflictAccent,
                       size: 18,
@@ -1170,7 +1168,7 @@ class _DeviceColumnHeading extends StatelessWidget {
     final content = Row(
       spacing: 8,
       children: [
-        Icon(
+        SyncDiffIcon(
           local ? Icons.devices_outlined : Icons.devices_other_outlined,
           size: 20,
           color: theme.colorScheme.onSurfaceVariant,
@@ -1192,7 +1190,7 @@ class _DeviceColumnHeading extends StatelessWidget {
           ),
         ),
         if (onPressed != null || selected)
-          Icon(
+          SyncDiffIcon(
             selected
                 ? Icons.check_circle_rounded
                 : Icons.radio_button_unchecked,
@@ -1211,12 +1209,12 @@ class _DeviceColumnHeading extends StatelessWidget {
         enabled: onPressed != null,
         selected: selected,
         child: Material(
-          color: selected
-              ? _conflictAccent.withValues(alpha: .14)
-              : AppColors.surfaceGlass,
+          color: selected ? SyncUi.selected : SyncUi.surface,
           shape: RoundedRectangleBorder(
             side: BorderSide(
-              color: _conflictAccent.withValues(alpha: selected ? .70 : .28),
+              color: selected
+                  ? SyncUi.green.withValues(alpha: .34)
+                  : SyncUi.border,
             ),
             borderRadius: BorderRadius.circular(14),
           ),
@@ -1337,15 +1335,17 @@ class _ConflictValue extends StatelessWidget {
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        color: changed
-            ? _conflictAccent.withValues(alpha: selected ? .18 : .08)
-            : AppColors.surfaceGlass,
+        color: selected
+            ? SyncUi.selected
+            : changed
+            ? SyncUi.changed
+            : SyncUi.editor,
         border: Border.all(
           color: selected
-              ? _conflictAccent.withValues(alpha: .52)
+              ? SyncUi.green.withValues(alpha: .45)
               : changed
               ? _conflictAccent.withValues(alpha: .25)
-              : AppColors.borderGlass,
+              : SyncUi.border,
         ),
       ),
       child: Column(
@@ -1357,7 +1357,7 @@ class _ConflictValue extends StatelessWidget {
               spacing: 6,
               children: [
                 if (onSelected != null)
-                  Icon(
+                  SyncDiffIcon(
                     selected
                         ? Icons.radio_button_checked
                         : Icons.radio_button_unchecked,
@@ -1428,28 +1428,29 @@ class _ConflictValue extends StatelessWidget {
     );
   }
 
-  Future<void> _showFull(BuildContext context, String data) => showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(source),
-      content: SizedBox(
-        width: 540,
-        height: 360,
-        child: ListView.builder(
-          itemCount: (data.length + 4095) ~/ 4096,
-          itemBuilder: (_, index) {
-            final start = index * 4096;
-            final end = (start + 4096).clamp(0, data.length);
-            return SelectableText(data.substring(start, end));
-          },
+  Future<void> _showFull(BuildContext context, String data) =>
+      showSyncDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(source),
+          content: SizedBox(
+            width: 540,
+            height: 360,
+            child: ListView.builder(
+              itemCount: (data.length + 4095) ~/ 4096,
+              itemBuilder: (_, index) {
+                final start = index * 4096;
+                final end = (start + 4096).clamp(0, data.length);
+                return SelectableText(data.substring(start, end));
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(context.l10n.close),
+            ),
+          ],
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: Text(context.l10n.close),
-        ),
-      ],
-    ),
-  );
+      );
 }

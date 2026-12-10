@@ -4,26 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 import 'sync_diff_icon.dart';
+import 'sync_ui_style.dart';
 import 'sync_note_merge_draft.dart';
 
 export 'sync_note_merge_draft.dart';
 
-const _fg = Color(0xFFE5E2E1);
-const _muted = Color(0xFFA89C97);
-const _panel = Color(0xFF141212);
-const _editor = Color(0xFF151414);
-const _raised = Color(0xFF1E1B1B);
-const _headerSurface = Color(0xFF1C1A1A);
-const _peach = Color(0xFFFFB59C);
-const _orange = Color(0xFFFF5C00);
-const _green = Color(0xFF94C9A7);
-const _purple = Color(0xFFDCB8FF);
-const _border = Color(0x14FFFFFF);
+const _fg = SyncUi.text;
+const _muted = SyncUi.muted;
+const _panel = SyncUi.panel;
+const _editor = SyncUi.editor;
+const _headerSurface = SyncUi.surface;
+const _peach = SyncUi.peach;
+const _orange = SyncUi.orange;
+const _green = SyncUi.green;
+const _purple = SyncUi.purple;
+const _border = SyncUi.border;
 
-final syncConflictScrollBehavior = const MaterialScrollBehavior().copyWith(
-  overscroll: false,
-  physics: const ClampingScrollPhysics(),
-);
+final syncConflictScrollBehavior = SyncUi.scrollBehavior;
 
 TextStyle _body(
   double size, {
@@ -38,21 +35,8 @@ TextStyle _body(
   fontWeight: weight ?? FontWeight.w400,
 );
 
-ButtonStyle _buttonStyle({bool primary = false}) => TextButton.styleFrom(
-  foregroundColor: primary ? const Color(0xFF0C0B0B) : _fg,
-  disabledForegroundColor: (primary ? const Color(0xFF0C0B0B) : _muted)
-      .withValues(alpha: .42),
-  backgroundColor: primary ? _orange : _raised,
-  disabledBackgroundColor: primary ? _orange.withValues(alpha: .42) : _raised,
-  textStyle: _body(primary ? 14 : 12, weight: primary ? FontWeight.w600 : null),
-  minimumSize: Size(0, primary ? 36 : 34),
-  padding: EdgeInsets.symmetric(horizontal: primary ? 16 : 12),
-  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-  shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(primary ? 18 : 17),
-    side: primary ? BorderSide.none : const BorderSide(color: _border),
-  ),
-);
+ButtonStyle _buttonStyle({bool primary = false}) =>
+    SyncUi.capsule(primary: primary);
 
 class SyncNoteMergeEditor extends StatefulWidget {
   const SyncNoteMergeEditor({
@@ -97,7 +81,7 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
   Future<void> _change(VoidCallback change) async {
     if (!widget.enabled) return;
     if (_draft.edited) {
-      final reset = await showDialog<bool>(
+      final reset = await showSyncDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           backgroundColor: _panel,
@@ -748,7 +732,7 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
 
   Future<void> _edit() async {
     if (!widget.enabled || !_draft.canApply) return;
-    final edited = await showDialog<String>(
+    final edited = await showSyncDialog<String>(
       context: context,
       builder: (context) => _NoteResultDialog(text: _draft.text),
     );
@@ -903,20 +887,7 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
   Widget build(BuildContext context) => ScrollConfiguration(
     behavior: syncConflictScrollBehavior,
     child: Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: 'Inter',
-          bodyColor: _fg,
-          displayColor: _fg,
-        ),
-        colorScheme: const ColorScheme.dark(
-          primary: _orange,
-          onPrimary: Color(0xFF0C0B0B),
-          surface: _panel,
-          onSurface: _fg,
-          secondary: _purple,
-        ),
-      ),
+      data: SyncUi.theme(Theme.of(context)),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 680;

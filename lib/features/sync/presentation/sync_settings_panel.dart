@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
-import 'package:life_os/core/theme/app_menu_styles.dart';
+import 'sync_ui_style.dart';
+import 'sync_diff_icon.dart';
 import 'package:sync_plugin/sync_logic.dart';
 import 'package:tasks_api/tasks_api.dart' show Wrapped;
 import 'sync_address_field.dart';
@@ -81,7 +82,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
   Future<void> _pending() async {
     final items = await widget.control.pending();
     if (!mounted) return;
-    final selected = await showDialog<LocalSyncPending>(
+    final selected = await showSyncDialog<LocalSyncPending>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.l10n.syncPendingChanges),
@@ -181,7 +182,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
     }
 
     String? repaired;
-    repaired = await showDialog<String>(
+    repaired = await showSyncDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
@@ -252,8 +253,8 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                       if (revision.entityType == 'workLog')
                         DropdownButtonFormField<String>(
                           initialValue: taskId,
-                          dropdownColor: AppMenuStyles.surface,
-                          borderRadius: AppMenuStyles.radius,
+                          dropdownColor: SyncUi.surface,
+                          borderRadius: BorderRadius.circular(12),
                           isExpanded: true,
                           decoration: InputDecoration(
                             labelText: context.l10n.syncMoveWorkLog,
@@ -308,312 +309,392 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<LocalSyncState>(
-    stream: widget.control.states,
-    initialData: widget.control.state,
-    builder: (context, snapshot) {
-      final s = snapshot.data ?? widget.control.state;
-      final control = widget.control;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(context.l10n.syncSettingsHelp),
-            if (s.canCancel || s.cancelling)
-              SyncCancelButton(
-                control: widget.control,
-                state: s,
-                isCurrent: () =>
-                    mounted && _generation == widget.control.generation,
-              ),
-            if (s.run case final run?)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: SyncProgress(
-                  run: run,
-                  notesNeedFolder: s.notesNeedFolder,
-                ),
-              ),
-            if (s.joining)
-              Text(context.l10n.syncConfirmOnOtherDevice)
-            else if (s.confirmingDevice case final name?)
-              Text(context.l10n.syncWaitingForDevice(name))
-            else if (s.peers.isEmpty &&
-                s.awaitingApproval == null &&
-                s.unverifiedPeers.isEmpty)
-              Text(context.l10n.syncNoDevices),
-            if (s.notesNeedFolder)
-              Text(context.l10n.syncChooseNotesInGraphSettings),
-            if (control is SyncSectionControl)
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text(context.l10n.syncChooseSections),
+  Widget build(BuildContext context) => SyncUiScope(
+    child: StreamBuilder<LocalSyncState>(
+      stream: widget.control.states,
+      initialData: widget.control.state,
+      builder: (context, snapshot) {
+        final s = snapshot.data ?? widget.control.state;
+        final control = widget.control;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
                 children: [
-                  for (final section in SyncSection.values)
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      title: Text(syncSectionAppearance(context, section).$1),
-                      value: s.sections.contains(section),
-                      onChanged: s.busy
-                          ? null
-                          : (enabled) => _run(
-                              () => (control as SyncSectionControl)
-                                  .setSyncSections({
-                                    ...s.sections.where(
-                                      (current) => current != section,
-                                    ),
-                                    if (enabled == true) section,
-                                  }),
-                            ),
+                  Text(context.l10n.syncSettingsHelp),
+                  if (s.canCancel || s.cancelling)
+                    SyncCancelButton(
+                      control: widget.control,
+                      state: s,
+                      isCurrent: () =>
+                          mounted && _generation == widget.control.generation,
                     ),
-                ],
-              ),
-            if (control is ConflictModeControl && s.enrolled)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(context.l10n.syncResolveIndependently),
-                subtitle: Text(context.l10n.syncApplyNextTime),
-                value: s.separateConflicts,
-                onChanged: s.busy
-                    ? null
-                    : (value) => _run(
-                        () => (control as ConflictModeControl)
-                            .setSeparateConflicts(value),
+                  if (s.run case final run?)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: SyncProgress(
+                        run: run,
+                        notesNeedFolder: s.notesNeedFolder,
                       ),
-              ),
-            const SizedBox(height: 12),
-            SyncAddressField(
-              control: widget.control,
-              controller: _host,
-              enabled: !s.busy,
-              onChanged: _clearIpError,
-              errorText: _ipMissing
-                  ? context.l10n.syncFailureMissingLocalIp
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            if (!s.enrolled) ...[
-              FilledButton(
-                onPressed: s.busy
-                    ? null
-                    : () => _run(widget.control.createSpace),
-                child: Text(context.l10n.syncCreateSpace),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _invitation,
-                enabled: !s.busy,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: context.l10n.syncInvitationFromDevice,
-                ),
-              ),
-              TextButton(
-                onPressed: s.busy
-                    ? null
-                    : () => _withHost(
-                        (host) =>
-                            widget.control.join(_invitation.text.trim(), host),
-                      ),
-                child: Text(context.l10n.syncJoinEmptyDatabase),
-              ),
-            ] else ...[
-              if (s.endpoint != null)
-                SelectableText(
-                  s.endpoint!,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ExpansionTile(
-                title: Text(context.l10n.syncUseInvitationInThisSpace),
-                children: [
-                  TextField(
-                    controller: _invitation,
-                    enabled: !s.busy,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      labelText: context.l10n.syncInvitationFromDevice,
                     ),
-                  ),
-                  TextButton(
-                    onPressed: s.busy
-                        ? null
-                        : () => _withHost(
-                            (host) => widget.control.join(
-                              _invitation.text.trim(),
-                              host,
-                            ),
-                          ),
-                    child: Text(context.l10n.syncPairDevice),
-                  ),
-                ],
-              ),
-              OutlinedButton.icon(
-                onPressed:
-                    s.busy ||
-                        s.awaitingApproval != null ||
-                        s.confirmingDevice != null
-                    ? null
-                    : () => _withHost(widget.control.invite),
-                icon: const Icon(Icons.person_add_alt),
-                label: Text(context.l10n.syncInviteDevice),
-              ),
-            ],
-            if (s.invitation != null)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SyncInvitationQr(invitation: s.invitation!),
-                      TextButton.icon(
-                        onPressed: () => Clipboard.setData(
-                          ClipboardData(text: s.invitation!),
-                        ),
-                        icon: const Icon(Icons.copy),
-                        label: Text(context.l10n.syncCopyInvitation),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            if (s.awaitingApproval case final peer?)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.l10n.syncPairingWithDevice(peer.name),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      if (s.pairingCode case final code?) ...[
-                        Text(context.l10n.syncCompareCode),
-                        SyncPairCode(code),
-                      ] else ...[
-                        Text(context.l10n.syncConfirmOwnDevice),
-                        SelectableText(
-                          peer.fingerprint,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                      Wrap(
-                        spacing: 8,
+                  if (s.joining)
+                    Text(context.l10n.syncConfirmOnOtherDevice)
+                  else if (s.confirmingDevice case final name?)
+                    Text(context.l10n.syncWaitingForDevice(name))
+                  else if (s.peers.isEmpty &&
+                      s.awaitingApproval == null &&
+                      s.unverifiedPeers.isEmpty)
+                    Text(context.l10n.syncNoDevices),
+                  if (s.notesNeedFolder)
+                    Text(context.l10n.syncChooseNotesInGraphSettings),
+                  if (control is SyncSectionControl ||
+                      control is ConflictModeControl && s.enrolled)
+                    _SettingsSurface(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (control is SyncSectionControl)
+                            ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              title: Text(context.l10n.syncChooseSections),
+                              children: [
+                                for (final section in SyncSection.values)
+                                  CheckboxListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    dense: true,
+                                    title: Text(
+                                      syncSectionAppearance(
+                                        context,
+                                        section,
+                                      ).$1,
+                                    ),
+                                    value: s.sections.contains(section),
+                                    onChanged: s.busy
+                                        ? null
+                                        : (enabled) => _run(
+                                            () =>
+                                                (control as SyncSectionControl)
+                                                    .setSyncSections({
+                                                      ...s.sections.where(
+                                                        (current) =>
+                                                            current != section,
+                                                      ),
+                                                      if (enabled == true)
+                                                        section,
+                                                    }),
+                                          ),
+                                  ),
+                              ],
+                            ),
+                          if (control is ConflictModeControl && s.enrolled)
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                context.l10n.syncResolveIndependently,
+                              ),
+                              subtitle: Text(context.l10n.syncApplyNextTime),
+                              value: s.separateConflicts,
+                              onChanged: s.busy
+                                  ? null
+                                  : (value) => _run(
+                                      () => (control as ConflictModeControl)
+                                          .setSeparateConflicts(value),
+                                    ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  _SettingsSurface(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SyncAddressField(
+                          control: widget.control,
+                          controller: _host,
+                          enabled: !s.busy,
+                          onChanged: _clearIpError,
+                          errorText: _ipMissing
+                              ? context.l10n.syncFailureMissingLocalIp
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                        if (!s.enrolled) ...[
                           FilledButton(
                             onPressed: s.busy
                                 ? null
-                                : () => _run(
-                                    () => widget.control.approve(peer.id),
-                                  ),
-                            child: Text(
-                              s.pairingCode == null
-                                  ? context.l10n.syncConfirm
-                                  : context.l10n.syncCodesMatch,
+                                : () => _run(widget.control.createSpace),
+                            child: Text(context.l10n.syncCreateSpace),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _invitation,
+                            enabled: !s.busy,
+                            maxLines: 3,
+                            decoration: InputDecoration(
+                              labelText: context.l10n.syncInvitationFromDevice,
                             ),
                           ),
                           TextButton(
                             onPressed: s.busy
                                 ? null
-                                : () => _run(
-                                    () => widget.control.reject(peer.id),
+                                : () => _withHost(
+                                    (host) => widget.control.join(
+                                      _invitation.text.trim(),
+                                      host,
+                                    ),
                                   ),
-                            child: Text(context.l10n.syncReject),
+                            child: Text(context.l10n.syncJoinEmptyDatabase),
+                          ),
+                        ] else ...[
+                          if (s.endpoint != null)
+                            SelectableText(
+                              s.endpoint!,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ExpansionTile(
+                            title: Text(
+                              context.l10n.syncUseInvitationInThisSpace,
+                            ),
+                            children: [
+                              TextField(
+                                controller: _invitation,
+                                enabled: !s.busy,
+                                maxLines: 3,
+                                decoration: InputDecoration(
+                                  labelText:
+                                      context.l10n.syncInvitationFromDevice,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: s.busy
+                                    ? null
+                                    : () => _withHost(
+                                        (host) => widget.control.join(
+                                          _invitation.text.trim(),
+                                          host,
+                                        ),
+                                      ),
+                                child: Text(context.l10n.syncPairDevice),
+                              ),
+                            ],
+                          ),
+                          OutlinedButton.icon(
+                            onPressed:
+                                s.busy ||
+                                    s.awaitingApproval != null ||
+                                    s.confirmingDevice != null
+                                ? null
+                                : () => _withHost(widget.control.invite),
+                            icon: const SyncDiffIcon(Icons.person_add_alt),
+                            label: Text(context.l10n.syncInviteDevice),
                           ),
                         ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            for (final peer in [...s.unverifiedPeers, ...s.peers])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      peer.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Text(
-                      peer.endpoint,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        if (s.unverifiedPeers.contains(peer))
-                          OutlinedButton(
-                            onPressed: s.busy
-                                ? null
-                                : () => _run(
-                                    () => widget.control.verifyPair(peer.id),
-                                  ),
-                            child: Text(context.l10n.syncVerifyPairing),
-                          )
-                        else
-                          FilledButton.icon(
-                            onPressed: s.busy
-                                ? null
-                                : () => _run(
-                                    () => widget.control.synchronize(peer.id),
-                                  ),
-                            icon: const Icon(Icons.sync),
-                            label: Text(context.l10n.syncNow),
-                          ),
-                        TextButton(
-                          onPressed: s.busy
-                              ? null
-                              : () =>
-                                    _run(() => widget.control.revoke(peer.id)),
-                          child: Text(context.l10n.syncRevokeAccess),
-                        ),
                       ],
                     ),
+                  ),
+                  if (s.invitation != null)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SyncInvitationQr(invitation: s.invitation!),
+                            TextButton.icon(
+                              onPressed: () => Clipboard.setData(
+                                ClipboardData(text: s.invitation!),
+                              ),
+                              icon: const SyncDiffIcon(Icons.copy),
+                              label: Text(context.l10n.syncCopyInvitation),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (s.awaitingApproval case final peer?)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.l10n.syncPairingWithDevice(peer.name),
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            if (s.pairingCode case final code?) ...[
+                              Text(context.l10n.syncCompareCode),
+                              SyncPairCode(code),
+                            ] else ...[
+                              Text(context.l10n.syncConfirmOwnDevice),
+                              SelectableText(
+                                peer.fingerprint,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                FilledButton(
+                                  onPressed: s.busy
+                                      ? null
+                                      : () => _run(
+                                          () => widget.control.approve(peer.id),
+                                        ),
+                                  child: Text(
+                                    s.pairingCode == null
+                                        ? context.l10n.syncConfirm
+                                        : context.l10n.syncCodesMatch,
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: s.busy
+                                      ? null
+                                      : () => _run(
+                                          () => widget.control.reject(peer.id),
+                                        ),
+                                  child: Text(context.l10n.syncReject),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (s.unverifiedPeers.isNotEmpty || s.peers.isNotEmpty)
+                    _SettingsSurface(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final peer in [...s.unverifiedPeers, ...s.peers])
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    peer.name,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
+                                  ),
+                                  Text(
+                                    peer.endpoint,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                  Wrap(
+                                    spacing: 8,
+                                    children: [
+                                      if (s.unverifiedPeers.contains(peer))
+                                        OutlinedButton(
+                                          onPressed: s.busy
+                                              ? null
+                                              : () => _run(
+                                                  () => widget.control
+                                                      .verifyPair(peer.id),
+                                                ),
+                                          child: Text(
+                                            context.l10n.syncVerifyPairing,
+                                          ),
+                                        )
+                                      else
+                                        FilledButton.icon(
+                                          onPressed: s.busy
+                                              ? null
+                                              : () => _run(
+                                                  () => widget.control
+                                                      .synchronize(peer.id),
+                                                ),
+                                          icon: const SyncDiffIcon(Icons.sync),
+                                          label: Text(context.l10n.syncNow),
+                                        ),
+                                      TextButton(
+                                        onPressed: s.busy
+                                            ? null
+                                            : () => _run(
+                                                () => widget.control.revoke(
+                                                  peer.id,
+                                                ),
+                                              ),
+                                        child: Text(
+                                          context.l10n.syncRevokeAccess,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (s.busy && s.run == null)
+                    const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: LinearProgressIndicator(),
+                    ),
+                  if (s.lastSync?.toLocal() case final lastSync?)
+                    Text(
+                      context.l10n.syncLastExchange(
+                        MaterialLocalizations.of(
+                          context,
+                        ).formatCompactDate(lastSync),
+                        TimeOfDay.fromDateTime(lastSync).format(context),
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  if (s.pendingCount > 0) ...[
+                    Text(context.l10n.syncPendingCountHelp(s.pendingCount)),
+                    TextButton(
+                      onPressed: s.busy ? null : () => _run(_pending),
+                      child: Text(context.l10n.syncViewPending),
+                    ),
                   ],
-                ),
+                  if (s.enrolled &&
+                      !s.busy &&
+                      s.conflictCount == 0 &&
+                      s.pendingCount == 0)
+                    Text(context.l10n.syncNoUnresolvedConflicts),
+                  if (_error?.call(context) ?? labelSyncStateError(context, s)
+                      case final error?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        error,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            if (s.busy && s.run == null)
-              const Padding(
-                padding: EdgeInsets.all(8),
-                child: LinearProgressIndicator(),
-              ),
-            if (s.lastSync?.toLocal() case final lastSync?)
-              Text(
-                context.l10n.syncLastExchange(
-                  MaterialLocalizations.of(context).formatCompactDate(lastSync),
-                  TimeOfDay.fromDateTime(lastSync).format(context),
-                ),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            if (s.pendingCount > 0) ...[
-              Text(context.l10n.syncPendingCountHelp(s.pendingCount)),
-              TextButton(
-                onPressed: s.busy ? null : () => _run(_pending),
-                child: Text(context.l10n.syncViewPending),
-              ),
-            ],
-            if (s.enrolled &&
-                !s.busy &&
-                s.conflictCount == 0 &&
-                s.pendingCount == 0)
-              Text(context.l10n.syncNoUnresolvedConflicts),
-            if (_error?.call(context) ?? labelSyncStateError(context, s)
-                case final error?)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-          ],
-        ),
-      );
-    },
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _SettingsSurface extends StatelessWidget {
+  const _SettingsSurface({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: SyncUi.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: const BorderSide(color: SyncUi.border),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(padding: const EdgeInsets.all(16), child: child),
   );
 }

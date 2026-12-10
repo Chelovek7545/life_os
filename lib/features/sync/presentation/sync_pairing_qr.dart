@@ -11,6 +11,7 @@ import 'package:sync_plugin/sync_logic.dart';
 import 'package:zxing2/qrcode.dart' show QRCodeReader;
 import 'package:zxing2/zxing2.dart'
     show BinaryBitmap, HybridBinarizer, RGBLuminanceSource;
+import 'sync_ui_style.dart';
 
 const _prefix = 'pulse-sync:';
 
@@ -28,11 +29,14 @@ class SyncInvitationQr extends StatelessWidget {
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.titleSmall,
       ),
-      QrImageView(
-        data: '$_prefix$invitation',
-        size: 212,
-        padding: const EdgeInsets.all(14),
-        backgroundColor: Colors.white,
+      ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: QrImageView(
+          data: '$_prefix$invitation',
+          size: 212,
+          padding: const EdgeInsets.all(14),
+          backgroundColor: Colors.white,
+        ),
       ),
       Text(context.l10n.syncQrExpiry),
     ],
@@ -51,11 +55,18 @@ class SyncPairCode extends StatelessWidget {
     alignment: WrapAlignment.center,
     children: [
       for (final group in code.split(' '))
-        Text(
-          group,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontFamily: 'JetBrainsMono',
-            color: Theme.of(context).colorScheme.primary,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: SyncUi.card(
+            color: SyncUi.editor,
+          ).copyWith(borderRadius: BorderRadius.circular(10)),
+          child: Text(
+            group,
+            style: SyncUi.type(
+              18,
+              color: SyncUi.peach,
+              weight: FontWeight.w500,
+            ).copyWith(fontFamily: 'JetBrainsMono'),
           ),
         ),
     ],
@@ -69,7 +80,7 @@ bool get canScanSyncQrWithCamera =>
 
 Future<String?> readSyncInvitationQr(BuildContext context) async {
   if (canScanSyncQrWithCamera) {
-    return showDialog<String>(
+    return showSyncDialog<String>(
       context: context,
       builder: (_) => const _SyncQrScanner(),
     );

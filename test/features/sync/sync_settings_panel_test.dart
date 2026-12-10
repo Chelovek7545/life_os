@@ -156,6 +156,31 @@ class _Control implements LocalSyncControl {
   }
 }
 
+class _ConfigurableControl extends _Control
+    implements SyncSectionControl, ConflictModeControl {
+  void _update({Set<SyncSection>? sections, bool? separate}) => emit(
+    LocalSyncState(
+      enrolled: state.enrolled,
+      localAddress: state.localAddress,
+      peers: state.peers,
+      sections: sections ?? state.sections,
+      separateConflicts: separate ?? state.separateConflicts,
+    ),
+  );
+
+  @override
+  Future<void> setSyncSections(Set<SyncSection> sections) async {
+    calls.add('sections');
+    _update(sections: sections);
+  }
+
+  @override
+  Future<void> setSeparateConflicts(bool value) async {
+    calls.add('conflict-mode');
+    _update(separate: value);
+  }
+}
+
 void main() {
   late _Control control;
   setUp(() {
@@ -1028,6 +1053,10 @@ void main() {
       expect(find.text('Выбрать более новую'), findsNothing);
       final confirm = find.widgetWithText(FilledButton, 'Подтвердить версию');
       expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      await tester.ensureVisible(
+        find.byTooltip('Выбрать версию: Это устройство'),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Выбрать версию: Это устройство'));
       await tester.pumpAndSettle();
       expect(control.calls, isEmpty);
@@ -1285,6 +1314,57 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('merge-conflicts-filter')));
       await tester.pumpAndSettle();
       expect(draft.text, 'new A\nnew B\nright C\n');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'sync settings retain category and conflict choices with the compact theme and large text',
+    (tester) async {
+      reduceMotion(tester);
+      await tester.binding.setSurfaceSize(const Size(400, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final config = _ConfigurableControl()
+        ..state = LocalSyncState(enrolled: true, localAddress: '192.168.1.8');
+      addTearDown(config.events.close);
+      final locale = ValueNotifier(const Locale('en'));
+      addTearDown(locale.dispose);
+      await tester.pumpWidget(
+        localizedPanel(
+          locale,
+          SingleChildScrollView(child: SyncSettingsPanel(control: config)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SyncSettingsPanel)),
+      )!;
+      await tester.tap(find.text(l10n.syncChooseSections));
+      await tester.pumpAndSettle();
+      final attachments = find.widgetWithText(
+        CheckboxListTile,
+        l10n.canvasFiles,
+      );
+      await tester.ensureVisible(attachments);
+      await tester.pumpAndSettle();
+      await tester.tap(attachments);
+      await tester.pumpAndSettle();
+      expect(config.state.sections, isNot(contains(SyncSection.attachments)));
+      final separate = find.widgetWithText(
+        SwitchListTile,
+        l10n.syncResolveIndependently,
+      );
+      await tester.ensureVisible(separate);
+      await tester.pumpAndSettle();
+      await tester.tap(separate);
+      await tester.pumpAndSettle();
+      expect(config.state.separateConflicts, isTrue);
+      expect(config.state.sections, isNot(contains(SyncSection.attachments)));
+      expect(config.calls, ['sections', 'conflict-mode']);
+      await tester.binding.setSurfaceSize(const Size(320, 700));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },
   );

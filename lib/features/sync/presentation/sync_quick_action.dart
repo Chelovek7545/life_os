@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
+import 'sync_ui_style.dart';
+import 'sync_diff_icon.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:sync_plugin/sync_logic.dart';
 
@@ -54,27 +53,31 @@ class _SyncQuickActionState extends State<SyncQuickAction> {
       context: context,
       barrierDismissible: true,
       barrierLabel: context.l10n.syncClosePanel,
-      barrierColor: AppColors.surfaceDim.withValues(alpha: .65),
+      barrierColor: SyncUi.background.withValues(alpha: .65),
       transitionDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 280),
       transitionBuilder: (_, _, _, child) => child,
-      pageBuilder: (_, animation, _) => SafeArea(
-        child: _QuickSyncDialog(
-          control: control,
-          isCurrent: isCurrent,
-          animation: animation,
+      pageBuilder: (_, animation, _) => SyncUiScope(
+        child: SafeArea(
+          child: _QuickSyncDialog(
+            control: control,
+            isCurrent: isCurrent,
+            animation: animation,
+          ),
         ),
       ),
     );
     if (openSettings != true || !isCurrent() || !mounted) return;
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
-        builder: (context) => Scaffold(
-          appBar: AppBar(title: Text(context.l10n.syncSettings)),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              child: SyncSettingsPanel(control: control),
+        builder: (context) => SyncUiScope(
+          child: Scaffold(
+            appBar: AppBar(title: Text(context.l10n.syncSettings)),
+            body: SafeArea(
+              child: SingleChildScrollView(
+                child: SyncSettingsPanel(control: control),
+              ),
             ),
           ),
         ),
@@ -122,7 +125,7 @@ class _SyncQuickActionState extends State<SyncQuickAction> {
           context.l10n.syncNeedsAttention,
           colors.error,
         ),
-        _ => (Icons.sync, context.l10n.syncSettings, AppColors.primary),
+        _ => (Icons.sync, context.l10n.syncSettings, SyncUi.peach),
       };
       return IconButton(
         tooltip: tooltip,
@@ -283,7 +286,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
   Future<void> _editAddress() async {
     final control = widget.control;
     if (!widget.isCurrent() || control.state.busy || _runningAction) return;
-    final address = await showDialog<String>(
+    final address = await showSyncDialog<String>(
       context: context,
       builder: (_) => _ReceiveAddressDialog(
         control: control,
@@ -305,7 +308,12 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<LocalSyncState>(
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildDialog);
+
+  Widget _buildDialog(
+    BuildContext context,
+    BoxConstraints windowConstraints,
+  ) => StreamBuilder<LocalSyncState>(
     stream: widget.control.states,
     initialData: widget.control.state,
     builder: (context, snapshot) {
@@ -342,7 +350,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
       final conflictAction = state.conflictCount == 0
           ? null
           : ActionChip(
-              avatar: const Icon(Icons.merge_type_rounded, size: 16),
+              avatar: const SyncDiffIcon(Icons.merge_type_rounded, size: 16),
               label: Text(context.l10n.syncConflictCount(state.conflictCount)),
               onPressed: busy
                   ? null
@@ -404,7 +412,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
               onPressed: busy
                   ? null
                   : () => setState(() => _addingDevice = true),
-              icon: const Icon(Icons.person_add_alt_1_outlined),
+              icon: const SyncDiffIcon(Icons.person_add_alt_1_outlined),
               label: Text(context.l10n.syncAddDevice),
             );
       final Widget? devices = peer == null
@@ -435,7 +443,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                   _SyncNotice(
                     message: context.l10n.syncNotesOnBothDevices,
                     icon: Icons.folder_open_outlined,
-                    tint: AppColors.primary,
+                    tint: SyncUi.peach,
                   ),
                 if (state.conflictCount > 0 || state.pendingCount > 0)
                   Wrap(
@@ -445,7 +453,10 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                       ?conflictAction,
                       if (state.pendingCount > 0)
                         ActionChip(
-                          avatar: const Icon(Icons.pending_outlined, size: 16),
+                          avatar: const SyncDiffIcon(
+                            Icons.pending_outlined,
+                            size: 16,
+                          ),
                           label: Text(
                             context.l10n.syncPendingCount(state.pendingCount),
                           ),
@@ -469,7 +480,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
             );
       final actionColor = busy
           ? theme.colorScheme.onSurfaceVariant
-          : const Color(0xFF2C1A14);
+          : SyncUi.background;
       final Widget? action = available && (state.canCancel || state.cancelling)
           ? SyncCancelButton(
               control: widget.control,
@@ -481,13 +492,13 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
           : FilledButton.tonalIcon(
               onPressed: busy ? null : () => _synchronize(peer.id),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: const Color(0xFF2C1A14),
-                disabledBackgroundColor: AppColors.surfaceGlass,
+                backgroundColor: SyncUi.orange,
+                foregroundColor: SyncUi.background,
+                disabledBackgroundColor: SyncUi.surface,
                 disabledForegroundColor: theme.colorScheme.onSurfaceVariant,
-                minimumSize: const Size(0, 48),
+                minimumSize: const Size(0, 36),
               ),
-              icon: Icon(
+              icon: SyncDiffIcon(
                 currentRun?.phase == LocalSyncPhase.failed ||
                         currentRun?.phase == LocalSyncPhase.cancelled
                     ? Icons.refresh_rounded
@@ -499,26 +510,28 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                         currentRun?.phase == LocalSyncPhase.cancelled
                     ? context.l10n.syncRetryExchange
                     : context.l10n.syncNow,
-                style: theme.textTheme.labelLarge?.copyWith(color: actionColor),
+                style: SyncUi.type(
+                  14,
+                  color: actionColor,
+                  weight: FontWeight.w600,
+                ),
               ),
             );
 
-      final narrowNote = _mergingNote && MediaQuery.sizeOf(context).width < 680;
+      final narrowWindow = windowConstraints.maxWidth < 680;
       return Dialog(
         shape: RoundedRectangleBorder(
           side: BorderSide(color: Colors.transparent),
         ),
         alignment: Alignment.topCenter,
-        insetPadding: _mergingNote
-            ? EdgeInsets.symmetric(
-                horizontal: narrowNote ? 8 : 24,
-                vertical: narrowNote ? 12 : 32,
-              )
-            : const EdgeInsets.all(AppSpacing.md),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: narrowWindow ? 8 : 24,
+          vertical: narrowWindow ? 12 : 32,
+        ),
         constraints: _mergingNote
             ? const BoxConstraints(maxWidth: 1120, maxHeight: 1120)
             : _showConflicts
-            ? const BoxConstraints(maxWidth: 1320, maxHeight: 820)
+            ? const BoxConstraints(maxWidth: 1120, maxHeight: 1120)
             : const BoxConstraints(maxWidth: 752),
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -529,32 +542,14 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
           child: FadeTransition(
             opacity: entrance,
             child: GlassPanel(
-              borderRadius: _mergingNote ? (narrowNote ? 16 : 24) : 28,
-              blurLevel: 20,
-              borderColor: _mergingNote
-                  ? const Color(0x14FFFFFF)
-                  : AppColors.borderGlass,
-              color: _mergingNote
-                  ? const Color(0xFF141212)
-                  : _showConflicts
-                  ? const Color(0xF41A1A20)
-                  : const Color(0xE7201A1D),
+              borderRadius: narrowWindow ? 16 : 24,
+              hasBlur: false,
+              borderColor: SyncUi.border,
+              color: SyncUi.panel,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(
-                  _mergingNote ? (narrowNote ? 15 : 23) : 27,
-                ),
+                borderRadius: BorderRadius.circular(narrowWindow ? 15 : 23),
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: _mergingNote
-                        ? null
-                        : RadialGradient(
-                            center: Alignment.topLeft,
-                            radius: 1.25,
-                            colors: _showConflicts
-                                ? const [Color(0x4A494653), Color(0x17141419)]
-                                : const [Color(0x46593329), Color(0x17141419)],
-                          ),
-                  ),
+                  decoration: const BoxDecoration(color: SyncUi.panel),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       if (available && _showConflicts) {
@@ -570,13 +565,18 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                       }
                       final compact = constraints.maxWidth < 480;
                       final wide = constraints.maxWidth >= 600;
-                      final inset = compact ? 14.0 : 20.0;
+                      final inset = compact ? 12.0 : 24.0;
                       final header = Padding(
-                        padding: EdgeInsets.fromLTRB(inset, 12, inset, 8),
+                        padding: EdgeInsets.fromLTRB(
+                          inset,
+                          compact ? 16 : 24,
+                          inset,
+                          18,
+                        ),
                         child: Row(
                           spacing: compact ? 6 : 12,
                           children: [
-                            if (!compact) const _SyncEmblem(size: 42),
+                            if (!compact) const _SyncEmblem(size: 40),
                             Expanded(
                               child: Semantics(
                                 header: true,
@@ -586,7 +586,7 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleLarge?.copyWith(
                                     fontSize: compact ? 19 : 24,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -649,15 +649,31 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                       );
                       final footer = action == null
                           ? null
-                          : Padding(
-                              padding: EdgeInsets.fromLTRB(inset, 8, inset, 12),
-                              child: action,
+                          : Container(
+                              padding: EdgeInsets.fromLTRB(
+                                inset,
+                                13,
+                                inset,
+                                13,
+                              ),
+                              decoration: const BoxDecoration(
+                                color: SyncUi.surface,
+                                border: Border(
+                                  top: BorderSide(color: SyncUi.border),
+                                ),
+                              ),
+                              child: wide
+                                  ? Align(
+                                      alignment: Alignment.centerRight,
+                                      child: action,
+                                    )
+                                  : action,
                             );
 
                       return DefaultTextStyle.merge(
-                        style: AppTypography.bodySm.copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
+                        style: SyncUi.type(
+                          13,
+                        ).copyWith(color: theme.colorScheme.onSurface),
                         child: constraints.maxHeight < 250
                             ? SingleChildScrollView(
                                 child: Column(
@@ -697,22 +713,13 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
   }) => IconButton(
     tooltip: tooltip,
     onPressed: onPressed,
-    style: IconButton.styleFrom(backgroundColor: const Color(0x18FFFFFF)),
-    icon: Icon(icon),
+    icon: SyncDiffIcon(icon, size: 18),
   );
 }
 
-const _syncWarm = Color(0xFFFFA269);
-const _syncSuccess = Color(0xFF57D995);
-final _syncCardDecoration = BoxDecoration(
-  borderRadius: BorderRadius.circular(18),
-  border: Border.all(color: const Color(0x2AFFFFFF)),
-  gradient: const LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0x507E4330), Color(0x2CFFFFFF), Color(0x12FFFFFF)],
-  ),
-);
+const _syncWarm = SyncUi.peach;
+const _syncSuccess = SyncUi.green;
+final _syncCardDecoration = SyncUi.card();
 
 class _SyncReceiveCard extends StatelessWidget {
   const _SyncReceiveCard({
@@ -746,7 +753,7 @@ class _SyncReceiveCard extends StatelessWidget {
                   : const Color(0x12FFFFFF),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
+            child: SyncDiffIcon(
               Icons.wifi_tethering_rounded,
               size: 20,
               color: listening ? _syncWarm : colors.onSurfaceVariant,
@@ -782,7 +789,7 @@ class _SyncReceiveCard extends StatelessWidget {
                         minimumSize: const Size(40, 40),
                         textStyle: theme.textTheme.bodySmall,
                       ),
-                      icon: const Icon(Icons.edit_outlined, size: 14),
+                      icon: const SyncDiffIcon(Icons.edit_outlined, size: 14),
                       label: Text(
                         address.isEmpty
                             ? context.l10n.syncChooseIp
@@ -800,13 +807,11 @@ class _SyncReceiveCard extends StatelessWidget {
             child: Switch(
               value: listening,
               onChanged: onChanged,
-              activeThumbColor: const Color(0xFF332016),
-              activeTrackColor: _syncWarm,
+              activeThumbColor: SyncUi.text,
+              activeTrackColor: SyncUi.orange,
               inactiveThumbColor: colors.onSurfaceVariant,
-              inactiveTrackColor: const Color(0x28FFFFFF),
-              trackOutlineColor: WidgetStateProperty.all(
-                const Color(0x38FFFFFF),
-              ),
+              inactiveTrackColor: SyncUi.button,
+              trackOutlineColor: WidgetStateProperty.all(SyncUi.border),
             ),
           ),
         ],
@@ -870,24 +875,13 @@ class _SyncEmblem extends StatelessWidget {
     width: size,
     height: size,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(size * .27),
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFFA75838), Color(0xFF4A3030), Color(0xFF864838)],
-      ),
-      border: Border.all(color: _syncWarm.withValues(alpha: .6)),
-      boxShadow: [
-        BoxShadow(
-          color: _syncWarm.withValues(alpha: .28),
-          blurRadius: size * .55,
-        ),
-      ],
+      color: const Color(0xFF2C1C15),
+      borderRadius: BorderRadius.circular(12),
     ),
-    child: Icon(
+    child: SyncDiffIcon(
       Icons.sync_rounded,
-      size: size * .61,
-      color: const Color(0xFFFFEEE6),
+      size: size * .575,
+      color: SyncUi.peach,
     ),
   );
 }
@@ -1015,12 +1009,12 @@ class _SyncSetupPrompt extends StatelessWidget {
                     if (state.enrolled)
                       TextButton.icon(
                         onPressed: showInvitation,
-                        icon: const Icon(Icons.qr_code_rounded),
+                        icon: const SyncDiffIcon(Icons.qr_code_rounded),
                         label: Text(context.l10n.syncShowQr),
                       ),
                     TextButton.icon(
                       onPressed: readInvitation,
-                      icon: const Icon(Icons.qr_code_scanner_rounded),
+                      icon: const SyncDiffIcon(Icons.qr_code_scanner_rounded),
                       label: Text(
                         canScanSyncQrWithCamera
                             ? context.l10n.syncScanQr
@@ -1122,17 +1116,15 @@ class _SyncDeviceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final tint = selected ? AppColors.primary : muted;
+    final tint = selected ? SyncUi.green : muted;
     return Semantics(
       selected: selected ? true : null,
       child: Material(
-        color: selected ? tint.withValues(alpha: .10) : AppColors.surfaceGlass,
+        color: selected ? SyncUi.selected : SyncUi.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: selected
-                ? tint.withValues(alpha: .34)
-                : AppColors.borderGlass,
+            color: selected ? tint.withValues(alpha: .34) : SyncUi.border,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -1143,7 +1135,7 @@ class _SyncDeviceRow extends StatelessWidget {
             child: Row(
               spacing: 10,
               children: [
-                Icon(icon, color: tint, size: 20),
+                SyncDiffIcon(icon, color: tint, size: 20),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1166,7 +1158,7 @@ class _SyncDeviceRow extends StatelessWidget {
                   ),
                 ),
                 if (selected || onTap != null)
-                  Icon(
+                  SyncDiffIcon(
                     selected
                         ? Icons.check_rounded
                         : Icons.chevron_right_rounded,
@@ -1205,7 +1197,7 @@ class _SyncNotice extends StatelessWidget {
         spacing: 8,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: tint),
+          SyncDiffIcon(icon, size: 18, color: tint),
           Expanded(child: Text(message)),
         ],
       ),

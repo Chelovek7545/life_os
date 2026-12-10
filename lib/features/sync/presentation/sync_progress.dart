@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
+import 'sync_ui_style.dart';
+import 'sync_diff_icon.dart';
 import 'package:sync_plugin/sync_logic.dart';
 
-const _success = Color(0xFF57D995);
+const _success = SyncUi.green;
 
 class SyncProgress extends StatelessWidget {
   const SyncProgress({
@@ -29,17 +30,17 @@ class SyncProgress extends StatelessWidget {
       LocalSyncPhase.connecting => (
         context.l10n.syncConnecting,
         Icons.link_rounded,
-        AppColors.primary,
+        SyncUi.peach,
       ),
       LocalSyncPhase.transferring => (
         context.l10n.syncTransferring,
         Icons.sync_rounded,
-        AppColors.primary,
+        SyncUi.peach,
       ),
       LocalSyncPhase.applying => (
         context.l10n.syncSavingFiles,
         Icons.save_outlined,
-        AppColors.primary,
+        SyncUi.peach,
       ),
       LocalSyncPhase.complete => (
         context.l10n.syncCompleted,
@@ -56,11 +57,7 @@ class SyncProgress extends StatelessWidget {
         Icons.stop_circle_outlined,
         theme.colorScheme.onSurfaceVariant,
       ),
-      null => (
-        context.l10n.syncReady,
-        Icons.sync_alt_rounded,
-        AppColors.primary,
-      ),
+      null => (context.l10n.syncReady, Icons.sync_alt_rounded, SyncUi.peach),
     };
     final summary = switch (transfer) {
       SyncTransferProgress(total: 0) when phase == LocalSyncPhase.complete =>
@@ -77,13 +74,9 @@ class SyncProgress extends StatelessWidget {
       children: [
         DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: tint.withValues(alpha: .24)),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [tint.withValues(alpha: .14), AppColors.surfaceGlass],
-            ),
+            color: SyncUi.surface,
           ),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -91,7 +84,7 @@ class SyncProgress extends StatelessWidget {
               spacing: 14,
               children: [
                 SizedBox.square(
-                  dimension: 68,
+                  dimension: 52,
                   child: Stack(
                     alignment: Alignment.center,
                     fit: StackFit.expand,
@@ -100,7 +93,7 @@ class SyncProgress extends StatelessWidget {
                         value: progress ?? 0,
                         color: tint,
                         backgroundColor: tint.withValues(alpha: .20),
-                        strokeWidth: 4,
+                        strokeWidth: 3,
                         strokeCap: StrokeCap.round,
                         semanticsLabel: context.l10n.syncProgress,
                       ),
@@ -109,7 +102,7 @@ class SyncProgress extends StatelessWidget {
                             phase == LocalSyncPhase.failed ||
                                 phase == LocalSyncPhase.cancelled ||
                                 progress == null
-                            ? Icon(icon, size: 25, color: tint)
+                            ? SyncDiffIcon(icon, size: 25, color: tint)
                             : Padding(
                                 padding: const EdgeInsets.all(8),
                                 child: FittedBox(
@@ -118,13 +111,17 @@ class SyncProgress extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       if (phase == LocalSyncPhase.complete)
-                                        Icon(icon, size: 18, color: tint),
+                                        SyncDiffIcon(
+                                          icon,
+                                          size: 18,
+                                          color: tint,
+                                        ),
                                       Text(
                                         '${(progress * 100).floor()}%',
                                         style: theme.textTheme.titleMedium
                                             ?.copyWith(
                                               color: tint,
-                                              fontWeight: FontWeight.w700,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                       ),
                                     ],
@@ -219,12 +216,12 @@ class _SyncStageRow extends StatelessWidget {
       (true, _, _) => (
         context.l10n.syncChooseNotesFolder,
         Icons.folder_open_outlined,
-        AppColors.primary,
+        SyncUi.peach,
       ),
       (_, true, _) => (
         context.l10n.syncInProgress,
         Icons.sync_rounded,
-        AppColors.primary,
+        SyncUi.peach,
       ),
       _ when total == 0 && wasPlanned => (
         context.l10n.syncUnchanged,
@@ -247,7 +244,7 @@ class _SyncStageRow extends StatelessWidget {
       _ when isFileSection && total > 0 && done == total => (
         context.l10n.syncWaitingToSave,
         Icons.drive_file_move_outlined,
-        AppColors.primary,
+        SyncUi.peach,
       ),
       _ => (context.l10n.syncWaiting, Icons.circle_outlined, muted),
     };
@@ -255,18 +252,16 @@ class _SyncStageRow extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: active
-              ? AppColors.primary.withValues(alpha: .24)
-              : AppColors.borderGlass,
+          color: active ? SyncUi.peach.withValues(alpha: .24) : SyncUi.border,
         ),
-        color: AppColors.surfaceGlass,
+        color: SyncUi.surface,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Row(
           spacing: 10,
           children: [
-            Icon(icon, size: 19, color: active ? AppColors.primary : muted),
+            SyncDiffIcon(icon, size: 19, color: active ? SyncUi.peach : muted),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,7 +286,7 @@ class _SyncStageRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(statusIcon, color: tint, size: 17),
+            SyncDiffIcon(statusIcon, color: tint, size: 17),
           ],
         ),
       ),

@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
+import 'sync_ui_style.dart';
 
 class SyncRadar extends StatefulWidget {
   const SyncRadar({
@@ -75,7 +75,7 @@ class _RadarPainter extends CustomPainter {
     final radius = size.shortestSide / 2 - 4;
     if (radius <= 0) return;
     final rect = Rect.fromCircle(center: center, radius: radius);
-    final tint = AppColors.primary;
+    final tint = SyncUi.peach;
     final grid = Paint()
       ..color = tint.withValues(alpha: receiving ? .27 : .19)
       ..style = PaintingStyle.stroke;
