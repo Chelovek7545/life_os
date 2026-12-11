@@ -268,10 +268,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(camera.isCollapsed('root'), isFalse);
       expect(states['child']!.selected, isTrue);
-      expect(camera.scale.value, closeTo(1.35, .001));
+      expect(camera.scale.value, closeTo(1, .001));
       final center = camera.screenBoundsOfNode('child')!.center;
       expect(center.dx, closeTo(500, .01));
       expect(center.dy, closeTo(350, .01));
+      camera.focusCard('child', zoom: true, zoomScale: .65);
+      await tester.pumpAndSettle();
+      expect(camera.scale.value, closeTo(.65, .001));
+      camera.focusCard('child');
+      await tester.pumpAndSettle();
+      expect(camera.scale.value, closeTo(.65, .001));
       camera.focusCard('note', note: true, zoom: true);
       await tester.pumpAndSettle();
       final scale = camera.scale.value;

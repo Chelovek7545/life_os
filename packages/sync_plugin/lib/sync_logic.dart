@@ -4,6 +4,7 @@ export 'src/work_log_sync_codec.dart';
 export 'src/hierarchy_sync_codec.dart';
 export 'src/habit_sync_codec.dart';
 export 'src/markdown_sync_codec.dart';
+export 'src/link_sync_codec.dart';
 export 'src/sticker_sync_codec.dart';
 export 'src/canvas_placement_sync_codec.dart';
 export 'src/canvas_board_sync_codec.dart';

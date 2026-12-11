@@ -53,6 +53,36 @@ void main() {
     localPath: p.join(temporary.path, 'Pulse'),
   );
 
+  test('Links files and empty folders follow a Pulse root change', () async {
+    await storage.refreshLinks();
+    final oldRoot = storage.linksState.rootPath;
+    final folder = await storage.createLinksFolder(oldRoot, 'Research');
+    await storage.createLinksFolder(folder, 'Empty');
+    final original = await storage.createLink(
+      folder,
+      const LinkMetadata(
+        title: 'Paper',
+        url: 'https://example.com',
+        tags: ['research'],
+        notes: ['Plan.md'],
+      ),
+    );
+    await storage.selectTarget(local());
+    await storage.refreshLinks();
+    final current = storage.linksState.links.single;
+    expect(
+      current.path,
+      p.join(local().localPath, 'Links', 'Research', 'Paper.link'),
+    );
+    expect(current.source, original.source);
+    expect(current.metadata!.id, original.metadata!.id);
+    expect(await File(original.path).exists(), isTrue);
+    expect(
+      storage.linksState.directories,
+      contains(p.join(local().localPath, 'Links', 'Research', 'Empty')),
+    );
+  });
+
   test(
     'file links survive root changes without reading or copying their targets',
     () async {

@@ -16,6 +16,7 @@ import 'package:life_os/features/sync/data/drift_conflict_sessions.dart';
 import 'package:life_os/features/sync/data/sync_canvas_boards.dart';
 import 'package:life_os/features/sync/data/sync_canvas_attachments.dart';
 import 'package:life_os/features/sync/data/sync_markdown_files.dart';
+import 'package:life_os/features/sync/data/sync_link_files.dart';
 import 'package:life_os/features/tasks/data/tasks_dao.dart';
 import 'package:life_os/features/tasks/data/tasks_repository.dart';
 import 'package:lifegraph_plugin/graph_storage_settings.dart';
@@ -910,7 +911,7 @@ void main() {
   );
 
   test(
-    'LAN sync transfers habits, daily entries and Markdown with committed progress',
+    'LAN sync transfers habits, Markdown and .link metadata with committed progress',
     () async {
       final directory = await Directory.systemTemp.createTemp('pulse_sync_');
       addTearDown(() async {
@@ -957,21 +958,29 @@ void main() {
         data: aData,
         secrets: aSecrets,
         options: options(certA),
-        reconcileNotes: SyncMarkdownFiles(
-          aData,
-          filesA,
-          flushEdits: () async {},
-        ).reconcile,
+        reconcileNotes: () async {
+          final notes = await SyncMarkdownFiles(
+            aData,
+            filesA,
+            flushEdits: () async {},
+          ).reconcile();
+          final links = await SyncLinkFiles(aData, filesA).reconcile();
+          return notes && links;
+        },
       );
       b = LanSyncService(
         data: bData,
         secrets: bSecrets,
         options: options(certB),
-        reconcileNotes: SyncMarkdownFiles(
-          bData,
-          filesB,
-          flushEdits: () async {},
-        ).reconcile,
+        reconcileNotes: () async {
+          final notes = await SyncMarkdownFiles(
+            bData,
+            filesB,
+            flushEdits: () async {},
+          ).reconcile();
+          final links = await SyncLinkFiles(bData, filesB).reconcile();
+          return notes && links;
+        },
       );
       await a.start();
       await b.start();
@@ -983,6 +992,22 @@ void main() {
       const day = '2026-11-22';
       await habitsA.setEntryStatus(habit.id, day, HabitEntryStatus.completed);
       final original = await filesA.createNote('Тема', '# Текст с ПК');
+      await filesA.refreshLinks();
+      final folder = await filesA.createLinksFolder(
+        filesA.linksState.rootPath,
+        'Research',
+      );
+      final link = await filesA.createLink(
+        folder,
+        const LinkMetadata(
+          title: 'Paper',
+          url: 'https://example.com/paper',
+          tags: ['research'],
+          projects: ['project-reference'],
+          notes: ['Тема.md'],
+          favorite: true,
+        ),
+      );
       final received = File(
         p.join(directory.path, 'tablet', 'Notes', 'Тема.md'),
       );
@@ -1028,7 +1053,7 @@ void main() {
         ]),
       );
       expect(b.state.run!.transfer!.planned[SyncSection.habits], 2);
-      expect(b.state.run!.transfer!.transferred[SyncSection.notes], 1);
+      expect(b.state.run!.transfer!.transferred[SyncSection.notes], 2);
       expect(b.state.run!.transfer!.done, b.state.run!.transfer!.total);
       expect(mirrored.first.phase, LocalSyncPhase.connecting);
       expect(
@@ -1060,6 +1085,13 @@ void main() {
       expect(b.state.notesNeedFolder, isFalse);
       expect(await received.readAsString(), '# Текст с ПК');
       expect(filesB.graphMarkdownState.notes.single.title, 'Тема');
+      final incomingLink = filesB.linksState.links.single;
+      expect(incomingLink.relativePath, 'Research/Paper.link');
+      expect(incomingLink.source, link.source);
+      expect(incomingLink.metadata!.favorite, isTrue);
+      expect(incomingLink.metadata!.tags, ['research']);
+      expect(incomingLink.metadata!.projects, ['project-reference']);
+      expect(incomingLink.metadata!.notes, ['Тема.md']);
 
       const nextDay = '2026-11-23';
       await habitsA.setEntryStatus(habit.id, nextDay, HabitEntryStatus.skipped);

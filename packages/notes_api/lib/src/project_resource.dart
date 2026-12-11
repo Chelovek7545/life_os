@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 enum ResourceFileType { table, image, video, other }
 
-enum ResourceKind { file, note, canvas }
+enum ResourceKind { file, note, canvas, link }
 
 class ResourceLink {
   const ResourceLink({
@@ -32,6 +32,7 @@ class ProjectResource {
     this.modifiedAt,
     this.previewText,
     this.canvasPreview,
+    this.externalUrl,
   });
 
   final String id;
@@ -46,6 +47,7 @@ class ProjectResource {
   final DateTime? modifiedAt;
   final String? previewText;
   final Map<String, dynamic>? canvasPreview;
+  final String? externalUrl;
   String get key => '${kind.name}:$id';
 }
 

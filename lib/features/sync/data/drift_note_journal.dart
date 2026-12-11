@@ -132,6 +132,9 @@ extension DriftNoteJournal on DriftSyncStore {
       return MarkdownSyncNote.decode(current).text ==
           MarkdownSyncNote.decode(payload).text;
     }
+    if (type == 'linkNote') {
+      return SyncLinkFile.decode(current).text == SyncLinkFile.decode(payload).text;
+    }
     if (type != 'sticker') return false;
     final a = SyncSticker.decode(current);
     final b = SyncSticker.decode(payload);

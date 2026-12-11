@@ -77,6 +77,7 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
 
   _Category _type(ProjectResource r) => switch (r.kind) {
     ResourceKind.note => _Category.notes,
+    ResourceKind.link => _Category.other,
     ResourceKind.canvas => _Category.canvases,
     ResourceKind.file => switch (r.fileType) {
       ResourceFileType.image => _Category.images,

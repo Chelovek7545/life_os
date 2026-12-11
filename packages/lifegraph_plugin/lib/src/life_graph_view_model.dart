@@ -1194,14 +1194,34 @@ class LifeGraphViewModel {
   Future<String> createChild(
     String parentId,
     GraphNodeDraft draft, {
+    Offset? at,
     bool Function()? isAvailable,
   }) => _enqueue(() async {
     final scope = _scope();
-    final parent = _domainNode(parentId).toData();
-    final position = _childPosition(parentId, draft.kind);
+    final parent = isIndependentCanvas
+        ? _liveCanvasEntities[parentId] ??
+              (throw StateError('Объект больше недоступен.'))
+        : _domainNode(parentId).toData();
+    final position = at ?? childPositionFor(parentId, draft.kind);
     final id = await commands.create(
       GraphCreateRequest(scope: scope, parent: parent, draft: draft),
     );
+    if (scope.isCanvas) {
+      final child =
+          _liveCanvasEntities[id] ??
+          GraphNodeData(
+            id: id,
+            kind: draft.kind,
+            title: draft.title,
+            subtitle: draft.subtitle,
+            color: draft.color ?? '#E5E2E1',
+            parentId: parentId,
+            attributes: draft.attributes,
+          );
+      _canvasCards!.parents[id] = parentId;
+      _placeCanvasEntity(child, position);
+      return id;
+    }
     _positions[id] = position;
     await _scheduleSavePositions();
     return id;
@@ -1215,7 +1235,7 @@ class LifeGraphViewModel {
   }) => _enqueue(() async {
     if (_graphId == null) return;
     final parent = _domainNode(parentId).toData();
-    final position = _childPosition(parentId, kind);
+    final position = childPositionFor(parentId, kind);
     await _attachNode(parent, kind, id, position);
   }, isAvailable: isAvailable);
 
@@ -1399,18 +1419,27 @@ class LifeGraphViewModel {
     );
   }, isAvailable: isAvailable);
 
-  Offset _childPosition(String parentId, String kind) {
+  Offset childPositionFor(String parentId, String kind, {Size? footprint}) {
     final parent = graph.firstWhere((node) => node.id == parentId);
-    final size = nodePresentations.sizeFor(kind);
+    final size = footprint ?? nodePresentations.sizeFor(kind);
     final siblings = graph.where((node) => node.parentId == parentId);
-    final y = siblings.fold<double>(
+    var y = siblings.fold<double>(
       parent.position.dy + (parent.size.height - size.height) / 2,
       (top, node) => math.max(top, node.position.dy + node.size.height + 28),
     );
-    return Offset(
-      parent.position.dx + parent.size.width + 68,
-      math.max(y, worldMargin),
-    );
+    final x = parent.position.dx + parent.size.width + 68;
+    if (isIndependentCanvas) {
+      final occupied = [
+        for (final node in graph) node.position & node.size,
+        for (final note in notes) note.position & note.size,
+      ]..sort((a, b) => a.top.compareTo(b.top));
+      for (final bounds in occupied) {
+        if ((Offset(x, y) & size).overlaps(bounds.inflate(16))) {
+          y = bounds.bottom + 28;
+        }
+      }
+    }
+    return Offset(x, isIndependentCanvas ? y : math.max(y, worldMargin));
   }
 
   GraphScope _scope() {
@@ -1421,7 +1450,7 @@ class LifeGraphViewModel {
         : GraphScope(rootId: rootId, rootKind: graphBuilder.rootKind);
   }
 
-  GraphNodeActionContext actionsFor(String id) {
+  GraphNodeActionContext actionsFor(String id, {Offset? childPosition}) {
     final scope = _scope();
     final generation = _scopeGeneration;
     final snapshot = _liveCanvasEntities[id] ?? _domainNode(id).toData();
@@ -1443,7 +1472,7 @@ class LifeGraphViewModel {
           (_canvasCards?.snapshots.containsKey(id) ?? true) &&
           !_removedTaskIds.contains(id),
       createChild: (draft, active) =>
-          createChild(id, draft, isAvailable: active),
+          createChild(id, draft, at: childPosition, isAvailable: active),
       updateNode: (updated, active) => updateGraphNode(
         updated,
         isAvailable: () => active() && canUpdateSnapshot(),

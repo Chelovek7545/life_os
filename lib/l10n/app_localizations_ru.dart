@@ -1167,6 +1167,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get displaySettings => 'Настройки отображения';
 
   @override
+  String canvasFocusZoomPercent(int percent) {
+    return 'Приближение к ноде · $percent%';
+  }
+
+  @override
+  String get canvasFocusZoomHelp =>
+      'При поиске и создании. Большие карточки вписываются в экран.';
+
+  @override
   String get straightConnections => 'Прямые связи';
 
   @override
@@ -2616,7 +2625,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get syncSettingsHelp =>
-      'Обмен в одной сети передаёт задачи, проекты, сферы, цели, привычки, доски Canvas и Markdown из папки Notes.';
+      'Обмен в одной сети передаёт задачи, проекты, сферы, цели, привычки, доски Canvas, Markdown-заметки и файлы ссылок .link.';
 
   @override
   String get syncConfirmOnOtherDevice =>
@@ -3923,4 +3932,87 @@ class AppLocalizationsRu extends AppLocalizations {
   String projectSubprojectCount(int count) {
     return 'Подпроектов: $count';
   }
+
+  @override
+  String get libraryLinks => 'Ссылки';
+
+  @override
+  String get linksSubtitle => 'Ресурсы из интернета в папке Pulse/Links';
+
+  @override
+  String get newLink => 'Новая ссылка';
+
+  @override
+  String get linkTitle => 'Название';
+
+  @override
+  String get linkUrl => 'URL';
+
+  @override
+  String get linkDescription => 'Описание';
+
+  @override
+  String get linkPreviewUrl => 'URL изображения превью (необязательно)';
+
+  @override
+  String get linkOpen => 'Открыть ссылку';
+
+  @override
+  String get linkCopy => 'Скопировать ссылку';
+
+  @override
+  String get linkCopied => 'Ссылка скопирована';
+
+  @override
+  String get linkRelatedNotes => 'Связанные заметки';
+
+  @override
+  String get linkChooseNotes => 'Выбрать связанные заметки';
+
+  @override
+  String get linkInvalid => 'Недопустимые данные ссылки';
+
+  @override
+  String get linkEmpty => 'В этой папке пока нет ссылок';
+
+  @override
+  String get linkSearch => 'Поиск ссылок…';
+
+  @override
+  String get linkDeleteTitle => 'Удалить ссылку?';
+
+  @override
+  String get linkDeleteBody =>
+      'Файл .link будет удалён. Сам ресурс и связанные заметки сохранятся.';
+
+  @override
+  String get linkValidation => 'Укажите название и допустимый HTTP(S) URL.';
+
+  @override
+  String get linkAdded => 'Добавлено';
+
+  @override
+  String get linkFavorite => 'Избранное';
+
+  @override
+  String get linkFolder => 'Новая папка';
+
+  @override
+  String get linkMove => 'Переместить в папку';
+
+  @override
+  String get linkGallery => 'Галерея';
+
+  @override
+  String get linkList => 'Список';
+
+  @override
+  String get linkEdit => 'Редактировать ссылку';
+
+  @override
+  String get linkUnavailableNote => 'Заметка недоступна';
+
+  @override
+  String get linkSaveError =>
+      'Не удалось сохранить ссылку. Обновите список и повторите.';
 }

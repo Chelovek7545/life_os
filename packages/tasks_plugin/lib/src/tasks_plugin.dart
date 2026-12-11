@@ -70,7 +70,7 @@ List<GraphChildAction> tasksChildActions(
     id: 'tasks.createSubtask',
     label: 'Новую подзадачу',
     childKind: 'subTask',
-    parentKinds: {'task'},
+    parentKinds: {'task', 'subTask'},
     order: 10,
     builder: visuals.subtask.create,
   ),

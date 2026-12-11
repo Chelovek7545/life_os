@@ -1089,6 +1089,7 @@ IconData _entityIcon(String type) => switch (type) {
   'tag' => Icons.sell_outlined,
   'habit' || 'habitEntry' => Icons.repeat_rounded,
   'note' => Icons.description_outlined,
+  'linkNote' => Icons.link_rounded,
   'canvasNode' || 'canvasBoard' => Icons.hub_outlined,
   'sticker' => Icons.sticky_note_2_outlined,
   'resourcePin' => Icons.push_pin_outlined,

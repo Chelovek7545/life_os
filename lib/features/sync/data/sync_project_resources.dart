@@ -29,6 +29,9 @@ class SyncProjectResources {
     final colon = key.indexOf(':');
     if (colon < 1) return null;
     final kind = key.substring(0, colon);
+    // Per-project pins are separate from the favorite flag inside synced .link files.
+    // The existing resourcePin codec does not carry link resource IDs.
+    if (kind == 'link') return null;
     var id = key.substring(colon + 1);
     if (kind == 'note') {
       final path = links.resolvePath(id);

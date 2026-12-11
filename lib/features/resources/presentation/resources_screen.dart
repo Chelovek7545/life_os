@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'widgets/markdown_note_editor.dart';
 import 'widgets/markdown_notes_panel.dart';
 import 'widgets/canvas_attachments_panel.dart';
+import 'widgets/links_panel.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/markdown_note_dialog.dart';
 import 'package:resources_plugin/resources_plugin.dart' show ResourcesViewModel;
 
@@ -121,6 +122,19 @@ class ResourcesScreen extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 32),
+                  if (viewModel.linksApi case final links?) ...[
+                    LinksPanel(
+                      api: links,
+                      notes: viewModel.graphMarkdownState,
+                      projects: projects,
+                      tagSuggestions: () => viewModel.noteTags,
+                      onOpenNote: (note) => openFileNoteEditor(
+                        context, viewModel, note.title, note.absolutePath,
+                        cachedContent: note.content, projects: projects,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                  ],
                   CanvasAttachmentsPanel(viewModel: viewModel),
                   const SizedBox(height: 32),
                   Text(

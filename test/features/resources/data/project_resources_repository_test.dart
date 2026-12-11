@@ -52,6 +52,15 @@ void main() {
         (r) => r.id == canvas.id,
       );
       await api.attachResource(project.id, canvasItem);
+      final storage = app.graphStorageRepository;
+      await storage.createLink(
+        storage.linksState.rootPath,
+        LinkMetadata(
+          title: 'Research',
+          url: 'https://example.com',
+          projects: [project.id],
+        ),
+      );
       final resources = await api.resourcesForProject(project.id);
       expect(resources.map((r) => r.kind).toSet(), ResourceKind.values.toSet());
       expect(
@@ -183,6 +192,15 @@ void main() {
       );
       await api.attachResource(project.id, noteItem);
       final canvas = await api.createProjectCanvas(project.id);
+      final storage = app.graphStorageRepository;
+      final link = await storage.createLink(
+        storage.linksState.rootPath,
+        LinkMetadata(
+          title: 'Linked resource',
+          url: 'https://example.com',
+          projects: [project.id],
+        ),
+      );
       final cleaned = app.pulseScreenViewModel.canvasesStream.firstWhere(
         (boards) => boards.length == 1 && boards.single.projectIds.isEmpty,
       );
@@ -204,6 +222,11 @@ void main() {
       expect(app.pulseScreenViewModel.canvases.single.projectIds, isEmpty);
       expect(await File(note.absolutePath).exists(), isTrue);
       expect(await File(canvas.path).exists(), isTrue);
+      expect(await File(link.path).exists(), isTrue);
+      expect(
+        LinkMetadata.parse(await File(link.path).readAsString()).projects,
+        isEmpty,
+      );
     },
   );
 

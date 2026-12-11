@@ -9,6 +9,8 @@ import 'package:obsidian_plugin/obsidian_plugin.dart';
 import 'package:path/path.dart' as p;
 import 'package:plugin_runtime/plugin_runtime.dart';
 import 'package:uuid/uuid.dart';
+import 'package:life_os/features/resources/data/links_repository.dart';
+import 'package:life_os/features/resources/data/links_sync_folder.dart';
 
 class GraphStorageRepository
     implements
@@ -23,7 +25,8 @@ class GraphStorageRepository
         MarkdownNoteSaveApi,
         MarkdownNoteDeleteApi,
         MarkdownNoteFoldersApi,
-        MarkdownNoteRenameApi {
+        MarkdownNoteRenameApi,
+        LinksLibraryApi {
   GraphStorageRepository({
     required this.target,
     required this.vaultFolders,
@@ -45,6 +48,38 @@ class GraphStorageRepository
   final _noteRenames = StreamController<NotePathChange>.broadcast();
   final _attachmentChanges = StreamController<void>.broadcast();
   Future<void> _attachmentOperations = Future.value();
+  LinksRepository? _linkStore;
+  LinksRepository get _links => _linkStore ??= LinksRepository(
+    files: files,
+    rootPath: () => attachmentsPath.isEmpty ? '' : p.join(p.dirname(attachmentsPath), 'Links'),
+    rootChanges: watch(),
+  );
+  @override
+  LinksState get linksState => _links.linksState;
+  @override
+  Stream<LinksState> watchLinks() => _links.watchLinks();
+  @override
+  Future<void> refreshLinks() => _links.refreshLinks();
+  @override
+  Future<LinkNote> createLink(String directory, LinkMetadata metadata) => _links.createLink(directory, metadata);
+  @override
+  Future<LinkNote> updateLink(LinkNote original, LinkMetadata metadata) => _links.updateLink(original, metadata);
+  @override
+  Future<void> deleteLink(LinkNote original) => _links.deleteLink(original);
+  @override
+  Future<String> createLinksFolder(String parent, String name) => _links.createLinksFolder(parent, name);
+  @override
+  Future<String> moveLink(LinkNote original, String directory) => _links.moveLink(original, directory);
+
+  Future<bool> withLinksSyncFolder(Future<void> Function(LinksSyncFolder) action) =>
+      withSyncStorage(() async {
+        if (state.vaultPath.isEmpty) return false;
+        return _links.withSyncFolder(
+          vaultRoot: state.vaultPath,
+          backups: p.join(state.vaultPath, folders.backups, 'Links'),
+          action: action,
+        );
+      });
 
   @override
   String get attachmentsPath {
@@ -277,6 +312,7 @@ class GraphStorageRepository
             await files.remapNoteReferences(previous, next);
           }
         }
+        await _links.remapNote(previous, next, graphMarkdownState.vaultPath);
         await onNoteRenamed?.call(previous, next);
       });
     });
@@ -433,6 +469,7 @@ class GraphStorageRepository
       }
       if (_selected != null) {
         await _attachmentOperations;
+        await _linkStore?.flush();
         await Future.wait(_copies.toList());
         await beforeSwitch();
       }
@@ -595,6 +632,34 @@ class GraphStorageRepository
       }
     }
     final binaryPlans = <String, (String, Uint8List)>{};
+    final oldLinks = p.join(root, p.dirname(source.folders.boards), 'Links');
+    final nextLinks = p.join(nextRoot, p.dirname(destination.folders.boards), 'Links');
+    if (!p.equals(oldLinks, nextLinks) &&
+        await files.type(oldLinks) == FileSystemEntityType.directory) {
+      final canonicalLinks = await files.canonicalPath(oldLinks);
+      if (!p.isWithin(await files.canonicalPath(root), canonicalLinks)) {
+        throw StateError('Links folder is outside Pulse.');
+      }
+      Future<void> copyLinks(String folder) async {
+        for (final entry in await files.list(folder)) {
+          if (entry.name.startsWith('.')) continue;
+          final path = p.join(folder, entry.name);
+          if (!p.isWithin(canonicalLinks, await files.canonicalPath(path))) {
+            continue;
+          }
+          final target = p.join(nextLinks, p.relative(path, from: oldLinks));
+          if (entry.type == FileSystemEntityType.directory) {
+            await files.createDirectory(target);
+            await copyLinks(path);
+          } else if (p.extension(path).toLowerCase() == '.link') {
+            final content = await files.read(path);
+            if (content == null) throw FileSystemException('Link unavailable', path);
+            plans[target] = (path, content, content);
+          }
+        }
+      }
+      await copyLinks(oldLinks);
+    }
     final oldAttachments = p.normalize(
       p.join(root, p.dirname(source.folders.boards), 'Attachments'),
     );
@@ -979,6 +1044,8 @@ class GraphStorageRepository
 
     await release(() => _tail);
     await release(() => _attachmentOperations);
+    await release(() async { await _linkStore?.close(); });
+    _linkStore = null;
     await release(() async {
       await _active?.flush();
     });

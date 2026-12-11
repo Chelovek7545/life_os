@@ -7,7 +7,7 @@ import 'sync_payload.dart';
 import 'sticker_sync_codec.dart';
 
 class SyncRevision {
-  static const supportedSchema = 14;
+  static const supportedSchema = 15;
   static const maxPayloadBytes = 1024 * 1024;
 
   SyncRevision({
@@ -48,6 +48,7 @@ class SyncRevision {
         (schemaVersion < 13 &&
             (entityType == 'resourceFile' || entityType == 'resourceLink')) ||
         (schemaVersion < 14 && entityType == 'resourcePin') ||
+        (schemaVersion < 15 && entityType == 'linkNote') ||
         (entityType == 'canvasNode' &&
             (schemaVersion < 8 || payload == null)) ||
         (entityType == 'canvasBoard' &&
@@ -409,7 +410,7 @@ enum SyncSection {
   static const revisions = {notes, tasks, projects, graph, habits};
 
   List<String> get entityTypes => switch (this) {
-    notes => ['note'],
+    notes => ['note', 'linkNote'],
     tasks => ['task', 'workLog', 'tag'],
     projects => ['project', 'resourceFile', 'resourceLink', 'resourcePin'],
     graph => ['goal', 'sphere', 'sticker', 'canvasNode', 'canvasBoard'],
@@ -418,7 +419,7 @@ enum SyncSection {
   };
 
   static SyncSection forEntity(String type) => switch (type) {
-    'note' => notes,
+    'note' || 'linkNote' => notes,
     'task' || 'workLog' || 'tag' => tasks,
     'project' || 'resourceFile' || 'resourceLink' || 'resourcePin' => projects,
     'goal' || 'sphere' || 'sticker' || 'canvasNode' || 'canvasBoard' => graph,

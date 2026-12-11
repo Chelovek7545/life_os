@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/canvas_attachment_preview.dart';
 import 'package:life_os/l10n/l10n.dart';
@@ -226,6 +227,7 @@ class _ProjectResourcesPanelState extends State<ProjectResourcesPanel> {
 
   IconData _icon(ProjectResource resource) => switch (resource.kind) {
     ResourceKind.note => Icons.description_outlined,
+    ResourceKind.link => Icons.link_rounded,
     ResourceKind.canvas => Icons.account_tree_outlined,
     ResourceKind.file => switch (resource.fileType) {
       ResourceFileType.image => Icons.image_outlined,
@@ -236,7 +238,13 @@ class _ProjectResourcesPanelState extends State<ProjectResourcesPanel> {
   };
 
   Future<void> _open(ProjectResource resource) async {
-    if (resource.kind == ResourceKind.note) {
+    if (resource.kind == ResourceKind.link) {
+      final url = resource.externalUrl;
+      if (url == null || !LinkMetadata.validUrl(url) ||
+          !await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
+        throw StateError('Could not open link.');
+      }
+    } else if (resource.kind == ResourceKind.note) {
       await widget.onOpenNote(resource);
     } else if (resource.kind == ResourceKind.canvas) {
       await widget.onOpenCanvas?.call(context, resource.id);

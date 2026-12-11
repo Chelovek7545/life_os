@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/app_text_styles.dart';
+import 'package:life_os/l10n/l10n.dart';
+
+import 'canvas_editor_panels.dart';
+import 'canvas_options_menu.dart';
+import 'canvas_visuals.dart';
+
+class CanvasFiltersMenu extends StatelessWidget {
+  const CanvasFiltersMenu({
+    super.key,
+    required this.controller,
+    required this.value,
+    required this.availableKinds,
+    required this.availableProjects,
+    required this.availableTags,
+    required this.onChanged,
+    required this.onOpen,
+  });
+
+  final MenuController controller;
+  final CanvasFilters value;
+  final Set<String> availableKinds, availableTags;
+  final Map<String, String> availableProjects;
+  final ValueChanged<CanvasFilters> onChanged;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) => CanvasOptionsMenu(
+    id: 'canvas-filters',
+    title: context.l10n.canvasFilters,
+    icon: Icons.filter_alt_outlined,
+    controller: controller,
+    active: value.active,
+    onOpen: onOpen,
+    onReset: () => onChanged(const CanvasFilters()),
+    contentBuilder: (context) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        _group(
+          context,
+          id: 'kinds',
+          title: context.l10n.cardTypes,
+          icon: Icons.dashboard_outlined,
+          options: {
+            for (final kind in {...availableKinds, ...value.kinds})
+              kind: canvasKindLabel(context, kind),
+          },
+          selection: value.kinds,
+          optionIcon: canvasKindIcon,
+          onChanged: (kinds) => onChanged(value.copyWith(kinds: kinds)),
+        ),
+        if (availableKinds.contains('task') || value.statuses.isNotEmpty)
+          _group(
+            context,
+            id: 'statuses',
+            title: context.l10n.taskStatuses,
+            icon: Icons.check_circle_outline_rounded,
+            options: {
+              'open': context.l10n.graphTaskOpen,
+              'notStarted': context.l10n.graphTaskNotStarted,
+              'inProgress': context.l10n.taskStatusInProgress,
+              'done': context.l10n.graphTaskDone,
+            },
+            selection: value.statuses,
+            optionIcon: (id) => switch (id) {
+              'done' => Icons.task_alt_rounded,
+              'inProgress' => Icons.timelapse_rounded,
+              'notStarted' => Icons.radio_button_unchecked_rounded,
+              _ => Icons.radio_button_checked_rounded,
+            },
+            onChanged: (statuses) =>
+                onChanged(value.copyWith(statuses: statuses)),
+          ),
+        if (availableProjects.isNotEmpty)
+          _group(
+            context,
+            id: 'projects',
+            title: context.l10n.projects,
+            icon: Icons.folder_outlined,
+            options: availableProjects,
+            selection: value.projects,
+            optionIcon: (_) => Icons.folder_outlined,
+            onChanged: (projects) =>
+                onChanged(value.copyWith(projects: projects)),
+          ),
+        if (availableTags.isNotEmpty || value.tags.isNotEmpty)
+          _group(
+            context,
+            id: 'tags',
+            title: context.l10n.taskTags,
+            icon: Icons.sell_outlined,
+            options: {
+              for (final tag in {...availableTags, ...value.tags}) tag: tag,
+            },
+            selection: value.tags,
+            optionIcon: (_) => Icons.tag_rounded,
+            onChanged: (tags) => onChanged(value.copyWith(tags: tags)),
+          ),
+      ],
+    ),
+  );
+
+  Widget _group(
+    BuildContext context, {
+    required String id,
+    required String title,
+    required IconData icon,
+    required Map<String, String> options,
+    required Set<String> selection,
+    required IconData Function(String) optionIcon,
+    required ValueChanged<Set<String>> onChanged,
+  }) => Material(
+    color: AppColors.surfaceGlass,
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: AppColors.borderGlass),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (selection.isNotEmpty)
+                Text(
+                  '${selection.length}',
+                  style: AppTypography.codeLabel.copyWith(
+                    color: AppColors.primary,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (options.isEmpty)
+            Text(context.l10n.nothingFound, style: AppTypography.bodySm)
+          else
+            LayoutBuilder(
+              builder: (_, constraints) => Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final option in options.entries)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth,
+                      ),
+                      child: FilterChip(
+                        key: ValueKey('canvas-filter-$id-${option.key}'),
+                        label: Text(
+                          option.value,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        labelStyle: AppTypography.bodySm.copyWith(
+                          fontSize: 13,
+                          color: selection.contains(option.key)
+                              ? AppColors.primary
+                              : AppColors.onSurface,
+                        ),
+                        avatar: Icon(
+                          selection.contains(option.key)
+                              ? Icons.check_rounded
+                              : optionIcon(option.key),
+                          size: 16,
+                          color: selection.contains(option.key)
+                              ? AppColors.primary
+                              : AppColors.onSurfaceVariant,
+                        ),
+                        selected: selection.contains(option.key),
+                        showCheckmark: false,
+                        backgroundColor: AppColors.inputGlass,
+                        selectedColor: AppColors.primary.withValues(alpha: .12),
+                        side: BorderSide(
+                          color: selection.contains(option.key)
+                              ? AppColors.primary.withValues(alpha: .4)
+                              : AppColors.borderGlass,
+                        ),
+                        shape: const StadiumBorder(),
+                        onSelected: (selected) {
+                          final next = {...selection};
+                          if (selected) {
+                            next.add(option.key);
+                          } else {
+                            next.remove(option.key);
+                          }
+                          onChanged(next);
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}

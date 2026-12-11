@@ -1154,6 +1154,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get displaySettings => 'Display settings';
 
   @override
+  String canvasFocusZoomPercent(int percent) {
+    return 'Focus zoom · $percent%';
+  }
+
+  @override
+  String get canvasFocusZoomHelp =>
+      'Used for search and new cards. Large cards are fitted to the screen.';
+
+  @override
   String get straightConnections => 'Straight connections';
 
   @override
@@ -2600,7 +2609,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncSettingsHelp =>
-      'Sync tasks, projects, spheres, goals, habits, Canvas boards, and Markdown from the Notes folder over the local network.';
+      'Sync tasks, projects, spheres, goals, habits, Canvas boards, Markdown notes and saved .link files over the local network.';
 
   @override
   String get syncConfirmOnOtherDevice =>
@@ -3902,4 +3911,87 @@ class AppLocalizationsEn extends AppLocalizations {
   String projectSubprojectCount(int count) {
     return 'Subprojects: $count';
   }
+
+  @override
+  String get libraryLinks => 'Links';
+
+  @override
+  String get linksSubtitle =>
+      'Web resources, organized in your Pulse/Links folder';
+
+  @override
+  String get newLink => 'New link';
+
+  @override
+  String get linkTitle => 'Title';
+
+  @override
+  String get linkUrl => 'URL';
+
+  @override
+  String get linkDescription => 'Description';
+
+  @override
+  String get linkPreviewUrl => 'Preview image URL (optional)';
+
+  @override
+  String get linkOpen => 'Open link';
+
+  @override
+  String get linkCopy => 'Copy link';
+
+  @override
+  String get linkCopied => 'Link copied';
+
+  @override
+  String get linkRelatedNotes => 'Related notes';
+
+  @override
+  String get linkChooseNotes => 'Choose related notes';
+
+  @override
+  String get linkInvalid => 'Invalid link data';
+
+  @override
+  String get linkEmpty => 'No links here yet';
+
+  @override
+  String get linkSearch => 'Search links…';
+
+  @override
+  String get linkDeleteTitle => 'Delete this link?';
+
+  @override
+  String get linkDeleteBody =>
+      'The .link file will be deleted. The linked resource and notes will be kept.';
+
+  @override
+  String get linkValidation => 'Enter a title and a valid HTTP(S) URL.';
+
+  @override
+  String get linkAdded => 'Added';
+
+  @override
+  String get linkFavorite => 'Favorite';
+
+  @override
+  String get linkFolder => 'New folder';
+
+  @override
+  String get linkMove => 'Move to folder';
+
+  @override
+  String get linkGallery => 'Gallery';
+
+  @override
+  String get linkList => 'List';
+
+  @override
+  String get linkEdit => 'Edit link';
+
+  @override
+  String get linkUnavailableNote => 'Note unavailable';
+
+  @override
+  String get linkSaveError => 'Could not save the link. Refresh and retry.';
 }

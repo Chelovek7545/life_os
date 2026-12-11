@@ -9,6 +9,11 @@ class SettingsService {
   static const String _blurKey = 'has_blur_enabled';
   static const String _localeKey = 'app_locale';
   static const String _libraryObsidianPanelKey = 'library_show_obsidian_vault';
+  static const String _canvasFocusZoomKey = 'canvas_focus_zoom';
+  static const double defaultCanvasFocusZoom = .85;
+  static final ValueNotifier<double> canvasFocusZoom = ValueNotifier(
+    defaultCanvasFocusZoom,
+  );
   static final ValueNotifier<Locale?> _locale = ValueNotifier(null);
   static ValueListenable<Locale?> get locale => _locale;
   static const String _obsidianPathKey = 'obsidian_vault_path';
@@ -42,6 +47,10 @@ class SettingsService {
     hasBlur.value = prefs.getBool(_blurKey) ?? true;
     showLibraryObsidianVault.value =
         prefs.getBool(_libraryObsidianPanelKey) ?? true;
+    final focusZoom = prefs.getDouble(_canvasFocusZoomKey);
+    canvasFocusZoom.value = focusZoom != null && focusZoom.isFinite
+        ? focusZoom.clamp(.5, 1.5)
+        : defaultCanvasFocusZoom;
     obsidianVaultPath.value = prefs.getString(_obsidianPathKey) ?? '';
     final folders =
         prefs.getString(_graphFoldersKey) ??
@@ -73,6 +82,21 @@ class SettingsService {
     hasBlur.value = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_blurKey, value);
+  }
+
+  static Future<void> setCanvasFocusZoom(double value) async {
+    if (!value.isFinite || value < .5 || value > 1.5) {
+      throw ArgumentError.value(
+        value,
+        'value',
+        'Focus zoom must be between 50% and 150%.',
+      );
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setDouble(_canvasFocusZoomKey, value)) {
+      throw StateError('Could not persist canvas focus zoom.');
+    }
+    canvasFocusZoom.value = value;
   }
 
   static Future<void> setShowLibraryObsidianVault(bool value) async {

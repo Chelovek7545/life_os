@@ -62,6 +62,12 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
       }),
     );
     _subscriptions.add(storage.watchAttachments().listen(changed));
+    _subscriptions.add(storage.watchLinks().listen(changed));
+    try {
+      await storage.refreshLinks();
+    } catch (_) {
+      // An unavailable Links folder must not stop projects or the rest of Library.
+    }
     _subscriptions.add(pulse().canvasesStream.listen(changed));
     _subscriptions.add(
       links.watchCleanup().listen((jobs) {
@@ -156,6 +162,19 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
     final allLinks = await links.links();
     _properties.replace(storage.graphMarkdownState.notes);
     final items = <ProjectResource>[
+      for (final link in storage.linksState.links)
+        if (link.metadata case final data?)
+          ProjectResource(
+            id: data.id.isEmpty ? 'link:${link.relativePath}' : data.id,
+            kind: ResourceKind.link,
+            title: data.title,
+            path: link.path,
+            externalUrl: data.url,
+            projectIds: data.projects,
+            tags: data.tags,
+            modifiedAt: link.modifiedAt,
+            previewText: data.description,
+          ),
       for (final file in registered)
         ProjectResource(
           id: file.id,
@@ -243,6 +262,21 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
       } else {
         await links.detach(projectId, file.localPath);
       }
+    } else if (item.kind == ResourceKind.link) {
+      final link = storage.linksState.links
+          .where((e) => p.equals(e.path, item.path))
+          .firstOrNull;
+      if (link?.metadata == null) throw StateError('Link is unavailable.');
+      final ids = {...link!.metadata!.projects};
+      if (attach) {
+        ids.add(projectId);
+      } else {
+        ids.remove(projectId);
+      }
+      await storage.updateLink(
+        link,
+        link.metadata!.copyWith(projects: ids.toList()),
+      );
     } else if (item.kind == ResourceKind.note) {
       if (!storage.graphMarkdownState.notes.any(
         (note) => p.equals(note.absolutePath, item.path),
@@ -343,6 +377,20 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
         path: note.absolutePath,
         projectIds: [projectId],
       );
+    }
+    if (resource.kind == ResourceKind.link) {
+      final original = storage.linksState.links.firstWhere(
+        (e) => p.equals(e.path, resource.path),
+      );
+      final copied = await storage.createLink(
+        p.dirname(original.path),
+        original.metadata!.copyWith(
+          id: '',
+          title: '${resource.title} — копия',
+          projects: [projectId],
+        ),
+      );
+      return (await _available()).firstWhere((e) => e.path == copied.path);
     }
     final source = await links.file(resource.id);
     if (source == null) throw StateError('Ресурс больше недоступен.');
@@ -504,18 +552,23 @@ class ProjectResourcesRepository implements ProjectResourcesApi, AppPlugin {
           CanvasNote(
             document: NoteDocument(
               id: resourceId,
-              text: resource.title,
-              source: NoteReference(
-                sourceId: switch (resource.kind) {
-                  ResourceKind.note => 'obsidian',
-                  ResourceKind.canvas => 'canvas',
-                  ResourceKind.file =>
-                    p.isWithin(links.scope, resource.path)
-                        ? 'attachment'
-                        : 'attachment-link',
-                },
-                path: resource.path,
-              ),
+              text: resource.kind == ResourceKind.link
+                  ? '${resource.title}\n${resource.externalUrl}'
+                  : resource.title,
+              source: resource.kind == ResourceKind.link
+                  ? null
+                  : NoteReference(
+                      sourceId: switch (resource.kind) {
+                        ResourceKind.note => 'obsidian',
+                        ResourceKind.canvas => 'canvas',
+                        ResourceKind.link => 'link',
+                        ResourceKind.file =>
+                          p.isWithin(links.scope, resource.path)
+                              ? 'attachment'
+                              : 'attachment-link',
+                      },
+                      path: resource.path,
+                    ),
             ),
             x: right + 380,
             y: y,

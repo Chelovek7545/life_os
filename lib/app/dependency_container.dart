@@ -12,6 +12,7 @@ import 'plugins/sync_plugin_adapter.dart';
 import 'package:life_os/features/sync/data/drift_sync_store.dart';
 import 'package:life_os/features/sync/data/drift_conflict_sessions.dart';
 import 'package:life_os/features/sync/data/sync_markdown_files.dart';
+import 'package:life_os/features/sync/data/sync_link_files.dart';
 import 'package:life_os/features/sync/data/sync_canvas_boards.dart';
 import 'package:life_os/features/sync/data/sync_project_resources.dart';
 import 'package:path/path.dart' as p;
@@ -298,13 +299,17 @@ class DependencyContainer {
         );
       }
 
-      final ready =
+      final markdownReady =
           !notes ||
           await SyncMarkdownFiles(
             taskSyncStore,
             graphStorageRepository,
             flushEdits: flushEdits,
           ).reconcile();
+      final linksReady = !notes || await SyncLinkFiles(
+        taskSyncStore, graphStorageRepository,
+      ).reconcile();
+      final ready = markdownReady && linksReady;
       if (!boards) return ready && resourcesReady;
       if (!notes) await flushEdits();
       await pulse.reloadCanvases();

@@ -1,7 +1,7 @@
 import 'package:graph_ui/graph_ui.dart';
 import 'package:life_os/features/resources/presentation/resource_file_opener.dart';
 import 'package:graph_api/graph_api.dart'
-    show GraphLinkType, GraphNodeData, graphPredecessorIds;
+    show GraphLinkType, GraphNodeData, GraphNodeDraft, graphPredecessorIds;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -19,6 +19,7 @@ import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
+import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
 import 'package:lifegraph_plugin/lifegraph_plugin.dart'
@@ -44,7 +45,10 @@ import 'widgets/canvas_visuals.dart';
 import 'widgets/canvas_note_preview.dart';
 import 'widgets/canvas_editor_chrome.dart';
 import 'widgets/canvas_editor_panels.dart';
+import 'widgets/canvas_display_menu.dart';
+import 'widgets/canvas_filters_menu.dart';
 import 'widgets/canvas_search.dart';
+import 'widgets/canvas_child_draft.dart';
 import 'widgets/canvas_entity_editor.dart';
 import 'canvas_export.dart';
 
@@ -82,10 +86,32 @@ enum _CanvasMoreAction { focus, branch, disconnect, copyTitle }
 
 enum _CanvasTool { pointer, hand, frame }
 
+class _PendingCanvasChild {
+  _PendingCanvasChild({
+    required this.parentId,
+    required this.kind,
+    required this.position,
+    required this.size,
+    required this.actions,
+  });
+  final String id = 'draft:${DateTime.now().microsecondsSinceEpoch}';
+  final String parentId, kind;
+  final Offset position;
+  final Size size;
+  final GraphNodeActionContext actions;
+  bool saving = false;
+  String title = '';
+}
+
 class _LifeGraphScreenState extends State<LifeGraphScreen> {
   final graph.GraphViewCamera _camera = graph.GraphViewCamera();
   final _attachmentCache = CanvasAttachmentCache();
   final MenuController _canvasSwitchMenu = MenuController();
+  late final _displayMenu = MenuController();
+  late final _filterMenu = MenuController();
+  late ({Set<String> kinds, Map<String, String> projects, Set<String> tags})
+  _filterChoices = (kinds: <String>{}, projects: <String, String>{}, tags: <String>{});
+  late Future<void> _focusZoomWrites = Future.value();
   late final _canvasSearch = CanvasSearchController();
   final _editorBoundsKey = GlobalKey();
   final _toolsBoundsKey = GlobalKey();
@@ -97,9 +123,12 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   bool _arranging = false;
   _CanvasTool _canvasTool = _CanvasTool.pointer;
   ({String id, GraphPresentedForm form})? _entityEditor;
-  CanvasDisplayOptions _display = const CanvasDisplayOptions();
+  CanvasDisplayOptions _display = CanvasDisplayOptions(
+    focusZoom: SettingsService.canvasFocusZoom.value,
+  );
   final _filters = BehaviorSubject.seeded(const CanvasFilters());
   final _nodeScale = BehaviorSubject.seeded(1.0);
+  late final _childDraft = BehaviorSubject<_PendingCanvasChild?>.seeded(null);
 
   late final _visibleNodes = Rx.combineLatest3(
     widget.viewModel.graphStream,
@@ -124,6 +153,30 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     ],
   ).shareReplay(maxSize: 1);
 
+  late final _canvasNodes = Rx.combineLatest2(
+    _visibleNodes,
+    _childDraft.stream,
+    (nodes, draft) => [
+      ...nodes,
+      if (draft != null)
+        graph.GraphNode(
+          id: draft.id,
+          label: '',
+          index: 0,
+          depth:
+              (nodes
+                      .where((node) => node.id == draft.parentId)
+                      .firstOrNull
+                      ?.depth ??
+                  0) +
+              1,
+          parentId: draft.parentId,
+          size: draft.size,
+          position: draft.position,
+        ),
+    ],
+  ).shareReplay(maxSize: 1);
+
   late final _visibleNotes = Rx.combineLatest2(
     widget.viewModel.notesStream,
     _filters.stream,
@@ -131,11 +184,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         filters.includesKind('note') ? notes : const <graph.GraphNote>[],
   ).shareReplay(maxSize: 1);
 
-  late final _visibleCount = Rx.combineLatest2(
+  late final _cardCount = Rx.combineLatest2(
     _visibleNodes,
     _visibleNotes,
     (nodes, notes) => nodes.length + notes.length,
-  ).distinct();
+  ).distinct().shareReplay(maxSize: 1);
 
   bool _includesNode(CanvasFilters filters, String id) {
     if (!filters.active) return true;
@@ -272,6 +325,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     super.dispose();
     unawaited(_filters.close());
     unawaited(_nodeScale.close());
+    unawaited(_childDraft.close());
     unawaited(
       widget.viewModel.dispose().catchError((Object error, StackTrace stack) {
         FlutterError.reportError(
@@ -288,12 +342,24 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop || _closing) return;
         final deleted = widget.viewModel.canvasDeleted.value;
+        if (!deleted && result == null && _childDraft.value != null) {
+          _cancelChildDraft();
+          return;
+        }
         if (!deleted && result == null && _canvasSearch.isExpanded) {
           _canvasSearch.close();
           return;
         }
         if (!deleted && result == null && _canvasSwitchMenu.isOpen) {
           _canvasSwitchMenu.close();
+          return;
+        }
+        if (!deleted && result == null && _displayMenu.isOpen) {
+          _displayMenu.close();
+          return;
+        }
+        if (!deleted && result == null && _filterMenu.isOpen) {
+          _filterMenu.close();
           return;
         }
         if (!deleted && result == null && _entityEditor != null) {
@@ -426,7 +492,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                   canConnect: _canConnect,
                   onConnect: _connectNodes,
                   nodes: independent
-                      ? _visibleNodes
+                      ? _canvasNodes
                       : widget.viewModel.graphStream,
                   notes: independent
                       ? _visibleNotes
@@ -710,13 +776,23 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             ),
           ),
         ),
-        tool(
-          Icons.filter_alt_outlined,
-          context.l10n.canvasFilters,
-          _configureFilters,
-          active: _filters.value.active,
+        CanvasFiltersMenu(
+          controller: _filterMenu,
+          value: _filters.value,
+          availableKinds: _filterChoices.kinds,
+          availableProjects: _filterChoices.projects,
+          availableTags: _filterChoices.tags,
+          onChanged: _applyFilters,
+          onOpen: _prepareCanvasFilters,
         ),
-        tool(Icons.tune, context.l10n.displaySettings, _configureDisplay),
+        CanvasDisplayMenu(
+          controller: _displayMenu,
+          value: _display,
+          onChanged: _applyDisplay,
+          onOpen: _closeCanvasMenus,
+          canResetSizes: widget.viewModel.hasCustomNodeSizes,
+          resetSizes: _resetNodeSizes,
+        ),
         if (wide) status,
         tool(
           Icons.ios_share_rounded,
@@ -895,7 +971,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                         vertical: 8,
                       ),
                       child: StreamBuilder<int>(
-                        stream: _visibleCount,
+                        stream: _cardCount,
                         initialData:
                             widget.viewModel.graph.length +
                             widget.viewModel.notes.length,
@@ -943,6 +1019,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   void _closeCanvasMenus() {
     if (_canvasSwitchMenu.isOpen) _canvasSwitchMenu.close();
+    if (_displayMenu.isOpen) _displayMenu.close();
+    if (_filterMenu.isOpen) _filterMenu.close();
     _canvasSearch.close();
   }
 
@@ -953,6 +1031,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   void _searchCanvas({bool notesOnly = false}) {
     if (_canvasSwitchMenu.isOpen) _canvasSwitchMenu.close();
+    if (_displayMenu.isOpen) _displayMenu.close();
+    if (_filterMenu.isOpen) _filterMenu.close();
     _canvasSearch.open(notesOnly: notesOnly);
   }
 
@@ -1003,14 +1083,15 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       await Future<void>.delayed(const Duration(milliseconds: 16));
     }
     if (mounted && !model.isClosing) {
-      _camera.focusCard(result.id, note: note, zoom: true);
+      _focusCanvasCard(result.id, note: note);
     }
   }
 
   void _applyFilters(CanvasFilters filters) =>
       setState(() => _filters.add(filters));
 
-  Future<void> _configureFilters() async {
+  void _prepareCanvasFilters() {
+    _closeCanvasMenus();
     final model = widget.viewModel;
     final kinds = <String>{if (model.notes.isNotEmpty) 'note'};
     final projects = <String, String>{};
@@ -1019,34 +1100,38 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       final node = model.nodeById(view.id);
       if (node == null) continue;
       kinds.add(canvasTaskKind(node.kind));
-      if (model.canvasProjectFor(node.id) case final project?)
+      if (model.canvasProjectFor(node.id) case final project?) {
         projects[project.id] = project.title;
-      if (node.attributes['tagNames'] case final Iterable names)
+      }
+      if (node.attributes['tagNames'] case final Iterable names) {
         tags.addAll(names.whereType<String>());
+      }
     }
-    final selected = await showCanvasFilters(
-      context,
-      initial: _filters.value,
-      availableKinds: kinds,
-      availableProjects: projects,
-      availableTags: tags,
-    );
-    if (selected != null && mounted) _applyFilters(selected);
+    setState(() => _filterChoices = (kinds: kinds, projects: projects, tags: tags));
   }
 
-  Future<void> _configureDisplay() async {
-    final result = await showCanvasDisplayOptions(
-      context,
-      _display,
-      canResetSizes: widget.viewModel.hasCustomNodeSizes,
-      resetSizes: _resetNodeSizes,
-    );
-    if (result == null || !mounted) return;
+  void _applyDisplay(CanvasDisplayOptions result) {
+    final zoomChanged = _display.focusZoom != result.focusZoom;
     setState(() {
-      if (_display.nodeScale != result.nodeScale)
+      if (_display.nodeScale != result.nodeScale) {
         _nodeScale.add(result.nodeScale);
+      }
       _display = result;
     });
+    if (zoomChanged) {
+      // Keep rapid slider updates in order while the canvas updates immediately.
+      _focusZoomWrites = _focusZoomWrites.then((_) async {
+        try {
+          await SettingsService.setCanvasFocusZoom(result.focusZoom);
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.l10n.graphActionError)),
+            );
+          }
+        }
+      });
+    }
   }
 
   Future<void> _showAddCanvasObjects() async {
@@ -1292,11 +1377,92 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   // ── Обработка намерений GraphView ─────────────────────────────────────────
 
+  String? _quickChildKind(String parentKind) {
+    final model = widget.viewModel;
+    return model.nodeEditors
+        .childActions(parentKind)
+        .where(
+          (action) =>
+              action.operation == GraphChildOperation.create &&
+              model.commands.canCreate(action.childKind, parentKind),
+        )
+        .firstOrNull
+        ?.childKind;
+  }
+
+  void _focusCanvasCard(String id, {bool note = false}) => _camera.focusCard(
+    id,
+    note: note,
+    zoom: true,
+    zoomScale: SettingsService.canvasFocusZoom.value,
+  );
+
+  void _beginChildDraft(String parentId) {
+    final model = widget.viewModel;
+    if (model.isClosing) return;
+    final existing = _childDraft.value;
+    if (existing != null) {
+      _focusCanvasCard(existing.id);
+      return;
+    }
+    final parent = model.nodeById(parentId);
+    final kind = parent == null ? null : _quickChildKind(parent.kind);
+    if (kind == null) return;
+    final defaultSize = model.nodePresentations.sizeFor(kind);
+    final size = Size(
+      math.max(210, defaultSize.width),
+      math.max(116, defaultSize.height),
+    );
+    final position = model.childPositionFor(parentId, kind, footprint: size);
+    final draft = _PendingCanvasChild(
+      parentId: parentId,
+      kind: kind,
+      position: position,
+      size: size,
+      actions: model.actionsFor(parentId, childPosition: position),
+    );
+    _closeCanvasMenus();
+    if (_filters.value.active) _applyFilters(const CanvasFilters());
+    _childDraft.add(draft);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && identical(_childDraft.value, draft)) {
+        _focusCanvasCard(draft.id);
+      }
+    });
+  }
+
+  void _cancelChildDraft() {
+    if (_childDraft.value?.saving == true) return;
+    _childDraft.add(null);
+  }
+
+  Future<void> _saveChildDraft(_PendingCanvasChild draft, String title) async {
+    if (!identical(_childDraft.value, draft) || draft.saving) return;
+    draft.saving = true;
+    try {
+      final id = await draft.actions.createChild(
+        GraphNodeDraft(kind: draft.kind, title: title),
+      );
+      if (!mounted) return;
+      _childDraft.add(null);
+      FocusManager.instance.primaryFocus?.unfocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _camera.focusCard(id);
+      });
+    } finally {
+      draft.saving = false;
+    }
+  }
+
   void _onAction(graph.GraphAction action) {
+    if (action is graph.MoveAction && action.id == _childDraft.value?.id ||
+        action is graph.MoveEndAction && action.id == _childDraft.value?.id) {
+      return;
+    }
     switch (action) {
       case graph.CreateRootAction():
       case graph.CreateChildAction():
-        // Создание всегда идёт через диалоги (double-tap и «+» отключены).
+        // Тип и команда создания определяются действиями карточки.
         break;
       case graph.MoveAction(:final id, :final to):
         // Live-курсор драга: только память, не сохраняем.
@@ -1356,6 +1522,18 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   ) => ListenableBuilder(
     listenable: widget.viewModel.nodeEditors,
     builder: (context, _) {
+      final draft = _childDraft.value;
+      if (draft != null && state.node.id == draft.id) {
+        return CanvasChildDraftCard(
+          key: ValueKey(draft.id),
+          kind: draft.kind,
+          initialTitle: draft.title,
+          onTitleChanged: (title) => draft.title = title,
+          onSubmit: (title) => _saveChildDraft(draft, title),
+          onCancel: _cancelChildDraft,
+          onEnsureVisible: () => _focusCanvasCard(draft.id),
+        );
+      }
       final node = widget.viewModel.nodeById(state.node.id);
       if (node == null) return const SizedBox.shrink();
       final independent = widget.viewModel.isIndependentCanvas;
@@ -1413,7 +1591,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     ? () => _openEntityEditor(node.id)
                     : () => dialogs.edit(context, actions)
               : null,
-          addChild: !independent && dialogs.canAddChild(node.kind)
+          addChild: independent
+              ? live && _quickChildKind(node.kind) != null
+                    ? () => _beginChildDraft(node.id)
+                    : null
+              : dialogs.canAddChild(node.kind)
               ? () => dialogs.addChild(context, actions)
               : null,
           remove: independent
@@ -1708,6 +1890,14 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     graph.GraphSelection selection,
     Offset position,
   ) async {
+    final draftId = _childDraft.value?.id;
+    if (selection.nodeIds.contains(draftId)) {
+      selection = graph.GraphSelection(
+        nodeIds: selection.nodeIds.where((id) => id != draftId),
+        noteIds: selection.noteIds,
+      );
+      if (selection.length == 0) return;
+    }
     final model = widget.viewModel;
     final independent = model.isIndependentCanvas;
     if (independent && selection.length == 1 && selection.nodeIds.isNotEmpty) {

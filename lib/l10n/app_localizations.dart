@@ -2204,6 +2204,18 @@ abstract class AppLocalizations {
   /// **'Настройки отображения'**
   String get displaySettings;
 
+  /// No description provided for @canvasFocusZoomPercent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приближение к ноде · {percent}%'**
+  String canvasFocusZoomPercent(int percent);
+
+  /// No description provided for @canvasFocusZoomHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'При поиске и создании. Большие карточки вписываются в экран.'**
+  String get canvasFocusZoomHelp;
+
   /// No description provided for @straightConnections.
   ///
   /// In ru, this message translates to:
@@ -4739,7 +4751,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncSettingsHelp.
   ///
   /// In ru, this message translates to:
-  /// **'Обмен в одной сети передаёт задачи, проекты, сферы, цели, привычки, доски Canvas и Markdown из папки Notes.'**
+  /// **'Обмен в одной сети передаёт задачи, проекты, сферы, цели, привычки, доски Canvas, Markdown-заметки и файлы ссылок .link.'**
   String get syncSettingsHelp;
 
   /// No description provided for @syncConfirmOnOtherDevice.
@@ -7051,6 +7063,168 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Подпроектов: {count}'**
   String projectSubprojectCount(int count);
+
+  /// No description provided for @libraryLinks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылки'**
+  String get libraryLinks;
+
+  /// No description provided for @linksSubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ресурсы из интернета в папке Pulse/Links'**
+  String get linksSubtitle;
+
+  /// No description provided for @newLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая ссылка'**
+  String get newLink;
+
+  /// No description provided for @linkTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название'**
+  String get linkTitle;
+
+  /// No description provided for @linkUrl.
+  ///
+  /// In ru, this message translates to:
+  /// **'URL'**
+  String get linkUrl;
+
+  /// No description provided for @linkDescription.
+  ///
+  /// In ru, this message translates to:
+  /// **'Описание'**
+  String get linkDescription;
+
+  /// No description provided for @linkPreviewUrl.
+  ///
+  /// In ru, this message translates to:
+  /// **'URL изображения превью (необязательно)'**
+  String get linkPreviewUrl;
+
+  /// No description provided for @linkOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть ссылку'**
+  String get linkOpen;
+
+  /// No description provided for @linkCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировать ссылку'**
+  String get linkCopy;
+
+  /// No description provided for @linkCopied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка скопирована'**
+  String get linkCopied;
+
+  /// No description provided for @linkRelatedNotes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Связанные заметки'**
+  String get linkRelatedNotes;
+
+  /// No description provided for @linkChooseNotes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать связанные заметки'**
+  String get linkChooseNotes;
+
+  /// No description provided for @linkInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Недопустимые данные ссылки'**
+  String get linkInvalid;
+
+  /// No description provided for @linkEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этой папке пока нет ссылок'**
+  String get linkEmpty;
+
+  /// No description provided for @linkSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск ссылок…'**
+  String get linkSearch;
+
+  /// No description provided for @linkDeleteTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить ссылку?'**
+  String get linkDeleteTitle;
+
+  /// No description provided for @linkDeleteBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл .link будет удалён. Сам ресурс и связанные заметки сохранятся.'**
+  String get linkDeleteBody;
+
+  /// No description provided for @linkValidation.
+  ///
+  /// In ru, this message translates to:
+  /// **'Укажите название и допустимый HTTP(S) URL.'**
+  String get linkValidation;
+
+  /// No description provided for @linkAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавлено'**
+  String get linkAdded;
+
+  /// No description provided for @linkFavorite.
+  ///
+  /// In ru, this message translates to:
+  /// **'Избранное'**
+  String get linkFavorite;
+
+  /// No description provided for @linkFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая папка'**
+  String get linkFolder;
+
+  /// No description provided for @linkMove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переместить в папку'**
+  String get linkMove;
+
+  /// No description provided for @linkGallery.
+  ///
+  /// In ru, this message translates to:
+  /// **'Галерея'**
+  String get linkGallery;
+
+  /// No description provided for @linkList.
+  ///
+  /// In ru, this message translates to:
+  /// **'Список'**
+  String get linkList;
+
+  /// No description provided for @linkEdit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Редактировать ссылку'**
+  String get linkEdit;
+
+  /// No description provided for @linkUnavailableNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заметка недоступна'**
+  String get linkUnavailableNote;
+
+  /// No description provided for @linkSaveError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить ссылку. Обновите список и повторите.'**
+  String get linkSaveError;
 }
 
 class _AppLocalizationsDelegate

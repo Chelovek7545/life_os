@@ -29,6 +29,7 @@ String syncEntityKind(AppLocalizations l10n, String type) => switch (type) {
   'habit' => l10n.syncHabit,
   'habitEntry' => l10n.syncHabitEntry,
   'note' => l10n.syncMarkdownNote,
+  'linkNote' => l10n.libraryLinks,
   'sticker' => l10n.syncSticker,
   'canvasNode' => l10n.syncNodePosition,
   'canvasBoard' => l10n.syncCanvasBoard,

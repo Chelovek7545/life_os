@@ -7,6 +7,7 @@ import 'sticker_sync_codec.dart';
 import 'task_sync_codec.dart';
 import 'work_log_sync_codec.dart';
 import 'resource_sync_codec.dart';
+import 'link_sync_codec.dart';
 
 class SyncPayload {
   static const types = [
@@ -25,9 +26,10 @@ class SyncPayload {
     'resourceFile',
     'resourceLink',
     'resourcePin',
+    'linkNote',
   ];
   static const schema5Types = {'habit', 'habitEntry', 'note'};
-  static const externalNotes = {'note', 'sticker'};
+  static const externalNotes = {'note', 'sticker', 'linkNote'};
   static bool canRestoreDeleted(String type) =>
       externalNotes.contains(type) ||
       type == 'canvasBoard' ||
@@ -69,6 +71,7 @@ class SyncPayload {
     'habit' => HabitSyncCodec.decodeHabit(text).id,
     'habitEntry' => HabitSyncCodec.decodeEntry(text).id,
     'note' => MarkdownSyncNote.decode(text).id,
+    'linkNote' => SyncLinkFile.decode(text).id,
     'sticker' => SyncSticker.decode(text).id,
     'canvasNode' => SyncCanvasPlacement.decode(text).id,
     'canvasBoard' => SyncCanvasBoard.decode(text).id,

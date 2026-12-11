@@ -538,7 +538,7 @@ abstract class _CameraDelegate {
   void zoomBy(double factor);
   void revealNodeById(String id);
   void editFrameLabel(String id);
-  void focusCard(String id, {required bool note, required bool zoom});
+  void focusCard(String id, {required bool note, required bool zoom, required double zoomScale});
   void centerNodeIn(String id, Rect screenArea);
   Rect? screenBoundsOfNode(String id);
   Rect? get screenViewport;
@@ -568,9 +568,11 @@ class GraphViewCamera {
   void editFrameLabel(String id) => _delegate?.editFrameLabel(id);
 
   /// Unfolds ancestor branches and centers the card in the viewport.
-  /// With [zoom], fits the card at a readable scale within the viewport.
-  void focusCard(String id, {bool note = false, bool zoom = false}) =>
-      _delegate?.focusCard(id, note: note, zoom: zoom);
+  /// With [zoom], fits the card at up to [zoomScale] within the viewport.
+  void focusCard(String id, {bool note = false, bool zoom = false, double zoomScale = 1}) {
+    assert(zoomScale.isFinite && zoomScale > 0);
+    _delegate?.focusCard(id, note: note, zoom: zoom, zoomScale: zoomScale);
+  }
 
   /// Centers the node within a screen region, zooming out if it needs room.
   void centerNodeIn(String id, Rect screenArea) =>
@@ -1929,7 +1931,7 @@ class _GraphViewState extends State<GraphView>
   }
 
   @override
-  void focusCard(String id, {required bool note, required bool zoom}) {
+  void focusCard(String id, {required bool note, required bool zoom, required double zoomScale}) {
     final box = _viewerBox;
     if (box == null) return;
     final Offset point;
@@ -1963,7 +1965,7 @@ class _GraphViewState extends State<GraphView>
       box.size.width * .65 / cardSize.width,
       box.size.height * .65 / cardSize.height,
     );
-    final targetScale = fit.clamp(_minScale, math.min(1.35, widget.maxScale));
+    final targetScale = math.min(fit, zoomScale).clamp(_minScale, widget.maxScale);
     _centerCamera(
       point,
       box.size.center(Offset.zero),

@@ -303,23 +303,42 @@ void main() {
     final settings = find.byTooltip('Настройки отображения');
     await tester.tap(settings);
     await tester.pumpAndSettle();
+    final displayPanel = find.byKey(const ValueKey('canvas-display-panel'));
+    final settingsBounds = tester.getRect(settings);
+    final displayBounds = tester.getRect(displayPanel);
+    expect(displayBounds.top, closeTo(settingsBounds.bottom + 8, .5));
+    expect(displayBounds.right, closeTo(1200 - 12, .5));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Применить'), findsNothing);
+    final focusZoom = find.byKey(const ValueKey('canvas-focus-zoom'));
+    expect(find.text('Приближение к ноде · 85%'), findsOneWidget);
+    await tester.drag(focusZoom, const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Приближение к ноде · 50%'), findsOneWidget);
     await tester.tap(find.text('Сетка'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<graph.GraphView>(graphView).showGrid, isFalse);
     await tester.tap(find.text('Анимации'));
-    await tester.tap(find.text('Применить'));
     await tester.pumpAndSettle();
     final view = tester.widget<graph.GraphView>(find.byType(graph.GraphView));
     expect(view.showGrid, isFalse);
     expect(view.animateTransitions, isFalse);
+    expect(displayPanel, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('canvas-display-close')));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Фильтры канваса'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Выполнено'));
     await tester.tap(find.text('Выполнено'));
-    await tester.tap(find.text('Применить'));
     await tester.pumpAndSettle();
     expect(find.text(task.title), findsNothing);
+    expect(find.text('Применить'), findsNothing);
+    expect(find.byKey(const ValueKey('canvas-filters-panel')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('canvas-filters-close')));
+    await tester.pumpAndSettle();
 
-    camera.zoomBy(.4 / camera.scale.value);
+    camera.zoomBy(.2 / camera.scale.value);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Поиск по канвасу'));
     await tester.pumpAndSettle();
@@ -332,7 +351,7 @@ void main() {
     final bounds = view.camera!.screenBoundsOfNode(task.id)!;
     expect(bounds.center.dx, closeTo(600, .5));
     expect(bounds.center.dy, closeTo(390, .5));
-    expect(camera.scale.value, greaterThan(.4));
+    expect(camera.scale.value, closeTo(.5, .001));
 
     await tester.tapAt(
       bounds.center,
@@ -454,6 +473,14 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    expect(find.text('Приближение к ноде · 50%'), findsOneWidget);
+    await tester.tap(find.text('Сбросить'));
+    await tester.pumpAndSettle();
+    expect(SettingsService.canvasFocusZoom.value, .85);
+    expect(find.text('Приближение к ноде · 85%'), findsOneWidget);
+    expect(tester.widget<graph.GraphView>(graphView).showGrid, isTrue);
     await disposeTestApp(tester, app);
   });
 
@@ -892,7 +919,8 @@ void main() {
     );
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
-    await tester.tap(find.text('Применить'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('canvas-display-close')));
     await tester.pumpAndSettle();
 
     camera.focusCard(task.id);
@@ -1322,7 +1350,7 @@ void main() {
       await tester.pumpAndSettle();
       tester.widget<Slider>(find.byType(Slider).first).onChanged!(scale);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Применить'));
+      await tester.tap(find.byKey(const ValueKey('canvas-display-close')));
       await tester.pumpAndSettle();
     }
 
@@ -1535,7 +1563,7 @@ void main() {
       await tester.tap(toggle);
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.text('Применить'));
+    await tester.tap(find.byKey(const ValueKey('canvas-display-close')));
     await tester.pumpAndSettle();
 
     expect(projectProgress, findsNothing);

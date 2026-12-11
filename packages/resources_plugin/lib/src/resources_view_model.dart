@@ -21,6 +21,8 @@ class ResourcesViewModel extends ChangeNotifier {
   final NotesCatalog _notes;
   final VaultNotesApi? _vault;
   final ProjectResourcesApi? projectResources;
+  LinksLibraryApi? get linksApi =>
+      _vault is LinksLibraryApi ? _vault as LinksLibraryApi : null;
   final _properties = NotePropertiesIndex();
   bool _indexDirty = true;
 
@@ -31,7 +33,8 @@ class ResourcesViewModel extends ChangeNotifier {
 
   List<String> get noteTags {
     _ensureProperties();
-    return _properties.tags;
+    return {..._properties.tags, ...?linksApi?.linksState.tags}.toList()
+      ..sort();
   }
 
   void _ensureProperties() {
