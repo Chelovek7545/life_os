@@ -43,6 +43,10 @@ GraphNodeCommands _commands(
       TasksGraphContributor.taskKind,
       TasksGraphContributor.subTaskKind,
     },
+    sequenceParentKinds: {
+      TasksGraphContributor.taskKind,
+      TasksGraphContributor.subTaskKind,
+    },
     create: (request) => create(request.draft, request.parent.id),
     createStandalone: subtask ? null : (draft) => create(draft, null),
     update: (request) async {
@@ -77,7 +81,6 @@ GraphNodeCommands _commands(
     },
     attach: (request) async {
       if (request.linkType == GraphLinkType.sequence) {
-        if (!subtask) throw UnsupportedError('Sequence requires two tasks.');
         await tasks.linkTaskAfter(request.id, request.parent.id);
         return request.id;
       }

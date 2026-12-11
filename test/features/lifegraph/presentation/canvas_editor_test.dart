@@ -939,10 +939,15 @@ void main() {
       title: 'Добавленная подзадача',
       parentTaskId: Wrapped(task.id),
     );
+    final next = Task.blank().copyWith(
+      title: 'Следующая задача',
+      predecessorTaskIds: [task.id],
+    );
     final (app, editor) = (await tester.runAsync(() async {
       final app = await createTestApp(enableObsidian: false);
       await app.tasksRepository.addTask(task);
       await app.tasksRepository.addTask(child);
+      await app.tasksRepository.addTask(next);
       final pulse = app.pulseScreenViewModel;
       final canvas = await pulse.createCanvas(title: 'Достроить дерево');
       final editor = await pulse.openCanvas(canvas);
@@ -970,6 +975,26 @@ void main() {
     await tester.runAsync(
       () => tester.tap(find.byIcon(Icons.account_tree_outlined).hitTestable()),
     );
+    await tester.pumpAndSettle();
+    expect(find.text('Только обычные'), findsOneWidget);
+    expect(find.text('Только пунктирные'), findsOneWidget);
+    await tester.runAsync(() => tester.tap(find.text('Только пунктирные')));
+    await _until(tester, find.text(next.title));
+    await tester.pumpAndSettle();
+    expect(editor.nodeById(child.id), isNull);
+    expect(
+      editor.graph.singleWhere((node) => node.id == next.id).predecessorIds,
+      [task.id],
+    );
+    await tester.tapAt(
+      camera.screenBoundsOfNode(task.id)!.center,
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Достроить дерево').hitTestable().last);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => tester.tap(find.text('Только обычные')));
     await _until(tester, find.text(child.title));
     await tester.pumpAndSettle();
 

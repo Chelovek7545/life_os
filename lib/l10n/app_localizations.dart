@@ -2480,6 +2480,42 @@ abstract class AppLocalizations {
   /// **'Достроить дерево'**
   String get buildCanvasBranch;
 
+  /// No description provided for @canvasConnectionType.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тип связи'**
+  String get canvasConnectionType;
+
+  /// No description provided for @canvasHierarchyLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обычная · иерархия'**
+  String get canvasHierarchyLink;
+
+  /// No description provided for @canvasSequenceLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пунктирная · последовательность'**
+  String get canvasSequenceLink;
+
+  /// No description provided for @canvasExtendBoth.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обычные и пунктирные'**
+  String get canvasExtendBoth;
+
+  /// No description provided for @canvasExtendHierarchyOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Только обычные'**
+  String get canvasExtendHierarchyOnly;
+
+  /// No description provided for @canvasExtendSequenceOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'Только пунктирные'**
+  String get canvasExtendSequenceOnly;
+
   /// No description provided for @canvasBranchUpToDate.
   ///
   /// In ru, this message translates to:

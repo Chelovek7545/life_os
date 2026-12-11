@@ -1299,6 +1299,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get buildCanvasBranch => 'Build out tree';
 
   @override
+  String get canvasConnectionType => 'Connection type';
+
+  @override
+  String get canvasHierarchyLink => 'Solid · hierarchy';
+
+  @override
+  String get canvasSequenceLink => 'Dashed · sequence';
+
+  @override
+  String get canvasExtendBoth => 'Solid and dashed links';
+
+  @override
+  String get canvasExtendHierarchyOnly => 'Solid links only';
+
+  @override
+  String get canvasExtendSequenceOnly => 'Dashed links only';
+
+  @override
   String get canvasBranchUpToDate =>
       'There are no new cards or links in this branch';
 

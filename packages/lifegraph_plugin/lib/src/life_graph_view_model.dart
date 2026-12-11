@@ -542,64 +542,74 @@ class LifeGraphViewModel {
     return note.id;
   }
 
-  Future<bool> extendCanvasBranch(String rootId, {double nodeScale = 1}) =>
-      _enqueue(() async {
-        final cards = _canvasCards;
-        if (cards == null || !cards.snapshots.containsKey(rootId)) return false;
-        final structure = CanvasStructure(
-          _liveCanvasEntities.values.toList(),
-          rootId,
-        );
-        if (structure.nodes.length < 2) return false;
+  Future<bool> extendCanvasBranch(
+    String rootId, {
+    double nodeScale = 1,
+    Set<GraphLinkType> linkTypes = const {
+      GraphLinkType.hierarchy,
+      GraphLinkType.sequence,
+    },
+  }) => _enqueue(() async {
+    if (linkTypes.isEmpty) return false;
+    final cards = _canvasCards;
+    if (cards == null || !cards.snapshots.containsKey(rootId)) return false;
+    final structure = CanvasStructure(
+      _liveCanvasEntities.values.toList(),
+      rootId,
+      linkTypes: linkTypes,
+      followSequences: true,
+    );
+    if (structure.nodes.length < 2) return false;
 
-        final branch = structure.selected({
-          for (final node in structure.nodes) node.id,
-        });
-        final missing = [
-          for (final node in branch)
-            if (!cards.snapshots.containsKey(node.id)) node,
-        ];
-        _rememberCanvasPositions();
-        if (missing.isNotEmpty) {
-          final positions = _layoutCanvasBranch(branch, nodeScale);
-          for (final node in missing) {
-            cards.snapshots[node.id] = node;
-            _positions[node.id] = positions[node.id]!;
-          }
-        }
+    final branch = structure.selected({
+      for (final node in structure.nodes) node.id,
+    });
+    final missing = [
+      for (final node in branch)
+        if (!cards.snapshots.containsKey(node.id)) node,
+    ];
+    _rememberCanvasPositions();
+    if (missing.isNotEmpty) {
+      final positions = _layoutCanvasBranch(branch, nodeScale, structure);
+      for (final node in missing) {
+        cards.snapshots[node.id] = node;
+        _positions[node.id] = positions[node.id]!;
+      }
+    }
 
-        var changed = missing.isNotEmpty;
-        for (final node in branch) {
-          if (node.parentId case final parent?
-              when !cards.parents.containsKey(node.id) &&
-                  cards.canConnect(parent, node.id)) {
-            cards.parents[node.id] = parent;
-            changed = true;
-          }
-          for (final predecessor in graphPredecessorIds(node.attributes)) {
-            final incoming = cards.predecessors[node.id];
-            if ((incoming?.contains(predecessor) ?? false) ||
-                wouldCreateSequenceCycle(
-                  predecessor,
-                  node.id,
-                  (id) => cards.predecessors[id] ?? const <String>{},
-                )) {
-              continue;
-            }
-            (cards.predecessors[node.id] ??= {}).add(predecessor);
-            changed = true;
-          }
+    var changed = missing.isNotEmpty;
+    for (final node in branch) {
+      if (node.parentId case final parent?
+          when !cards.parents.containsKey(node.id) &&
+              cards.canConnect(parent, node.id)) {
+        cards.parents[node.id] = parent;
+        changed = true;
+      }
+      for (final predecessor in graphPredecessorIds(node.attributes)) {
+        final incoming = cards.predecessors[node.id];
+        if ((incoming?.contains(predecessor) ?? false) ||
+            wouldCreateSequenceCycle(
+              predecessor,
+              node.id,
+              (id) => cards.predecessors[id] ?? const <String>{},
+            )) {
+          continue;
         }
-        if (changed) {
-          _projectCanvas();
-          _scheduleBoard();
-        }
-        return changed;
-      });
+        (cards.predecessors[node.id] ??= {}).add(predecessor);
+        changed = true;
+      }
+    }
+    if (changed) {
+      _projectCanvas();
+      _scheduleBoard();
+    }
+    return changed;
+  });
 
   Map<String, Offset> _layoutCanvasBranch(
     List<GraphNodeData> branch,
     double nodeScale,
+    CanvasStructure structure,
   ) {
     final scale = math.max(1.0, nodeScale);
     final occupied = [
@@ -609,7 +619,16 @@ class LifeGraphViewModel {
     ]..sort((a, b) => a.top.compareTo(b.top));
 
     return _layoutPositions(
-      branch.map(GraphNode.fromData).toList(),
+      [
+        for (final node in branch)
+          GraphNode.fromData(
+            CanvasCards.onBoard(
+              node,
+              parentId: structure.layoutParentOf(node.id),
+              predecessors: graphPredecessorIds(node.attributes),
+            ),
+          ),
+      ],
       nodeScale: scale,
       placeUnsaved: (point, size) {
         const gap = 12.0;
@@ -638,9 +657,51 @@ class LifeGraphViewModel {
         commands.persistsCanvasHierarchy(child.kind, parent.kind);
   }
 
-  bool canConnectCanvasCards(String from, String to) {
+  bool _persistsCanvasSequence(String from, String to) {
+    final source = _liveCanvasEntities[from];
+    final target = _liveCanvasEntities[to];
+    return source != null &&
+        target != null &&
+        commands.canAttachSequence(target.kind, source.kind);
+  }
+
+  Set<GraphLinkType> canvasLinkTypes(String from, String to) => {
+    for (final type in GraphLinkType.values)
+      if (canConnectCanvasCards(from, to, linkType: type)) type,
+  };
+
+  bool canConnectCanvasCards(
+    String from,
+    String to, {
+    GraphLinkType linkType = GraphLinkType.hierarchy,
+  }) {
     final cards = _canvasCards;
-    if (cards == null) return false;
+    if (cards == null ||
+        from == to ||
+        !cards.snapshots.containsKey(from) ||
+        !cards.snapshots.containsKey(to)) {
+      return false;
+    }
+    if (linkType == GraphLinkType.sequence) {
+      if (!_persistsCanvasSequence(from, to)) return false;
+      final actual = graphPredecessorIds(_liveCanvasEntities[to]!.attributes);
+      if ((cards.predecessors[to]?.contains(from) ?? false) &&
+          actual.contains(from)) {
+        return false;
+      }
+      return !wouldCreateSequenceCycle(
+            from,
+            to,
+            (id) => cards.predecessors[id] ?? const <String>{},
+          ) &&
+          !wouldCreateSequenceCycle(
+            from,
+            to,
+            (id) => graphPredecessorIds(
+              _liveCanvasEntities[id]?.attributes ?? const {},
+            ),
+          );
+    }
     if (!_persistsCanvasHierarchy(cards, from, to)) return false;
     final parent = _liveCanvasEntities[from];
     final child = _liveCanvasEntities[to];
@@ -649,16 +710,22 @@ class LifeGraphViewModel {
     return cards.canConnect(from, to);
   }
 
-  Future<void> connectCanvasCards(String from, String to) {
+  Future<void> connectCanvasCards(
+    String from,
+    String to, {
+    GraphLinkType linkType = GraphLinkType.hierarchy,
+  }) {
     final cards = _canvasCards;
     if (cards == null) return Future.error(StateError('Откройте канвас.'));
-    final persists = _persistsCanvasHierarchy(cards, from, to);
+    final persists = linkType == GraphLinkType.sequence
+        ? _persistsCanvasSequence(from, to)
+        : _persistsCanvasHierarchy(cards, from, to);
     final childKind = _liveCanvasEntities[to]?.kind;
     final active = persists && childKind != null
         ? connectionGuard(childKind)
         : null;
     return _enqueue(() async {
-      if (!canConnectCanvasCards(from, to)) return;
+      if (!canConnectCanvasCards(from, to, linkType: linkType)) return;
       if (persists) {
         final attached = await commands.attach(
           GraphAttachRequest(
@@ -666,12 +733,17 @@ class LifeGraphViewModel {
             parent: _liveCanvasEntities[from]!,
             kind: childKind!,
             id: to,
+            linkType: linkType,
           ),
         );
         if (attached == null) throw StateError('Карточка больше недоступна.');
       }
       _rememberCanvasPositions();
-      cards.parents[to] = from;
+      if (linkType == GraphLinkType.sequence) {
+        (cards.predecessors[to] ??= {}).add(from);
+      } else {
+        cards.parents[to] = from;
+      }
       _projectCanvas();
       _scheduleBoard();
     }, isAvailable: active);
@@ -1275,8 +1347,9 @@ class LifeGraphViewModel {
         final cards = _canvasCards;
         final boardOnly =
             cards != null &&
-            (type != GraphLinkType.hierarchy ||
-                !_persistsCanvasHierarchy(cards, source.id, target.id));
+            !(type == GraphLinkType.hierarchy
+                ? _persistsCanvasHierarchy(cards, source.id, target.id)
+                : _persistsCanvasSequence(source.id, target.id));
         final active = boardOnly
             ? () => _accepting
             : connectionGuard(target.kind);
@@ -1306,6 +1379,13 @@ class LifeGraphViewModel {
     if (_canvasCards case final cards?) {
       if (link.linkType == GraphLinkType.hierarchy &&
           _persistsCanvasHierarchy(cards, link.source.id, link.target.id)) {
+        await commands.detach(link);
+      }
+      if (link.linkType == GraphLinkType.sequence &&
+          _persistsCanvasSequence(link.source.id, link.target.id) &&
+          graphPredecessorIds(
+            _liveCanvasEntities[link.target.id]!.attributes,
+          ).contains(link.source.id)) {
         await commands.detach(link);
       }
       _rememberCanvasPositions();

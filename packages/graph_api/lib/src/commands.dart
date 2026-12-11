@@ -104,6 +104,7 @@ class GraphNodeCommands {
     required this.kind,
     Set<String> parentKinds = const {},
     Set<String>? attachParentKinds,
+    Set<String> sequenceParentKinds = const {},
     this.create,
     this.createStandalone,
     this.update,
@@ -111,11 +112,13 @@ class GraphNodeCommands {
     this.attach,
     this.detach,
   }) : parentKinds = Set.unmodifiable(parentKinds),
-       attachParentKinds = Set.unmodifiable(attachParentKinds ?? parentKinds);
+       attachParentKinds = Set.unmodifiable(attachParentKinds ?? parentKinds),
+       sequenceParentKinds = Set.unmodifiable(sequenceParentKinds);
 
   final String kind;
   final Set<String> parentKinds;
   final Set<String> attachParentKinds;
+  final Set<String> sequenceParentKinds;
 
   final GraphCreateHandler? create;
   final Future<String> Function(GraphNodeDraft draft)? createStandalone;
@@ -161,6 +164,12 @@ class GraphCommandRegistry {
 
   bool persistsCanvasHierarchy(String kind, String parentKind) =>
       canAttach(kind, parentKind);
+
+  bool canAttachSequence(String kind, String sourceKind) {
+    final command = _find(kind)?.commands;
+    return command?.attach != null &&
+        command!.sequenceParentKinds.contains(sourceKind);
+  }
 
   /// Registers all commands atomically, rejecting duplicate kinds or owners.
   void register(String owner, Iterable<GraphNodeCommands> values) {
@@ -247,8 +256,10 @@ class GraphCommandRegistry {
   Future<String?> attach(GraphAttachRequest request) async {
     final entry = _require(request.kind);
     final handler = entry.commands.attach;
-    if (handler == null ||
-        !entry.commands.attachParentKinds.contains(request.parent.kind)) {
+    final parents = request.linkType == GraphLinkType.sequence
+        ? entry.commands.sequenceParentKinds
+        : entry.commands.attachParentKinds;
+    if (handler == null || !parents.contains(request.parent.kind)) {
       throw UnsupportedError(
         'Cannot attach ${request.kind} under ${request.parent.kind}.',
       );

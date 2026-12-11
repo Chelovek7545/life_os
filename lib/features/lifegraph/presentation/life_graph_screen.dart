@@ -1639,7 +1639,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   bool _canConnect(String source, String target) {
     if (widget.viewModel.isIndependentCanvas) {
-      return widget.viewModel.canConnectCanvasCards(source, target);
+      return widget.viewModel.canvasLinkTypes(source, target).isNotEmpty;
     }
     final task = widget.viewModel.nodeById(target);
     if (task == null || source == target || !_canStartConnection(source)) {
@@ -1693,7 +1693,35 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     try {
       if (!_canConnect(source, target)) return;
       if (model.isIndependentCanvas) {
-        await model.connectCanvasCards(source, target);
+        final options = model.canvasLinkTypes(source, target);
+        final choice = options.length == 1
+            ? options.single
+            : await showCanvasContextMenu<GraphLinkType>(
+                context,
+                _camera.screenBoundsOfNode(target) ?? Rect.zero,
+                title: context.l10n.canvasConnectionType,
+                actions: [
+                  if (options.contains(GraphLinkType.hierarchy))
+                    CanvasContextOption(
+                      GraphLinkType.hierarchy,
+                      context.l10n.canvasHierarchyLink,
+                      Icons.account_tree_outlined,
+                    ),
+                  if (options.contains(GraphLinkType.sequence))
+                    CanvasContextOption(
+                      GraphLinkType.sequence,
+                      context.l10n.canvasSequenceLink,
+                      Icons.linear_scale_rounded,
+                    ),
+                ],
+              );
+        if (choice == null ||
+            !mounted ||
+            widget.viewModel != model ||
+            model.isClosing) {
+          return;
+        }
+        await model.connectCanvasCards(source, target, linkType: choice);
         return;
       }
       if (model.nodeById(source)?.kind == ProjectsGraphContributor.kind) {
@@ -2127,7 +2155,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       canEdit: model.canEditCanvasEntity(id) && dialogs.canEdit(node.kind),
       canBuildBranch: model.canEditCanvasEntity(id),
       canLink: model.graph.any(
-        (candidate) => model.canConnectCanvasCards(id, candidate.id),
+        (candidate) => model.canvasLinkTypes(id, candidate.id).isNotEmpty,
       ),
     );
     if (selection == null ||
@@ -2147,15 +2175,13 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             title: context.l10n.linkCard,
             entities: [
               for (final card in model.graph)
-                if (model.canConnectCanvasCards(id, card.id))
+                if (model.canvasLinkTypes(id, card.id).isNotEmpty)
                   if (model.nodeById(card.id) case final other?) other.toData(),
             ],
           ),
         );
         if (target != null && mounted && !model.isClosing) {
-          await _changeBoardPlacement(
-            () => model.connectCanvasCards(id, target.id),
-          );
+          await _connectNodes(id, target.id);
         }
       case CanvasNodeAction.copy:
         final view = model.graph.where((card) => card.id == id).firstOrNull;
@@ -2168,10 +2194,40 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           ),
         );
       case CanvasNodeAction.buildBranch:
+        final linkTypes = await showCanvasContextMenu<Set<GraphLinkType>>(
+          context,
+          selection.button,
+          title: context.l10n.buildCanvasBranch,
+          actions: [
+            CanvasContextOption(
+              const {GraphLinkType.hierarchy, GraphLinkType.sequence},
+              context.l10n.canvasExtendBoth,
+              Icons.hub_outlined,
+              accented: true,
+            ),
+            CanvasContextOption(
+              const {GraphLinkType.hierarchy},
+              context.l10n.canvasExtendHierarchyOnly,
+              Icons.account_tree_outlined,
+            ),
+            CanvasContextOption(
+              const {GraphLinkType.sequence},
+              context.l10n.canvasExtendSequenceOnly,
+              Icons.linear_scale_rounded,
+            ),
+          ],
+        );
+        if (linkTypes == null ||
+            !mounted ||
+            widget.viewModel != model ||
+            model.isClosing) {
+          return;
+        }
         await _changeBoardPlacement(() async {
           final changed = await model.extendCanvasBranch(
             id,
             nodeScale: _nodeScale.value,
+            linkTypes: linkTypes,
           );
           if (!mounted || widget.viewModel != model) return;
           if (!changed) {

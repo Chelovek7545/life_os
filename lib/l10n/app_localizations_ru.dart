@@ -1312,6 +1312,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get buildCanvasBranch => 'Достроить дерево';
 
   @override
+  String get canvasConnectionType => 'Тип связи';
+
+  @override
+  String get canvasHierarchyLink => 'Обычная · иерархия';
+
+  @override
+  String get canvasSequenceLink => 'Пунктирная · последовательность';
+
+  @override
+  String get canvasExtendBoth => 'Обычные и пунктирные';
+
+  @override
+  String get canvasExtendHierarchyOnly => 'Только обычные';
+
+  @override
+  String get canvasExtendSequenceOnly => 'Только пунктирные';
+
+  @override
   String get canvasBranchUpToDate =>
       'В этой ветке нет новых карточек или связей';
 

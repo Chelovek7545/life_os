@@ -66,43 +66,67 @@ class CanvasSummary {
 }
 
 class CanvasStructure {
-  CanvasStructure(List<GraphNodeData> catalog, String sourceId)
-    : root = catalog.where((node) => node.id == sourceId).firstOrNull {
+  CanvasStructure(
+    List<GraphNodeData> catalog,
+    String sourceId, {
+    Set<GraphLinkType> linkTypes = const {
+      GraphLinkType.hierarchy,
+      GraphLinkType.sequence,
+    },
+    bool followSequences = false,
+  }) : linkTypes = Set.unmodifiable(linkTypes),
+       root = catalog.where((node) => node.id == sourceId).firstOrNull {
     final root = this.root;
     if (root == null) return;
     final byParent = <String, List<GraphNodeData>>{};
+    final byPredecessor = <String, List<GraphNodeData>>{};
     for (final item in catalog) {
       if (item.parentId case final parent?) (byParent[parent] ??= []).add(item);
+      if (followSequences && linkTypes.contains(GraphLinkType.sequence)) {
+        for (final predecessor in graphPredecessorIds(item.attributes)) {
+          (byPredecessor[predecessor] ??= []).add(item);
+        }
+      }
     }
     final visited = {root.id};
     nodes.add(root);
     for (var i = 0; i < nodes.length; i++) {
       final parent = nodes[i].id;
-      final children = (byParent[parent] ?? const [])
-          .where((item) => visited.add(item.id))
-          .toList();
+      final children = [
+        if (linkTypes.contains(GraphLinkType.hierarchy)) ...?byParent[parent],
+        ...?byPredecessor[parent],
+      ].where((item) => visited.add(item.id)).toList();
       _children[parent] = children;
+      for (final child in children) {
+        _layoutParents[child.id] = parent;
+      }
       nodes.addAll(children);
     }
   }
 
   final GraphNodeData? root;
+  final Set<GraphLinkType> linkTypes;
+  final _layoutParents = <String, String>{};
   final nodes = <GraphNodeData>[];
   final _children = <String, List<GraphNodeData>>{};
 
   List<GraphNodeData> childrenOf(String id) => _children[id] ?? const [];
+  String? layoutParentOf(String id) => _layoutParents[id];
 
   List<GraphNodeData> selected(Set<String> ids) => [
     for (final node in nodes)
       if (ids.contains(node.id))
         CanvasCards.onBoard(
           node,
-          parentId: node.id != root?.id && ids.contains(node.parentId)
+          parentId:
+              linkTypes.contains(GraphLinkType.hierarchy) &&
+                  node.id != root?.id &&
+                  ids.contains(node.parentId)
               ? node.parentId
               : null,
-          predecessors: graphPredecessorIds(
-            node.attributes,
-          ).where(ids.contains),
+          predecessors: !linkTypes.contains(GraphLinkType.sequence)
+              ? const []
+              : graphPredecessorIds(node.attributes).where(ids.contains),
         ),
   ];
 }
