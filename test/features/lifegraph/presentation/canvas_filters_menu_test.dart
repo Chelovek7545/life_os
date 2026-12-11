@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
-import 'package:life_os/features/lifegraph/presentation/widgets/canvas_editor_panels.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvas_filters_menu.dart';
 import 'package:life_os/l10n/app_localizations.dart';
-import 'package:lifegraph_plugin/lifegraph_plugin.dart' show CanvasFilterGroup;
+import 'package:lifegraph_plugin/lifegraph_plugin.dart'
+    show CanvasFilterGroup, CanvasFilters;
 
 final panel = find.byKey(const ValueKey('canvas-filters-panel'));
 final button = find.byKey(const ValueKey('canvas-filters-button'));

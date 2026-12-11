@@ -20,6 +20,8 @@ import 'graph_node.dart';
 import 'graph_builder.dart';
 import 'canvas_catalog.dart';
 import 'canvas_filter_group.dart';
+import 'canvas_display_options.dart';
+import 'canvas_camera_state.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:graph_canvas/graph_canvas.dart' as gv;
 import 'package:rxdart/rxdart.dart';
@@ -87,6 +89,52 @@ class LifeGraphViewModel {
   CanvasCards? _canvasCards;
   final _frames = ValueNotifier<List<gv.GraphFrame>>(const []);
   ValueListenable<List<gv.GraphFrame>> get canvasFrames => _frames;
+  final _canvasDisplayOptions = ValueNotifier<CanvasDisplayOptions?>(null);
+  ValueListenable<CanvasDisplayOptions?> get canvasDisplayOptions =>
+      _canvasDisplayOptions;
+
+  CanvasCameraState? _canvasCamera;
+  CanvasCameraState? get canvasCamera => _canvasCamera;
+  final _cameraRestoration = ValueNotifier<CanvasCameraState?>(null);
+  ValueListenable<CanvasCameraState?> get canvasCameraRestoration =>
+      _cameraRestoration;
+  Timer? _cameraSaveTimer;
+
+  void updateCanvasCamera(CanvasCameraState camera) {
+    if (!_accepting || _canvasDisplayOptions.value == null ||
+        (_canvasCamera?.isCloseTo(camera) ?? false)) {
+      return;
+    }
+    _canvasCamera = camera;
+    saveStatus.value = GraphSaveStatus.saving;
+    _cameraSaveTimer?.cancel();
+    _cameraSaveTimer = Timer(const Duration(milliseconds: 300), _flushCameraSave);
+  }
+
+  void _flushCameraSave() {
+    if (_cameraSaveTimer == null) return;
+    _cameraSaveTimer!.cancel();
+    _cameraSaveTimer = null;
+    _scheduleBoard();
+  }
+
+  void setCanvasDisplayOptions(
+    CanvasDisplayOptions? options, {CanvasCameraState? camera}
+  ) {
+    if (!_accepting || !isIndependentCanvas || !hasCanvasBoard) {
+      throw StateError('Canvas is not open for editing');
+    }
+    if (options == null) {
+      _cameraSaveTimer?.cancel();
+      _cameraSaveTimer = null;
+      _canvasCamera = null;
+    } else if (camera != null) {
+      _canvasCamera = camera;
+    }
+    _canvasDisplayOptions.value = options;
+    _scheduleBoard();
+  }
+
   late final _filterGroups = BehaviorSubject<List<CanvasFilterGroup>>.seeded(
     const [],
   );
@@ -147,6 +195,7 @@ class LifeGraphViewModel {
         'updatedAt': DateTime.now().toUtc().toIso8601String(),
         'sourceId': ?canvas.sourceId,
         'sourceKind': ?canvas.sourceKind,
+        'displaySettings': _canvasDisplayMetadata(),
         'filterGroups': [
           for (final group in canvasFilterGroups) group.toJson(),
         ],
@@ -190,6 +239,33 @@ class LifeGraphViewModel {
       ),
   ];
 
+  Map<String, Object?>? _canvasDisplayMetadata() {
+    final options = _canvasDisplayOptions.value;
+    if (options == null) return null;
+    final metadata = _board?.document.data['pulse'];
+    final previous = metadata is Map ? metadata['displaySettings'] : null;
+    final previousFilters = previous is Map ? previous['filters'] : null;
+    final previousCamera = previous is Map ? previous['camera'] : null;
+    return {
+      if (previous is Map)
+        for (final entry in previous.entries)
+          if (entry.key is String) entry.key as String: entry.value,
+      ...options.toJson(),
+      'camera': _canvasCamera == null ? null : {
+        if (previousCamera is Map)
+          for (final entry in previousCamera.entries)
+            if (entry.key is String) entry.key as String: entry.value,
+        ..._canvasCamera!.toJson(),
+      },
+      if (previousFilters is Map)
+        'filters': {
+          for (final entry in previousFilters.entries)
+            if (entry.key is String) entry.key as String: entry.value,
+          ...options.filters.toJson(),
+        },
+    }..removeWhere((key, value) => key == 'camera' && value == null);
+  }
+
   List<Map<String, Object?>>? _canvasGroupNodes() => isIndependentCanvas
       ? [
           for (final frame in _frames.value)
@@ -215,6 +291,8 @@ class LifeGraphViewModel {
       return;
     }
     saveStatus.value = GraphSaveStatus.saving;
+    _cameraSaveTimer?.cancel();
+    _cameraSaveTimer = null;
     _boardWriter.schedule(
       _CanvasBoardWrite(
         board,
@@ -377,6 +455,12 @@ class LifeGraphViewModel {
           _canvas;
       _canvasCards = CanvasCards.fromDocument(document);
       final metadata = document.data['pulse'];
+      final display = metadata is Map ? metadata['displaySettings'] : null;
+      _canvasCamera = CanvasCameraState.read(display is Map ? display['camera'] : null);
+      _canvasDisplayOptions.value = CanvasDisplayOptions.read(
+        display,
+      );
+      _cameraRestoration.value = _canvasCamera;
       _setCanvasFilterGroups(
         CanvasFilterGroup.read(
           metadata is Map ? metadata['filterGroups'] : null,
@@ -1323,7 +1407,8 @@ class LifeGraphViewModel {
         _standaloneWriter.isIdle &&
         _positionWriter.isIdle &&
         _noteWriter.isIdle &&
-        _boardWriter.isIdle) {
+        _boardWriter.isIdle &&
+        _cameraSaveTimer == null) {
       saveStatus.value = GraphSaveStatus.saved;
     }
   }
@@ -2212,6 +2297,7 @@ class LifeGraphViewModel {
 
   Future<void> _flush() async {
     try {
+      _flushCameraSave();
       await Future.wait([
         _standaloneWriter.flush(),
         _positionWriter.flush(),
@@ -2248,6 +2334,7 @@ class LifeGraphViewModel {
 
     // A source can fail during cancellation; pending writes still need flushing.
     await release(() => _operationQueue);
+    await release(_flushCameraSave);
     _disposed = true;
     nodePresentations.removeListener(_onPresentationsChanged);
     await release(() async => _graphSubscription?.cancel());
@@ -2261,6 +2348,8 @@ class LifeGraphViewModel {
     await release(saveStatus.dispose);
     await release(canvasDeleted.dispose);
     await release(_frames.dispose);
+    await release(_canvasDisplayOptions.dispose);
+    await release(_cameraRestoration.dispose);
     await release(_filterGroups.close);
     await release(_graphSubject.close);
     await release(_standalonePositions.close);

@@ -1163,6 +1163,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Used for search and new cards. Large cards are fitted to the screen.';
 
   @override
+  String get saveCanvasDisplaySettings => 'Save settings in .canvas';
+
+  @override
+  String get saveCanvasDisplaySettingsHelp =>
+      'Restore this canvas’s display settings, filters, camera position and zoom when opened and sync them with the file. Turn off to remove them from the file without changing the current view.';
+
+  @override
   String get straightConnections => 'Straight connections';
 
   @override

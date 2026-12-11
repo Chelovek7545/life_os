@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
+import 'package:lifegraph_plugin/lifegraph_logic.dart'
+    show CanvasDisplayOptions;
 
-import 'canvas_editor_panels.dart';
 import 'canvas_options_menu.dart';
 
 class CanvasDisplayMenu extends StatelessWidget {
@@ -15,6 +16,8 @@ class CanvasDisplayMenu extends StatelessWidget {
     required this.onOpen,
     required this.canResetSizes,
     required this.resetSizes,
+    this.saveInCanvas = false,
+    this.onSaveInCanvasChanged,
   });
 
   final MenuController controller;
@@ -23,6 +26,8 @@ class CanvasDisplayMenu extends StatelessWidget {
   final VoidCallback onOpen;
   final bool canResetSizes;
   final Future<void> Function() resetSizes;
+  final bool saveInCanvas;
+  final ValueChanged<bool>? onSaveInCanvasChanged;
 
   @override
   Widget build(BuildContext context) => CanvasOptionsMenu(
@@ -35,6 +40,25 @@ class CanvasDisplayMenu extends StatelessWidget {
     contentBuilder: (context) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (onSaveInCanvasChanged != null) ...[
+          _group([
+            _toggle(
+              'save-in-canvas',
+              Icons.save_outlined,
+              context.l10n.saveCanvasDisplaySettings,
+              saveInCanvas,
+              onSaveInCanvasChanged!,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Text(
+                context.l10n.saveCanvasDisplaySettingsHelp,
+                style: AppTypography.bodySm.copyWith(fontSize: 12),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+        ],
         _group([
           _slider(
             context,

@@ -315,9 +315,11 @@ void main() {
     await tester.drag(focusZoom, const Offset(-500, 0));
     await tester.pumpAndSettle();
     expect(find.text('Приближение к ноде · 50%'), findsOneWidget);
+    await tester.ensureVisible(find.text('Сетка'));
     await tester.tap(find.text('Сетка'));
     await tester.pumpAndSettle();
     expect(tester.widget<graph.GraphView>(graphView).showGrid, isFalse);
+    await tester.ensureVisible(find.text('Анимации'));
     await tester.tap(find.text('Анимации'));
     await tester.pumpAndSettle();
     final view = tester.widget<graph.GraphView>(find.byType(graph.GraphView));

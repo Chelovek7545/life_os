@@ -1,4 +1,7 @@
 {
+  "lib/features/lifegraph/presentation/widgets/canvas_editor_panels.dart": [
+    "package:lifegraph_plugin/lifegraph_logic.dart"
+  ],
   "lib/core/bot/bot_keyboard.dart": [
     "package:telegram_plugin/telegram_plugin.dart"
   ],

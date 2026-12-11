@@ -356,6 +356,8 @@
   "displaySettings": "Display settings",
   "canvasFocusZoomPercent": "Focus zoom · {percent}%",
   "canvasFocusZoomHelp": "Used for search and new cards. Large cards are fitted to the screen.",
+  "saveCanvasDisplaySettings": "Save settings in .canvas",
+  "saveCanvasDisplaySettingsHelp": "Restore this canvas’s display settings, filters, camera position and zoom when opened and sync them with the file. Turn off to remove them from the file without changing the current view.",
   "straightConnections": "Straight connections",
   "grid": "Grid",
   "animations": "Animations",

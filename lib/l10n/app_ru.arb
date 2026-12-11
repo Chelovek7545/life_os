@@ -380,6 +380,8 @@
   "canvasFocusZoomPercent": "Приближение к ноде · {percent}%",
   "@canvasFocusZoomPercent": {"placeholders":{"percent":{"type":"int"}}},
   "canvasFocusZoomHelp": "При поиске и создании. Большие карточки вписываются в экран.",
+  "saveCanvasDisplaySettings": "Сохранять настройки в .canvas",
+  "saveCanvasDisplaySettingsHelp": "Восстанавливать вид, фильтры, положение камеры и масштаб при открытии и синхронизировать вместе с файлом. При отключении настройки удаляются из файла, текущий вид остаётся.",
   "straightConnections": "Прямые связи",
   "grid": "Сетка",
   "animations": "Анимации",

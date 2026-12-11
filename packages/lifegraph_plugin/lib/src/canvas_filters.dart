@@ -15,6 +15,32 @@ class CanvasFilters {
   final Set<String> projects;
   final Set<String> tags;
 
+  static CanvasFilters read(Object? data) {
+    if (data is! Map) return const CanvasFilters();
+    Set<String> selection(String key) {
+      final values = data[key];
+      return values is List
+          ? Set<String>.unmodifiable(
+              values.whereType<String>().where((value) => value.isNotEmpty),
+            )
+          : const {};
+    }
+
+    return CanvasFilters(
+      kinds: selection('kinds'),
+      statuses: selection('statuses'),
+      projects: selection('projects'),
+      tags: selection('tags'),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'kinds': kinds.toList()..sort(),
+    'statuses': statuses.toList()..sort(),
+    'projects': projects.toList()..sort(),
+    'tags': tags.toList()..sort(),
+  };
+
   CanvasFilters copyWith({
     Set<String>? kinds,
     Set<String>? statuses,
@@ -37,8 +63,9 @@ class CanvasFilters {
 
   bool includesCard(GraphNodeData node, String? project) {
     if (!includesKind(node.kind)) return false;
-    if (node.kind == 'project')
+    if (node.kind == 'project') {
       return projects.isEmpty || projects.contains(node.id);
+    }
     if (canvasTaskKind(node.kind) != 'task') return true;
     final taskTags = node.attributes['tagNames'];
     return (statuses.isEmpty ||
@@ -46,48 +73,4 @@ class CanvasFilters {
         (projects.isEmpty || projects.contains(project)) &&
         (tags.isEmpty || (taskTags is Iterable && taskTags.any(tags.contains)));
   }
-}
-
-class CanvasDisplayOptions {
-  const CanvasDisplayOptions({
-    this.nodeScale = 1,
-    this.grid = true,
-    this.straight = false,
-    this.animations = true,
-    this.labels = true,
-    this.details = true,
-    this.projectProgress = true,
-    this.goalProgress = false,
-    this.centerEditedTask = true,
-    this.focusZoom = .85,
-  });
-  final double nodeScale;
-  final bool grid, straight, animations, labels, details;
-  final bool projectProgress, goalProgress;
-  final bool centerEditedTask;
-  final double focusZoom;
-
-  CanvasDisplayOptions copyWith({
-    double? nodeScale,
-    double? focusZoom,
-    bool? grid,
-    bool? straight,
-    bool? animations,
-    bool? labels,
-    bool? details,
-    bool? projectProgress,
-    bool? goalProgress,
-    bool? centerEditedTask,
-  }) => CanvasDisplayOptions(
-    nodeScale: nodeScale ?? this.nodeScale,
-    focusZoom: focusZoom ?? this.focusZoom,
-    grid: grid ?? this.grid,
-    straight: straight ?? this.straight,
-    animations: animations ?? this.animations,
-    labels: labels ?? this.labels,
-    details: details ?? this.details,
-    projectProgress: projectProgress ?? this.projectProgress,
-    goalProgress: goalProgress ?? this.goalProgress,
-    centerEditedTask: centerEditedTask ?? this.centerEditedTask,
-  );
 }

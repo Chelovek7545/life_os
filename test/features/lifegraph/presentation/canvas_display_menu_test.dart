@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvas_display_menu.dart';
-import 'package:life_os/features/lifegraph/presentation/widgets/canvas_editor_panels.dart';
+import 'package:lifegraph_plugin/lifegraph_logic.dart'
+    show CanvasDisplayOptions;
 import 'package:life_os/l10n/app_localizations.dart';
 
 final panel = find.byKey(const ValueKey('canvas-display-panel'));
@@ -14,6 +15,7 @@ final button = find.byKey(const ValueKey('canvas-display-button'));
 Widget displayApp({
   required ValueNotifier<CanvasDisplayOptions> options,
   required MenuController controller,
+  ValueNotifier<bool>? saving,
   VoidCallback? onPan,
   double textScale = 1,
 }) => MaterialApp(
@@ -40,15 +42,19 @@ Widget displayApp({
         Positioned(
           top: 16,
           right: 24,
-          child: ValueListenableBuilder<CanvasDisplayOptions>(
-            valueListenable: options,
-            builder: (_, value, _) => CanvasDisplayMenu(
+          child: AnimatedBuilder(
+            animation: Listenable.merge([options, ?saving]),
+            builder: (_, _) => CanvasDisplayMenu(
               controller: controller,
-              value: value,
+              value: options.value,
               onChanged: (value) => options.value = value,
               onOpen: () {},
               canResetSizes: false,
               resetSizes: () async {},
+              saveInCanvas: saving?.value ?? false,
+              onSaveInCanvasChanged: saving == null
+                  ? null
+                  : (value) => saving.value = value,
             ),
           ),
         ),
@@ -58,6 +64,36 @@ Widget displayApp({
 );
 
 void main() {
+  testWidgets('persistence choice is live and survives display reset', (
+    tester,
+  ) async {
+    final options = ValueNotifier(const CanvasDisplayOptions(grid: false));
+    final saving = ValueNotifier(false);
+    addTearDown(options.dispose);
+    addTearDown(saving.dispose);
+    await tester.pumpWidget(
+      displayApp(
+        options: options,
+        controller: MenuController(),
+        saving: saving,
+      ),
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('canvas-display-save-in-canvas'));
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(saving.value, isTrue);
+    expect(options.value.grid, isFalse);
+    await tester.tap(find.byKey(const ValueKey('canvas-display-reset')));
+    await tester.pumpAndSettle();
+    expect(options.value.grid, isTrue);
+    expect(saving.value, isTrue);
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('anchored live settings keep their values and allow canvas pan', (
     tester,
   ) async {
@@ -142,11 +178,14 @@ void main() {
       tester.view.physicalSize = size;
       addTearDown(tester.view.reset);
       final options = ValueNotifier(const CanvasDisplayOptions());
+      final saving = ValueNotifier(false);
       addTearDown(options.dispose);
+      addTearDown(saving.dispose);
       await tester.pumpWidget(
         displayApp(
           options: options,
           controller: MenuController(),
+          saving: saving,
           textScale: textScale,
         ),
       );

@@ -26,6 +26,10 @@ import 'package:lifegraph_plugin/lifegraph_plugin.dart'
     show
         CanvasSummary,
         CanvasFilterGroup,
+        CanvasDisplayOptions,
+        CanvasFilters,
+        CanvasCameraState,
+        canvasTaskKind,
         LifeGraphViewModel,
         GraphSaveStatus,
         GraphDisconnection;
@@ -49,7 +53,6 @@ import 'widgets/canvas_switch_menu.dart';
 import 'widgets/canvas_visuals.dart';
 import 'widgets/canvas_note_preview.dart';
 import 'widgets/canvas_editor_chrome.dart';
-import 'widgets/canvas_editor_panels.dart';
 import 'widgets/canvas_display_menu.dart';
 import 'widgets/canvas_filters_menu.dart';
 import 'widgets/canvas_filter_group_dialog.dart';
@@ -137,6 +140,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   late ({Set<String> kinds, Map<String, String> projects, Set<String> tags})
   _filterChoices = (kinds: <String>{}, projects: <String, String>{}, tags: <String>{});
   late Future<void> _focusZoomWrites = Future.value();
+  bool _writingFocusZoom = false;
   late final _canvasSearch = CanvasSearchController();
   final _editorBoundsKey = GlobalKey();
   final _toolsBoundsKey = GlobalKey();
@@ -336,6 +340,10 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   @override
   void initState() {
     super.initState();
+    _restoreDisplayOptions();
+    widget.viewModel.canvasDisplayOptions.addListener(_onSavedDisplayChanged);
+    widget.viewModel.canvasCameraRestoration.addListener(_restoreSavedCamera);
+    SettingsService.canvasFocusZoom.addListener(_onDefaultFocusZoomChanged);
     // При каждом заходе в граф подтягиваем заметки из хранилища и Obsidian.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(widget.viewModel.refreshNotes());
@@ -346,11 +354,24 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   @override
   void didUpdateWidget(LifeGraphScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.viewModel != widget.viewModel) _attachmentCache.clear();
+    if (oldWidget.viewModel != widget.viewModel) {
+      oldWidget.viewModel.canvasDisplayOptions.removeListener(
+        _onSavedDisplayChanged,
+      );
+      oldWidget.viewModel.canvasCameraRestoration.removeListener(_restoreSavedCamera);
+      _attachmentCache.clear();
+      _restoreDisplayOptions();
+      widget.viewModel.canvasDisplayOptions.addListener(_onSavedDisplayChanged);
+      widget.viewModel.canvasCameraRestoration.addListener(_restoreSavedCamera);
+    }
   }
 
   @override
   void dispose() {
+    _saveCurrentCamera();
+    widget.viewModel.canvasDisplayOptions.removeListener(_onSavedDisplayChanged);
+    widget.viewModel.canvasCameraRestoration.removeListener(_restoreSavedCamera);
+    SettingsService.canvasFocusZoom.removeListener(_onDefaultFocusZoomChanged);
     _canvasSearch.dispose();
     _attachmentCache.dispose();
     super.dispose();
@@ -397,6 +418,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           setState(() => _entityEditor = null);
           return;
         }
+        _saveCurrentCamera();
         _closing = true;
         try {
           if (!widget.viewModel.isClosing) await widget.viewModel.flush();
@@ -530,6 +552,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                       : widget.viewModel.notesStream,
                   onAction: _onAction,
                   camera: _camera,
+                  initialViewport: _cameraViewport(widget.viewModel.canvasCamera),
+                  onViewportChanged: independent ? _onCanvasViewportChanged : null,
                   theme: AppGraphThemes.dark,
                   showControls: !independent,
                   showGrid: !independent || _display.grid,
@@ -844,6 +868,10 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           onOpen: _closeCanvasMenus,
           canResetSizes: widget.viewModel.hasCustomNodeSizes,
           resetSizes: _resetNodeSizes,
+          saveInCanvas: widget.viewModel.canvasDisplayOptions.value != null,
+          onSaveInCanvasChanged: widget.viewModel.isIndependentCanvas
+              ? _setSaveDisplayInCanvas
+              : null,
         ),
         if (wide) status,
         tool(
@@ -1147,8 +1175,14 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     }
   }
 
-  void _applyFilters(CanvasFilters filters) =>
-      setState(() => _filters.add(filters));
+  void _applyFilters(CanvasFilters filters) {
+    if (widget.viewModel.isClosing) return;
+    setState(() => _filters.add(filters));
+    final saved = widget.viewModel.canvasDisplayOptions.value;
+    if (saved != null) {
+      widget.viewModel.setCanvasDisplayOptions(saved.copyWith(filters: filters));
+    }
+  }
 
   void _prepareCanvasFilters() {
     _closeCanvasMenus();
@@ -1170,7 +1204,90 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     setState(() => _filterChoices = (kinds: kinds, projects: projects, tags: tags));
   }
 
+  void _restoreDisplayOptions() {
+    _display = widget.viewModel.canvasDisplayOptions.value ??
+        CanvasDisplayOptions(focusZoom: SettingsService.canvasFocusZoom.value);
+    if (_nodeScale.value != _display.nodeScale) {
+      _nodeScale.add(_display.nodeScale);
+    }
+    if (_filters.value != _display.filters) {
+      _filters.add(_display.filters);
+    }
+  }
+
+  void _onSavedDisplayChanged() {
+    if (!mounted) return;
+    setState(() {
+      // Disabling persistence keeps the current appearance for this session.
+      if (widget.viewModel.canvasDisplayOptions.value != null) {
+        _restoreDisplayOptions();
+      }
+    });
+  }
+
+  void _setSaveDisplayInCanvas(bool enabled) {
+    if (widget.viewModel.isClosing) return;
+    widget.viewModel.setCanvasDisplayOptions(
+      enabled ? _display.copyWith(filters: _filters.value) : null,
+      camera: enabled ? _currentCamera() : null,
+    );
+  }
+
+  graph.GraphCameraViewport? _cameraViewport(CanvasCameraState? state) =>
+      state == null ? null : (
+        center: Offset(state.centerX, state.centerY), scale: state.zoom,
+      );
+
+  CanvasCameraState? _currentCamera() {
+    final center = _camera.viewportCenter;
+    return center == null ? null : CanvasCameraState(
+      centerX: center.dx, centerY: center.dy, zoom: _camera.scale.value,
+    );
+  }
+
+  void _saveCurrentCamera() {
+    if (widget.viewModel.isClosing) return;
+    if (_currentCamera() case final state?) {
+      widget.viewModel.updateCanvasCamera(state);
+    }
+  }
+
+  void _onCanvasViewportChanged(graph.GraphCameraViewport viewport) {
+    widget.viewModel.updateCanvasCamera(CanvasCameraState(
+      centerX: viewport.center.dx,
+      centerY: viewport.center.dy,
+      zoom: viewport.scale,
+    ));
+  }
+
+  void _restoreSavedCamera() {
+    final model = widget.viewModel;
+    final state = model.canvasCameraRestoration.value;
+    if (state == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.viewModel == model && model.canvasCamera == state) {
+        _camera.restoreViewport(_cameraViewport(state)!);
+      }
+    });
+  }
+
+  void _onDefaultFocusZoomChanged() {
+    if (!mounted ||
+        _writingFocusZoom ||
+        widget.viewModel.canvasDisplayOptions.value != null) {
+      return;
+    }
+    setState(() {
+      _display = _display.copyWith(
+        focusZoom: SettingsService.canvasFocusZoom.value,
+      );
+    });
+  }
+
   void _applyDisplay(CanvasDisplayOptions result) {
+    if (widget.viewModel.isClosing) return;
+    // Resetting display preferences leaves the independently selected filters.
+    result = result.copyWith(filters: _filters.value);
     final zoomChanged = _display.focusZoom != result.focusZoom;
     setState(() {
       if (_display.nodeScale != result.nodeScale) {
@@ -1178,9 +1295,13 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       }
       _display = result;
     });
-    if (zoomChanged) {
+    if (widget.viewModel.canvasDisplayOptions.value != null) {
+      widget.viewModel.setCanvasDisplayOptions(result);
+    } else if (zoomChanged) {
       // Keep rapid slider updates in order while the canvas updates immediately.
       _focusZoomWrites = _focusZoomWrites.then((_) async {
+        // Earlier writes must not roll the slider back while it is being dragged.
+        _writingFocusZoom = true;
         try {
           await SettingsService.setCanvasFocusZoom(result.focusZoom);
         } catch (_) {
@@ -1189,6 +1310,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
               SnackBar(content: Text(context.l10n.graphActionError)),
             );
           }
+        } finally {
+          _writingFocusZoom = false;
         }
       });
     }
@@ -1430,6 +1553,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   void _maybeFit(String sphereId) {
     if (_syncedSphereId == sphereId) return;
     _syncedSphereId = sphereId;
+    if (widget.viewModel.canvasCamera != null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _camera.fitView(animate: false);
     });
@@ -1454,7 +1578,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     id,
     note: note,
     zoom: true,
-    zoomScale: SettingsService.canvasFocusZoom.value,
+    zoomScale: _display.focusZoom,
   );
 
   void _beginChildDraft(String parentId) {

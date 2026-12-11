@@ -485,6 +485,9 @@ class CanvasBoardDocument {
           }..removeWhere(
             (key, _) =>
                 (key == 'nodeGeometry' && waiting.isEmpty) ||
+                (key == 'displaySettings' &&
+                    generatedMetadata?.containsKey(key) == true &&
+                    generatedMetadata![key] == null) ||
                 (generatedMetadata != null &&
                     (key == 'hiddenTasks' ||
                         (key == 'removedTaskIds' &&

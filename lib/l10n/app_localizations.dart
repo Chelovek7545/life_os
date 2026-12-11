@@ -2216,6 +2216,18 @@ abstract class AppLocalizations {
   /// **'При поиске и создании. Большие карточки вписываются в экран.'**
   String get canvasFocusZoomHelp;
 
+  /// No description provided for @saveCanvasDisplaySettings.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранять настройки в .canvas'**
+  String get saveCanvasDisplaySettings;
+
+  /// No description provided for @saveCanvasDisplaySettingsHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Восстанавливать вид, фильтры, положение камеры и масштаб при открытии и синхронизировать вместе с файлом. При отключении настройки удаляются из файла, текущий вид остаётся.'**
+  String get saveCanvasDisplaySettingsHelp;
+
   /// No description provided for @straightConnections.
   ///
   /// In ru, this message translates to:

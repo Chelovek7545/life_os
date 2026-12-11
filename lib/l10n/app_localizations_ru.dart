@@ -1176,6 +1176,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'При поиске и создании. Большие карточки вписываются в экран.';
 
   @override
+  String get saveCanvasDisplaySettings => 'Сохранять настройки в .canvas';
+
+  @override
+  String get saveCanvasDisplaySettingsHelp =>
+      'Восстанавливать вид, фильтры, положение камеры и масштаб при открытии и синхронизировать вместе с файлом. При отключении настройки удаляются из файла, текущий вид остаётся.';
+
+  @override
   String get straightConnections => 'Прямые связи';
 
   @override

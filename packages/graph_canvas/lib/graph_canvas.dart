@@ -533,7 +533,10 @@ typedef NoteWidgetBuilder =
 // 3 · Camera — optional imperative handle
 // ════════════════════════════════════════════════════════════════════════════
 
+typedef GraphCameraViewport = ({Offset center, double scale});
+
 abstract class _CameraDelegate {
+  void restoreViewport(GraphCameraViewport viewport);
   void fitView({required bool animate});
   void zoomBy(double factor);
   void revealNodeById(String id);
@@ -556,6 +559,10 @@ class GraphViewCamera {
   ValueListenable<double> get scale => _scale;
 
   bool get isAttached => _delegate != null;
+
+  /// Restores a world-space center and zoom without an animation.
+  void restoreViewport(GraphCameraViewport viewport) =>
+      _delegate?.restoreViewport(viewport);
 
   /// Frames all nodes with padding.
   void fitView({bool animate = true}) => _delegate?.fitView(animate: animate);
@@ -626,6 +633,8 @@ class GraphView extends StatefulWidget {
   final GraphViewTheme theme;
   final GraphLayout layout;
   final GraphViewCamera? camera;
+  final GraphCameraViewport? initialViewport;
+  final ValueChanged<GraphCameraViewport>? onViewportChanged;
   final NodeWidgetBuilder? nodeBuilder;
   final bool showControls;
   final bool showGrid;
@@ -665,6 +674,8 @@ class GraphView extends StatefulWidget {
     this.theme = GraphViewTheme.deep,
     this.layout = const GraphLayout(),
     this.camera,
+    this.initialViewport,
+    this.onViewportChanged,
     this.nodeBuilder,
     this.showControls = true,
     this.showGrid = true,
@@ -784,6 +795,8 @@ class _GraphViewState extends State<GraphView>
   final Map<String, String> _noteDrafts = {}; // noteId -> драфт текста
   bool _firstNotesEmit = false;
   bool _bootStarted = false;
+  bool _cameraReady = false;
+  Size? _viewportSize;
 
   // ── Collapse / fold state ────────────────────────────────────────────────
   final Set<String> _collapsed = {}; // id свёрнутых нод
@@ -880,6 +893,7 @@ class _GraphViewState extends State<GraphView>
       _firstEmit = false;
       _booted = false;
       _bootStarted = false;
+      _cameraReady = false;
       _collapsed
         ..clear()
         ..addAll(widget.initiallyCollapsed);
@@ -905,6 +919,14 @@ class _GraphViewState extends State<GraphView>
 
   void _publishScale() {
     widget.camera?._scale.value = _ctrl.value.getMaxScaleOnAxis();
+    if (_cameraReady && widget.onViewportChanged != null) {
+      final center = viewportCenter;
+      if (center != null) {
+        widget.onViewportChanged!((
+          center: center, scale: _ctrl.value.getMaxScaleOnAxis(),
+        ));
+      }
+    }
   }
 
   @override
@@ -936,9 +958,13 @@ class _GraphViewState extends State<GraphView>
     _bootStarted = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_nodes.isNotEmpty || _notes.isNotEmpty) {
+      if (widget.initialViewport case final viewport?) {
+        restoreViewport(viewport);
+      } else if (_nodes.isNotEmpty || _notes.isNotEmpty) {
         fitView(animate: false);
       }
+      _cameraReady = true;
+      _publishScale();
       if (!widget.animateTransitions) {
         setState(() => _booted = true);
         return;
@@ -1840,6 +1866,27 @@ class _GraphViewState extends State<GraphView>
   void _applyFly() => _ctrl.value = _flyAnim!.value;
 
   @override
+  void restoreViewport(GraphCameraViewport viewport) {
+    final box = _viewerBox;
+    if (box == null || !box.hasSize || box.size.isEmpty ||
+        !viewport.center.dx.isFinite || !viewport.center.dy.isFinite ||
+        !viewport.scale.isFinite || viewport.scale <= 0) {
+      return;
+    }
+    if (widget.unbounded && viewport.scale < _minScale) {
+      setState(() => _canvasMinScale = viewport.scale);
+    }
+    final scale = viewport.scale.clamp(_minScale, widget.maxScale);
+    final translation = box.size.center(Offset.zero) - viewport.center * scale;
+    if (!translation.dx.isFinite || !translation.dy.isFinite) return;
+    _ctrl.clearPinchAnchor();
+    _flyCtrl.stop();
+    _ctrl.value = Matrix4.identity()
+      ..translateByDouble(translation.dx, translation.dy, 0, 1)
+      ..scaleByDouble(scale, scale, scale, 1);
+  }
+
+  @override
   void fitView({required bool animate}) {
     final box = _viewerBox;
     if (box == null ||
@@ -2724,13 +2771,21 @@ class _GraphViewState extends State<GraphView>
                 ),
               ),
             ),
-            if (widget.frames case final frames?)
-              ListenableBuilder(
-                listenable: frames,
-                builder: (context, _) => _buildViewer(context, frameEnabled),
-              )
-            else
-              _buildViewer(context, frameEnabled),
+            LayoutBuilder(builder: (context, constraints) {
+              if (_viewportSize != constraints.biggest) {
+                _viewportSize = constraints.biggest;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _publishScale();
+                });
+              }
+              final frames = widget.frames;
+              return frames != null
+                  ? ListenableBuilder(
+                      listenable: frames,
+                      builder: (context, _) => _buildViewer(context, frameEnabled),
+                    )
+                  : _buildViewer(context, frameEnabled);
+            }),
             if (widget.showControls)
               Positioned(
                 right: 16,
