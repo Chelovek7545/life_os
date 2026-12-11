@@ -4012,4 +4012,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkSaveError => 'Could not save the link. Refresh and retry.';
+
+  @override
+  String get canvasFilterGroups => 'Filter groups';
+
+  @override
+  String get createCanvasFilterGroup => 'Create filter group';
+
+  @override
+  String get canvasFilterGroupName => 'Group name';
+
+  @override
+  String get canvasFilterGroupHelp =>
+      'Hide or show the selected cards together.';
+
+  @override
+  String get hideCanvasFilterGroup => 'Hide group';
+
+  @override
+  String get showCanvasFilterGroup => 'Show group';
+
+  @override
+  String get removeCanvasFilterGroup => 'Remove group';
+
+  @override
+  String get addToCanvasFilterGroup => 'Add to filter group…';
+
+  @override
+  String get removeFromCanvasFilterGroup => 'Remove from filter group…';
 }

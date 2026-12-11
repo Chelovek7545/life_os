@@ -8,6 +8,7 @@ import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvas_editor_panels.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvas_filters_menu.dart';
 import 'package:life_os/l10n/app_localizations.dart';
+import 'package:lifegraph_plugin/lifegraph_plugin.dart' show CanvasFilterGroup;
 
 final panel = find.byKey(const ValueKey('canvas-filters-panel'));
 final button = find.byKey(const ValueKey('canvas-filters-button'));
@@ -63,6 +64,15 @@ Widget filtersApp({
                 if (manyOptions) 'длинный_тег_' * 12,
               },
               onChanged: (value) => filters.value = value,
+              groups: [
+                if (manyOptions)
+                  CanvasFilterGroup(
+                    id: 'large-group',
+                    name: 'Очень длинное название фильтрационной группы ' * 4,
+                    nodeIds: {'task'},
+                    noteIds: {'attachment'},
+                  ),
+              ],
               onOpen: () {},
             ),
           ),

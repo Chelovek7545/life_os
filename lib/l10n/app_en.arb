@@ -1210,5 +1210,14 @@
   "linkList": "List",
   "linkEdit": "Edit link",
   "linkUnavailableNote": "Note unavailable",
-  "linkSaveError": "Could not save the link. Refresh and retry."
+  "linkSaveError": "Could not save the link. Refresh and retry.",
+  "canvasFilterGroups": "Filter groups",
+  "createCanvasFilterGroup": "Create filter group",
+  "canvasFilterGroupName": "Group name",
+  "canvasFilterGroupHelp": "Hide or show the selected cards together.",
+  "hideCanvasFilterGroup": "Hide group",
+  "showCanvasFilterGroup": "Show group",
+  "removeCanvasFilterGroup": "Remove group",
+  "addToCanvasFilterGroup": "Add to filter group…",
+  "removeFromCanvasFilterGroup": "Remove from filter group…"
 }

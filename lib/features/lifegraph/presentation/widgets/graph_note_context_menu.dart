@@ -3,7 +3,15 @@ import 'package:life_os/l10n/l10n.dart';
 
 import 'canvas_context_menu.dart';
 
-enum GraphNoteMenuAction { edit, markdown, saveCopy, remove, reload }
+enum GraphNoteMenuAction {
+  edit,
+  markdown,
+  saveCopy,
+  remove,
+  reload,
+  addToFilterGroup,
+  removeFromFilterGroup,
+}
 
 Future<GraphNoteMenuAction?> showGraphNoteContextMenu(
   BuildContext context,
@@ -13,6 +21,8 @@ Future<GraphNoteMenuAction?> showGraphNoteContextMenu(
   required bool canDelete,
   bool canReload = false,
   bool canSaveCopy = false,
+  bool canAddToFilterGroup = false,
+  bool canRemoveFromFilterGroup = false,
 }) => showCanvasContextMenu<GraphNoteMenuAction>(
   context,
   position & Size.zero,
@@ -42,6 +52,18 @@ Future<GraphNoteMenuAction?> showGraphNoteContextMenu(
         GraphNoteMenuAction.reload,
         context.l10n.loadExternalVersion,
         Icons.restore,
+      ),
+    if (canAddToFilterGroup)
+      CanvasContextOption(
+        GraphNoteMenuAction.addToFilterGroup,
+        context.l10n.addToCanvasFilterGroup,
+        Icons.playlist_add_rounded,
+      ),
+    if (canRemoveFromFilterGroup)
+      CanvasContextOption(
+        GraphNoteMenuAction.removeFromFilterGroup,
+        context.l10n.removeFromCanvasFilterGroup,
+        Icons.playlist_remove_rounded,
       ),
     if (canDelete)
       CanvasContextOption(

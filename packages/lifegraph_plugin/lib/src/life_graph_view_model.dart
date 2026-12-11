@@ -19,6 +19,7 @@ import 'package:tasks_api/tasks_api.dart'
 import 'graph_node.dart';
 import 'graph_builder.dart';
 import 'canvas_catalog.dart';
+import 'canvas_filter_group.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:graph_canvas/graph_canvas.dart' as gv;
 import 'package:rxdart/rxdart.dart';
@@ -86,6 +87,16 @@ class LifeGraphViewModel {
   CanvasCards? _canvasCards;
   final _frames = ValueNotifier<List<gv.GraphFrame>>(const []);
   ValueListenable<List<gv.GraphFrame>> get canvasFrames => _frames;
+  late final _filterGroups = BehaviorSubject<List<CanvasFilterGroup>>.seeded(
+    const [],
+  );
+  List<CanvasFilterGroup> get canvasFilterGroups => _filterGroups.value;
+  Stream<List<CanvasFilterGroup>> get canvasFilterGroupsStream =>
+      _filterGroups.stream;
+  late Set<String> _hiddenFilterNodes = {};
+  late Set<String> _hiddenFilterNotes = {};
+  bool isCanvasNodeVisible(String id) => !_hiddenFilterNodes.contains(id);
+  bool isCanvasNoteVisible(String id) => !_hiddenFilterNotes.contains(id);
   Map<String, GraphNodeData> _liveCanvasEntities = const {};
   String? get canvasTitle => _canvas?.title;
   bool get isIndependentCanvas => _canvas != null;
@@ -136,6 +147,9 @@ class LifeGraphViewModel {
         'updatedAt': DateTime.now().toUtc().toIso8601String(),
         'sourceId': ?canvas.sourceId,
         'sourceKind': ?canvas.sourceKind,
+        'filterGroups': [
+          for (final group in canvasFilterGroups) group.toJson(),
+        ],
       },
       null => <String, Object?>{
         'version': 1,
@@ -362,6 +376,12 @@ class LifeGraphViewModel {
           CanvasSummary.read(sphereId, raw, legacyTitle: canvasTitle) ??
           _canvas;
       _canvasCards = CanvasCards.fromDocument(document);
+      final metadata = document.data['pulse'];
+      _setCanvasFilterGroups(
+        CanvasFilterGroup.read(
+          metadata is Map ? metadata['filterGroups'] : null,
+        ),
+      );
       _frames.value = [
         for (final node in document.groupNodes)
           gv.GraphFrame(
@@ -761,18 +781,179 @@ class LifeGraphViewModel {
     bool Function()? isAvailable,
   }) => _enqueue(() async {
     final cards = _canvasCards!;
+    final removingIds = ids.toSet();
     _rememberCanvasPositions();
-    for (final id in ids) {
+    for (final id in removingIds) {
       cards.remove(id);
       _positions.remove(id);
       _boardSizes.remove(id);
     }
+    _removeFilterGroupMembers(nodeIds: removingIds);
     _projectCanvas();
     for (final id in noteIds) {
       await _removeNote(id);
     }
     _scheduleBoard();
   }, isAvailable: isAvailable);
+
+  void _setCanvasFilterGroups(List<CanvasFilterGroup> groups) {
+    _hiddenFilterNodes = {
+      for (final group in groups)
+        if (!group.visible) ...group.nodeIds,
+    };
+    _hiddenFilterNotes = {
+      for (final group in groups)
+        if (!group.visible) ...group.noteIds,
+    };
+    _filterGroups.add(List.unmodifiable(groups));
+  }
+
+  Future<String> createCanvasFilterGroup(
+    gv.GraphSelection selection,
+    String name,
+  ) => _enqueue(() async {
+    if (!isIndependentCanvas) throw StateError('Откройте канвас.');
+    final title = name.trim();
+    if (title.isEmpty) throw ArgumentError.value(name, 'name');
+    final nodeIds = selection.nodeIds
+        .where(_canvasCards!.snapshots.containsKey)
+        .toSet();
+    final noteIds = selection.noteIds.intersection(
+      notes.map((note) => note.id).toSet(),
+    );
+    if (nodeIds.length + noteIds.length < 2) {
+      throw StateError('Выберите несколько карточек.');
+    }
+    final group = CanvasFilterGroup(
+      id: const Uuid().v4(),
+      name: title,
+      nodeIds: nodeIds,
+      noteIds: noteIds,
+    );
+    _setCanvasFilterGroups([...canvasFilterGroups, group]);
+    _scheduleBoard();
+    return group.id;
+  });
+
+  gv.GraphSelection _canvasFilterSelection(gv.GraphSelection selection) =>
+      gv.GraphSelection(
+        nodeIds: selection.nodeIds.where(
+          (id) => _canvasCards?.snapshots.containsKey(id) ?? false,
+        ),
+        noteIds: selection.noteIds.intersection(
+          notes.map((note) => note.id).toSet(),
+        ),
+      );
+
+  List<CanvasFilterGroup> canvasFilterGroupChoices(
+    gv.GraphSelection selection, {
+    required bool adding,
+  }) {
+    if (!isIndependentCanvas) return const [];
+    final selected = _canvasFilterSelection(selection);
+    bool changes(Set<String> current, Set<String> selected) => adding
+        ? selected.any((id) => !current.contains(id))
+        : selected.any(current.contains);
+    return [
+      for (final group in canvasFilterGroups)
+        if (changes(group.nodeIds, selected.nodeIds) ||
+            changes(group.noteIds, selected.noteIds))
+          group,
+    ];
+  }
+
+  Future<void> updateCanvasFilterGroupMembers(
+    String id,
+    gv.GraphSelection selection, {
+    required bool adding,
+  }) => _enqueue(() async {
+    if (!isIndependentCanvas) throw StateError('Откройте канвас.');
+    final group = canvasFilterGroups
+        .where((group) => group.id == id)
+        .firstOrNull;
+    if (group == null) return;
+    final selected = _canvasFilterSelection(selection);
+    final nodeIds = adding
+        ? group.nodeIds.union(selected.nodeIds)
+        : group.nodeIds.difference(selected.nodeIds);
+    final noteIds = adding
+        ? group.noteIds.union(selected.noteIds)
+        : group.noteIds.difference(selected.noteIds);
+    if (nodeIds.length == group.nodeIds.length &&
+        noteIds.length == group.noteIds.length) {
+      return;
+    }
+    _setCanvasFilterGroups([
+      for (final current in canvasFilterGroups)
+        if (current.id == id)
+          current.copyWith(nodeIds: nodeIds, noteIds: noteIds)
+        else
+          current,
+    ]);
+    _scheduleBoard();
+  });
+
+  Future<void> updateCanvasFilterGroup(
+    String id, {
+    String? name,
+    bool? visible,
+  }) => _enqueue(() async {
+    if (name != null && name.trim().isEmpty) {
+      throw ArgumentError.value(name, 'name');
+    }
+    if (!canvasFilterGroups.any((group) => group.id == id)) return;
+    _setCanvasFilterGroups([
+      for (final group in canvasFilterGroups)
+        if (group.id == id)
+          group.copyWith(name: name?.trim(), visible: visible)
+        else
+          group,
+    ]);
+    _scheduleBoard();
+  });
+
+  Future<void> removeCanvasFilterGroup(String id) => _enqueue(() async {
+    if (!canvasFilterGroups.any((group) => group.id == id)) return;
+    _setCanvasFilterGroups(
+      canvasFilterGroups.where((group) => group.id != id).toList(),
+    );
+    _scheduleBoard();
+  });
+
+  Future<void> showCanvasFilterGroups({String? cardId, bool note = false}) =>
+      _enqueue(() async {
+        final groups = canvasFilterGroups;
+        bool reveal(CanvasFilterGroup group) =>
+            !group.visible &&
+            (cardId == null ||
+                (note ? group.noteIds : group.nodeIds).contains(cardId));
+        if (!groups.any(reveal)) return;
+        _setCanvasFilterGroups([
+          for (final group in groups)
+            if (reveal(group)) group.copyWith(visible: true) else group,
+        ]);
+        _scheduleBoard();
+      });
+
+  void _removeFilterGroupMembers({
+    Set<String> nodeIds = const {},
+    Set<String> noteIds = const {},
+  }) {
+    if (!canvasFilterGroups.any(
+      (group) =>
+          group.nodeIds.any(nodeIds.contains) ||
+          group.noteIds.any(noteIds.contains),
+    )) {
+      return;
+    }
+    _setCanvasFilterGroups([
+      for (final group in canvasFilterGroups)
+        group.copyWith(
+          nodeIds: group.nodeIds.difference(nodeIds),
+          noteIds: group.noteIds.difference(noteIds),
+        ),
+    ]);
+  }
 
   Future<void> createCanvasFrame(Offset point, {bool centered = false}) =>
       _enqueue(() async {
@@ -2080,6 +2261,7 @@ class LifeGraphViewModel {
     await release(saveStatus.dispose);
     await release(canvasDeleted.dispose);
     await release(_frames.dispose);
+    await release(_filterGroups.close);
     await release(_graphSubject.close);
     await release(_standalonePositions.close);
     await release(_notesSubject.close);
@@ -2247,6 +2429,7 @@ class LifeGraphViewModel {
   Future<void> _removeNote(String id) async {
     final updatedNotes = notes.where((n) => n.id != id).toList();
     _notesSubject.add(updatedNotes);
+    _removeFilterGroupMembers(noteIds: {id});
     await _scheduleSaveNotes();
   }
 

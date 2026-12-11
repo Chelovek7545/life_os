@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
+import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
+import 'package:lifegraph_plugin/lifegraph_plugin.dart' show CanvasFilterGroup;
 
 import 'canvas_editor_panels.dart';
 import 'canvas_options_menu.dart';
@@ -17,6 +19,11 @@ class CanvasFiltersMenu extends StatelessWidget {
     required this.availableTags,
     required this.onChanged,
     required this.onOpen,
+    this.groups = const [],
+    this.onGroupVisibilityChanged,
+    this.onRenameGroup,
+    this.onRemoveGroup,
+    this.onResetGroups,
   });
 
   final MenuController controller;
@@ -25,6 +32,10 @@ class CanvasFiltersMenu extends StatelessWidget {
   final Map<String, String> availableProjects;
   final ValueChanged<CanvasFilters> onChanged;
   final VoidCallback onOpen;
+  final List<CanvasFilterGroup> groups;
+  final void Function(String id, bool visible)? onGroupVisibilityChanged;
+  final ValueChanged<CanvasFilterGroup>? onRenameGroup, onRemoveGroup;
+  final VoidCallback? onResetGroups;
 
   @override
   Widget build(BuildContext context) => CanvasOptionsMenu(
@@ -32,13 +43,17 @@ class CanvasFiltersMenu extends StatelessWidget {
     title: context.l10n.canvasFilters,
     icon: Icons.filter_alt_outlined,
     controller: controller,
-    active: value.active,
+    active: value.active || groups.any((group) => !group.visible),
     onOpen: onOpen,
-    onReset: () => onChanged(const CanvasFilters()),
+    onReset: () {
+      onChanged(const CanvasFilters());
+      onResetGroups?.call();
+    },
     contentBuilder: (context) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
+        if (groups.isNotEmpty) _filterGroups(context),
         _group(
           context,
           id: 'kinds',
@@ -100,6 +115,136 @@ class CanvasFiltersMenu extends StatelessWidget {
             onChanged: (tags) => onChanged(value.copyWith(tags: tags)),
           ),
       ],
+    ),
+  );
+
+  Widget _filterGroups(BuildContext context) => Material(
+    color: AppColors.surfaceGlass,
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: AppColors.borderGlass),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.filter_alt_outlined,
+                size: 18,
+                color: AppColors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.l10n.canvasFilterGroups,
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final group in groups)
+            Row(
+              children: [
+                IconButton(
+                  key: ValueKey('canvas-filter-group-toggle-${group.id}'),
+                  tooltip: group.visible
+                      ? context.l10n.hideCanvasFilterGroup
+                      : context.l10n.showCanvasFilterGroup,
+                  onPressed: onGroupVisibilityChanged == null
+                      ? null
+                      : () =>
+                            onGroupVisibilityChanged!(group.id, !group.visible),
+                  isSelected: group.visible,
+                  selectedIcon: const Icon(Icons.visibility_outlined, size: 19),
+                  icon: const Icon(Icons.visibility_off_outlined, size: 19),
+                  style:
+                      IconButton.styleFrom(
+                        foregroundColor: AppColors.onSurfaceVariant,
+                      ).copyWith(
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.selected)
+                              ? AppColors.primary
+                              : AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        group.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySm.copyWith(
+                          color: group.visible
+                              ? AppColors.onSurface
+                              : AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        context.l10n.canvasCardCount(group.length),
+                        style: AppTypography.bodySm.copyWith(fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                Theme(
+                  data: Theme.of(
+                    context,
+                  ).copyWith(popupMenuTheme: AppMenuStyles.popup),
+                  child: PopupMenuButton<String>(
+                    key: ValueKey('canvas-filter-group-more-${group.id}'),
+                    icon: const Icon(
+                      Icons.more_horiz_rounded,
+                      size: 20,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                    onSelected: (action) {
+                      if (action == 'rename') onRenameGroup?.call(group);
+                      if (action == 'remove') onRemoveGroup?.call(group);
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'rename',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.edit_outlined, size: 18),
+                            const SizedBox(width: 10),
+                            Text(context.l10n.rename),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'remove',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(context.l10n.removeCanvasFilterGroup),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
     ),
   );
 

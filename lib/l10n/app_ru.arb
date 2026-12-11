@@ -1315,5 +1315,14 @@
   "linkList": "Список",
   "linkEdit": "Редактировать ссылку",
   "linkUnavailableNote": "Заметка недоступна",
-  "linkSaveError": "Не удалось сохранить ссылку. Обновите список и повторите."
+  "linkSaveError": "Не удалось сохранить ссылку. Обновите список и повторите.",
+  "canvasFilterGroups": "Фильтрационные группы",
+  "createCanvasFilterGroup": "Создать фильтрационную группу",
+  "canvasFilterGroupName": "Название группы",
+  "canvasFilterGroupHelp": "Скрывайте и показывайте выбранные карточки вместе.",
+  "hideCanvasFilterGroup": "Скрыть группу",
+  "showCanvasFilterGroup": "Показать группу",
+  "removeCanvasFilterGroup": "Удалить группу",
+  "addToCanvasFilterGroup": "Добавить в фильтрационную группу…",
+  "removeFromCanvasFilterGroup": "Убрать из фильтрационной группы…"
 }

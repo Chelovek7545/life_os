@@ -4033,4 +4033,32 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get linkSaveError =>
       'Не удалось сохранить ссылку. Обновите список и повторите.';
+
+  @override
+  String get canvasFilterGroups => 'Фильтрационные группы';
+
+  @override
+  String get createCanvasFilterGroup => 'Создать фильтрационную группу';
+
+  @override
+  String get canvasFilterGroupName => 'Название группы';
+
+  @override
+  String get canvasFilterGroupHelp =>
+      'Скрывайте и показывайте выбранные карточки вместе.';
+
+  @override
+  String get hideCanvasFilterGroup => 'Скрыть группу';
+
+  @override
+  String get showCanvasFilterGroup => 'Показать группу';
+
+  @override
+  String get removeCanvasFilterGroup => 'Удалить группу';
+
+  @override
+  String get addToCanvasFilterGroup => 'Добавить в фильтрационную группу…';
+
+  @override
+  String get removeFromCanvasFilterGroup => 'Убрать из фильтрационной группы…';
 }

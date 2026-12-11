@@ -7261,6 +7261,60 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось сохранить ссылку. Обновите список и повторите.'**
   String get linkSaveError;
+
+  /// No description provided for @canvasFilterGroups.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фильтрационные группы'**
+  String get canvasFilterGroups;
+
+  /// No description provided for @createCanvasFilterGroup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать фильтрационную группу'**
+  String get createCanvasFilterGroup;
+
+  /// No description provided for @canvasFilterGroupName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название группы'**
+  String get canvasFilterGroupName;
+
+  /// No description provided for @canvasFilterGroupHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрывайте и показывайте выбранные карточки вместе.'**
+  String get canvasFilterGroupHelp;
+
+  /// No description provided for @hideCanvasFilterGroup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть группу'**
+  String get hideCanvasFilterGroup;
+
+  /// No description provided for @showCanvasFilterGroup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать группу'**
+  String get showCanvasFilterGroup;
+
+  /// No description provided for @removeCanvasFilterGroup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить группу'**
+  String get removeCanvasFilterGroup;
+
+  /// No description provided for @addToCanvasFilterGroup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить в фильтрационную группу…'**
+  String get addToCanvasFilterGroup;
+
+  /// No description provided for @removeFromCanvasFilterGroup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать из фильтрационной группы…'**
+  String get removeFromCanvasFilterGroup;
 }
 
 class _AppLocalizationsDelegate

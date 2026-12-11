@@ -23,7 +23,12 @@ import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
 import 'package:lifegraph_plugin/lifegraph_plugin.dart'
-    show CanvasSummary, LifeGraphViewModel, GraphSaveStatus, GraphDisconnection;
+    show
+        CanvasSummary,
+        CanvasFilterGroup,
+        LifeGraphViewModel,
+        GraphSaveStatus,
+        GraphDisconnection;
 import 'package:life_os/features/lifegraph/presentation/widgets/graph_node_sizes.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/graph_theme.dart';
 import 'package:spheres_api/spheres_api.dart';
@@ -47,6 +52,7 @@ import 'widgets/canvas_editor_chrome.dart';
 import 'widgets/canvas_editor_panels.dart';
 import 'widgets/canvas_display_menu.dart';
 import 'widgets/canvas_filters_menu.dart';
+import 'widgets/canvas_filter_group_dialog.dart';
 import 'widgets/canvas_search.dart';
 import 'widgets/canvas_child_draft.dart';
 import 'widgets/canvas_entity_editor.dart';
@@ -76,13 +82,34 @@ class LifeGraphScreen extends StatefulWidget {
   State<LifeGraphScreen> createState() => _LifeGraphScreenState();
 }
 
-enum _SelectionMenuAction { group, disconnect, delete }
+enum _SelectionMenuAction {
+  group,
+  filterGroup,
+  addToFilterGroup,
+  removeFromFilterGroup,
+  disconnect,
+  delete,
+}
 
 enum _BackgroundMenuAction { placeTask, placeEntity, createFrame }
 
 enum _FrameMenuAction { rename, remove }
 
-enum _CanvasMoreAction { focus, branch, disconnect, copyTitle }
+enum _CanvasMoreAction {
+  focus,
+  branch,
+  disconnect,
+  copyTitle,
+  addToFilterGroup,
+  removeFromFilterGroup,
+}
+
+enum _CanvasFileMenuAction {
+  open,
+  delete,
+  addToFilterGroup,
+  removeFromFilterGroup,
+}
 
 enum _CanvasTool { pointer, hand, frame }
 
@@ -130,11 +157,12 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   final _nodeScale = BehaviorSubject.seeded(1.0);
   late final _childDraft = BehaviorSubject<_PendingCanvasChild?>.seeded(null);
 
-  late final _visibleNodes = Rx.combineLatest3(
+  late final _visibleNodes = Rx.combineLatest4(
     widget.viewModel.graphStream,
     _filters.stream,
     _nodeScale.stream,
-    (nodes, filters, scale) => [
+    widget.viewModel.canvasFilterGroupsStream,
+    (nodes, filters, scale, groups) => [
       for (final node in nodes)
         if (_includesNode(filters, node.id))
           if (scale == 1)
@@ -177,11 +205,15 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     ],
   ).shareReplay(maxSize: 1);
 
-  late final _visibleNotes = Rx.combineLatest2(
+  late final _visibleNotes = Rx.combineLatest3(
     widget.viewModel.notesStream,
     _filters.stream,
-    (notes, filters) =>
-        filters.includesKind('note') ? notes : const <graph.GraphNote>[],
+    widget.viewModel.canvasFilterGroupsStream,
+    (notes, filters, groups) => [
+      if (filters.includesKind('note'))
+        for (final note in notes)
+          if (widget.viewModel.isCanvasNoteVisible(note.id)) note,
+    ],
   ).shareReplay(maxSize: 1);
 
   late final _cardCount = Rx.combineLatest2(
@@ -191,6 +223,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   ).distinct().shareReplay(maxSize: 1);
 
   bool _includesNode(CanvasFilters filters, String id) {
+    if (!widget.viewModel.isCanvasNodeVisible(id)) return false;
     if (!filters.active) return true;
     final node = widget.viewModel.canvasEntityData(id);
     return node != null &&
@@ -776,14 +809,35 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             ),
           ),
         ),
-        CanvasFiltersMenu(
-          controller: _filterMenu,
-          value: _filters.value,
-          availableKinds: _filterChoices.kinds,
-          availableProjects: _filterChoices.projects,
-          availableTags: _filterChoices.tags,
-          onChanged: _applyFilters,
-          onOpen: _prepareCanvasFilters,
+        StreamBuilder<List<CanvasFilterGroup>>(
+          stream: widget.viewModel.canvasFilterGroupsStream,
+          initialData: widget.viewModel.canvasFilterGroups,
+          builder: (_, snapshot) => CanvasFiltersMenu(
+            controller: _filterMenu,
+            value: _filters.value,
+            availableKinds: _filterChoices.kinds,
+            availableProjects: _filterChoices.projects,
+            availableTags: _filterChoices.tags,
+            groups: snapshot.data ?? const [],
+            onGroupVisibilityChanged: (id, visible) => unawaited(
+              _changeBoardPlacement(
+                () => widget.viewModel.updateCanvasFilterGroup(id, visible: visible),
+              ),
+            ),
+            onRenameGroup: (group) => unawaited(_editFilterGroup(group: group)),
+            onRemoveGroup: (group) => unawaited(
+              _changeBoardPlacement(
+                () => widget.viewModel.removeCanvasFilterGroup(group.id),
+              ),
+            ),
+            onResetGroups: () => unawaited(
+              _changeBoardPlacement(
+                () => widget.viewModel.showCanvasFilterGroups(),
+              ),
+            ),
+            onChanged: _applyFilters,
+            onOpen: _prepareCanvasFilters,
+          ),
         ),
         CanvasDisplayMenu(
           controller: _displayMenu,
@@ -1069,9 +1123,17 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     if (!mounted || model.isClosing) return;
     final note = result.kind == 'note';
     final included = note
-        ? _filters.value.includesKind('note')
+        ? _filters.value.includesKind('note') &&
+              model.isCanvasNoteVisible(result.id)
         : _includesNode(_filters.value, result.id);
     if (!included) {
+      final hiddenByGroup = note
+          ? !model.isCanvasNoteVisible(result.id)
+          : !model.isCanvasNodeVisible(result.id);
+      if (hiddenByGroup) {
+        await model.showCanvasFilterGroups(cardId: result.id, note: note);
+        if (!mounted || widget.viewModel != model || model.isClosing) return;
+      }
       _applyFilters(const CanvasFilters());
       await WidgetsBinding.instance.endOfFrame;
     }
@@ -1967,6 +2029,18 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       actions: [
         if (independent && selection.length > 1)
           CanvasContextOption(
+            _SelectionMenuAction.filterGroup,
+            context.l10n.createCanvasFilterGroup,
+            Icons.filter_alt_outlined,
+            accented: true,
+          ),
+        ..._filterGroupMembershipActions(
+          selection,
+          add: _SelectionMenuAction.addToFilterGroup,
+          remove: _SelectionMenuAction.removeFromFilterGroup,
+        ),
+        if (independent && selection.length > 1)
+          CanvasContextOption(
             _SelectionMenuAction.group,
             context.l10n.groupIntoFrame,
             Icons.crop_square_rounded,
@@ -1994,6 +2068,19 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       ],
     );
     if (!mounted || widget.viewModel != model) return;
+    if (action == _SelectionMenuAction.filterGroup) {
+      await _editFilterGroup(selection: selection);
+      return;
+    }
+    if (action == _SelectionMenuAction.addToFilterGroup ||
+        action == _SelectionMenuAction.removeFromFilterGroup) {
+      await _changeFilterGroupMembership(
+        selection,
+        position & Size.zero,
+        adding: action == _SelectionMenuAction.addToFilterGroup,
+      );
+      return;
+    }
     if (action == _SelectionMenuAction.group) {
       await _changeBoardPlacement(() async {
         await model.groupCanvasSelection(
@@ -2020,6 +2107,85 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       hasNodes: selection.nodeIds.isNotEmpty,
       delete: canDelete ? delete : null,
       removeFromGraph: removeFromBoard,
+    );
+  }
+
+  Future<void> _editFilterGroup({
+    graph.GraphSelection? selection,
+    CanvasFilterGroup? group,
+  }) async {
+    final model = widget.viewModel;
+    _filterMenu.close();
+    await showCanvasFilterGroupDialog(
+      context,
+      initialName: group?.name,
+      onSave: (name) async {
+        if (!mounted || widget.viewModel != model || model.isClosing) {
+          throw StateError('Канвас закрыт.');
+        }
+        if (group == null) {
+          await model.createCanvasFilterGroup(selection!, name);
+        } else {
+          await model.updateCanvasFilterGroup(group.id, name: name);
+        }
+      },
+    );
+  }
+
+  List<CanvasContextOption<T>> _filterGroupMembershipActions<T>(
+    graph.GraphSelection selection, {
+    required T add,
+    required T remove,
+  }) => [
+    if (widget.viewModel
+        .canvasFilterGroupChoices(selection, adding: true)
+        .isNotEmpty)
+      CanvasContextOption(
+        add,
+        context.l10n.addToCanvasFilterGroup,
+        Icons.playlist_add_rounded,
+      ),
+    if (widget.viewModel
+        .canvasFilterGroupChoices(selection, adding: false)
+        .isNotEmpty)
+      CanvasContextOption(
+        remove,
+        context.l10n.removeFromCanvasFilterGroup,
+        Icons.playlist_remove_rounded,
+      ),
+  ];
+
+  Future<void> _changeFilterGroupMembership(
+    graph.GraphSelection selection,
+    Rect anchor, {
+    required bool adding,
+  }) async {
+    final model = widget.viewModel;
+    if (model.isClosing) return;
+    final groups = model.canvasFilterGroupChoices(selection, adding: adding);
+    final id = await showCanvasContextMenu<String>(
+      context,
+      anchor,
+      title: adding
+          ? context.l10n.addToCanvasFilterGroup
+          : context.l10n.removeFromCanvasFilterGroup,
+      actions: [
+        for (final group in groups)
+          CanvasContextOption(
+            group.id,
+            group.name,
+            adding ? Icons.playlist_add_rounded : Icons.playlist_remove_rounded,
+          ),
+      ],
+    );
+    if (id == null ||
+        !mounted ||
+        widget.viewModel != model ||
+        model.isClosing) {
+      return;
+    }
+    await _changeBoardPlacement(
+      () => model.updateCanvasFilterGroupMembers(id, selection, adding: adding),
     );
   }
 
@@ -2254,11 +2420,17 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     final links = model.disconnectionsFor(id);
     final hasChildren = model.graph.any((card) => card.parentId == id);
     final collapsed = _camera.isCollapsed(id);
+    final selected = graph.GraphSelection(nodeIds: [id]);
     final action = await showCanvasContextMenu<_CanvasMoreAction>(
       context,
       button,
       title: node.title,
       actions: [
+        ..._filterGroupMembershipActions(
+          selected,
+          add: _CanvasMoreAction.addToFilterGroup,
+          remove: _CanvasMoreAction.removeFromFilterGroup,
+        ),
         CanvasContextOption(
           _CanvasMoreAction.focus,
           context.l10n.centerCard,
@@ -2286,6 +2458,13 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     );
     if (!mounted || widget.viewModel != model || model.isClosing) return;
     switch (action) {
+      case _CanvasMoreAction.addToFilterGroup:
+      case _CanvasMoreAction.removeFromFilterGroup:
+        await _changeFilterGroupMembership(
+          selected,
+          button,
+          adding: action == _CanvasMoreAction.addToFilterGroup,
+        );
       case _CanvasMoreAction.focus:
         _camera.focusCard(id);
       case _CanvasMoreAction.branch:
@@ -2420,11 +2599,13 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   Future<void> _showNoteMenu(graph.NoteState state, Offset position) async {
     state.select();
+    final model = widget.viewModel;
+    final selected = graph.GraphSelection(noteIds: [state.note.id]);
     if (state.note.source?.sourceId == 'attachment' ||
         state.note.source?.sourceId == 'canvas' ||
         state.note.source?.sourceId == 'attachment-link' ||
         state.note.source?.sourceId == 'unsupported') {
-      final action = await showCanvasContextMenu<CanvasNodeAction>(
+      final action = await showCanvasContextMenu<_CanvasFileMenuAction>(
         context,
         position & Size.zero,
         title: p.basename(state.note.source!.path),
@@ -2433,21 +2614,34 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
               state.note.source?.sourceId == 'canvas' ||
               state.note.source?.sourceId == 'attachment-link')
             CanvasContextOption(
-              CanvasNodeAction.edit,
+              _CanvasFileMenuAction.open,
               context.l10n.openCanvasFile,
               Icons.open_in_full,
             ),
+          ..._filterGroupMembershipActions(
+            selected,
+            add: _CanvasFileMenuAction.addToFilterGroup,
+            remove: _CanvasFileMenuAction.removeFromFilterGroup,
+          ),
           CanvasContextOption(
-            CanvasNodeAction.delete,
+            _CanvasFileMenuAction.delete,
             context.l10n.removeFromCanvas,
             Icons.delete_outline,
             destructive: true,
           ),
         ],
       );
-      if (!mounted || widget.viewModel.isClosing) return;
-      if (action == CanvasNodeAction.edit) await _openAttachment(state.note);
-      if (action == CanvasNodeAction.delete) state.remove();
+      if (!mounted || widget.viewModel != model || model.isClosing) return;
+      if (action == _CanvasFileMenuAction.open) await _openAttachment(state.note);
+      if (action == _CanvasFileMenuAction.delete) state.remove();
+      if (action == _CanvasFileMenuAction.addToFilterGroup ||
+          action == _CanvasFileMenuAction.removeFromFilterGroup) {
+        await _changeFilterGroupMembership(
+          selected,
+          position & Size.zero,
+          adding: action == _CanvasFileMenuAction.addToFilterGroup,
+        );
+      }
       return;
     }
     final action = await showGraphNoteContextMenu(
@@ -2458,12 +2652,30 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           state.note.source == null && widget.viewModel.canCreateMarkdown,
       canDelete: state.canDelete,
       canSaveCopy: widget.viewModel.canSaveMarkdownCopy,
+      canAddToFilterGroup: model
+          .canvasFilterGroupChoices(selected, adding: true)
+          .isNotEmpty,
+      canRemoveFromFilterGroup: model
+          .canvasFilterGroupChoices(selected, adding: false)
+          .isNotEmpty,
       canReload:
           widget.viewModel.hasCanvasBoard &&
           widget.viewModel.saveStatus.value == GraphSaveStatus.failed,
     );
-    if (!mounted || widget.viewModel.currentGraphId == null) return;
+    if (!mounted ||
+        widget.viewModel != model ||
+        model.isClosing ||
+        model.currentGraphId == null) {
+      return;
+    }
     switch (action) {
+      case GraphNoteMenuAction.addToFilterGroup:
+      case GraphNoteMenuAction.removeFromFilterGroup:
+        await _changeFilterGroupMembership(
+          selected,
+          position & Size.zero,
+          adding: action == GraphNoteMenuAction.addToFilterGroup,
+        );
       case GraphNoteMenuAction.edit:
         state.beginEdit();
       case GraphNoteMenuAction.markdown:
