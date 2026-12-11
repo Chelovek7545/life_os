@@ -10,7 +10,6 @@ enum GraphNoteMenuAction {
   remove,
   reload,
   addToFilterGroup,
-  removeFromFilterGroup,
 }
 
 Future<GraphNoteMenuAction?> showGraphNoteContextMenu(
@@ -22,7 +21,6 @@ Future<GraphNoteMenuAction?> showGraphNoteContextMenu(
   bool canReload = false,
   bool canSaveCopy = false,
   bool canAddToFilterGroup = false,
-  bool canRemoveFromFilterGroup = false,
 }) => showCanvasContextMenu<GraphNoteMenuAction>(
   context,
   position & Size.zero,
@@ -58,12 +56,6 @@ Future<GraphNoteMenuAction?> showGraphNoteContextMenu(
         GraphNoteMenuAction.addToFilterGroup,
         context.l10n.addToCanvasFilterGroup,
         Icons.playlist_add_rounded,
-      ),
-    if (canRemoveFromFilterGroup)
-      CanvasContextOption(
-        GraphNoteMenuAction.removeFromFilterGroup,
-        context.l10n.removeFromCanvasFilterGroup,
-        Icons.playlist_remove_rounded,
       ),
     if (canDelete)
       CanvasContextOption(

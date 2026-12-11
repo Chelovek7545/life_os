@@ -1324,5 +1324,7 @@
   "showCanvasFilterGroup": "Показать группу",
   "removeCanvasFilterGroup": "Удалить группу",
   "addToCanvasFilterGroup": "Добавить в фильтрационную группу…",
-  "removeFromCanvasFilterGroup": "Убрать из фильтрационной группы…"
+  "canvasNoFilterGroupMembership": "Не входит в группы",
+  "removeFromNamedCanvasFilterGroup": "Убрать из группы «{group}»",
+  "@removeFromNamedCanvasFilterGroup": { "placeholders": { "group": { "type": "String" } } }
 }

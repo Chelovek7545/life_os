@@ -7310,11 +7310,17 @@ abstract class AppLocalizations {
   /// **'Добавить в фильтрационную группу…'**
   String get addToCanvasFilterGroup;
 
-  /// No description provided for @removeFromCanvasFilterGroup.
+  /// No description provided for @canvasNoFilterGroupMembership.
   ///
   /// In ru, this message translates to:
-  /// **'Убрать из фильтрационной группы…'**
-  String get removeFromCanvasFilterGroup;
+  /// **'Не входит в группы'**
+  String get canvasNoFilterGroupMembership;
+
+  /// No description provided for @removeFromNamedCanvasFilterGroup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать из группы «{group}»'**
+  String removeFromNamedCanvasFilterGroup(String group);
 }
 
 class _AppLocalizationsDelegate

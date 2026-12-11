@@ -55,8 +55,9 @@ Future<T?> showCanvasContextMenu<T>(
   Rect anchor, {
   required String title,
   required List<CanvasContextOption<T>> actions,
+  Widget? details,
 }) {
-  if (actions.isEmpty) return Future.value();
+  if (actions.isEmpty && details == null) return Future.value();
   final navigator = Navigator.of(context);
   final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
   final localAnchor = Rect.fromPoints(
@@ -101,7 +102,11 @@ Future<T?> showCanvasContextMenu<T>(
             child: _CanvasMenuBackdrop(
               child: SingleChildScrollView(
                 primary: false,
-                child: _CanvasMenuBody(title: title, actions: actions),
+                child: _CanvasMenuBody(
+                  title: title,
+                  actions: actions,
+                  details: details,
+                ),
               ),
             ),
           ),
@@ -188,10 +193,15 @@ class _CanvasMenuLayout extends SingleChildLayoutDelegate {
 }
 
 class _CanvasMenuBody<T> extends StatelessWidget {
-  const _CanvasMenuBody({required this.title, required this.actions});
+  const _CanvasMenuBody({
+    required this.title,
+    required this.actions,
+    this.details,
+  });
 
   final String title;
   final List<CanvasContextOption<T>> actions;
+  final Widget? details;
 
   @override
   Widget build(BuildContext context) {
@@ -228,6 +238,16 @@ class _CanvasMenuBody<T> extends StatelessWidget {
               color: AppColors.borderGlass,
             ),
             const SizedBox(height: AppSpacing.xs),
+            if (details != null) ...[
+              details!,
+              Divider(
+                height: 1,
+                indent: AppSpacing.md,
+                endIndent: AppSpacing.md,
+                color: AppColors.borderGlass,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+            ],
             for (final action in actions)
               PopupMenuItem<T>(
                 value: action.value,

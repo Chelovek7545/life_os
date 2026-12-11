@@ -4039,5 +4039,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addToCanvasFilterGroup => 'Add to filter group…';
 
   @override
-  String get removeFromCanvasFilterGroup => 'Remove from filter group…';
+  String get canvasNoFilterGroupMembership => 'Not in any groups';
+
+  @override
+  String removeFromNamedCanvasFilterGroup(String group) {
+    return 'Remove from “$group”';
+  }
 }

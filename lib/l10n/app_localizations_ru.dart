@@ -4060,5 +4060,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get addToCanvasFilterGroup => 'Добавить в фильтрационную группу…';
 
   @override
-  String get removeFromCanvasFilterGroup => 'Убрать из фильтрационной группы…';
+  String get canvasNoFilterGroupMembership => 'Не входит в группы';
+
+  @override
+  String removeFromNamedCanvasFilterGroup(String group) {
+    return 'Убрать из группы «$group»';
+  }
 }

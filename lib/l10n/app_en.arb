@@ -1219,5 +1219,7 @@
   "showCanvasFilterGroup": "Show group",
   "removeCanvasFilterGroup": "Remove group",
   "addToCanvasFilterGroup": "Add to filter group…",
-  "removeFromCanvasFilterGroup": "Remove from filter group…"
+  "canvasNoFilterGroupMembership": "Not in any groups",
+  "removeFromNamedCanvasFilterGroup": "Remove from “{group}”",
+  "@removeFromNamedCanvasFilterGroup": { "placeholders": { "group": { "type": "String" } } }
 }
