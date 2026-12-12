@@ -15,6 +15,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'src/labels.dart';
 export 'src/labels.dart';
+import 'src/spatial_index.dart';
+export 'src/spatial_index.dart';
 import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kIsWeb, listEquals;
 import 'package:flutter/gestures.dart';
@@ -636,9 +638,13 @@ class GraphView extends StatefulWidget {
   final GraphCameraViewport? initialViewport;
   final ValueChanged<GraphCameraViewport>? onViewportChanged;
   final NodeWidgetBuilder? nodeBuilder;
+  final Object? Function(String id)? nodeContentRevision;
+  final Object? noteContentRevision;
   final bool showControls;
   final bool showGrid;
   final bool straightEdges;
+  /// Controls card and branch transitions. Camera movement follows the
+  /// platform's reduced-motion preference independently.
   final bool animateTransitions;
 
   /// Allows the camera and cards to move past the bounds of [layout].
@@ -677,6 +683,8 @@ class GraphView extends StatefulWidget {
     this.initialViewport,
     this.onViewportChanged,
     this.nodeBuilder,
+    this.nodeContentRevision,
+    this.noteContentRevision,
     this.showControls = true,
     this.showGrid = true,
     this.straightEdges = false,
@@ -741,14 +749,32 @@ class _GraphViewState extends State<GraphView>
     implements _CameraDelegate {
   final _CanvasTransformationController _ctrl = _CanvasTransformationController();
   final GlobalKey _viewerKey = GlobalKey();
+  final _zoom = ValueNotifier<double>(1);
+  final _tooltipsVisible = ValueNotifier(true);
+  Timer? _tooltipIdle;
   double _canvasMinScale = .01;
   double get _minScale => widget.unbounded
       ? math.min(widget.minScale, _canvasMinScale)
       : widget.minScale;
   final Map<String, GraphNode> _nodes = {};
   final Map<String, Widget> _nodeContents = {};
+  final Map<String, Object> _nodeContentKeys = {};
   final Map<String, _Visual> _nodeVisuals = {};
-  List<_EdgeSpec>? _edgeSpecs;
+  final _nodeIndex = GraphSpatialIndex<String>();
+  final _noteIndex = GraphSpatialIndex<String>();
+  final _frameIndex = GraphSpatialIndex<String>();
+  final _edgeIndex = GraphSpatialIndex<(String, String, bool)>();
+  Map<(String, String, bool), _EdgeSpec>? _edgeSpecs;
+  final _incidentEdges = <String, Set<(String, String, bool)>>{};
+  final _dirtyEdgeNodes = <String>{};
+  final _revealEdgeKeys = <String, Set<(String, String, bool)>>{};
+  final _hiddenCounts = <String, int>{};
+  List<GraphFrame>? _indexedFrames;
+  final _framesById = <String, GraphFrame>{};
+  Rect? _renderWindow;
+  double? _renderWindowScale;
+  Widget? _worldContent;
+  Object? _worldKey;
   String? _selectedId;
   final Set<String> _selectedNodes = {};
   final Set<String> _selectedNotes = {};
@@ -788,6 +814,7 @@ class _GraphViewState extends State<GraphView>
   // ── Notes ────────────────────────────────────────────────────────────────
   final Map<String, GraphNote> _notes = {};
   final Map<String, Widget> _noteContents = {};
+  final Map<String, Object> _noteContentKeys = {};
   StreamSubscription<List<GraphNote>>? _subNotes;
   String? _selectedNoteId;
   String? _resizingNoteId;
@@ -809,6 +836,15 @@ class _GraphViewState extends State<GraphView>
   late final CurvedAnimation _foldCurved;
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _nodeContents.clear();
+    _nodeContentKeys.clear();
+    _noteContents.clear();
+    _noteContentKeys.clear();
+  }
 
   @override
   void initState() {
@@ -853,6 +889,10 @@ class _GraphViewState extends State<GraphView>
   @override
   void didUpdateWidget(covariant GraphView old) {
     super.didUpdateWidget(old);
+    if (old.theme != widget.theme || old.straightEdges != widget.straightEdges ||
+        old.unbounded != widget.unbounded) {
+      _edgeSpecs = null;
+    }
     if (old.unbounded && !widget.unbounded) _ctrl.clearPinchAnchor();
     if (widget.panTool && !old.panTool) {
       _selectionAnchor = null;
@@ -873,7 +913,6 @@ class _GraphViewState extends State<GraphView>
     }
     if (old.animateTransitions && !widget.animateTransitions) {
       if (_foldCtrl.isAnimating) _foldCtrl.value = 1;
-      if (_flyCtrl.isAnimating) _flyCtrl.value = 1;
       _reveals.clear();
       _booted = true;
     }
@@ -887,6 +926,11 @@ class _GraphViewState extends State<GraphView>
       _groupNodes.clear();
       _groupNotes.clear();
       _nodes.clear();
+      _nodeContents.clear();
+      _nodeContentKeys.clear();
+      _nodeVisuals.clear();
+      _nodeIndex.clear();
+      _edgeSpecs = null;
       _reveals.clear();
       _ghosts.clear();
       _selectedId = null;
@@ -908,17 +952,25 @@ class _GraphViewState extends State<GraphView>
       _selectedNotes.clear();
       _groupNotes.clear();
       _notes.clear();
+      _noteContents.clear();
+      _noteContentKeys.clear();
+      _noteIndex.clear();
       _noteDrafts.clear();
       _selectedNoteId = null;
       _editingNoteId = null;
       _resizingNoteId = null;
       _firstNotesEmit = false;
       _subscribeNotes(widget.notes);
+      _restoreCardTooltipsWhenIdle();
     }
   }
 
   void _publishScale() {
-    widget.camera?._scale.value = _ctrl.value.getMaxScaleOnAxis();
+    _hideCardTooltips();
+    _restoreCardTooltipsWhenIdle();
+    final scale = _ctrl.value.getMaxScaleOnAxis();
+    _zoom.value = scale;
+    widget.camera?._scale.value = scale;
     if (_cameraReady && widget.onViewportChanged != null) {
       final center = viewportCenter;
       if (center != null) {
@@ -927,6 +979,22 @@ class _GraphViewState extends State<GraphView>
         ));
       }
     }
+  }
+
+  bool get _movingCards =>
+      _groupNodes.isNotEmpty || _groupNotes.isNotEmpty ||
+      _frameDrag != null || _resizingNoteId != null;
+
+  void _hideCardTooltips() {
+    _tooltipIdle?.cancel();
+    _tooltipsVisible.value = false;
+  }
+
+  void _restoreCardTooltipsWhenIdle() {
+    _tooltipIdle?.cancel();
+    _tooltipIdle = Timer(const Duration(milliseconds: 150), () {
+      if (mounted && !_movingCards) _tooltipsVisible.value = true;
+    });
   }
 
   @override
@@ -941,6 +1009,9 @@ class _GraphViewState extends State<GraphView>
     _foldCtrl.dispose();
     _flyCtrl.dispose();
     _ctrl.dispose();
+    _zoom.dispose();
+    _tooltipIdle?.cancel();
+    _tooltipsVisible.dispose();
     _subNotes?.cancel();
     super.dispose();
   }
@@ -995,9 +1066,15 @@ class _GraphViewState extends State<GraphView>
     for (final id
         in _notes.keys.where((id) => !byId.containsKey(id)).toList()) {
       _notes.remove(id);
+      _noteIndex.remove(id);
+      _noteContents.remove(id);
+      _noteContentKeys.remove(id);
       _noteDrafts.remove(id);
       if (_editingNoteId == id) _editingNoteId = null;
-      if (_resizingNoteId == id) _resizingNoteId = null;
+      if (_resizingNoteId == id) {
+        _resizingNoteId = null;
+        _restoreCardTooltipsWhenIdle();
+      }
       changed = true;
     }
 
@@ -1036,7 +1113,12 @@ class _GraphViewState extends State<GraphView>
       _bootOnce();
     }
 
-    if (changed) setState(() {});
+    if (changed) {
+      for (final note in _notes.values) {
+        _noteIndex.update(note.id, note.position & note.size);
+      }
+      setState(() {});
+    }
   }
 
   // ── Diff engine ────────────────────────────────────────────────────────────
@@ -1045,10 +1127,17 @@ class _GraphViewState extends State<GraphView>
     if (!mounted) return;
     final byId = {for (final n in incoming) n.id: n};
     var changed = false;
+    var topologyChanged = false;
+    final moved = <String>{};
 
     for (final id
         in _nodes.keys.where((id) => !byId.containsKey(id)).toList()) {
       _nodes.remove(id);
+      _nodeIndex.remove(id);
+      _nodeVisuals.remove(id);
+      _nodeContents.remove(id);
+      _nodeContentKeys.remove(id);
+      topologyChanged = true;
       if (_connection?.sourceId == id) _connection = null;
       changed = true;
     }
@@ -1057,6 +1146,7 @@ class _GraphViewState extends State<GraphView>
       final existing = _nodes[fresh.id];
       if (existing == null) {
         _nodes[fresh.id] = fresh;
+        topologyChanged = true;
         changed = true;
       } else if (existing.label != fresh.label ||
           existing.size != fresh.size ||
@@ -1065,11 +1155,15 @@ class _GraphViewState extends State<GraphView>
           existing.depth != fresh.depth ||
           existing.index != fresh.index) {
         _nodes[fresh.id] = fresh;
+        topologyChanged |= existing.parentId != fresh.parentId ||
+            !listEquals(existing.predecessorIds, fresh.predecessorIds);
+        moved.add(fresh.id);
         if (_groupNodes.containsKey(fresh.id)) fresh.position = existing.position;
         changed = true;
       } else if (existing.position != fresh.position &&
           !_groupNodes.containsKey(fresh.id)) {
         existing.position = fresh.position;
+        moved.add(fresh.id);
         changed = true;
       }
     }
@@ -1089,7 +1183,14 @@ class _GraphViewState extends State<GraphView>
     _suckFrom.removeWhere((id, _) => !_nodes.containsKey(id));
     _suckTo.removeWhere((id, _) => !_nodes.containsKey(id));
     _suckOrigin.removeWhere((id, _) => !_nodes.containsKey(id));
-    _rebuildChildrenIndex();
+    if (topologyChanged) {
+      _rebuildChildrenIndex();
+      _resetGeometry();
+    } else {
+      for (final id in moved) {
+        _invalidateGeometry(id);
+      }
+    }
 
     _retireGhosts(byId.values);
     _syncReveals();
@@ -1124,6 +1225,9 @@ class _GraphViewState extends State<GraphView>
     for (final k in _reveals.keys) {
       if (_reveals[k]! < 1) {
         _reveals[k] = v;
+        for (final edge in _revealEdgeKeys[k] ?? const <(String, String, bool)>{}) {
+          _refreshEdge(edge);
+        }
         dirty = true;
       }
     }
@@ -1134,9 +1238,29 @@ class _GraphViewState extends State<GraphView>
 
   void _rebuildChildrenIndex() {
     _childrenIdx = {};
+    _hiddenCounts.clear();
     for (final n in _nodes.values) {
       final p = n.parentId;
       if (p != null) (_childrenIdx[p] ??= <String>[]).add(n.id);
+    }
+  }
+
+  void _invalidateGeometry(String id) {
+    final node = _nodes[id];
+    if (node == null) return;
+    final visual = _visualOf(node);
+    _nodeVisuals[id] = visual;
+    _nodeIndex.update(id, visual.rect);
+    if (_edgeSpecs != null) _dirtyEdgeNodes.add(id);
+  }
+
+  void _resetGeometry() {
+    _nodeVisuals.clear();
+    _nodeIndex.clear();
+    _edgeSpecs = null;
+    _dirtyEdgeNodes.clear();
+    for (final id in _nodes.keys) {
+      _invalidateGeometry(id);
     }
   }
 
@@ -1226,6 +1350,9 @@ class _GraphViewState extends State<GraphView>
     _suckFrom.addAll(starts);
     _suckTo.addAll(targets);
     starts.forEach((id, v) => _suck.putIfAbsent(id, () => v));
+    for (final id in starts.keys) {
+      _invalidateGeometry(id);
+    }
     if (widget.animateTransitions) {
       _foldCtrl.forward(from: 0);
     } else {
@@ -1251,6 +1378,7 @@ class _GraphViewState extends State<GraphView>
         _suckFrom.remove(id);
         _suckTo.remove(id);
       }
+      _invalidateGeometry(id);
     }
     if (mounted) setState(() {});
   }
@@ -1620,6 +1748,7 @@ class _GraphViewState extends State<GraphView>
       start: _sceneFromGlobal(details.globalPosition),
       drag: drag,
     );
+    _hideCardTooltips();
   }
 
   void _updateFrameDrag(DragUpdateDetails details) {
@@ -1632,6 +1761,7 @@ class _GraphViewState extends State<GraphView>
     final active = _frameDrag;
     _frameDrag = null;
     active?.drag.end();
+    if (active != null) _restoreCardTooltipsWhenIdle();
   }
 
   @override
@@ -1681,6 +1811,7 @@ class _GraphViewState extends State<GraphView>
             .where(_notes.containsKey)
             .map((id) => MapEntry(id, _notes[id]!.position)),
       );
+    _hideCardTooltips();
   }
 
   void _updateGroup(DragUpdateDetails details) {
@@ -1691,12 +1822,14 @@ class _GraphViewState extends State<GraphView>
       final n = _nodes[entry.key];
       if (n == null) continue;
       n.position = entry.value + delta;
+      _invalidateGeometry(n.id);
       _act(GraphAction.move(id: n.id, to: n.position));
     }
     for (final entry in _groupNotes.entries.toList()) {
       final n = _notes[entry.key];
       if (n == null) continue;
       n.position = entry.value + delta;
+      _noteIndex.update(n.id, n.position & n.size);
       _act(GraphAction.moveNote(id: n.id, to: n.position));
     }
     setState(() {});
@@ -1741,6 +1874,7 @@ class _GraphViewState extends State<GraphView>
       final n = _notes[id];
       if (n != null) _act(GraphAction.moveNoteEnd(id: id, to: n.position));
     }
+    _restoreCardTooltipsWhenIdle();
   }
 
   void _dragStart(GraphNode n, DragStartDetails d) => _startGroup(n.id, d);
@@ -1810,6 +1944,7 @@ class _GraphViewState extends State<GraphView>
     final note = _notes[id];
     if (note == null || _resizingNoteId != null) return null;
     _resizingNoteId = id;
+    _hideCardTooltips();
     _selectObject(id, note: true, preserveGroup: true);
     return _NoteResizeDrag(
       this,
@@ -1821,9 +1956,11 @@ class _GraphViewState extends State<GraphView>
   }
 
   void _noteResizeUpdate(GraphNote n, Size size, {Offset? position}) {
+    _hideCardTooltips();
     _resizingNoteId = n.id;
     n.size = size;
     if (position != null) n.position = position;
+    _noteIndex.update(n.id, n.position & n.size);
     _act(GraphAction.resizeNote(id: n.id, size: size, position: position));
     setState(() {});
   }
@@ -1833,6 +1970,7 @@ class _GraphViewState extends State<GraphView>
     _act(
       GraphAction.resizeNoteEnd(id: n.id, size: n.size, position: position),
     );
+    _restoreCardTooltipsWhenIdle();
   }
 
   // ── Camera math ────────────────────────────────────────────────────────────
@@ -1853,7 +1991,8 @@ class _GraphViewState extends State<GraphView>
   void _flyTo(Matrix4 target) {
     _ctrl.clearPinchAnchor();
     _flyAnim?.removeListener(_applyFly);
-    if (!widget.animateTransitions) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _flyCtrl.stop();
       _ctrl.value = target;
       return;
     }
@@ -2114,20 +2253,38 @@ class _GraphViewState extends State<GraphView>
       );
 
   List<_EdgeSpec> _buildEdges(GraphViewTheme theme, Rect? window) {
-    final edges = _edgeSpecs ??= _createEdges(theme);
-    return window == null
-        ? edges
-        : [
-            for (final edge in edges)
-              if (window.overlaps(
-                edge.rectFrom.expandToInclude(edge.rectTo).inflate(80),
-              ))
-                edge,
-          ];
+    if (_edgeSpecs == null) _createEdges(theme);
+    for (final id in _dirtyEdgeNodes) {
+      for (final edge in _incidentEdges[id] ?? const <(String, String, bool)>{}) {
+        _refreshEdge(edge);
+      }
+    }
+    _dirtyEdgeNodes.clear();
+    return [for (final key in _edgeIndex.query(window))
+      if (_edgeSpecs![key] case final edge?)
+        if (edge.alpha > .01) edge];
   }
 
-  List<_EdgeSpec> _createEdges(GraphViewTheme theme) {
-    final out = <_EdgeSpec>[];
+  void _refreshEdge((String, String, bool) key) {
+    final from = _nodes[key.$1];
+    final to = _nodes[key.$2];
+    if (from == null || to == null || _edgeSpecs == null) return;
+    final vf = _nodeVisuals[from.id] ?? _visualOf(from);
+    final vt = _nodeVisuals[to.id] ?? _visualOf(to);
+    final edge = _EdgeSpec(
+      from, to, widget.theme.accentFor(from.depth), widget.theme.accentFor(to.depth),
+      _reveals['${from.id}>${to.id}'] ?? 1,
+      math.min(vf.vis, vt.vis), vf.rect, vt.rect, key.$3,
+    );
+    _edgeSpecs![key] = edge;
+    _edgeIndex.update(key, edge.rectFrom.expandToInclude(edge.rectTo).inflate(80));
+  }
+
+  void _createEdges(GraphViewTheme theme) {
+    _edgeSpecs = {};
+    _edgeIndex.clear();
+    _incidentEdges.clear();
+    _revealEdgeKeys.clear();
     for (final n in _nodes.values) {
       for (final (id, sequence) in [
         (n.parentId, false),
@@ -2135,26 +2292,13 @@ class _GraphViewState extends State<GraphView>
       ]) {
         final from = _nodes[id];
         if (from == null) continue;
-        final vf = _nodeVisuals.putIfAbsent(from.id, () => _visualOf(from));
-        final vt = _nodeVisuals.putIfAbsent(n.id, () => _visualOf(n));
-        final alpha = math.min(vf.vis, vt.vis);
-        if (alpha <= 0.01) continue;
-        out.add(
-          _EdgeSpec(
-            from,
-            n,
-            theme.accentFor(from.depth),
-            theme.accentFor(n.depth),
-            _reveals['${from.id}>${n.id}'] ?? 1,
-            alpha,
-            vf.rect,
-            vt.rect,
-            sequence,
-          ),
-        );
+        final key = (from.id, n.id, sequence);
+        (_incidentEdges[from.id] ??= {}).add(key);
+        (_incidentEdges[n.id] ??= {}).add(key);
+        (_revealEdgeKeys['${from.id}>${n.id}'] ??= {}).add(key);
+        _refreshEdge(key);
       }
     }
-    return out;
   }
 
   Widget _buildViewer(BuildContext context, bool frameEnabled) {
@@ -2210,12 +2354,26 @@ class _GraphViewState extends State<GraphView>
       builder: (context, viewport) {
         final scale = _ctrl.value.getMaxScaleOnAxis();
         // Move the render window with the camera without moving stored cards.
-        final window = Rect.fromLTRB(
+        final viewportBounds = Rect.fromLTRB(
           viewport.point0.x,
           viewport.point0.y,
           viewport.point2.x,
           viewport.point2.y,
-        ).inflate(128 / scale);
+        );
+        final needed = viewportBounds.inflate(64 / scale);
+        var window = _renderWindow;
+        // Keep the buffered world during small zoom steps. On a substantial
+        // zoom-in, shrink it so distant cards do not stay mounted indefinitely.
+        if (window == null ||
+            scale > _renderWindowScale! * 1.25 ||
+            window.left > needed.left ||
+            window.top > needed.top ||
+            window.right < needed.right ||
+            window.bottom < needed.bottom) {
+          window = viewportBounds.inflate(128 / scale);
+          _renderWindow = window;
+          _renderWindowScale = scale;
+        }
         return Transform.translate(
           offset: window.topLeft,
           child: _buildWorld(
@@ -2224,7 +2382,6 @@ class _GraphViewState extends State<GraphView>
             target: target,
             preview: preview,
             window: window,
-            scale: scale,
           ),
         );
       },
@@ -2250,33 +2407,99 @@ class _GraphViewState extends State<GraphView>
     required GraphNode? target,
     required (Offset, Offset, Color)? preview,
     Rect? window,
-    double scale = 1,
+  }) {
+    final key = (window, frameEnabled, target?.id, preview, _frames);
+    if (_worldContent != null && _worldKey == key) return _worldContent!;
+    _worldKey = key;
+    return _worldContent = ValueListenableBuilder<bool>(
+      valueListenable: _tooltipsVisible,
+      child: _composeWorld(context, frameEnabled: frameEnabled,
+        target: target, preview: preview, window: window),
+      builder: (context, visible, child) => TooltipVisibility(
+        visible: visible,
+        child: child!,
+      ),
+    );
+  }
+
+  Widget _nodeContent(GraphNode node, bool collapsed, Widget Function() build) {
+    final key = (node, node.position, node.size, _selectedNodes.contains(node.id), collapsed,
+      _childrenIdx[node.id]?.isNotEmpty ?? false,
+      collapsed ? _hiddenCounts.putIfAbsent(node.id, () => _descendantsOf(node.id).length) : 0,
+      widget.theme, widget.nodeBuilder, widget.longPressDeletes,
+      _canStartConnection(node.id), widget.nodeContentRevision?.call(node.id));
+    if (_nodeContentKeys[node.id] != key) {
+      _nodeContentKeys[node.id] = key;
+      _nodeContents[node.id] = Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: build(),
+      );
+    }
+    return _nodeContents[node.id]!;
+  }
+
+  Widget _noteContent(GraphNote note, Widget Function() build) {
+    final key = (note, note.position, note.size, _noteDrafts[note.id] ?? note.text,
+      _selectedNotes.contains(note.id), _editingNoteId == note.id,
+      _selectedNodes.length + _selectedNotes.length, widget.notesDeletable,
+      widget.theme, widget.noteBuilder, widget.noteContentRevision);
+    if (_noteContentKeys[note.id] != key) {
+      _noteContentKeys[note.id] = key;
+      _noteContents[note.id] = Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: build(),
+      );
+    }
+    return _noteContents[note.id]!;
+  }
+
+  List<GraphFrame> _visibleFrames(Rect? window) {
+    final frames = _frames;
+    if (!identical(_indexedFrames, frames)) {
+      _indexedFrames = frames;
+      _frameIndex.clear();
+      _framesById.clear();
+      for (final frame in frames) {
+        _framesById[frame.id] = frame;
+        _frameIndex.update(frame.id, frame.bounds);
+      }
+    }
+    return [for (final id in _frameIndex.query(window, pinned: [
+      ?_frameDrag?.id, ?_editingFrameId,
+    ])) _framesById[id]!];
+  }
+
+  Widget _composeWorld(
+    BuildContext context, {
+    required bool frameEnabled,
+    required GraphNode? target,
+    required (Offset, Offset, Color)? preview,
+    Rect? window,
   }) {
     final theme = widget.theme;
     final ns = widget.layout.nodeSize;
     final origin = window?.topLeft ?? Offset.zero;
     _noteContents.removeWhere((id, _) {
       final note = _notes[id];
-      return note == null ||
+      final remove = note == null ||
           (window != null &&
               !window.overlaps(note.position & note.size) &&
               !_groupNotes.containsKey(id) &&
               _editingNoteId != id &&
               _resizingNoteId != id);
+      if (remove) _noteContentKeys.remove(id);
+      return remove;
     });
-    final frames = _frames.where(
-      (frame) =>
-          frame.id == _frameDrag?.id ||
-          frame.id == _editingFrameId ||
-          window == null ||
-          window.overlaps(frame.bounds),
-    );
+    final frames = _visibleFrames(window);
 
     // Слой нод с учётом сворачивания: лерп позиции к центру свёрнутой ноды,
     // масштаб и прозрачность по прогрессу.
     final nodeLayer = <Widget>[];
     final visibleNodes = <String>{};
-    for (final n in _nodes.values) {
+    for (final id in _nodeIndex.query(window, pinned: _groupNodes.keys)) {
+      final n = _nodes[id]!;
       final v = _nodeVisuals.putIfAbsent(n.id, () => _visualOf(n));
       if (window != null &&
           !window.overlaps(v.rect) &&
@@ -2319,8 +2542,8 @@ class _GraphViewState extends State<GraphView>
                               _selectedNodes.length + _selectedNotes.length > 1
                           ? (d) => _contextSelection(d.globalPosition, node: n.id)
                           : null,
-                      child: _nodeContents.putIfAbsent(
-                        n.id,
+                      child: _nodeContent(
+                        n, isCollapsed,
                         () => _NodeContent(
                           builder: widget.nodeBuilder ?? _defaultBuilder,
                           state: NodeState(
@@ -2331,7 +2554,7 @@ class _GraphViewState extends State<GraphView>
                             hasChildren: _childrenIdx[n.id]?.isNotEmpty ?? false,
                             collapsed: isCollapsed,
                             hiddenCount: isCollapsed
-                                ? _descendantsOf(n.id).length
+                                ? _hiddenCounts.putIfAbsent(n.id, () => _descendantsOf(n.id).length)
                                 : 0,
                             accent: theme.accentFor(n.depth),
                             select: () => _selectObject(n.id),
@@ -2359,7 +2582,11 @@ class _GraphViewState extends State<GraphView>
         ),
       );
     }
-    _nodeContents.removeWhere((id, _) => !visibleNodes.contains(id));
+    _nodeContents.removeWhere((id, _) {
+      final remove = !visibleNodes.contains(id);
+      if (remove) _nodeContentKeys.remove(id);
+      return remove;
+    });
 
     return _worldGestures(
       size: window?.size ?? widget.layout.worldSize,
@@ -2392,7 +2619,7 @@ class _GraphViewState extends State<GraphView>
                       painter: _GridPainter(
                         theme,
                         origin: window?.topLeft,
-                        scale: scale,
+                        zoom: window == null ? null : _zoom,
                       ),
                     )
                   : null,
@@ -2428,9 +2655,23 @@ class _GraphViewState extends State<GraphView>
               ),
             ),
           ),
-          for (final frame in frames)
-            if (!frameEnabled || frame.id == _frameDrag?.id)
-              ..._buildFrameResizeHandles(frame, origin, scale),
+          if (widget.startFrameResize != null && frames.isNotEmpty)
+            Positioned.fill(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _zoom,
+                builder: (context, scale, _) => Stack(
+                  children: [
+                    for (final frame in frames)
+                      if (!frameEnabled || frame.id == _frameDrag?.id)
+                        ..._buildFrameResizeHandles(
+                          frame,
+                          origin,
+                          window == null ? 1 : scale,
+                        ),
+                  ],
+                ),
+              ),
+            ),
           for (final frame in frames)
             _buildFrameHeader(frame, origin, frameEnabled),
           // Ghosts sit under real nodes.
@@ -2451,7 +2692,10 @@ class _GraphViewState extends State<GraphView>
             ),
           ...nodeLayer,
           // Заметки — под призраками и нодами.
-          for (final nt in _notes.values)
+          for (final id in _noteIndex.query(window, pinned: [
+            ..._groupNotes.keys, ?_editingNoteId, ?_resizingNoteId,
+          ]))
+            if (_notes[id] case final nt?)
             if (window == null ||
                 window.overlaps(nt.position & nt.size) ||
                 _groupNotes.containsKey(nt.id) ||
@@ -2474,8 +2718,8 @@ class _GraphViewState extends State<GraphView>
                   child: _PopIn(
                     enabled: widget.animateTransitions,
                     delayMs: _booted ? 0 : math.min(nt.index * 90, 600),
-                    child: _noteContents.putIfAbsent(
-                      nt.id,
+                    child: _noteContent(
+                      nt,
                       () => RepaintBoundary(
                         child: _NoteContent(
                           builder: widget.noteBuilder ?? _defaultNoteBuilder,
@@ -2484,7 +2728,7 @@ class _GraphViewState extends State<GraphView>
                             size: nt.size,
                             text: _noteDrafts[nt.id] ?? nt.text,
                             selected: _selectedNotes.contains(nt.id),
-                            selectionCount: _selection.length,
+                            selectionCount: _selectedNodes.length + _selectedNotes.length,
                             onSelectionContextMenu:
                                 widget.onSelectionContextMenu == null
                                 ? null
@@ -2693,10 +2937,7 @@ class _GraphViewState extends State<GraphView>
   Widget build(BuildContext context) {
     // Camera updates only rebuild InteractiveViewer's viewport. Reuse its
     // content until graph data, selection, editing or widget inputs change.
-    _noteContents.clear();
-    _nodeContents.clear();
-    _nodeVisuals.clear();
-    _edgeSpecs = null;
+    _worldContent = null;
     final theme = widget.theme;
     // Keep the recognizer until pointer-up/cancel even if a modifier is released.
     final frameEnabled =
@@ -2774,6 +3015,7 @@ class _GraphViewState extends State<GraphView>
             LayoutBuilder(builder: (context, constraints) {
               if (_viewportSize != constraints.biggest) {
                 _viewportSize = constraints.biggest;
+                _renderWindow = null;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) _publishScale();
                 });
@@ -3715,11 +3957,12 @@ class _ResizeGripPainter extends CustomPainter {
 class _GridPainter extends CustomPainter {
   final GraphViewTheme theme;
   final Offset? origin;
-  final double scale;
-  const _GridPainter(this.theme, {this.origin, this.scale = 1});
+  final ValueListenable<double>? zoom;
+  _GridPainter(this.theme, {this.origin, this.zoom}) : super(repaint: zoom);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final scale = zoom?.value ?? 1;
     var spacing = theme.gridSpacing;
     // Keep the visible grid sparse enough to draw when fitting a large canvas.
     if (origin != null) {
@@ -3756,7 +3999,7 @@ class _GridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GridPainter old) =>
-      old.theme != theme || old.origin != origin || old.scale != scale;
+      old.theme != theme || old.origin != origin || old.zoom != zoom;
 }
 
 MouseCursor _resizeCursor(Alignment? edge) => switch (edge) {
@@ -3858,6 +4101,7 @@ class _NoteResizeDrag extends Drag {
       view._noteResizeEnd(note, position: note.position);
     } else {
       view._resizingNoteId = null;
+      view._restoreCardTooltipsWhenIdle();
     }
   }
 }
@@ -4184,51 +4428,62 @@ class _ControlButtonState extends State<ControlButton> {
     final t = widget.theme;
     final enabled = widget.onTap != null;
     final highlighted = enabled && (_hovered || widget.active);
-    return Tooltip(
-      message: widget.tooltip,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: Semantics(
-          selected: widget.active ? true : null,
-          child: AnimatedScale(
-            scale: enabled && _hovered ? 1.1 : 1,
-            duration: const Duration(milliseconds: 140),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: widget.size,
-              height: widget.size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: highlighted ? t.surfaceHover : t.controlsBg,
-                border: Border.all(
-                  color: widget.active ? t.textDim.withValues(alpha: .38) : t.border,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: t.shadow,
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+    // Keep sibling Tooltip/OverlayPortal traversal anchors separate. Flutter
+    // 3.44 can otherwise publish orphan nodes to the native accessibility tree.
+    return Semantics(
+      container: true,
+      child: Tooltip(
+        message: widget.tooltip,
+        child: MouseRegion(
+          cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: Semantics(
+            selected: widget.active ? true : null,
+            child: AnimatedScale(
+              scale: enabled && _hovered ? 1.1 : 1,
+              duration: const Duration(milliseconds: 140),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: widget.size,
+                height: widget.size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: highlighted ? t.surfaceHover : t.controlsBg,
+                  border: Border.all(
+                    color: widget.active
+                        ? t.textDim.withValues(alpha: .38)
+                        : t.border,
                   ),
-                ],
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: IconButton(
-                  onPressed: widget.onTap,
-                  icon: Icon(widget.icon, size: 17),
-                  style: IconButton.styleFrom(
-                    foregroundColor: highlighted ? t.text : t.textDim,
-                    disabledForegroundColor: t.textDim.withValues(alpha: .38),
-                    shape: const CircleBorder(),
-                    padding: EdgeInsets.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ).copyWith(
-                    overlayColor: WidgetStateProperty.resolveWith((states) =>
-                        states.contains(WidgetState.focused)
-                        ? t.textDim.withValues(alpha: .16)
-                        : Colors.transparent),
+                  boxShadow: [
+                    BoxShadow(
+                      color: t.shadow,
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: IconButton(
+                    onPressed: widget.onTap,
+                    icon: Icon(widget.icon, size: 17),
+                    style:
+                        IconButton.styleFrom(
+                          foregroundColor: highlighted ? t.text : t.textDim,
+                          disabledForegroundColor: t.textDim.withValues(
+                            alpha: .38,
+                          ),
+                          shape: const CircleBorder(),
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ).copyWith(
+                          overlayColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.focused)
+                                ? t.textDim.withValues(alpha: .16)
+                                : Colors.transparent,
+                          ),
+                        ),
                   ),
                 ),
               ),

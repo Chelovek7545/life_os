@@ -568,104 +568,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     worldSize: widget.viewModel.canvasWorldSize,
                   ),
                   nodeBuilder: _nodeBuilder,
-                  noteBuilder: (context, state) {
-                    final model = widget.viewModel;
-                    final source = state.note.source;
-                    if (source?.sourceId == 'canvas') {
-                      return graph.DefaultNoteCard(
-                        state: state,
-                        theme: AppGraphThemes.dark,
-                        title: state.note.text,
-                        preview: Center(
-                          child: Icon(
-                            Icons.account_tree_outlined,
-                            color: Theme.of(context).colorScheme.primary,
-                            size: 42,
-                          ),
-                        ),
-                        onOpen: () => _openAttachment(state.note),
-                        onContextMenu:
-                            state.selected && state.selectionCount > 1
-                            ? state.onSelectionContextMenu
-                            : (position) => _showNoteMenu(state, position),
-                      );
-                    }
-                    if (source?.sourceId == 'unsupported') {
-                      return graph.DefaultNoteCard(
-                        state: state,
-                        theme: AppGraphThemes.dark,
-                        title: context.l10n.unsupportedCanvasCard,
-                        preview: const InvalidCanvasData(),
-                        onContextMenu:
-                            state.selected && state.selectionCount > 1
-                            ? state.onSelectionContextMenu
-                            : (position) => _showNoteMenu(state, position),
-                      );
-                    }
-                    if (source?.sourceId == 'attachment' ||
-                        source?.sourceId == 'attachment-link') {
-                      final tablePreview =
-                          source!.sourceId == 'attachment' &&
-                          canvasAttachmentKind(source.path) ==
-                              CanvasAttachmentKind.spreadsheet;
-                      return graph.DefaultNoteCard(
-                        state: state,
-                        theme: AppGraphThemes.dark,
-                        title: p.basename(source.path),
-                        interactivePreview:
-                            tablePreview && _canvasTool != _CanvasTool.hand,
-                        preview:
-                            source.sourceId == 'attachment' &&
-                                canvasAttachmentKind(source.path) == null
-                            ? Center(
-                                child: Icon(
-                                  Icons.insert_drive_file_outlined,
-                                  color: Theme.of(context).colorScheme.primary,
-                                  size: 42,
-                                ),
-                              )
-                            : model.attachments == null
-                            ? Center(
-                                child: Text(
-                                  context.l10n.attachmentPreviewError,
-                                ),
-                              )
-                            : CanvasAttachmentPreview(
-                                path: source.path,
-                                read: model.attachments!.readAttachment,
-                                linked: source.sourceId == 'attachment-link',
-                                scrollableTable: tablePreview,
-                                cache: _attachmentCache,
-                                changes: model.attachments!.watchAttachments(),
-                              ),
-                        onOpen: () => _openAttachment(state.note),
-                        onContextMenu:
-                            state.selected && state.selectionCount > 1
-                            ? state.onSelectionContextMenu
-                            : (position) => _showNoteMenu(state, position),
-                      );
-                    }
-                    return graph.DefaultNoteCard(
-                      state: state,
-                      theme: AppGraphThemes.dark,
-                      editOnTap: true,
-                      preview: CanvasNotePreview(
-                        text: state.text,
-                        sourcePath: state.note.source?.path,
-                      ),
-                      title: state.note.source == null
-                          ? null
-                          : p.basenameWithoutExtension(state.note.source!.path),
-                      onTitleSubmitted: model.canRenameNote(state.note)
-                          ? (title) async {
-                              await model.renameNote(state.note.id, title);
-                            }
-                          : null,
-                      onContextMenu: state.selected && state.selectionCount > 1
-                          ? state.onSelectionContextMenu
-                          : (position) => _showNoteMenu(state, position),
-                    );
-                  },
+                  noteBuilder: _noteBuilder,
+                  noteContentRevision: (_canvasTool, _attachmentCache.generation),
+                  nodeContentRevision: _nodeContentRevision,
                   doubleTapCreatesRoot: false,
                   longPressDeletes: false,
                   notesDeletable: true,
@@ -1700,6 +1605,109 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   // ── Кастомный рендер ноды ─────────────────────────────────────────────────
 
+  Widget _noteBuilder(BuildContext context, graph.NoteState state) {
+    final model = widget.viewModel;
+    final source = state.note.source;
+    if (source?.sourceId == 'canvas') {
+      return graph.DefaultNoteCard(
+        state: state,
+        theme: AppGraphThemes.dark,
+        title: state.note.text,
+        preview: Center(
+          child: Icon(
+            Icons.account_tree_outlined,
+            color: Theme.of(context).colorScheme.primary,
+            size: 42,
+          ),
+        ),
+        onOpen: () => _openAttachment(state.note),
+        onContextMenu:
+            state.selected && state.selectionCount > 1
+            ? state.onSelectionContextMenu
+            : (position) => _showNoteMenu(state, position),
+      );
+    }
+    if (source?.sourceId == 'unsupported') {
+      return graph.DefaultNoteCard(
+        state: state,
+        theme: AppGraphThemes.dark,
+        title: context.l10n.unsupportedCanvasCard,
+        preview: const InvalidCanvasData(),
+        onContextMenu:
+            state.selected && state.selectionCount > 1
+            ? state.onSelectionContextMenu
+            : (position) => _showNoteMenu(state, position),
+      );
+    }
+    if (source?.sourceId == 'attachment' ||
+        source?.sourceId == 'attachment-link') {
+      final tablePreview =
+          source!.sourceId == 'attachment' &&
+          canvasAttachmentKind(source.path) ==
+              CanvasAttachmentKind.spreadsheet;
+      return graph.DefaultNoteCard(
+        state: state,
+        theme: AppGraphThemes.dark,
+        title: p.basename(source.path),
+        interactivePreview:
+            tablePreview && _canvasTool != _CanvasTool.hand,
+        preview:
+            source.sourceId == 'attachment' &&
+                canvasAttachmentKind(source.path) == null
+            ? Center(
+                child: Icon(
+                  Icons.insert_drive_file_outlined,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 42,
+                ),
+              )
+            : model.attachments == null
+            ? Center(
+                child: Text(
+                  context.l10n.attachmentPreviewError,
+                ),
+              )
+            : CanvasAttachmentPreview(
+                path: source.path,
+                read: model.attachments!.readAttachment,
+                linked: source.sourceId == 'attachment-link',
+                scrollableTable: tablePreview,
+                cache: _attachmentCache,
+                changes: model.attachments!.watchAttachments(),
+              ),
+        onOpen: () => _openAttachment(state.note),
+        onContextMenu:
+            state.selected && state.selectionCount > 1
+            ? state.onSelectionContextMenu
+            : (position) => _showNoteMenu(state, position),
+      );
+    }
+    return graph.DefaultNoteCard(
+      state: state,
+      theme: AppGraphThemes.dark,
+      editOnTap: true,
+      preview: CanvasNotePreview(
+        text: state.text,
+        sourcePath: state.note.source?.path,
+      ),
+      title: state.note.source == null
+          ? null
+          : p.basenameWithoutExtension(state.note.source!.path),
+      onTitleSubmitted: model.canRenameNote(state.note)
+          ? (title) async {
+              await model.renameNote(state.note.id, title);
+            }
+          : null,
+      onContextMenu: state.selected && state.selectionCount > 1
+          ? state.onSelectionContextMenu
+          : (position) => _showNoteMenu(state, position),
+    );
+  }
+
+  Object _nodeContentRevision(String id) => (
+    widget.viewModel.nodeById(id), widget.viewModel.taskProgressFor(id),
+    _display.labels, _display.details, _display.projectProgress, _display.goalProgress,
+  );
   Widget _nodeBuilder(
     BuildContext context,
     graph.NodeState state,

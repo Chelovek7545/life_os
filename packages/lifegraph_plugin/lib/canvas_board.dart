@@ -39,6 +39,8 @@ CanvasNodeGeometry? _decodeGeometry(Object? value) {
 
 class CanvasBoardDocument {
   CanvasBoardDocument(String content) : data = _decode(content);
+  CanvasBoardDocument.fromData(Map<String, dynamic> value)
+    : data = _validate(value);
   final Map<String, dynamic> data;
   List<Map<String, dynamic>> get nodes =>
       (data['nodes'] as List).cast<Map<String, dynamic>>();
@@ -64,6 +66,10 @@ class CanvasBoardDocument {
     if (value is! Map<String, dynamic>) {
       throw const FormatException('Canvas: object required');
     }
+    return _validate(value);
+  }
+
+  static Map<String, dynamic> _validate(Map<String, dynamic> value) {
     value.putIfAbsent('nodes', () => <dynamic>[]);
     value.putIfAbsent('edges', () => <dynamic>[]);
     final entities = <String>{};

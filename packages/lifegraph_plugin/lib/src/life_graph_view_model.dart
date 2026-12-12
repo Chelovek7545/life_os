@@ -3,7 +3,6 @@ import 'package:uuid/uuid.dart';
 import 'canvas_note_mapper.dart';
 import '../canvas_document.dart';
 import '../canvas_board.dart';
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:math' as math;
 import 'package:plugin_runtime/debounced_writer.dart';
@@ -11,7 +10,7 @@ import 'package:plugin_runtime/owned_streams.dart';
 import 'package:graph_api/graph_api.dart';
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, compute, listEquals;
 import 'package:flutter/material.dart';
 import 'package:spheres_api/spheres_api.dart';
 import 'package:tasks_api/tasks_api.dart'
@@ -22,6 +21,7 @@ import 'canvas_catalog.dart';
 import 'canvas_filter_group.dart';
 import 'canvas_display_options.dart';
 import 'canvas_camera_state.dart';
+import 'canvas_board_encoding.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:graph_canvas/graph_canvas.dart' as gv;
 import 'package:rxdart/rxdart.dart';
@@ -115,7 +115,7 @@ class LifeGraphViewModel {
     if (_cameraSaveTimer == null) return;
     _cameraSaveTimer!.cancel();
     _cameraSaveTimer = null;
-    _scheduleBoard();
+    _scheduleBoard(metadataOnly: true);
   }
 
   void setCanvasDisplayOptions(
@@ -132,7 +132,7 @@ class LifeGraphViewModel {
       _canvasCamera = camera;
     }
     _canvasDisplayOptions.value = options;
-    _scheduleBoard();
+    _scheduleBoard(metadataOnly: true);
   }
 
   late final _filterGroups = BehaviorSubject<List<CanvasFilterGroup>>.seeded(
@@ -187,7 +187,29 @@ class LifeGraphViewModel {
   );
 
   Map<String, Object?> _canvasSnapshot(String Function(String) filePath) {
-    final metadata = switch (_canvas) {
+    return createCanvasDocument(
+      entities: _canvasEntities(),
+      notes: _canvasNotes(),
+      filePath: filePath,
+      metadata: _canvasMetadata(),
+    );
+  }
+
+  List<CanvasEntity> _canvasEntities() => [
+        for (final view in graph)
+          CanvasEntity(
+            node: _domainNode(view.id).toData(),
+            position: GraphPoint(
+              (_positions[view.id] ?? view.position).dx + _boardOrigin.dx,
+              (_positions[view.id] ?? view.position).dy + _boardOrigin.dy,
+            ),
+            width: view.size.width,
+            height: view.size.height,
+            standalone: _standalonePositions.value.containsKey(view.id),
+          ),
+      ];
+
+  Map<String, Object?> _canvasMetadata() => switch (_canvas) {
       final canvas? => <String, Object?>{
         'version': 1,
         'canvasId': canvas.id,
@@ -207,25 +229,6 @@ class LifeGraphViewModel {
           'removedTaskIds': _removedTaskIds.toList()..sort(),
       },
     };
-    return createCanvasDocument(
-      entities: [
-        for (final view in graph)
-          CanvasEntity(
-            node: _domainNode(view.id).toData(),
-            position: GraphPoint(
-              (_positions[view.id] ?? view.position).dx + _boardOrigin.dx,
-              (_positions[view.id] ?? view.position).dy + _boardOrigin.dy,
-            ),
-            width: view.size.width,
-            height: view.size.height,
-            standalone: _standalonePositions.value.containsKey(view.id),
-          ),
-      ],
-      notes: _canvasNotes(),
-      filePath: filePath,
-      metadata: metadata,
-    );
-  }
 
   List<CanvasNote> _canvasNotes() => [
     for (final note in notes)
@@ -281,7 +284,7 @@ class LifeGraphViewModel {
         ]
       : null;
 
-  void _scheduleBoard() {
+  void _scheduleBoard({bool metadataOnly = false}) {
     final board = _board;
     final sphereId = _graphId;
     if (board == null ||
@@ -293,33 +296,56 @@ class LifeGraphViewModel {
     saveStatus.value = GraphSaveStatus.saving;
     _cameraSaveTimer?.cancel();
     _cameraSaveTimer = null;
+    if (!metadataOnly) board.contentRevision++;
     _boardWriter.schedule(
-      _CanvasBoardWrite(
-        board,
-        sphereId,
-        _canvasSnapshot(board.session.notePath),
-        _canvasNotes(),
-        Map.of(_externalWrites),
-        _canvasGroupNodes(),
-      ),
+      _CanvasBoardWrite(board, sphereId),
     );
     _boardBuildFailure = null;
   }
 
   Future<void> _persistBoard(_CanvasBoardWrite snapshot) async {
     if (_discardBoardWrite) return;
-    final document = snapshot.board.document.merge(
-      snapshot.generated,
-      groups: snapshot.groups,
-    );
-    // Once a complete board is saved, its node geometry is authoritative.
-    (document['pulse'] as Map?)?.remove('graphLayout');
-    final content = const JsonEncoder.withIndent('  ').convert(document);
-    await snapshot.board.session.write(content, expected: snapshot.board.raw);
-    snapshot.board.raw = content;
-    snapshot.board.document = CanvasBoardDocument(content);
+    final board = snapshot.board;
+    if (board != _board || snapshot.sphereId != _graphId) {
+      throw StateError('Canvas changed before saving');
+    }
+    final revision = board.contentRevision;
+    final metadataOnly = revision == board.savedContentRevision;
+    final notes = metadataOnly ? const <CanvasNote>[] : _canvasNotes();
+    final externalWrites = Map.of(_externalWrites);
+    final expected = board.raw;
+    final filePaths = <String, String?>{};
+    for (final note in notes) {
+      final source = note.document.source;
+      if (source == null || !const {'obsidian', 'attachment', 'canvas'}.contains(source.sourceId) ||
+          filePaths.containsKey(source.path)) {
+        continue;
+      }
+      try {
+        filePaths[source.path] = board.session.notePath(source.path);
+      } on ArgumentError {
+        filePaths[source.path] = null;
+      }
+    }
+    final encoded = await compute(encodeCanvasBoard, (
+      previous: expected ?? '{"nodes":[],"edges":[]}',
+      metadata: _canvasMetadata(),
+      entities: metadataOnly ? null : _canvasEntities(),
+      notes: notes,
+      filePaths: filePaths,
+      groups: metadataOnly ? null : _canvasGroupNodes(),
+      metadataOnly: metadataOnly,
+    ));
+    await board.session.write(encoded.content, expected: expected);
+    board.raw = encoded.content;
+    if (encoded.document case final document?) {
+      board.document = document;
+    } else {
+      board.document.data['pulse'] = encoded.metadata!;
+    }
+    board.notesNeedRefresh |= encoded.notesChanged;
     final vault = obsidianRepository;
-    for (final entry in snapshot.externalWrites.entries) {
+    for (final entry in externalWrites.entries) {
       if (vault == null) throw StateError('Плагин заметок отключён.');
       await vault.writeContent(entry.key, entry.value);
       if (_externalWrites[entry.key] == entry.value) {
@@ -327,11 +353,14 @@ class LifeGraphViewModel {
       }
     }
     final catalog = notesRepository;
-    if (catalog is CanvasNotesCatalog) {
+    if (catalog is CanvasNotesCatalog && board.notesNeedRefresh) {
       await (catalog as CanvasNotesCatalog).refreshCanvasNotes(snapshot.sphereId);
-    } else {
-      await notesRepository.saveNotes(snapshot.sphereId, snapshot.notes);
+      board.notesNeedRefresh = false;
+    } else if (catalog is! CanvasNotesCatalog && !metadataOnly) {
+      await notesRepository.saveNotes(snapshot.sphereId, notes);
+      board.notesNeedRefresh = false;
     }
+    board.savedContentRevision = revision;
   }
 
   Future<void> _openBoard(String sphereId, {bool onlyIfMissing = false}) async {
@@ -1369,7 +1398,32 @@ class LifeGraphViewModel {
   StreamSubscription? _graphSubscription;
 
   /// Кэш доменных нод текущей сферы — нужен для CRUD (тип, цвет и т.п.).
-  List<GraphNode> _domainNodes = const [];
+  List<GraphNode> _domainNodeList = const [];
+  Map<String, GraphNode> _domainById = const {};
+  List<GraphNode> get _domainNodes => _domainNodeList;
+  set _domainNodes(List<GraphNode> nodes) {
+    final normalized = <GraphNode>[];
+    for (final node in nodes) {
+      final old = _domainById[node.id];
+      normalized.add(old != null && old.kind == node.kind && old.title == node.title &&
+        old.subtitle == node.subtitle && old.color == node.color &&
+        old.parentId == node.parentId && old.taskStatus == node.taskStatus &&
+        sameCanvasValue(old.attributes, node.attributes) ? old : node);
+    }
+    if (listEquals(normalized, _domainNodeList)) return;
+    _domainNodeList = normalized;
+    _domainById = {for (final node in normalized) node.id: node};
+    if (isIndependentCanvas) _board?.contentRevision++;
+  }
+  List<gv.GraphNode>? _indexedViews;
+  Map<String, gv.GraphNode> _viewsById = {};
+  Map<String, gv.GraphNode> get _viewIndex {
+    if (!identical(graph, _indexedViews)) {
+      _indexedViews = graph;
+      _viewsById = {for (final node in graph) node.id: node};
+    }
+    return _viewsById;
+  }
 
   final Map<String, Offset> _positions = {};
   final Set<String> _removedTaskIds = {};
@@ -1840,13 +1894,7 @@ class LifeGraphViewModel {
   void moveNode(String id, double x, double y) {
     if (!_accepting) return;
     if (_graphId == null) return;
-    gv.GraphNode? view;
-    for (final n in graph) {
-      if (n.id == id) {
-        view = n;
-        break;
-      }
-    }
+    final view = _viewIndex[id];
     final position = _clampPosition(
       Offset(x, y),
       view?.size ?? const Size(176, 68),
@@ -1993,19 +2041,13 @@ class LifeGraphViewModel {
   // ── Маппинг доменных нод -> view-ноды GraphView ────────────────────────────
 
   GraphNode _domainNode(String id) {
-    for (final n in _domainNodes) {
-      if (n.id == id) return n;
-    }
-    throw StateError('Node not found: $id');
+    return _domainById[id] ?? (throw StateError('Node not found: $id'));
   }
 
   /// Доменная нода по id — для кастомного nodeBuilder экрана.
   GraphNode? nodeById(String id) {
     if (_removedTaskIds.contains(id)) return null;
-    for (final n in _domainNodes) {
-      if (n.id == id) return n;
-    }
-    return null;
+    return _domainById[id];
   }
 
   List<GraphNode> get tasksRemovedFromBoard => [
@@ -2675,21 +2717,16 @@ class _CanvasBoardState {
   final CanvasBoardSession session;
   String? raw;
   CanvasBoardDocument document;
+  int contentRevision = 0;
+  int savedContentRevision = 0;
+  bool notesNeedRefresh = false;
 }
 
 class _CanvasBoardWrite {
   _CanvasBoardWrite(
     this.board,
     this.sphereId,
-    this.generated,
-    this.notes,
-    this.externalWrites,
-    this.groups,
   );
   final _CanvasBoardState board;
   final String sphereId;
-  final Map<String, Object?> generated;
-  final List<CanvasNote> notes;
-  final Map<String, String> externalWrites;
-  final List<Map<String, Object?>>? groups;
 }

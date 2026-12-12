@@ -30,18 +30,22 @@ class CanvasSwitchMenu extends StatelessWidget {
   final ValueChanged<CanvasSummary> onSelected;
 
   @override
-  Widget build(BuildContext context) => RawMenuAnchor(
-    controller: controller,
-    consumeOutsideTaps: false,
-    useRootOverlay: true,
-    builder: (_, menu, _) => CanvasBreadcrumb(
-      title: title,
-      compact: compact,
-      onPressed: canvases.isEmpty
-          ? null
-          : () => menu.isOpen ? menu.close() : menu.open(),
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    child: RawMenuAnchor(
+      controller: controller,
+      consumeOutsideTaps: false,
+      useRootOverlay: true,
+      builder: (_, menu, _) => CanvasBreadcrumb(
+        title: title,
+        compact: compact,
+        onPressed: canvases.isEmpty
+            ? null
+            : () => menu.isOpen ? menu.close() : menu.open(),
+      ),
+      overlayBuilder: _buildOverlay,
     ),
-    overlayBuilder: _buildOverlay,
   );
 
   Widget _buildOverlay(BuildContext context, RawMenuOverlayInfo info) {

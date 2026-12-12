@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -7,6 +8,180 @@ import 'package:graph_canvas/graph_canvas.dart';
 import 'package:rxdart/rxdart.dart';
 
 void main() {
+  testWidgets(
+    'small zoom steps reuse cards while frame resize handles track scale',
+    (tester) async {
+      final nodes = BehaviorSubject<List<GraphNode>>.seeded([
+        for (var i = 0; i < 80; i++)
+          GraphNode(
+            id: 'n$i',
+            label: 'Card $i',
+            index: i,
+            depth: 0,
+            parentId: null,
+            position: Offset((i % 10) * 35.0, (i ~/ 10) * 25.0),
+            size: const Size(32, 22),
+          ),
+      ]);
+      final notes = BehaviorSubject<List<GraphNote>>.seeded([
+        GraphNote(
+          id: 'note',
+          text: 'Note',
+          index: 0,
+          position: const Offset(380, 100),
+          size: const Size(100, 100),
+        ),
+      ]);
+      final frames = ValueNotifier([
+        const GraphFrame(
+          id: 'group',
+          label: 'Group',
+          bounds: Rect.fromLTWH(-50, -50, 550, 300),
+        ),
+      ]);
+      addTearDown(nodes.close);
+      addTearDown(notes.close);
+      addTearDown(frames.dispose);
+      final camera = GraphViewCamera();
+      var checks = 0;
+      var nodeBuilds = 0;
+      var noteBuilds = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GraphView(
+            nodes: nodes,
+            notes: notes,
+            frames: frames,
+            camera: camera,
+            initialViewport: (center: const Offset(170, 100), scale: 1),
+            unbounded: true,
+            animateTransitions: false,
+            showControls: false,
+            startFrameResize: (_, _) => null,
+            nodeContentRevision: (_) {
+              checks++;
+              return 0;
+            },
+            nodeBuilder: (_, _) {
+              nodeBuilds++;
+              return const ColoredBox(color: Colors.blue);
+            },
+            noteBuilder: (_, _) {
+              noteBuilds++;
+              return const ColoredBox(color: Colors.green);
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      checks = nodeBuilds = noteBuilds = 0;
+      for (var step = 1; step <= 20; step++) {
+        final scale = 1 + .002 * step;
+        camera.restoreViewport((center: const Offset(170, 100), scale: scale));
+        await tester.pump();
+        final handle = find.byKey(
+          const ValueKey(('group', Alignment.centerRight)),
+        );
+        expect(tester.getSize(handle).width * scale, closeTo(9, .001));
+        expect(camera.scale.value, closeTo(scale, 1e-10));
+      }
+      expect(checks, 0);
+      expect(nodeBuilds, 0);
+      expect(noteBuilds, 0);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'grid density updates during a cached zoom across its spacing threshold',
+    (tester) async {
+      final nodes = BehaviorSubject<List<GraphNode>>.seeded([]);
+      addTearDown(nodes.close);
+      final camera = GraphViewCamera();
+      final key = GlobalKey();
+      Widget buildGraph() => MaterialApp(
+        home: RepaintBoundary(
+          key: key,
+          child: GraphView(
+            nodes: nodes,
+            camera: camera,
+            initialViewport: (center: const Offset(-170, -100), scale: .189),
+            unbounded: true,
+            animateTransitions: false,
+            showControls: false,
+          ),
+        ),
+      );
+      await tester.pumpWidget(buildGraph());
+      await tester.pumpAndSettle();
+      camera.restoreViewport((center: const Offset(-170, -100), scale: .192));
+      await tester.pumpAndSettle();
+      Future<List<int>> pixels() async => (await tester.runAsync(() async {
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: 1);
+        try {
+          final data = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          return data.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      }))!;
+      final cached = await pixels();
+      // Rebuilding at the same camera position must produce identical pixels.
+      await tester.pumpWidget(buildGraph());
+      await tester.pumpAndSettle();
+      expect(listEquals(cached, await pixels()), isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'zooming in replaces the large buffered scene with nearby cards',
+    (tester) async {
+      final nodes = BehaviorSubject<List<GraphNode>>.seeded([
+        for (var i = 0; i < 2; i++)
+          GraphNode(
+            id: '$i',
+            label: 'Card $i',
+            index: i,
+            depth: 0,
+            parentId: null,
+            position: Offset(i * 100000.0, 0),
+            size: const Size(150, 100),
+          ),
+      ]);
+      addTearDown(nodes.close);
+      final camera = GraphViewCamera();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GraphView(
+            nodes: nodes,
+            camera: camera,
+            unbounded: true,
+            showControls: false,
+            animateTransitions: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Card 1'), findsOneWidget);
+      camera.restoreViewport((center: const Offset(75, 50), scale: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Card 0'), findsOneWidget);
+      expect(find.text('Card 1'), findsNothing);
+      camera.restoreViewport((center: const Offset(75, 50), scale: .003));
+      await tester.pumpAndSettle();
+      expect(find.text('Card 0'), findsOneWidget);
+      expect(find.text('Card 1'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('cached edges follow moved nodes and camera translation', (
     tester,
   ) async {
@@ -263,4 +438,93 @@ void main() {
     expect(find.text('After'), findsOneWidget);
     expect(builds, greaterThan(0));
   });
+
+  testWidgets(
+    'selection, data changes and dragging reuse unrelated card content',
+    (tester) async {
+      final nodes = BehaviorSubject<List<GraphNode>>.seeded([
+        for (var i = 0; i < 3; i++)
+          GraphNode(
+            id: '$i',
+            label: 'Card $i',
+            index: i,
+            depth: 0,
+            parentId: null,
+            position: Offset(100 + i * 230.0, 200),
+            size: const Size(150, 100),
+          ),
+      ]);
+      addTearDown(nodes.close);
+      final camera = GraphViewCamera();
+      final builds = <String, int>{};
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GraphView(
+            nodes: nodes,
+            camera: camera,
+            unbounded: true,
+            animateTransitions: false,
+            showControls: false,
+            nodeBuilder: (_, state) {
+              builds.update(
+                state.node.id,
+                (value) => value + 1,
+                ifAbsent: () => 1,
+              );
+              return GestureDetector(
+                key: ValueKey('content-${state.node.id}'),
+                onTap: state.select,
+                onPanStart: state.dragStart,
+                onPanUpdate: state.dragUpdate,
+                onPanEnd: state.dragEnd,
+                child: ColoredBox(
+                  color: state.selected ? Colors.red : Colors.blue,
+                  child: Text(state.node.label),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      camera.focusCard('1', zoom: true);
+      await tester.pumpAndSettle();
+      builds.clear();
+      await tester.tap(find.byKey(const ValueKey('content-0')));
+      await tester.pumpAndSettle();
+      expect(builds['0'], greaterThan(0));
+      expect(builds['2'] ?? 0, 0);
+      builds.clear();
+      await tester.tap(find.byKey(const ValueKey('content-1')));
+      await tester.pumpAndSettle();
+      expect(builds['2'] ?? 0, 0);
+      builds.clear();
+      nodes.add([
+        for (final node in nodes.value)
+          GraphNode(
+            id: node.id,
+            label: node.id == '1' ? 'Updated' : node.label,
+            index: node.index,
+            depth: node.depth,
+            parentId: node.parentId,
+            size: node.size,
+            position: node.position,
+          ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Updated'), findsOneWidget);
+      expect(builds['2'] ?? 0, 0);
+      builds.clear();
+      await tester.drag(
+        find.byKey(const ValueKey('content-1')),
+        const Offset(30, 20),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(builds['1'], greaterThan(0));
+      expect(builds['2'] ?? 0, 0);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

@@ -57,42 +57,45 @@ class CanvasBreadcrumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CanvasToolSurface(
-    child: Tooltip(
-      message: onPressed == null ? title : context.l10n.switchCanvas,
-      child: InkWell(
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.account_tree_outlined,
-                size: 18,
-                color: canvasToolInk,
-              ),
-              if (!compact) ...[
-                const SizedBox(width: 8),
-                Text(
-                  context.l10n.graphSettings,
-                  style: const TextStyle(color: canvasToolInk),
+    child: Semantics(
+      container: true,
+      child: Tooltip(
+        message: onPressed == null ? title : context.l10n.switchCanvas,
+        child: InkWell(
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.account_tree_outlined,
+                  size: 18,
+                  color: canvasToolInk,
                 ),
-              ],
-              const SizedBox(width: 6),
-              const Icon(Icons.chevron_right, size: 17, color: canvasToolInk),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: canvasToolInk,
-                    fontWeight: FontWeight.w600,
+                if (!compact) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    context.l10n.graphSettings,
+                    style: const TextStyle(color: canvasToolInk),
+                  ),
+                ],
+                const SizedBox(width: 6),
+                const Icon(Icons.chevron_right, size: 17, color: canvasToolInk),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: canvasToolInk,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

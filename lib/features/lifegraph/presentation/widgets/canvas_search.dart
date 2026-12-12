@@ -182,7 +182,13 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
   }
 
   @override
-  Widget build(BuildContext context) => TapRegion(
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    child: _control(context),
+  );
+
+  Widget _control(BuildContext context) => TapRegion(
     groupId: _tapGroup,
     onTapOutside: (_) => widget.controller.close(),
     child: RawMenuAnchor(

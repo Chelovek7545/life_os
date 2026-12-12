@@ -31,27 +31,31 @@ class CanvasOptionsMenu extends StatelessWidget {
   final bool active;
 
   @override
-  Widget build(BuildContext context) => RawMenuAnchor(
-    controller: controller,
-    consumeOutsideTaps: false,
-    useRootOverlay: true,
-    builder: (_, menu, _) => graph.ControlButton(
-      key: ValueKey('$id-button'),
-      theme: AppGraphThemes.dark,
-      icon: icon,
-      tooltip: title,
-      size: 38,
-      active: active || menu.isOpen,
-      onTap: () {
-        if (menu.isOpen) {
-          menu.close();
-        } else {
-          onOpen();
-          menu.open();
-        }
-      },
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    child: RawMenuAnchor(
+      controller: controller,
+      consumeOutsideTaps: false,
+      useRootOverlay: true,
+      builder: (_, menu, _) => graph.ControlButton(
+        key: ValueKey('$id-button'),
+        theme: AppGraphThemes.dark,
+        icon: icon,
+        tooltip: title,
+        size: 38,
+        active: active || menu.isOpen,
+        onTap: () {
+          if (menu.isOpen) {
+            menu.close();
+          } else {
+            onOpen();
+            menu.open();
+          }
+        },
+      ),
+      overlayBuilder: _overlay,
     ),
-    overlayBuilder: _overlay,
   );
 
   Widget _overlay(BuildContext context, RawMenuOverlayInfo info) {

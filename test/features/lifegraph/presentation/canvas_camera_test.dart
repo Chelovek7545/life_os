@@ -4,6 +4,63 @@ import 'package:graph_canvas/graph_canvas.dart';
 import 'package:rxdart/rxdart.dart';
 
 void main() {
+  for (final reducedMotion in [false, true]) {
+    testWidgets(
+      'camera zoom ignores card animation toggle and respects reduced motion ($reducedMotion)',
+      (tester) async {
+        final nodes = BehaviorSubject<List<GraphNode>>.seeded([]);
+        final animations = ValueNotifier(false);
+        addTearDown(nodes.close);
+        addTearDown(animations.dispose);
+        final camera = GraphViewCamera();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: reducedMotion),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: animations,
+                builder: (_, enabled, _) => GraphView(
+                  nodes: nodes,
+                  camera: camera,
+                  unbounded: true,
+                  initialViewport: (center: Offset.zero, scale: 1),
+                  animateTransitions: enabled,
+                  showControls: false,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        camera.zoomBy(1.25);
+        if (reducedMotion) {
+          expect(camera.scale.value, closeTo(1.25, 1e-10));
+        } else {
+          expect(camera.scale.value, closeTo(1, 1e-10));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(camera.scale.value, greaterThan(1));
+          expect(camera.scale.value, lessThan(1.25));
+        }
+        await tester.pumpAndSettle();
+        expect(camera.scale.value, closeTo(1.25, 1e-10));
+        animations.value = true;
+        await tester.pumpAndSettle();
+        camera.zoomBy(.8);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        animations.value = false;
+        await tester.pump();
+        if (!reducedMotion) {
+          expect(camera.scale.value, greaterThan(1));
+        }
+        await tester.pumpAndSettle();
+        expect(camera.scale.value, closeTo(1, 1e-10));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets(
     'restores small zoom on an empty canvas and keeps it when data arrives',
     (tester) async {

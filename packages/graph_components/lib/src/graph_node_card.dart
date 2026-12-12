@@ -109,10 +109,14 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
                       ? n.title
                       : '${n.title}\n${n.subtitle}',
                   triggerMode: TooltipTriggerMode.manual,
-                  child: ClipRect(
-                    child: _isRound
-                        ? _buildRoundContent(n)
-                        : _buildRectContent(n),
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    child: ClipRect(
+                      child: _isRound
+                          ? _buildRoundContent(n)
+                          : _buildRectContent(n),
+                    ),
                   ),
                 ),
               ),
@@ -169,57 +173,62 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
               key: const ValueKey('add-child'),
               right: startConnection == null ? -15 : -9,
               top: size.height / 2 - 16,
-              child: Tooltip(
-                message: startConnection == null
-                    ? GraphUiLabel.addChild.text(context)
-                    : widget.onAddChild == null
-                    ? GraphUiLabel.dragLink.text(context)
-                    : GraphUiLabel.addOrLink.text(context),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  onEnter: (_) => setState(() => _plusHovered = true),
-                  onExit: (_) => setState(() {
-                    _plusHovered = false;
-                    _plusPressed = false;
-                  }),
-                  child: GestureDetector(
-                    onTapDown: (_) => setState(() => _plusPressed = true),
-                    onTapCancel: () => setState(() => _plusPressed = false),
-                    onTapUp: (_) {
-                      setState(() => _plusPressed = false);
-                      widget.onAddChild?.call();
-                    },
-                    child: _connectionHandle(
-                      startConnection: startConnection,
-                      child: AnimatedScale(
-                        scale: _plusPressed ? 0.85 : (_plusHovered ? 1.14 : 1),
-                        duration: const Duration(milliseconds: 140),
-                        curve: Curves.easeOutBack,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: _plusHovered
-                                ? Color.lerp(_accent, Colors.white, 0.18)!
-                                : _accent,
-                            border: Border.all(
-                              color: _palette.surfaceDim,
-                              width: 3,
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x66000000),
-                                blurRadius: 8,
-                                offset: Offset(0, 3),
+              child: Semantics(
+                container: true,
+                child: Tooltip(
+                  message: startConnection == null
+                      ? GraphUiLabel.addChild.text(context)
+                      : widget.onAddChild == null
+                      ? GraphUiLabel.dragLink.text(context)
+                      : GraphUiLabel.addOrLink.text(context),
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    onEnter: (_) => setState(() => _plusHovered = true),
+                    onExit: (_) => setState(() {
+                      _plusHovered = false;
+                      _plusPressed = false;
+                    }),
+                    child: GestureDetector(
+                      onTapDown: (_) => setState(() => _plusPressed = true),
+                      onTapCancel: () => setState(() => _plusPressed = false),
+                      onTapUp: (_) {
+                        setState(() => _plusPressed = false);
+                        widget.onAddChild?.call();
+                      },
+                      child: _connectionHandle(
+                        startConnection: startConnection,
+                        child: AnimatedScale(
+                          scale: _plusPressed
+                              ? 0.85
+                              : (_plusHovered ? 1.14 : 1),
+                          duration: const Duration(milliseconds: 140),
+                          curve: Curves.easeOutBack,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _plusHovered
+                                  ? Color.lerp(_accent, Colors.white, 0.18)!
+                                  : _accent,
+                              border: Border.all(
+                                color: _palette.surfaceDim,
+                                width: 3,
                               ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.add,
-                            size: 17,
-                            color: Color(0xFF08161B),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x66000000),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.add,
+                              size: 17,
+                              color: Color(0xFF08161B),
+                            ),
                           ),
                         ),
                       ),
@@ -233,42 +242,45 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
             Positioned(
               left: s.size.width / 2 - 11,
               bottom: -12,
-              child: Tooltip(
-                message: s.collapsed
-                    ? GraphUiLabel.expand.text(context)
-                    : GraphUiLabel.collapse.text(context),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: GestureDetector(
-                    onTap: s.toggleCollapse,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOut,
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: s.collapsed
-                            ? s.accent
-                            : _palette.surfaceContainerHigh,
-                        border: Border.all(
-                          color: _palette.surfaceContainer,
-                          width: 2.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black12,
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
+              child: Semantics(
+                container: true,
+                child: Tooltip(
+                  message: s.collapsed
+                      ? GraphUiLabel.expand.text(context)
+                      : GraphUiLabel.collapse.text(context),
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: s.toggleCollapse,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOut,
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: s.collapsed
+                              ? s.accent
+                              : _palette.surfaceContainerHigh,
+                          border: Border.all(
+                            color: _palette.surfaceContainer,
+                            width: 2.5,
                           ),
-                        ],
-                      ),
-                      child: Icon(
-                        s.collapsed ? Icons.chevron_right : Icons.expand_more,
-                        size: 14,
-                        color: s.collapsed
-                            ? const Color(0xFF08161B)
-                            : _palette.onSurface,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black12,
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          s.collapsed ? Icons.chevron_right : Icons.expand_more,
+                          size: 14,
+                          color: s.collapsed
+                              ? const Color(0xFF08161B)
+                              : _palette.onSurface,
+                        ),
                       ),
                     ),
                   ),
