@@ -21,6 +21,9 @@ import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kIsWeb, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
+
+part 'src/render_graph_scene.dart';
 
 // Leave trackpad pan and zoom gestures to InteractiveViewer.
 const _objectDragDevices = {
@@ -750,6 +753,7 @@ class _GraphViewState extends State<GraphView>
   final _CanvasTransformationController _ctrl = _CanvasTransformationController();
   final GlobalKey _viewerKey = GlobalKey();
   final _zoom = ValueNotifier<double>(1);
+  final _motion = ValueNotifier<int>(0);
   final _tooltipsVisible = ValueNotifier(true);
   Timer? _tooltipIdle;
   double _canvasMinScale = .01;
@@ -1010,6 +1014,7 @@ class _GraphViewState extends State<GraphView>
     _flyCtrl.dispose();
     _ctrl.dispose();
     _zoom.dispose();
+    _motion.dispose();
     _tooltipIdle?.cancel();
     _tooltipsVisible.dispose();
     _subNotes?.cancel();
@@ -1294,8 +1299,6 @@ class _GraphViewState extends State<GraphView>
     }
     return null;
   }
-
-  bool _isFoldedAway(GraphNode n) => _collapsedAncestorOf(n) != null;
 
   void _toggleCollapse(GraphNode n) {
     if (_tapModifiers[(false, n.id)] ?? _additive) {
@@ -1649,13 +1652,14 @@ class _GraphViewState extends State<GraphView>
     final local = viewer.globalToLocal(globalPosition);
     if (!(Offset.zero & viewer.size).contains(local)) return null;
     final point = _ctrl.toScene(local);
-    if (_notes.values.any(
-      (note) => (note.position & note.size).contains(point),
-    )) {
-      return null;
+    final area = Rect.fromCircle(center: point, radius: 1);
+    for (final id in _noteIndex.query(area)) {
+      final note = _notes[id]!;
+      if ((note.position & note.size).contains(point)) return null;
     }
-    for (final node in _nodes.values.toList().reversed) {
-      final visual = _visualOf(node);
+    for (final id in _nodeIndex.query(area).reversed) {
+      final node = _nodes[id]!;
+      final visual = _nodeVisuals[id]!;
       if (visual.vis < 1 || !visual.rect.contains(point)) continue;
       return sourceId != node.id && widget.canConnect!(sourceId, node.id)
           ? node
@@ -1712,13 +1716,12 @@ class _GraphViewState extends State<GraphView>
     _setSelection(
       {
         ..._frameNodes,
-        for (final n in _nodes.values)
-          if (_visualOf(n).vis >= 1 && rect.overlaps(_visualOf(n).rect)) n.id,
+        for (final id in _nodeIndex.query(rect))
+          if (_nodeVisuals[id]!.vis >= 1) id,
       },
       {
         ..._frameNotes,
-        for (final n in _notes.values)
-          if (rect.overlaps(n.position & n.size)) n.id,
+        ..._noteIndex.query(rect),
       },
     );
     setState(() {});
@@ -1812,6 +1815,8 @@ class _GraphViewState extends State<GraphView>
             .map((id) => MapEntry(id, _notes[id]!.position)),
       );
     _hideCardTooltips();
+    // Pin the dragged objects and bind their live positions for this gesture.
+    setState(() {});
   }
 
   void _updateGroup(DragUpdateDetails details) {
@@ -1832,7 +1837,7 @@ class _GraphViewState extends State<GraphView>
       _noteIndex.update(n.id, n.position & n.size);
       _act(GraphAction.moveNote(id: n.id, to: n.position));
     }
-    setState(() {});
+    _motion.value++;
   }
 
   Offset _boundedDrag(Offset delta) {
@@ -1875,6 +1880,7 @@ class _GraphViewState extends State<GraphView>
       if (n != null) _act(GraphAction.moveNoteEnd(id: id, to: n.position));
     }
     _restoreCardTooltipsWhenIdle();
+    if (mounted) setState(() {});
   }
 
   void _dragStart(GraphNode n, DragStartDetails d) => _startGroup(n.id, d);
@@ -2509,70 +2515,66 @@ class _GraphViewState extends State<GraphView>
       final isCollapsed = _collapsed.contains(n.id);
       visibleNodes.add(n.id);
       nodeLayer.add(
-        Positioned(
+        _SceneSlot(
           key: ValueKey(n.id),
-          left: v.rect.left - origin.dx,
-          top: v.rect.top - origin.dy,
-          width: n.size.width,
-          height: n.size.height,
-          child: IgnorePointer(
-            ignoring:
-                v.vis < 1, // во время анимации и в скрытом виде жесты не ловим
-            child: Opacity(
-              opacity: v.vis,
-              child: Transform.scale(
-                scale: v.vis,
-                child: _PopIn(
-                  enabled: widget.animateTransitions,
-                  delayMs: _booted ? 0 : math.min(n.index * 120, 600),
-                  child: Listener(
-                    onPointerDown: (event) {
-                      if (event.buttons & kPrimaryMouseButton != 0) {
-                        _tapModifiers[(false, n.id)] = _additive;
-                      }
-                    },
-                    child: GestureDetector(
-                      onSecondaryTapDown: widget.onSelectionContextMenu == null
-                          ? null
-                          : (d) =>
-                                _contextSelection(d.globalPosition, node: n.id),
-                      onLongPressStart:
-                          widget.frames != null &&
-                              _selectedNodes.contains(n.id) &&
-                              _selectedNodes.length + _selectedNotes.length > 1
-                          ? (d) => _contextSelection(d.globalPosition, node: n.id)
+          position: v.rect.topLeft - origin,
+          extent: n.size,
+          visibility: v.vis,
+          dragPosition: _groupNodes.containsKey(id)
+              ? () => (_nodeVisuals[id]?.rect.topLeft ?? n.position) - origin
+              : null,
+          child: _PopIn(
+            enabled: widget.animateTransitions,
+            delayMs: _booted ? 0 : math.min(n.index * 120, 600),
+            child: Listener(
+              onPointerDown: (event) {
+                if (event.buttons & kPrimaryMouseButton != 0) {
+                  _tapModifiers[(false, n.id)] = _additive;
+                }
+              },
+              child: GestureDetector(
+                onSecondaryTapDown: widget.onSelectionContextMenu == null
+                    ? null
+                    : (d) =>
+                          _contextSelection(d.globalPosition, node: n.id),
+                onLongPressStart:
+                    widget.frames != null &&
+                        _selectedNodes.contains(n.id) &&
+                        _selectedNodes.length + _selectedNotes.length > 1
+                    ? (d) => _contextSelection(d.globalPosition, node: n.id)
+                    : null,
+                child: _nodeContent(
+                  n,
+                  isCollapsed,
+                  () => _NodeContent(
+                    builder: widget.nodeBuilder ?? _defaultBuilder,
+                    state: NodeState(
+                      node: n,
+                      size: n.size,
+                      selected: _selectedNodes.contains(n.id),
+                      canDelete: widget.longPressDeletes,
+                      hasChildren: _childrenIdx[n.id]?.isNotEmpty ?? false,
+                      collapsed: isCollapsed,
+                      hiddenCount: isCollapsed
+                          ? _hiddenCounts.putIfAbsent(
+                              n.id,
+                              () => _descendantsOf(n.id).length,
+                            )
+                          : 0,
+                      accent: theme.accentFor(n.depth),
+                      select: () => _selectObject(n.id),
+                      addChild: () => _requestChild(n),
+                      remove: () {
+                        HapticFeedback.mediumImpact();
+                        _act(GraphAction.remove(id: n.id));
+                      },
+                      toggleCollapse: () => _toggleCollapse(n),
+                      dragStart: (d) => _dragStart(n, d),
+                      dragUpdate: (d) => _dragUpdate(n, d),
+                      dragEnd: (_) => _dragEnd(n),
+                      startConnection: _canStartConnection(n.id)
+                          ? (d) => _startConnection(n.id, d)
                           : null,
-                      child: _nodeContent(
-                        n, isCollapsed,
-                        () => _NodeContent(
-                          builder: widget.nodeBuilder ?? _defaultBuilder,
-                          state: NodeState(
-                            node: n,
-                            size: n.size,
-                            selected: _selectedNodes.contains(n.id),
-                            canDelete: widget.longPressDeletes,
-                            hasChildren: _childrenIdx[n.id]?.isNotEmpty ?? false,
-                            collapsed: isCollapsed,
-                            hiddenCount: isCollapsed
-                                ? _hiddenCounts.putIfAbsent(n.id, () => _descendantsOf(n.id).length)
-                                : 0,
-                            accent: theme.accentFor(n.depth),
-                            select: () => _selectObject(n.id),
-                            addChild: () => _requestChild(n),
-                            remove: () {
-                              HapticFeedback.mediumImpact();
-                              _act(GraphAction.remove(id: n.id));
-                            },
-                            toggleCollapse: () => _toggleCollapse(n),
-                            dragStart: (d) => _dragStart(n, d),
-                            dragUpdate: (d) => _dragUpdate(n, d),
-                            dragEnd: (_) => _dragEnd(n),
-                            startConnection: _canStartConnection(n.id)
-                                ? (d) => _startConnection(n.id, d)
-                                : null,
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                 ),
@@ -2588,11 +2590,32 @@ class _GraphViewState extends State<GraphView>
       return remove;
     });
 
+    final extent = window?.size ?? widget.layout.worldSize;
     return _worldGestures(
-      size: window?.size ?? widget.layout.worldSize,
-      child: Stack(
+      size: extent,
+      child: _GraphScene(
+        painter: _ScenePainter(
+          motion: _motion,
+          frames: frames,
+          grid: widget.showGrid
+              ? _GridPainter(
+                  theme,
+                  origin: window?.topLeft,
+                  zoom: window == null ? null : _zoom,
+                )
+              : null,
+          buildEdges: () => _EdgesPainter(
+            _buildEdges(theme, window),
+            theme,
+            preview,
+            origin: origin,
+            straight: widget.straightEdges,
+            limitDashes: window != null,
+          ),
+        ),
         children: [
-          Positioned.fill(
+          _SceneSlot(
+            extent: extent,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapDown: (_) => _selectionFocus.requestFocus(),
@@ -2614,49 +2637,11 @@ class _GraphViewState extends State<GraphView>
               onDoubleTapDown: widget.doubleTapCreatesRoot
                   ? (d) => _requestRoot(_sceneFromGlobal(d.globalPosition))
                   : null,
-              child: widget.showGrid
-                  ? CustomPaint(
-                      painter: _GridPainter(
-                        theme,
-                        origin: window?.topLeft,
-                        zoom: window == null ? null : _zoom,
-                      ),
-                    )
-                  : null,
-            ),
-          ),
-          for (final frame in frames)
-            Positioned.fromRect(
-              rect: frame.bounds.shift(-origin),
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: theme.accentFor(0).withValues(alpha: .06),
-                    border: Border.all(
-                      color: theme.accentFor(0).withValues(alpha: .48),
-                      width: 1.5,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
-            ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(
-                painter: _EdgesPainter(
-                  _buildEdges(theme, window),
-                  theme,
-                  preview,
-                  origin: origin,
-                  straight: widget.straightEdges,
-                  limitDashes: window != null,
-                ),
-              ),
             ),
           ),
           if (widget.startFrameResize != null && frames.isNotEmpty)
-            Positioned.fill(
+            _SceneSlot(
+              extent: extent,
               child: ValueListenableBuilder<double>(
                 valueListenable: _zoom,
                 builder: (context, scale, _) => Stack(
@@ -2676,12 +2661,10 @@ class _GraphViewState extends State<GraphView>
             _buildFrameHeader(frame, origin, frameEnabled),
           // Ghosts sit under real nodes.
           for (final g in _ghosts)
-            Positioned(
+            _SceneSlot(
               key: ValueKey(g.id),
-              left: g.position.dx - origin.dx,
-              top: g.position.dy - origin.dy,
-              width: ns.width,
-              height: ns.height,
+              position: g.position - origin,
+              extent: ns,
               child: _GhostNode(
                 ghost: g,
                 size: ns,
@@ -2691,7 +2674,7 @@ class _GraphViewState extends State<GraphView>
               ),
             ),
           ...nodeLayer,
-          // Заметки — под призраками и нодами.
+          // Заметки рисуются поверх нод и первыми получают нажатие.
           for (final id in _noteIndex.query(window, pinned: [
             ..._groupNotes.keys, ?_editingNoteId, ?_resizingNoteId,
           ]))
@@ -2701,14 +2684,13 @@ class _GraphViewState extends State<GraphView>
                 _groupNotes.containsKey(nt.id) ||
                 _editingNoteId == nt.id ||
                 _resizingNoteId == nt.id)
-              Positioned(
-                key: ValueKey(
-                  'note:${nt.id}',
-                ), // префикс, чтобы не collide с ключами нод
-                left: nt.position.dx - origin.dx,
-                top: nt.position.dy - origin.dy,
-                width: nt.size.width,
-                height: nt.size.height,
+              _SceneSlot(
+                key: ValueKey('note:${nt.id}'),
+                position: nt.position - origin,
+                extent: nt.size,
+                dragPosition: _groupNotes.containsKey(id)
+                    ? () => nt.position - origin
+                    : null,
                 child: Listener(
                   onPointerDown: (event) {
                     if (event.buttons & kPrimaryMouseButton != 0) {
@@ -2760,40 +2742,35 @@ class _GraphViewState extends State<GraphView>
                 ),
               ),
           if (target != null)
-            Positioned.fromRect(
-              rect: _visualOf(target).rect.inflate(3).shift(-origin),
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(
-                      color: theme.accentFor(target.depth),
-                      width: 2,
-                    ),
-                  ),
-                ),
-              ),
+            _outline(
+              _visualOf(target).rect.inflate(3).shift(-origin),
+              theme.accentFor(target.depth),
             ),
           if (_selectionAnchor != null && _selectionPoint != null)
-            Positioned.fromRect(
-              rect: Rect.fromPoints(
+            _outline(
+              Rect.fromPoints(
                 _selectionAnchor! - origin,
                 _selectionPoint! - origin,
               ),
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  key: const ValueKey('graph-selection-rectangle'),
-                  decoration: BoxDecoration(
-                    color: theme.accentFor(0).withValues(alpha: .12),
-                    border: Border.all(color: theme.accentFor(0)),
-                  ),
-                ),
-              ),
+              theme.accentFor(0),
+              selection: true,
             ),
         ],
       ),
     );
   }
+
+  Widget _outline(Rect rect, Color color, {bool selection = false}) =>
+      _SceneSlot(
+        position: rect.topLeft,
+        extent: rect.size,
+        child: IgnorePointer(
+          child: CustomPaint(
+            key: selection ? const ValueKey('graph-selection-rectangle') : null,
+            painter: _SceneOutline(color, selection: selection),
+          ),
+        ),
+      );
 
   Iterable<Widget> _buildFrameResizeHandles(
     GraphFrame frame,
@@ -2852,10 +2829,9 @@ class _GraphViewState extends State<GraphView>
       fontSize: 14,
       fontWeight: FontWeight.w600,
     );
-    return Positioned(
+    return _SceneSlot(
       key: ValueKey('graph-frame:${frame.id}'),
-      left: frame.bounds.left - origin.dx + 8,
-      top: frame.bounds.top - origin.dy + 8,
+      position: frame.bounds.topLeft - origin + const Offset(8, 8),
       child: IgnorePointer(
         ignoring: selecting && !editing,
         child: MouseRegion(
@@ -3112,71 +3088,41 @@ class _DefaultNodeCardState extends State<DefaultNodeCard> {
               scale: _hovered ? 1.03 : 1,
               duration: const Duration(milliseconds: 160),
               curve: Curves.easeOut,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: s.size.width,
-                height: s.size.height,
-                decoration: BoxDecoration(
-                  color: _hovered ? t.surfaceHover : t.surface,
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: s.selected ? s.accent : t.border,
-                    width: s.selected ? 1.6 : 1,
+              child: _CanvasPaper(
+                theme: t,
+                size: s.size,
+                accent: s.accent,
+                selected: s.selected,
+                surface: _hovered ? t.surfaceHover : t.surface,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(17, 10, 24, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'DEPTH ${n.depth} · #${n.index}',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.4,
+                          color: t.textDim,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        n.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: t.text,
+                          height: 1.1,
+                        ),
+                      ),
+                    ],
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: s.selected ? s.accent.withOpacity(0.30) : t.shadow,
-                      blurRadius: s.selected ? 22 : 10,
-                      spreadRadius: s.selected ? 1 : 0,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 5,
-                      decoration: BoxDecoration(
-                        color: s.accent,
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(12),
-                          bottomLeft: Radius.circular(12),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 24, 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'DEPTH ${n.depth} · #${n.index}',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.4,
-                                color: t.textDim,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              n.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: t.text,
-                                height: 1.1,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
@@ -3551,36 +3497,16 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                     : 1,
                 duration: const Duration(milliseconds: 160),
                 curve: Curves.easeOut,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  decoration: BoxDecoration(
-                    color: Color.lerp(t.surface, s.accent, 0.16)!,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: s.selected ? s.accent : t.border,
-                      width: s.selected ? 1.6 : 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: s.selected ? s.accent.withOpacity(0.30) : t.shadow,
-                        blurRadius: s.selected ? 22 : 12,
-                        spreadRadius: s.selected ? 1 : 0,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
+                child: _CanvasPaper(
+                  theme: t,
+                  size: s.size,
+                  accent: s.accent,
+                  selected: s.selected,
+                  surface: Color.lerp(t.surface, s.accent, 0.16)!,
+                  note: true,
                   child: Column(
                     children: [
-                      Container(
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: s.accent.withOpacity(0.8),
-                          borderRadius: const BorderRadius.only(
-                            topLeft: Radius.circular(11),
-                            topRight: Radius.circular(11),
-                          ),
-                        ),
-                      ),
+                      const SizedBox(height: 8),
                       if (widget.title case final title?)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),

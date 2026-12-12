@@ -228,6 +228,11 @@ Life OS — личный органайзер на Flutter/Dart с локаль�
 - `graph_api`: данные узлов, поставщики, команды, позиции и контракты хранения графа.
 - `graph_ui`: регистрации карточек/редакторов/действий, `GraphNodeActionContext`, `GraphModulePlugin`.
 - `graph_canvas`: общий канвас и жесты; не знает бизнес-модули.
+  GraphView использует _RenderGraphScene (RenderBox) для размещения, hit testing
+  и сворачивания карточек. Сетку, рамки, связи, выделение и оформление карточек
+  рисуют CustomPainter. Текст, кнопки, редакторы и превью остаются виджетами.
+  Drag обновляет смещения через _motion без setState на каждом движении.
+  Подробности и проверки в docs/lifegraph-plugin.md.
 - `graph_components`: общие карточки и формы через `GraphNodeData`, `GraphNodeDraft`, `GraphNodeComponentSpec`; оформление через `GraphComponentPalette` в теме.
 - `telegram_plugin`, `obsidian_plugin`: интеграции через публичные контракты; без зависимости на приложение или Drift.
 

@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide SelectAction;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graph_canvas/graph_canvas.dart';
@@ -208,6 +208,9 @@ void main() {
     addTearDown(nodes.close);
     final key = GlobalKey();
     final camera = GraphViewCamera();
+    var builds = 0;
+    var layouts = 0;
+    final actions = <GraphAction>[];
     await tester.pumpWidget(
       MaterialApp(
         home: RepaintBoundary(
@@ -220,8 +223,28 @@ void main() {
             showControls: false,
             showGrid: false,
             straightEdges: true,
-            onAction: (_) {},
-            nodeBuilder: (_, _) => const ColoredBox(color: Colors.blue),
+            onAction: actions.add,
+            nodeBuilder: (_, state) {
+              builds++;
+              return GestureDetector(
+                key: ValueKey('body-${state.node.id}'),
+                supportedDevices: const {
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.touch,
+                },
+                dragStartBehavior: DragStartBehavior.down,
+                onPanStart: state.dragStart,
+                onPanUpdate: state.dragUpdate,
+                onPanEnd: state.dragEnd,
+                onTap: state.select,
+                child: LayoutBuilder(
+                  builder: (_, _) {
+                    layouts++;
+                    return const ColoredBox(color: Colors.blue);
+                  },
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -287,7 +310,98 @@ void main() {
     await tester.sendEventToBinding(trackpad.panZoomEnd());
     await tester.pumpAndSettle();
     expect(await hasEdge(middle()), isTrue);
+
+    // Let selection and pinning settle, then inspect the scene before release.
+    expect(actions.whereType<MoveAction>(), isEmpty);
+    final card = find.byKey(const ValueKey('body-a'));
+    final drag = await tester.startGesture(
+      tester.getCenter(card),
+      kind: PointerDeviceKind.mouse,
+    );
+    await drag.moveBy(const Offset(0, 50));
+    await tester.pumpAndSettle();
+    expect(actions.whereType<MoveAction>(), isNotEmpty);
+    final before = tester.getCenter(card);
+    final previousEdge = middle();
+    builds = layouts = 0;
+    for (var i = 0; i < 5; i++) {
+      await drag.moveBy(const Offset(0, 20));
+      await tester.pump();
+    }
+    expect(tester.getCenter(card).dy, closeTo(before.dy + 100, .01));
+    expect(await hasEdge(previousEdge), isFalse);
+    expect(await hasEdge(middle()), isTrue);
+    expect(builds, 0);
+    expect(layouts, 0);
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(actions.whereType<MoveEndAction>().single.id, 'a');
+    actions.clear();
+    await tester.tapAt(before + const Offset(0, 100));
+    await tester.pump();
+    expect(actions.whereType<SelectAction>().last.id, 'a');
+    await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'folding the top card exposes the hit target and semantics below',
+    (tester) async {
+      final camera = GraphViewCamera();
+      final taps = <String>[];
+      final nodes = BehaviorSubject<List<GraphNode>>.seeded([
+        for (final id in ['root', 'back', 'front'])
+          GraphNode(
+            id: id,
+            label: id,
+            index: 0,
+            depth: id == 'front' ? 1 : 0,
+            parentId: id == 'front' ? 'root' : null,
+            position: Offset(id == 'root' ? -260 : -80, -40),
+          ),
+      ]);
+      addTearDown(nodes.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GraphView(
+            nodes: nodes,
+            camera: camera,
+            unbounded: true,
+            showControls: false,
+            animateTransitions: true,
+            initialViewport: (center: Offset.zero, scale: 1.25),
+            nodeBuilder: (_, state) => GestureDetector(
+              onTap: () => taps.add(state.node.id),
+              child: ColoredBox(
+                color: Colors.blue,
+                child: Text(state.node.label),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      final point = camera.screenBoundsOfNode('front')!.center;
+      await tester.tapAt(point);
+      expect(taps, ['front']);
+      camera.toggleBranch('root');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tapAt(point);
+      await tester.pumpAndSettle();
+      expect(taps, ['front', 'back']);
+      expect(find.semantics.byLabel('front'), findsNothing);
+      await tester.tapAt(point);
+      expect(taps.last, 'back');
+      camera.toggleBranch('root');
+      await tester.pumpAndSettle();
+      expect(find.semantics.byLabel('front'), findsOne);
+      await tester.tapAt(point);
+      expect(taps, ['front', 'back', 'back', 'front']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('cached note builders still receive inherited theme changes', (
     tester,

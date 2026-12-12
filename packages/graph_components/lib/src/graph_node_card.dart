@@ -29,7 +29,39 @@ class GraphNodeCard extends StatefulWidget {
   State<GraphNodeCard> createState() => _GraphNodeCardState();
 }
 
-class _GraphNodeCardState extends State<GraphNodeCard> {
+class _GraphNodeCardState extends State<GraphNodeCard>
+    with TickerProviderStateMixin {
+  late final _hover = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
+  late final _selection = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: widget.state.selected ? 1 : 0,
+  );
+
+  @override
+  void didUpdateWidget(GraphNodeCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.state.selected != oldWidget.state.selected) {
+      widget.state.selected ? _selection.forward() : _selection.reverse();
+    }
+  }
+
+  void _setHover(bool value) {
+    if (_hovered == value) return;
+    setState(() => _hovered = value);
+    value ? _hover.forward() : _hover.reverse();
+  }
+
+  @override
+  void dispose() {
+    _hover.dispose();
+    _selection.dispose();
+    super.dispose();
+  }
+
   bool _hovered = false;
   bool _plusHovered = false;
   bool _plusPressed = false;
@@ -49,8 +81,8 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
 
     return MouseRegion(
       cursor: SystemMouseCursors.grab,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onEnter: (_) => _setHover(true),
+      onExit: (_) => _setHover(false),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -76,46 +108,33 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
               scale: _hovered ? 1.03 : 1,
               duration: const Duration(milliseconds: 160),
               curve: Curves.easeOut,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: size.width,
-                height: size.height,
-                decoration: BoxDecoration(
-                  color: _hovered
-                      ? _palette.surfaceBright
-                      : _palette.surfaceContainer,
-                  borderRadius: BorderRadius.circular(
-                    _isRound ? size.width / 2 : 13,
+              child: SizedBox.fromSize(
+                size: size,
+                child: CustomPaint(
+                  painter: _NodeSurfacePainter(
+                    surface: _palette.surfaceContainer,
+                    highlighted: _palette.surfaceBright,
+                    accent: _accent,
+                    round: _isRound,
+                    hover: _hover,
+                    selection: _selection,
                   ),
-                  border: Border.all(
-                    color: widget.state.selected
-                        ? Colors.white
-                        : _accent.withValues(alpha: 0.55),
-                    width: widget.state.selected ? 1.6 : 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: widget.state.selected
-                          ? _accent.withValues(alpha: 0.45)
-                          : _accent.withValues(alpha: 0.18),
-                      blurRadius: widget.state.selected ? 20 : 14,
-                      spreadRadius: widget.state.selected ? 1 : 0,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Tooltip(
-                  message: n.subtitle.isEmpty
-                      ? n.title
-                      : '${n.title}\n${n.subtitle}',
-                  triggerMode: TooltipTriggerMode.manual,
-                  child: Semantics(
-                    container: true,
-                    explicitChildNodes: true,
-                    child: ClipRect(
-                      child: _isRound
-                          ? _buildRoundContent(n)
-                          : _buildRectContent(n),
+                  child: Padding(
+                    padding: EdgeInsets.all(s.selected ? 1.6 : 1.2),
+                    child: Tooltip(
+                      message: n.subtitle.isEmpty
+                          ? n.title
+                          : '${n.title}\n${n.subtitle}',
+                      triggerMode: TooltipTriggerMode.manual,
+                      child: Semantics(
+                        container: true,
+                        explicitChildNodes: true,
+                        child: ClipRect(
+                          child: _isRound
+                              ? _buildRoundContent(n)
+                              : _buildRectContent(n),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -419,104 +438,162 @@ class _GraphNodeCardState extends State<GraphNodeCard> {
         state.showDetails &&
         widget.spec.details == null &&
         node.subtitle.isNotEmpty;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(left: BorderSide(color: _accent, width: 4)),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-        child: LayoutBuilder(
-          builder: (context, space) {
-            final scaler = MediaQuery.textScalerOf(context);
-            final labelHeight = scaler.scale(9) * 1.2;
-            final footerHeight = math.max(18.0, scaler.scale(10) * 1.2 + 6);
-            final titleBudget = scaler.scale(13) * 2.4;
-            final showFooter =
-                (details != null || badge != null || showDescription) &&
-                space.maxHeight >= footerHeight + titleBudget + 4 &&
-                space.maxWidth >= 42;
-            final showLabel =
-                state.showLabels &&
-                space.maxHeight >=
-                    labelHeight +
-                        titleBudget +
-                        4 +
-                        (showFooter ? footerHeight + 4 : 0);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (showLabel) ...[
-                  Text(
-                    widget.spec.labelFor(context),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: _accent,
-                      fontSize: 9,
-                      height: 1.2,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: .8,
-                    ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+      child: LayoutBuilder(
+        builder: (context, space) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final labelHeight = scaler.scale(9) * 1.2;
+          final footerHeight = math.max(18.0, scaler.scale(10) * 1.2 + 6);
+          final titleBudget = scaler.scale(13) * 2.4;
+          final showFooter =
+              (details != null || badge != null || showDescription) &&
+              space.maxHeight >= footerHeight + titleBudget + 4 &&
+              space.maxWidth >= 42;
+          final showLabel =
+              state.showLabels &&
+              space.maxHeight >=
+                  labelHeight +
+                      titleBudget +
+                      4 +
+                      (showFooter ? footerHeight + 4 : 0);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showLabel) ...[
+                Text(
+                  widget.spec.labelFor(context),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _accent,
+                    fontSize: 9,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .8,
                   ),
-                  const SizedBox(height: 4),
-                ],
-                Expanded(
+                ),
+                const SizedBox(height: 4),
+              ],
+              Expanded(
+                child: Row(
+                  children: [
+                    if (space.maxWidth >= 52) ...[
+                      widget.spec.leading?.call(context, node, widget.state) ??
+                          Icon(widget.spec.icon, color: _accent, size: 18),
+                      const SizedBox(width: 6),
+                    ],
+                    if (state.showLabels) Expanded(child: _title(node.title)),
+                  ],
+                ),
+              ),
+              if (showFooter) ...[
+                const SizedBox(height: 4),
+                SizedBox(
+                  height: footerHeight,
                   child: Row(
                     children: [
-                      if (space.maxWidth >= 52) ...[
-                        widget.spec.leading?.call(
-                              context,
-                              node,
-                              widget.state,
-                            ) ??
-                            Icon(widget.spec.icon, color: _accent, size: 18),
-                        const SizedBox(width: 6),
+                      if (details != null)
+                        Expanded(child: details)
+                      else if (showDescription)
+                        Expanded(
+                          child: Text(
+                            node.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _palette.onSurfaceVariant,
+                              fontSize: 10,
+                            ),
+                          ),
+                        )
+                      else
+                        const Spacer(),
+                      if (badge != null) ...[
+                        const SizedBox(width: 5),
+                        Flexible(
+                          flex: details == null && !showDescription ? 4 : 1,
+                          child: badge,
+                        ),
                       ],
-                      if (state.showLabels) Expanded(child: _title(node.title)),
                     ],
                   ),
                 ),
-                if (showFooter) ...[
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    height: footerHeight,
-                    child: Row(
-                      children: [
-                        if (details != null)
-                          Expanded(child: details)
-                        else if (showDescription)
-                          Expanded(
-                            child: Text(
-                              node.subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: _palette.onSurfaceVariant,
-                                fontSize: 10,
-                              ),
-                            ),
-                          )
-                        else
-                          const Spacer(),
-                        if (badge != null) ...[
-                          const SizedBox(width: 5),
-                          Flexible(
-                            flex: details == null && !showDescription ? 4 : 1,
-                            child: badge,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
               ],
-            );
-          },
-        ),
+            ],
+          );
+        },
       ),
     );
   }
+}
+
+/// The body repaints independently of the plugin's leading control, title,
+/// progress and action buttons. Selection and hover never lay out text per tick.
+class _NodeSurfacePainter extends CustomPainter {
+  _NodeSurfacePainter({
+    required this.surface,
+    required this.highlighted,
+    required this.accent,
+    required this.round,
+    required this.hover,
+    required this.selection,
+  }) : super(repaint: Listenable.merge([hover, selection]));
+
+  final Color surface;
+  final Color highlighted;
+  final Color accent;
+  final bool round;
+  final Animation<double> hover;
+  final Animation<double> selection;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = selection.value;
+    final width = 1.2 + .4 * t;
+    final bounds = Offset.zero & size;
+    final shape = RRect.fromRectAndRadius(
+      bounds,
+      Radius.circular(round ? size.width / 2 : 13),
+    );
+    final shadow = BoxShadow(
+      color: accent.withValues(alpha: .18 + .27 * t),
+      blurRadius: 14 + 6 * t,
+      offset: const Offset(0, 4),
+      spreadRadius: t,
+    );
+    canvas.drawRRect(
+      shape.shift(shadow.offset).inflate(shadow.spreadRadius),
+      shadow.toPaint(),
+    );
+    canvas.drawRRect(
+      shape,
+      Paint()..color = Color.lerp(surface, highlighted, hover.value)!,
+    );
+    canvas.drawRRect(
+      shape.deflate(width / 2),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..color = Color.lerp(accent.withValues(alpha: .55), Colors.white, t)!,
+    );
+    if (!round) {
+      Border(left: BorderSide(color: accent, width: 4)).paint(
+        canvas,
+        bounds.deflate(width),
+        borderRadius: BorderRadius.circular(12),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NodeSurfacePainter old) =>
+      surface != old.surface ||
+      highlighted != old.highlighted ||
+      accent != old.accent ||
+      round != old.round ||
+      hover != old.hover ||
+      selection != old.selection;
 }
 
 class GraphNodeMetaChip extends StatelessWidget {
