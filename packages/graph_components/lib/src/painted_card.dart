@@ -163,6 +163,9 @@ class GraphCardPainter extends CustomPainter with ChangeNotifier {
   final String addLabel, collapseLabel;
   final Future<void> Function()? leadingTap;
   final BuildContext context;
+
+  /// Updated by the shared scene ticker. Null draws the stored value directly.
+  double? checkProgress;
   bool _pending = false;
   Future<void> _toggle() async {
     if (_pending || leadingTap == null) return;
@@ -625,27 +628,50 @@ class GraphCardPainter extends CustomPainter with ChangeNotifier {
 
   void _paintCheck(Canvas canvas, Rect box) {
     final checked = node.attributes['taskStatus'] == 'done';
+    final progress = (checkProgress ?? (checked ? 1.0 : 0.0)).clamp(0.0, 1.0);
     final shape =
         _checkbox.shape ??
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(2));
-    if (checked) {
+    if (progress > 0) {
       final fill =
           _checkbox.fillColor?.resolve({WidgetState.selected}) ?? accent;
-      canvas.drawPath(shape.getOuterPath(box), Paint()..color = fill);
       canvas.drawPath(
-        Path()
-          ..moveTo(box.left + 3, box.top + 9)
-          ..lineTo(box.left + 7, box.top + 13)
-          ..lineTo(box.left + 15, box.top + 5),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = palette.surfaceDim,
+        shape.getOuterPath(box),
+        Paint()..color = fill.withValues(alpha: fill.a * progress),
       );
-    } else {
+      final start = Offset(box.left + 3, box.top + 9);
+      final middle = Offset(box.left + 7, box.top + 13);
+      final end = Offset(box.left + 15, box.top + 5);
+      final path = Path()..moveTo(start.dx, start.dy);
+      final amount = ((progress - .25) / .75).clamp(0.0, 1.0);
+      if (amount <= 1 / 3) {
+        final tip = Offset.lerp(start, middle, amount * 3)!;
+        path.lineTo(tip.dx, tip.dy);
+      } else {
+        final tip = Offset.lerp(middle, end, (amount - 1 / 3) * 1.5)!;
+        path
+          ..lineTo(middle.dx, middle.dy)
+          ..lineTo(tip.dx, tip.dy);
+      }
+      if (amount > 0) {
+        canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = palette.surfaceDim,
+        );
+      }
+    }
+    if (progress < 1) {
+      final side = _checkbox.side ?? BorderSide(color: accent, width: 1.5);
       shape
           .copyWith(
-            side: _checkbox.side ?? BorderSide(color: accent, width: 1.5),
+            side: side.copyWith(
+              color: side.color.withValues(
+                alpha: side.color.a * (1 - progress),
+              ),
+            ),
           )
           .paint(canvas, box);
     }

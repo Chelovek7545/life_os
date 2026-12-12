@@ -1745,6 +1745,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           regions: painter.interactiveRegions,
           plus: painter.plusBounds,
           remove: painter.removeBounds,
+          checked: painter.node.attributes['taskStatus'] == 'done',
+          setCheckProgress: (value) => painter.checkProgress = value,
         )
       : null;
 

@@ -9,6 +9,119 @@ import 'package:life_os/features/tasks/presentation/tasks_graph_components.dart'
 import 'package:tasks_api/tasks_api.dart';
 
 void main() {
+  testWidgets(
+    'checkbox animates both directions and settles with reduced motion',
+    (tester) async {
+      final camera = GraphViewCamera();
+      final nodes = Stream.value([
+        GraphNode(
+          id: 'check',
+          label: 'Animated check',
+          index: 0,
+          depth: 0,
+          parentId: null,
+          position: Offset.zero,
+          size: const Size(160, 120),
+        ),
+      ]);
+      var done = false;
+      var reduced = false;
+      late StateSetter update;
+      final progress = <double>[];
+      final spec = taskGraphComponent(
+        setStatus: (_, status) async {
+          update(() => done = status == TaskStatus.done);
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              update = setState;
+              return MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(disableAnimations: reduced),
+                child: GraphView(
+                  nodes: nodes,
+                  camera: camera,
+                  unbounded: true,
+                  showControls: false,
+                  initialViewport: (center: const Offset(80, 60), scale: 1),
+                  nodeContentRevision: (_) => done,
+                  nodePainterBuilder: (context, s) => paintGraphCard(
+                    context,
+                    GraphNodeData(
+                      id: 'check',
+                      kind: 'task',
+                      title: 'Animated check',
+                      color: '#34D3A6',
+                      attributes: {'taskStatus': done ? 'done' : 'inProgress'},
+                    ),
+                    GraphNodeInteraction(
+                      size: s.size,
+                      selected: s.selected,
+                      hasChildren: false,
+                      collapsed: false,
+                      hiddenCount: 0,
+                      accent: s.accent,
+                      select: s.select,
+                      toggleCollapse: s.toggleCollapse,
+                      dragStart: s.dragStart,
+                      dragUpdate: s.dragUpdate,
+                      dragEnd: s.dragEnd,
+                    ),
+                    spec,
+                  ),
+                  sceneCardAdapter: (painter) {
+                    final p = painter as GraphCardPainter;
+                    return GraphSceneCard(
+                      paint: p.paintInteractive,
+                      regions: p.interactiveRegions,
+                      checked: p.node.attributes['taskStatus'] == 'done',
+                      setCheckProgress: (value) {
+                        progress.add(value);
+                        p.checkProgress = value;
+                      },
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final point =
+          camera.screenBoundsOfNode('check')!.centerLeft + const Offset(22, -4);
+      await tester.tapAt(point);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(done, isTrue);
+      expect(progress.last, inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      expect(progress.last, 1);
+      await tester.tapAt(point);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(done, isFalse);
+      expect(progress.last, inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      expect(progress.last, 0);
+      update(() {
+        reduced = true;
+        done = true;
+      });
+      await tester.pumpAndSettle();
+      expect(progress.last, 1);
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(find.byType(GraphNodeCard), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('a painted task can be completed with animations off', (
     tester,
   ) async {
@@ -204,6 +317,13 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       await mouse.moveTo(first.center);
+      await tester.pumpAndSettle();
+      expect(frames.last.$1, closeTo(1.03, .001));
+      final press = await tester.startGesture(first.center);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(frames.last.$1, lessThan(1.03));
+      await press.cancel();
       await tester.pumpAndSettle();
       expect(frames.last.$1, closeTo(1.03, .001));
       await tester.tapAt(first.center);

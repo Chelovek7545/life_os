@@ -7,6 +7,8 @@ class GraphSceneCard {
     required this.regions,
     this.plus,
     this.remove,
+    this.checked = false,
+    this.setCheckProgress,
   }) : assert(regions.length > 0);
 
   final void Function(
@@ -26,6 +28,8 @@ class GraphSceneCard {
   final List<CustomPainterSemantics> regions;
   final Rect? plus;
   final Rect? remove;
+  final bool checked;
+  final ValueChanged<double>? setCheckProgress;
 }
 
 typedef _SceneCardEntry = ({NodeState state, GraphSceneCard card});
@@ -33,15 +37,25 @@ typedef _CardHit = ({String id, Offset local});
 
 /// Only the moving entries are advanced by the shared ticker.
 class _CardMotion {
-  _CardMotion(NodeState state, this.age)
+  _CardMotion(NodeState state, this.age, bool isChecked)
     : selection = state.selected ? 1 : 0,
-      collapse = state.collapsed ? 1 : 0;
+      collapse = state.collapsed ? 1 : 0,
+      check = isChecked ? 1 : 0;
 
-  double age, selection, collapse;
+  double age, selection, collapse, check;
+  double press = 0;
   double hover = 0, scale = 0, plusHover = 0;
   double plusScale = 1, _start = 1, _target = 1, _elapsed = 140;
 
-  bool advance(double ms, NodeState node, bool over, bool plus, bool down) {
+  bool advance(
+    double ms,
+    NodeState node,
+    bool over,
+    bool plus,
+    bool down,
+    bool checked,
+    bool held,
+  ) {
     var moving = false;
     double step(double value, bool on, int duration) {
       final result = (value + (on ? ms : -ms) / duration).clamp(0.0, 1.0);
@@ -54,6 +68,8 @@ class _CardMotion {
     scale = step(scale, over, 160);
     selection = step(selection, node.selected, 200);
     collapse = step(collapse, node.collapsed, 180);
+    check = step(check, checked, 180);
+    press = step(press, held && !down, 120);
     plusHover = step(plusHover, plus, 180);
     final target = down ? .85 : (plus ? 1.14 : 1.0);
     if (_target != target) {
@@ -94,7 +110,7 @@ class _SceneCardsState extends State<_SceneCards>
   final _motions = <String, _CardMotion>{};
   final _moving = <String>{};
   Duration _last = Duration.zero;
-  String? _hover, _plus, _pressed, _dragging;
+  String? _hover, _plus, _pressed, _dragging, _held;
   _CardHit? _down;
   Drag? _link;
   String? _lastTap;
@@ -135,11 +151,13 @@ class _SceneCardsState extends State<_SceneCards>
               : view._booted
               ? 0
               : -math.min(node.node.index * 120.0, 600.0),
+          entry.value.card.checked,
         );
       }
       if (previous == null ||
           previous.selected != node.selected ||
           previous.collapsed != node.collapsed ||
+          old?.cards[id]?.card.checked != entry.value.card.checked ||
           !widget.animate) {
         _schedule(id);
       }
@@ -165,6 +183,8 @@ class _SceneCardsState extends State<_SceneCards>
     id == _hover,
     id == _plus,
     id == _pressed,
+    widget.cards[id]!.card.checked,
+    id == _held,
   );
 
   void _tick(Duration elapsed) {
@@ -235,10 +255,19 @@ class _SceneCardsState extends State<_SceneCards>
     final hit = _down = _hit(event.localPosition);
     if (hit == null) return;
     _downTime = event.timeStamp;
+    _hold(hit.id);
     view._tapModifiers[(false, hit.id)] = view._additive;
     if (widget.cards[hit.id]!.card.plus?.contains(hit.local) == true) {
       _press(hit.id);
     }
+  }
+
+  void _hold(String? id) {
+    final old = _held;
+    _held = id;
+    _schedule(old);
+    _schedule(id);
+    _changes.value++;
   }
 
   void _tap(TapUpDetails details) {
@@ -333,8 +362,14 @@ class _SceneCardsState extends State<_SceneCards>
     onExit: (_) => _onHover(null),
     child: Listener(
       onPointerDown: _pointerDown,
-      onPointerUp: (_) => _press(null),
-      onPointerCancel: (_) => _press(null),
+      onPointerUp: (_) {
+        _press(null);
+        _hold(null);
+      },
+      onPointerCancel: (_) {
+        _press(null);
+        _hold(null);
+      },
       child: GestureDetector(
         excludeFromSemantics: true,
         supportedDevices: _objectDragDevices,
@@ -400,6 +435,9 @@ class _CardsPainter extends CustomPainter {
           Paint()..color = Colors.white.withValues(alpha: opacity),
         );
       }
+      entry.value.card.setCheckProgress?.call(
+        Curves.easeInOut.transform(m.check),
+      );
       entry.value.card.paint(
         canvas,
         rect.size,
@@ -409,7 +447,9 @@ class _CardsPainter extends CustomPainter {
         plusScale: m.plusScale,
         collapse: Curves.easeOut.transform(m.collapse),
         hovered: layer._hover == id,
-        hoverScale: 1 + .03 * Curves.easeOut.transform(m.scale),
+        hoverScale:
+            (1 + .03 * Curves.easeOut.transform(m.scale)) *
+            (1 - .02 * Curves.easeOut.transform(m.press)),
       );
       if (opacity < 1) canvas.restore();
       canvas.restore();

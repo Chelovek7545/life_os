@@ -1,0 +1,644 @@
+{
+  "date": "2026-12-12",
+  "source_revision": "14cdb84c",
+  "hardware": {
+    "cpu": {
+      "Name": "Intel(R) Core(TM) Ultra 5 125H",
+      "NumberOfCores": 14,
+      "NumberOfLogicalProcessors": 18
+    },
+    "gpu": [
+      {
+        "Name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "DriverVersion": "32.0.16.2114"
+      },
+      {
+        "Name": "Intel(R) Arc(TM) Graphics",
+        "DriverVersion": "32.0.101.9175"
+      },
+      {
+        "Name": "Honor Virtual Display Device",
+        "DriverVersion": "1.0.23.2"
+      },
+      {
+        "Name": "spacedesk Graphics Adapter",
+        "DriverVersion": "10.2.398.176"
+      }
+    ],
+    "windows": {
+      "Caption": "Microsoft Windows 11 Pro",
+      "Version": "10.0.26300"
+    }
+  },
+  "method": {
+    "mode": "Windows Profile",
+    "motion": "2s warmup then deterministic trackpad pan and zoom",
+    "samples_per_engine_and_count": 3,
+    "measurement_seconds": {
+      "100": 6,
+      "500": 6,
+      "1000": 12
+    },
+    "baseline": "engine 1, passiveCards disabled",
+    "experimental": "engine 2, shared interactive drawing",
+    "animations": false,
+    "attachments": 0,
+    "scene": "sphere, goal, project, task cards, hierarchy and sequence edges, real app theme and registered fields",
+    "fps_definition": "FrameTiming count / wall duration. Produced frames, not a display presentation counter.",
+    "summary": "median of per-run FPS and per-run p95 metrics. Bounds are min/max of three FPS results.",
+    "limitations": [
+      "100/500 sampled before added checkbox/press transitions, which are disabled in this scenario. 1000 sampled with those changes present.",
+      "Adapter actually used for graphics was not identified. Hardware lists available adapters.",
+      "Existing user Debug Pulse was left running. No tests or builds ran during sampling.",
+      "Results apply to the zoomed-out overview with shadows and all card content. No real attachment previews or ongoing editor operations were measured."
+    ]
+  },
+  "summary": [
+    {
+      "nodes": 100,
+      "engine": 1,
+      "median_fps": 24.93661113449611,
+      "fps_min": 22.4075167093682,
+      "fps_max": 25.832480861464905,
+      "ui_p95_ms": 2.626,
+      "raster_p95_ms": 47.617
+    },
+    {
+      "nodes": 100,
+      "engine": 2,
+      "median_fps": 18.18913364314368,
+      "fps_min": 16.501595154198238,
+      "fps_max": 18.617655688067828,
+      "ui_p95_ms": 5.751,
+      "raster_p95_ms": 66.567
+    },
+    {
+      "nodes": 500,
+      "engine": 1,
+      "median_fps": 8.758149003215232,
+      "fps_min": 6.457143935698768,
+      "fps_max": 9.58844096909381,
+      "ui_p95_ms": 8.722,
+      "raster_p95_ms": 140.029
+    },
+    {
+      "nodes": 500,
+      "engine": 2,
+      "median_fps": 7.249312592171303,
+      "fps_min": 6.747552818938307,
+      "fps_max": 7.277447389017273,
+      "ui_p95_ms": 27.178,
+      "raster_p95_ms": 182.847
+    },
+    {
+      "nodes": 1000,
+      "engine": 1,
+      "median_fps": 4.004131623174056,
+      "fps_min": 3.910031668760752,
+      "fps_max": 4.338032240746712,
+      "ui_p95_ms": 18.7,
+      "raster_p95_ms": 329.505
+    },
+    {
+      "nodes": 1000,
+      "engine": 2,
+      "median_fps": 3.6618336565456358,
+      "fps_min": 3.065143494692704,
+      "fps_max": 3.7616131628984566,
+      "ui_p95_ms": 57.004,
+      "raster_p95_ms": 354.074
+    }
+  ],
+  "trials": [
+    {
+      "engine": 1,
+      "nodes": 100,
+      "repeat": 1,
+      "valid": true,
+      "seconds": 6.000198,
+      "frames": 155,
+      "produced_fps": 25.832480861464905,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.25849514563106796,
+      "ui_p50_ms": 1.347,
+      "ui_p95_ms": 2.347,
+      "raster_p50_ms": 37.314,
+      "raster_p95_ms": 47.617,
+      "frames_over_refresh_budget": 155,
+      "raster_over_16_7ms": 155
+    },
+    {
+      "engine": 2,
+      "nodes": 100,
+      "repeat": 1,
+      "valid": true,
+      "seconds": 5.99942,
+      "frames": 99,
+      "produced_fps": 16.501595154198238,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.25849514563106796,
+      "ui_p50_ms": 4.337,
+      "ui_p95_ms": 7.95,
+      "raster_p50_ms": 53.083,
+      "raster_p95_ms": 80.226,
+      "frames_over_refresh_budget": 99,
+      "raster_over_16_7ms": 99
+    },
+    {
+      "engine": 2,
+      "nodes": 100,
+      "repeat": 2,
+      "valid": true,
+      "seconds": 6.015795,
+      "frames": 112,
+      "produced_fps": 18.617655688067828,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.25849514563106796,
+      "ui_p50_ms": 4.337,
+      "ui_p95_ms": 5.751,
+      "raster_p50_ms": 53.152,
+      "raster_p95_ms": 66.567,
+      "frames_over_refresh_budget": 112,
+      "raster_over_16_7ms": 112
+    },
+    {
+      "engine": 1,
+      "nodes": 100,
+      "repeat": 2,
+      "valid": true,
+      "seconds": 6.024764,
+      "frames": 135,
+      "produced_fps": 22.4075167093682,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.25849514563106796,
+      "ui_p50_ms": 1.508,
+      "ui_p95_ms": 2.626,
+      "raster_p50_ms": 41.548,
+      "raster_p95_ms": 63.419,
+      "frames_over_refresh_budget": 135,
+      "raster_over_16_7ms": 135
+    },
+    {
+      "engine": 1,
+      "nodes": 100,
+      "repeat": 3,
+      "valid": true,
+      "seconds": 6.015252,
+      "frames": 150,
+      "produced_fps": 24.93661113449611,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.25849514563106796,
+      "ui_p50_ms": 1.368,
+      "ui_p95_ms": 2.701,
+      "raster_p50_ms": 38.993,
+      "raster_p95_ms": 45.994,
+      "frames_over_refresh_budget": 150,
+      "raster_over_16_7ms": 150
+    },
+    {
+      "engine": 2,
+      "nodes": 100,
+      "repeat": 3,
+      "valid": true,
+      "seconds": 5.937611,
+      "frames": 108,
+      "produced_fps": 18.18913364314368,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.25849514563106796,
+      "ui_p50_ms": 4.219,
+      "ui_p95_ms": 5.685,
+      "raster_p50_ms": 53.755,
+      "raster_p95_ms": 65.798,
+      "frames_over_refresh_budget": 108,
+      "raster_over_16_7ms": 108
+    },
+    {
+      "engine": 1,
+      "nodes": 500,
+      "repeat": 1,
+      "valid": true,
+      "seconds": 6.039822,
+      "frames": 39,
+      "produced_fps": 6.457143935698768,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.12618483412322276,
+      "ui_p50_ms": 3.174,
+      "ui_p95_ms": 10.812,
+      "raster_p50_ms": 136.914,
+      "raster_p95_ms": 190.58,
+      "frames_over_refresh_budget": 39,
+      "raster_over_16_7ms": 39
+    },
+    {
+      "engine": 2,
+      "nodes": 500,
+      "repeat": 1,
+      "valid": true,
+      "seconds": 6.076277,
+      "frames": 41,
+      "produced_fps": 6.747552818938307,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.12618483412322276,
+      "ui_p50_ms": 20.576,
+      "ui_p95_ms": 26.063,
+      "raster_p50_ms": 142.373,
+      "raster_p95_ms": 182.847,
+      "frames_over_refresh_budget": 41,
+      "raster_over_16_7ms": 41
+    },
+    {
+      "engine": 2,
+      "nodes": 500,
+      "repeat": 2,
+      "valid": true,
+      "seconds": 6.046076,
+      "frames": 44,
+      "produced_fps": 7.277447389017273,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.12618483412322276,
+      "ui_p50_ms": 18.296,
+      "ui_p95_ms": 27.178,
+      "raster_p50_ms": 138.786,
+      "raster_p95_ms": 171.713,
+      "frames_over_refresh_budget": 44,
+      "raster_over_16_7ms": 44
+    },
+    {
+      "engine": 1,
+      "nodes": 500,
+      "repeat": 2,
+      "valid": true,
+      "seconds": 6.051507,
+      "frames": 53,
+      "produced_fps": 8.758149003215232,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.12618483412322276,
+      "ui_p50_ms": 3.136,
+      "ui_p95_ms": 6.564,
+      "raster_p50_ms": 112.499,
+      "raster_p95_ms": 140.029,
+      "frames_over_refresh_budget": 53,
+      "raster_over_16_7ms": 53
+    },
+    {
+      "engine": 1,
+      "nodes": 500,
+      "repeat": 3,
+      "valid": true,
+      "seconds": 6.04895,
+      "frames": 58,
+      "produced_fps": 9.58844096909381,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.12618483412322276,
+      "ui_p50_ms": 3.153,
+      "ui_p95_ms": 8.722,
+      "raster_p50_ms": 100.663,
+      "raster_p95_ms": 122.5,
+      "frames_over_refresh_budget": 58,
+      "raster_over_16_7ms": 58
+    },
+    {
+      "engine": 2,
+      "nodes": 500,
+      "repeat": 3,
+      "valid": true,
+      "seconds": 6.069541,
+      "frames": 44,
+      "produced_fps": 7.249312592171303,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.12618483412322276,
+      "ui_p50_ms": 23.555,
+      "ui_p95_ms": 33.773,
+      "raster_p50_ms": 131.359,
+      "raster_p95_ms": 191.523,
+      "frames_over_refresh_budget": 44,
+      "raster_over_16_7ms": 44
+    },
+    {
+      "engine": 1,
+      "nodes": 1000,
+      "repeat": 1,
+      "valid": true,
+      "seconds": 12.020363,
+      "frames": 47,
+      "produced_fps": 3.910031668760752,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 4.733,
+      "ui_p95_ms": 17.071,
+      "raster_p50_ms": 241.205,
+      "raster_p95_ms": 339.563,
+      "frames_over_refresh_budget": 47,
+      "raster_over_16_7ms": 47
+    },
+    {
+      "engine": 2,
+      "nodes": 1000,
+      "repeat": 1,
+      "valid": true,
+      "seconds": 12.071213,
+      "frames": 37,
+      "produced_fps": 3.065143494692704,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 54.127,
+      "ui_p95_ms": 82.244,
+      "raster_p50_ms": 301.777,
+      "raster_p95_ms": 410.114,
+      "frames_over_refresh_budget": 37,
+      "raster_over_16_7ms": 37
+    },
+    {
+      "engine": 2,
+      "nodes": 1000,
+      "repeat": 2,
+      "valid": true,
+      "seconds": 12.228796,
+      "frames": 46,
+      "produced_fps": 3.7616131628984566,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 42.116,
+      "ui_p95_ms": 55.715,
+      "raster_p50_ms": 254.338,
+      "raster_p95_ms": 353.993,
+      "frames_over_refresh_budget": 46,
+      "raster_over_16_7ms": 46
+    },
+    {
+      "engine": 1,
+      "nodes": 1000,
+      "repeat": 2,
+      "valid": true,
+      "seconds": 12.487102,
+      "frames": 50,
+      "produced_fps": 4.004131623174056,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 5.527,
+      "ui_p95_ms": 18.7,
+      "raster_p50_ms": 219.513,
+      "raster_p95_ms": 329.505,
+      "frames_over_refresh_budget": 50,
+      "raster_over_16_7ms": 50
+    },
+    {
+      "engine": 1,
+      "nodes": 1000,
+      "repeat": 3,
+      "valid": true,
+      "seconds": 12.217521,
+      "frames": 53,
+      "produced_fps": 4.338032240746712,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 5.75,
+      "ui_p95_ms": 19.293,
+      "raster_p50_ms": 214.575,
+      "raster_p95_ms": 307.845,
+      "frames_over_refresh_budget": 53,
+      "raster_over_16_7ms": 53
+    },
+    {
+      "engine": 2,
+      "nodes": 1000,
+      "repeat": 3,
+      "valid": true,
+      "seconds": 12.015838,
+      "frames": 44,
+      "produced_fps": 3.6618336565456358,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 44.407,
+      "ui_p95_ms": 57.004,
+      "raster_p50_ms": 264.122,
+      "raster_p95_ms": 354.074,
+      "frames_over_refresh_budget": 44,
+      "raster_over_16_7ms": 44
+    }
+  ],
+  "excluded_short_1000_trials": [
+    {
+      "engine": 1,
+      "nodes": 1000,
+      "repeat": 1,
+      "valid": false,
+      "seconds": 5.151845,
+      "frames": 14,
+      "produced_fps": 2.7174730606219715,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 6.812,
+      "ui_p95_ms": 16.034,
+      "raster_p50_ms": 385.62,
+      "raster_p95_ms": 427.32,
+      "frames_over_refresh_budget": 14,
+      "raster_over_16_7ms": 14
+    },
+    {
+      "engine": 2,
+      "nodes": 1000,
+      "repeat": 1,
+      "valid": true,
+      "seconds": 6.000526,
+      "frames": 22,
+      "produced_fps": 3.666345250399715,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 46.445,
+      "ui_p95_ms": 64.246,
+      "raster_p50_ms": 264.043,
+      "raster_p95_ms": 322.501,
+      "frames_over_refresh_budget": 22,
+      "raster_over_16_7ms": 22
+    },
+    {
+      "engine": 2,
+      "nodes": 1000,
+      "repeat": 2,
+      "valid": true,
+      "seconds": 5.855943,
+      "frames": 21,
+      "produced_fps": 3.586100479461634,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 43.249,
+      "ui_p95_ms": 54.353,
+      "raster_p50_ms": 245.29,
+      "raster_p95_ms": 390.945,
+      "frames_over_refresh_budget": 21,
+      "raster_over_16_7ms": 21
+    },
+    {
+      "engine": 1,
+      "nodes": 1000,
+      "repeat": 2,
+      "valid": false,
+      "seconds": 4.869664,
+      "frames": 23,
+      "produced_fps": 4.723118473882387,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 7.034,
+      "ui_p95_ms": 15.748,
+      "raster_p50_ms": 200.305,
+      "raster_p95_ms": 232.66,
+      "frames_over_refresh_budget": 23,
+      "raster_over_16_7ms": 23
+    },
+    {
+      "engine": 1,
+      "nodes": 1000,
+      "repeat": 3,
+      "valid": false,
+      "seconds": 5.137781,
+      "frames": 14,
+      "produced_fps": 2.724911785846847,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 8.975,
+      "ui_p95_ms": 22.94,
+      "raster_p50_ms": 290.99,
+      "raster_p95_ms": 338.755,
+      "frames_over_refresh_budget": 14,
+      "raster_over_16_7ms": 14
+    },
+    {
+      "engine": 2,
+      "nodes": 1000,
+      "repeat": 3,
+      "valid": true,
+      "seconds": 5.728092,
+      "frames": 18,
+      "produced_fps": 3.1424076289277476,
+      "display_hz": 165,
+      "physical_viewport": [
+        2534,
+        1369
+      ],
+      "device_pixel_ratio": 2,
+      "initial_zoom": 0.08845514950166113,
+      "ui_p50_ms": 53.501,
+      "ui_p95_ms": 76.522,
+      "raster_p50_ms": 293.77,
+      "raster_p95_ms": 436.175,
+      "frames_over_refresh_budget": 18,
+      "raster_over_16_7ms": 18
+    }
+  ]
+}
