@@ -1185,6 +1185,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardDetails => 'Card details';
 
   @override
+  String get canvasPassiveCards => 'Optimization · passive cards';
+
+  @override
+  String get canvasExperimentalEngine => 'Engine 2 · experimental';
+
+  @override
+  String get canvasExperimentalEngineHelp =>
+      'Draws cards together, including selected cards. Turn off to restore your previous card mode.';
+
+  @override
+  String get canvasPassiveCardsHelp =>
+      'Simpler styling for unselected cards on large boards. Selecting a card restores its regular appearance. Text and details remain visible.';
+
+  @override
   String get projectTaskProgress => 'Task progress in projects';
 
   @override

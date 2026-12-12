@@ -139,9 +139,44 @@ void main() {
       graph.GraphView view() => tester.widget(find.byType(graph.GraphView));
       expect(view().showGrid, isFalse);
       expect(view().straightEdges, isTrue);
+      expect(view().nodePainterBuilder, isNull);
       expect(view().camera!.viewportCenter!.dx, closeTo(-450, .001));
       expect(view().camera!.viewportCenter!.dy, closeTo(210, .001));
       expect(view().camera!.scale.value, closeTo(.6, .001));
+      await tester.tap(find.byKey(const ValueKey('canvas-display-button')));
+      await tester.pumpAndSettle();
+      final optimization = find.byKey(
+        const ValueKey('canvas-display-passive-cards'),
+      );
+      await tester.ensureVisible(optimization);
+      await tester.tap(optimization);
+      await tester.pumpAndSettle();
+      expect(view().nodePainterBuilder, isNotNull);
+      expect(model.canvasDisplayOptions.value!.passiveCards, isTrue);
+      final engine = find.byKey(
+        const ValueKey('canvas-display-experimental-engine'),
+      );
+      expect(view().sceneCardAdapter, isNull);
+      await tester.ensureVisible(engine);
+      await tester.tap(engine);
+      await tester.pumpAndSettle();
+      expect(view().sceneCardAdapter, isNotNull);
+      expect(model.canvasDisplayOptions.value!.experimentalEngine, isTrue);
+      expect(find.byKey(const ValueKey('graph-scene-cards')), findsOneWidget);
+      expect(optimization, findsNothing);
+      expect(view().camera!.scale.value, closeTo(.6, .001));
+      await tester.tap(engine);
+      await tester.pumpAndSettle();
+      expect(view().sceneCardAdapter, isNull);
+      expect(model.canvasDisplayOptions.value!.experimentalEngine, isFalse);
+      expect(model.canvasDisplayOptions.value!.passiveCards, isTrue);
+      await tester.ensureVisible(optimization);
+      await tester.tap(optimization);
+      await tester.pumpAndSettle();
+      expect(view().nodePainterBuilder, isNull);
+      expect(model.canvasDisplayOptions.value!.passiveCards, isFalse);
+      await tester.tap(find.byKey(const ValueKey('canvas-display-close')));
+      await tester.pumpAndSettle();
       expect(find.byType(graph.DefaultNoteCard), findsNothing);
       await tester.tap(find.byKey(const ValueKey('canvas-search-control')));
       await tester.pumpAndSettle();

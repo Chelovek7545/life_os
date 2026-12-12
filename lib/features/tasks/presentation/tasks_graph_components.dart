@@ -209,7 +209,19 @@ Widget? _statusBadge(BuildContext context, GraphNodeData node) {
   );
 }
 
-class _GraphTaskCheckbox extends StatefulWidget {
+class _GraphTaskCheckbox extends StatefulWidget implements GraphCardPaintValue {
+  @override
+  Future<void> Function() get graphPaintTap =>
+      () => setStatus(completed ? TaskStatus.inProgress : TaskStatus.done);
+  @override
+  String get graphPaintText => '';
+  @override
+  IconData get graphPaintIcon =>
+      completed ? Icons.check_box : Icons.check_box_outline_blank;
+  @override
+  double? get graphPaintProgress => null;
+  @override
+  Color get graphPaintColor => accent;
   const _GraphTaskCheckbox({
     required this.completed,
     required this.accent,

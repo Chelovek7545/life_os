@@ -9,12 +9,14 @@ class _SceneSlot extends ParentDataWidget<_SceneData> {
     this.extent,
     this.visibility = 1,
     this.dragPosition,
+    this.painter,
   });
 
   final Offset position;
   final Size? extent;
   final double visibility;
   final Offset Function()? dragPosition;
+  final CustomPainter? painter;
 
   @override
   Type get debugTypicalAncestorWidgetClass => _GraphScene;
@@ -23,6 +25,10 @@ class _SceneSlot extends ParentDataWidget<_SceneData> {
   void applyParentData(RenderObject renderObject) {
     final data = renderObject.parentData! as _SceneData;
     final scene = renderObject.parent! as _RenderGraphScene;
+    if (data.painter != painter) {
+      data.painter = painter;
+      scene.markNeedsPaint();
+    }
     if (data.dragPosition != dragPosition) {
       data.dragPosition = dragPosition;
       if (dragPosition == null) {
@@ -45,6 +51,7 @@ class _SceneSlot extends ParentDataWidget<_SceneData> {
 }
 
 class _SceneData extends ContainerBoxParentData<RenderBox> {
+  CustomPainter? painter;
   Size? extent;
   double visibility = 1;
   Offset Function()? dragPosition;
@@ -189,6 +196,13 @@ class _RenderGraphScene extends RenderBox
       final data = child.parentData! as _SceneData;
       final at = offset + data.offset;
       if (data.visibility == 1) {
+        if (data.painter case final painter?) {
+          final canvas = context.canvas;
+          canvas.save();
+          canvas.translate(at.dx, at.dy);
+          painter.paint(canvas, child.size);
+          canvas.restore();
+        }
         context.paintChild(child, at);
       } else if (data.visibility > 0) {
         final card = child;

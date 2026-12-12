@@ -230,7 +230,28 @@ Life OS — личный органайзер на Flutter/Dart с локаль�
 - `graph_canvas`: общий канвас и жесты; не знает бизнес-модули.
   GraphView использует _RenderGraphScene (RenderBox) для размещения, hit testing
   и сворачивания карточек. Сетку, рамки, связи, выделение и оформление карточек
-  рисуют CustomPainter. Текст, кнопки, редакторы и превью остаются виджетами.
+  рисуют CustomPainter. GraphNodeCard использует CardText/CardIcon с собственным
+  RenderBox и кэшируемым TextPainter; прогресс GraphTaskProgress рисует Canvas.
+  GraphView.nodePainterBuilder используется в двух опциональных режимах.
+  «Движок 2 · экспериментальный» (CanvasDisplayOptions.experimentalEngine,
+  по умолчанию false) подключает sceneCardAdapter. _SceneCards рисует все
+  поддержанные бизнес-карточки, включая выделенные, одним CustomPaint.
+  Общие жесты используют GraphSpatialIndex, анимации обслуживает один Ticker.
+  Заметки, вложения, ввод и неподдержанные поля сохраняют виджеты. При выключении
+  второго движка восстанавливается предыдущий выбор passiveCards.
+  В первом движке nodePainterBuilder подключает пассивные карточки к общему проходу
+  _RenderGraphScene через painter в _SceneData только при включённой опции
+  «Оптимизация · пассивные карточки» в отображении
+  канваса. CanvasDisplayOptions.passiveCards по умолчанию false; отсутствие поля
+  в старой доске означает обычное оформление. Настройка меняется сразу и следует
+  общему переключателю сохранения в .canvas (pulse.displaySettings.passiveCards).
+  Для указателя и доступности
+  остаются компактные прокси. Выделение включает прежний интерактивный виджет.
+  paintGraphCard собирает визуальные данные из зарегистрированной карточки;
+  GraphCardPaintValue описывает специальные поля, неизвестные поля сохраняют
+  виджетное представление. Текст, метаданные, статус и прогресс не скрываются
+  при отдалении. showLabels/showDetails и размер карточки действуют как прежде.
+  Связи используют точную globalPosition при жестах пассивной карточки.
   Drag обновляет смещения через _motion без setState на каждом движении.
   Подробности и проверки в docs/lifegraph-plugin.md.
 - `graph_components`: общие карточки и формы через `GraphNodeData`, `GraphNodeDraft`, `GraphNodeComponentSpec`; оформление через `GraphComponentPalette` в теме.

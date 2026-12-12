@@ -3,11 +3,14 @@ import 'package:graph_ui/graph_ui.dart';
 import 'component_spec.dart';
 import 'graph_forms.dart';
 import 'graph_node_card.dart';
+import 'painted_card.dart';
 
 GraphNodePresentation graphNodePresentation(GraphNodeComponentSpec spec) =>
     GraphNodePresentation(
       kind: spec.kind,
       size: spec.size,
+      scenePainter: (context, node, interaction) =>
+          paintGraphCard(context, node, interaction, spec),
       builder: (_, node, interaction) => GraphNodeCard(
         node: node,
         spec: spec,

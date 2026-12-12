@@ -6,6 +6,7 @@ import 'package:graph_api/graph_api.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'component_spec.dart';
 import 'palette.dart';
+import 'card_text.dart';
 
 class GraphNodeCard extends StatefulWidget {
   final GraphNodeInteraction state;
@@ -72,6 +73,8 @@ class _GraphNodeCardState extends State<GraphNodeCard>
 
   bool get _isRound => widget.spec.round;
 
+  bool get _fullDetails => true;
+
   @override
   Widget build(BuildContext context) {
     final n = widget.node;
@@ -116,6 +119,7 @@ class _GraphNodeCardState extends State<GraphNodeCard>
                     highlighted: _palette.surfaceBright,
                     accent: _accent,
                     round: _isRound,
+                    detailed: _fullDetails,
                     hover: _hover,
                     selection: _selection,
                   ),
@@ -367,7 +371,7 @@ class _GraphNodeCardState extends State<GraphNodeCard>
   }
 
   Widget _buildRoundContent(GraphNodeData node) {
-    final details = widget.state.showDetails
+    final details = widget.state.showDetails && _fullDetails
         ? widget.spec.details?.call(context, node, widget.state)
         : null;
     return Padding(
@@ -388,7 +392,9 @@ class _GraphNodeCardState extends State<GraphNodeCard>
                     color: _accent.withValues(alpha: .18),
                     border: Border.all(color: _accent.withValues(alpha: .6)),
                   ),
-                  child: Icon(widget.spec.icon, color: _accent, size: 22),
+                  child: Center(
+                    child: CardIcon(widget.spec.icon, color: _accent, size: 22),
+                  ),
                 ),
                 const SizedBox(height: 5),
               ],
@@ -408,34 +414,30 @@ class _GraphNodeCardState extends State<GraphNodeCard>
     );
   }
 
-  Widget _title(String title, {bool centered = false}) => LayoutBuilder(
-    builder: (context, space) {
-      final lineHeight = MediaQuery.textScalerOf(context).scale(13) * 1.2;
-      return Text(
-        title,
-        maxLines: (space.maxHeight / lineHeight).floor().clamp(1, 4),
-        textAlign: centered ? TextAlign.center : TextAlign.start,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: _palette.onSurface,
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          height: 1.15,
-        ),
-      );
-    },
+  Widget _title(String title, {bool centered = false}) => CardText(
+    title,
+    maxLines: 4,
+    fitLines: true,
+    textAlign: centered ? TextAlign.center : TextAlign.start,
+    style: TextStyle(
+      color: _palette.onSurface,
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+      height: 1.15,
+    ),
   );
 
   Widget _buildRectContent(GraphNodeData node) {
     final state = widget.state;
-    final badge = state.showDetails
+    final badge = state.showDetails && _fullDetails
         ? widget.spec.badge?.call(context, node)
         : null;
-    final details = state.showDetails
+    final details = state.showDetails && _fullDetails
         ? widget.spec.details?.call(context, node, state)
         : null;
     final showDescription =
         state.showDetails &&
+        _fullDetails &&
         widget.spec.details == null &&
         node.subtitle.isNotEmpty;
     return Padding(
@@ -452,6 +454,7 @@ class _GraphNodeCardState extends State<GraphNodeCard>
               space.maxWidth >= 42;
           final showLabel =
               state.showLabels &&
+              _fullDetails &&
               space.maxHeight >=
                   labelHeight +
                       titleBudget +
@@ -461,10 +464,9 @@ class _GraphNodeCardState extends State<GraphNodeCard>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (showLabel) ...[
-                Text(
+                CardText(
                   widget.spec.labelFor(context),
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: _accent,
                     fontSize: 9,
@@ -480,7 +482,7 @@ class _GraphNodeCardState extends State<GraphNodeCard>
                   children: [
                     if (space.maxWidth >= 52) ...[
                       widget.spec.leading?.call(context, node, widget.state) ??
-                          Icon(widget.spec.icon, color: _accent, size: 18),
+                          CardIcon(widget.spec.icon, color: _accent, size: 18),
                       const SizedBox(width: 6),
                     ],
                     if (state.showLabels) Expanded(child: _title(node.title)),
@@ -497,10 +499,9 @@ class _GraphNodeCardState extends State<GraphNodeCard>
                         Expanded(child: details)
                       else if (showDescription)
                         Expanded(
-                          child: Text(
+                          child: CardText(
                             node.subtitle,
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: _palette.onSurfaceVariant,
                               fontSize: 10,
@@ -536,6 +537,7 @@ class _NodeSurfacePainter extends CustomPainter {
     required this.highlighted,
     required this.accent,
     required this.round,
+    required this.detailed,
     required this.hover,
     required this.selection,
   }) : super(repaint: Listenable.merge([hover, selection]));
@@ -544,46 +546,23 @@ class _NodeSurfacePainter extends CustomPainter {
   final Color highlighted;
   final Color accent;
   final bool round;
+  final bool detailed;
   final Animation<double> hover;
   final Animation<double> selection;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = selection.value;
-    final width = 1.2 + .4 * t;
-    final bounds = Offset.zero & size;
-    final shape = RRect.fromRectAndRadius(
-      bounds,
-      Radius.circular(round ? size.width / 2 : 13),
+    paintGraphNodeSurface(
+      canvas,
+      size,
+      surface: surface,
+      highlighted: highlighted,
+      accent: accent,
+      round: round,
+      detailed: detailed,
+      hover: hover.value,
+      selection: selection.value,
     );
-    final shadow = BoxShadow(
-      color: accent.withValues(alpha: .18 + .27 * t),
-      blurRadius: 14 + 6 * t,
-      offset: const Offset(0, 4),
-      spreadRadius: t,
-    );
-    canvas.drawRRect(
-      shape.shift(shadow.offset).inflate(shadow.spreadRadius),
-      shadow.toPaint(),
-    );
-    canvas.drawRRect(
-      shape,
-      Paint()..color = Color.lerp(surface, highlighted, hover.value)!,
-    );
-    canvas.drawRRect(
-      shape.deflate(width / 2),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
-        ..color = Color.lerp(accent.withValues(alpha: .55), Colors.white, t)!,
-    );
-    if (!round) {
-      Border(left: BorderSide(color: accent, width: 4)).paint(
-        canvas,
-        bounds.deflate(width),
-        borderRadius: BorderRadius.circular(12),
-      );
-    }
   }
 
   @override
@@ -592,8 +571,59 @@ class _NodeSurfacePainter extends CustomPainter {
       highlighted != old.highlighted ||
       accent != old.accent ||
       round != old.round ||
+      detailed != old.detailed ||
       hover != old.hover ||
       selection != old.selection;
+}
+
+void paintGraphNodeSurface(
+  Canvas canvas,
+  Size size, {
+  required Color surface,
+  required Color highlighted,
+  required Color accent,
+  required bool round,
+  required bool detailed,
+  required double hover,
+  required double selection,
+}) {
+  final t = selection;
+  final width = 1.2 + .4 * t;
+  final bounds = Offset.zero & size;
+  final shape = RRect.fromRectAndRadius(
+    bounds,
+    Radius.circular(round ? size.width / 2 : 13),
+  );
+  final shadow = BoxShadow(
+    color: accent.withValues(alpha: .18 + .27 * t),
+    blurRadius: 14 + 6 * t,
+    offset: const Offset(0, 4),
+    spreadRadius: t,
+  );
+  if (detailed) {
+    canvas.drawRRect(
+      shape.shift(shadow.offset).inflate(shadow.spreadRadius),
+      shadow.toPaint(),
+    );
+  }
+  canvas.drawRRect(
+    shape,
+    Paint()..color = Color.lerp(surface, highlighted, hover)!,
+  );
+  canvas.drawRRect(
+    shape.deflate(width / 2),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..color = Color.lerp(accent.withValues(alpha: .55), Colors.white, t)!,
+  );
+  if (!round) {
+    Border(left: BorderSide(color: accent, width: 4)).paint(
+      canvas,
+      bounds.deflate(width),
+      borderRadius: BorderRadius.circular(12),
+    );
+  }
 }
 
 class GraphNodeMetaChip extends StatelessWidget {

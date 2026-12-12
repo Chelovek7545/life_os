@@ -12,6 +12,8 @@ class CanvasDisplayOptions {
     this.projectProgress = true,
     this.goalProgress = false,
     this.centerEditedTask = true,
+    this.passiveCards = false,
+    this.experimentalEngine = false,
     this.focusZoom = .85,
     this.filters = const CanvasFilters(),
   });
@@ -19,6 +21,8 @@ class CanvasDisplayOptions {
   final double nodeScale;
   final bool grid, straight, animations, labels, details;
   final bool projectProgress, goalProgress, centerEditedTask;
+  final bool passiveCards;
+  final bool experimentalEngine;
   final double focusZoom;
   final CanvasFilters filters;
 
@@ -45,6 +49,11 @@ class CanvasDisplayOptions {
       projectProgress: flag('projectProgress', defaults.projectProgress),
       goalProgress: flag('goalProgress', defaults.goalProgress),
       centerEditedTask: flag('centerEditedTask', defaults.centerEditedTask),
+      passiveCards: flag('passiveCards', defaults.passiveCards),
+      experimentalEngine: flag(
+        'experimentalEngine',
+        defaults.experimentalEngine,
+      ),
       filters: CanvasFilters.read(data['filters']),
     );
   }
@@ -60,6 +69,8 @@ class CanvasDisplayOptions {
     'projectProgress': projectProgress,
     'goalProgress': goalProgress,
     'centerEditedTask': centerEditedTask,
+    'passiveCards': passiveCards,
+    'experimentalEngine': experimentalEngine,
     'filters': filters.toJson(),
   };
 
@@ -74,6 +85,8 @@ class CanvasDisplayOptions {
     bool? projectProgress,
     bool? goalProgress,
     bool? centerEditedTask,
+    bool? passiveCards,
+    bool? experimentalEngine,
     CanvasFilters? filters,
   }) => CanvasDisplayOptions(
     nodeScale: nodeScale ?? this.nodeScale,
@@ -86,6 +99,8 @@ class CanvasDisplayOptions {
     projectProgress: projectProgress ?? this.projectProgress,
     goalProgress: goalProgress ?? this.goalProgress,
     centerEditedTask: centerEditedTask ?? this.centerEditedTask,
+    passiveCards: passiveCards ?? this.passiveCards,
+    experimentalEngine: experimentalEngine ?? this.experimentalEngine,
     filters: filters ?? this.filters,
   );
 }

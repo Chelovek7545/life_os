@@ -121,6 +121,39 @@ class CanvasDisplayMenu extends StatelessWidget {
         const SizedBox(height: 12),
         _group([
           _toggle(
+            'experimental-engine',
+            Icons.layers_outlined,
+            context.l10n.canvasExperimentalEngine,
+            value.experimentalEngine,
+            (v) => onChanged(value.copyWith(experimentalEngine: v)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Text(
+              context.l10n.canvasExperimentalEngineHelp,
+              style: AppTypography.bodySm.copyWith(fontSize: 12),
+            ),
+          ),
+          if (!value.experimentalEngine) ...[
+            _toggle(
+              'passive-cards',
+              Icons.speed_rounded,
+              context.l10n.canvasPassiveCards,
+              value.passiveCards,
+              (v) => onChanged(value.copyWith(passiveCards: v)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Text(
+                context.l10n.canvasPassiveCardsHelp,
+                style: AppTypography.bodySm.copyWith(fontSize: 12),
+              ),
+            ),
+          ],
+        ]),
+        const SizedBox(height: 12),
+        _group([
+          _toggle(
             'labels',
             Icons.title_rounded,
             context.l10n.cardLabels,

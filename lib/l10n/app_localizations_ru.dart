@@ -1198,6 +1198,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get cardDetails => 'Подробности карточек';
 
   @override
+  String get canvasPassiveCards => 'Оптимизация · пассивные карточки';
+
+  @override
+  String get canvasExperimentalEngine => 'Движок 2 · экспериментальный';
+
+  @override
+  String get canvasExperimentalEngineHelp =>
+      'Рисует карточки вместе, включая выделенные. При отключении вернётся прежний режим карточек.';
+
+  @override
+  String get canvasPassiveCardsHelp =>
+      'Упрощённое оформление невыделенных карточек для больших досок. При выделении возвращается обычный вид. Текст и детали сохраняются.';
+
+  @override
   String get projectTaskProgress => 'Прогресс задач в проектах';
 
   @override

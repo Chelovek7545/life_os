@@ -2258,6 +2258,30 @@ abstract class AppLocalizations {
   /// **'Подробности карточек'**
   String get cardDetails;
 
+  /// No description provided for @canvasPassiveCards.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оптимизация · пассивные карточки'**
+  String get canvasPassiveCards;
+
+  /// No description provided for @canvasExperimentalEngine.
+  ///
+  /// In ru, this message translates to:
+  /// **'Движок 2 · экспериментальный'**
+  String get canvasExperimentalEngine;
+
+  /// No description provided for @canvasExperimentalEngineHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Рисует карточки вместе, включая выделенные. При отключении вернётся прежний режим карточек.'**
+  String get canvasExperimentalEngineHelp;
+
+  /// No description provided for @canvasPassiveCardsHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Упрощённое оформление невыделенных карточек для больших досок. При выделении возвращается обычный вид. Текст и детали сохраняются.'**
+  String get canvasPassiveCardsHelp;
+
   /// No description provided for @projectTaskProgress.
   ///
   /// In ru, this message translates to:

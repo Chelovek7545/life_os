@@ -2,7 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_components/graph_components.dart';
 
-class GraphTaskProgress extends StatelessWidget {
+class GraphTaskProgress extends StatelessWidget implements GraphCardPaintValue {
+  @override
+  Future<void> Function()? get graphPaintTap => null;
+  @override
+  String get graphPaintText => showPercentage
+      ? '${((progress.total == 0 ? 0 : progress.completed / progress.total) * 100).round()}%'
+      : '${progress.completed}/${progress.total}';
+  @override
+  double get graphPaintProgress =>
+      (progress.total == 0 ? 0.0 : progress.completed / progress.total).clamp(
+        0,
+        1,
+      );
+  @override
+  IconData? get graphPaintIcon => null;
+  @override
+  Color get graphPaintColor => color;
   const GraphTaskProgress({
     super.key,
     required this.progress,
@@ -29,15 +45,22 @@ class GraphTaskProgress extends StatelessWidget {
         spacing: 6,
         children: [
           Expanded(
-            child: LinearProgressIndicator(
-              value: fraction,
-              minHeight: 5,
-              borderRadius: BorderRadius.circular(8),
-              color: color,
-              backgroundColor: palette.surfaceContainerHigh,
-              semanticsLabel: context.l10n.graphTaskProgress(
+            child: Semantics(
+              label: context.l10n.graphTaskProgress(
                 progress.completed,
                 progress.total,
+              ),
+              value: '${(fraction * 100).round()}%',
+              child: SizedBox(
+                height: 5,
+                child: CustomPaint(
+                  painter: _ProgressPainter(
+                    fraction.clamp(0, 1),
+                    color,
+                    palette.surfaceContainerHigh,
+                    Directionality.of(context),
+                  ),
+                ),
               ),
             ),
           ),
@@ -56,4 +79,41 @@ class GraphTaskProgress extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ProgressPainter extends CustomPainter {
+  const _ProgressPainter(this.fraction, this.color, this.track, this.direction);
+  final double fraction;
+  final Color color;
+  final Color track;
+  final TextDirection direction;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    final radius = Radius.circular(size.height / 2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bounds, radius),
+      Paint()..color = track,
+    );
+    if (fraction <= 0) return;
+    final width = size.width * fraction;
+    final bar = Rect.fromLTWH(
+      direction == TextDirection.rtl ? size.width - width : 0,
+      0,
+      width,
+      size.height,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bar, radius),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ProgressPainter old) =>
+      fraction != old.fraction ||
+      color != old.color ||
+      track != old.track ||
+      direction != old.direction;
 }

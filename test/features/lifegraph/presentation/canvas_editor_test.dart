@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../../../support/canvas_finders.dart';
+import 'package:life_os/core/ui/graph_task_progress.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,11 +134,11 @@ void main() {
     await tester.pumpAndSettle();
     await expectBlurredEdge(169, minimumContrast: 55);
     final noteMenu = find.ancestor(
-      of: find.text('Заметка'),
+      of: canvasText('Заметка'),
       matching: find.byType(BackdropFilter),
     );
     expect(tester.getSize(noteMenu).width, lessThanOrEqualTo(272));
-    await tester.tap(find.text('Редактировать'));
+    await tester.tap(canvasText('Редактировать'));
     await tester.pumpAndSettle();
     expect(await noteAction, GraphNoteMenuAction.edit);
   });
@@ -166,7 +168,7 @@ void main() {
       actions: const [CanvasContextOption(1, 'Действие', Icons.edit_outlined)],
     );
     await tester.pumpAndSettle();
-    final item = find.text('Действие');
+    final item = canvasText('Действие');
     final menu = tester.getRect(
       find.ancestor(of: item, matching: find.byType(BackdropFilter)),
     );
@@ -203,7 +205,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    expect(find.text('Доска редактора'), findsOneWidget);
+    expect(canvasText('Доска редактора'), findsOneWidget);
     expect(
       tester.widget<graph.GraphView>(find.byType(graph.GraphView)).theme,
       same(AppGraphThemes.dark),
@@ -309,18 +311,18 @@ void main() {
     expect(displayBounds.top, closeTo(settingsBounds.bottom + 8, .5));
     expect(displayBounds.right, closeTo(1200 - 12, .5));
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('Применить'), findsNothing);
+    expect(canvasText('Применить'), findsNothing);
     final focusZoom = find.byKey(const ValueKey('canvas-focus-zoom'));
-    expect(find.text('Приближение к ноде · 85%'), findsOneWidget);
+    expect(canvasText('Приближение к ноде · 85%'), findsOneWidget);
     await tester.drag(focusZoom, const Offset(-500, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Приближение к ноде · 50%'), findsOneWidget);
-    await tester.ensureVisible(find.text('Сетка'));
-    await tester.tap(find.text('Сетка'));
+    expect(canvasText('Приближение к ноде · 50%'), findsOneWidget);
+    await tester.ensureVisible(canvasText('Сетка'));
+    await tester.tap(canvasText('Сетка'));
     await tester.pumpAndSettle();
     expect(tester.widget<graph.GraphView>(graphView).showGrid, isFalse);
-    await tester.ensureVisible(find.text('Анимации'));
-    await tester.tap(find.text('Анимации'));
+    await tester.ensureVisible(canvasText('Анимации'));
+    await tester.tap(canvasText('Анимации'));
     await tester.pumpAndSettle();
     final view = tester.widget<graph.GraphView>(find.byType(graph.GraphView));
     expect(view.showGrid, isFalse);
@@ -331,11 +333,11 @@ void main() {
 
     await tester.tap(find.byTooltip('Фильтры канваса'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Выполнено'));
-    await tester.tap(find.text('Выполнено'));
+    await tester.ensureVisible(canvasText('Выполнено'));
+    await tester.tap(canvasText('Выполнено'));
     await tester.pumpAndSettle();
-    expect(find.text(task.title), findsNothing);
-    expect(find.text('Применить'), findsNothing);
+    expect(canvasText(task.title), findsNothing);
+    expect(canvasText('Применить'), findsNothing);
     expect(find.byKey(const ValueKey('canvas-filters-panel')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('canvas-filters-close')));
     await tester.pumpAndSettle();
@@ -348,7 +350,7 @@ void main() {
     expect(find.byKey(const ValueKey('canvas-search-results')), findsNothing);
     await tester.enterText(find.byType(TextField), 'экспорт');
     await tester.pumpAndSettle();
-    await tester.tap(find.text(task.title).last);
+    await tester.tap(canvasText(task.title).last);
     await tester.pumpAndSettle();
     final bounds = view.camera!.screenBoundsOfNode(task.id)!;
     expect(bounds.center.dx, closeTo(600, .5));
@@ -420,7 +422,7 @@ void main() {
     final moreBounds = tester.getRect(moreButton);
     await tester.tap(moreButton);
     await tester.pumpAndSettle();
-    final focusAction = find.text('Показать в центре');
+    final focusAction = canvasText('Показать в центре');
     expect(focusAction, findsOneWidget);
     final moreMenu = tester.getRect(
       find.ancestor(of: focusAction, matching: find.byType(BackdropFilter)),
@@ -470,18 +472,18 @@ void main() {
     await tester.tap(find.byTooltip('Экспорт канваса'));
     await tester.pumpAndSettle();
     for (final format in CanvasExportFormat.values) {
-      expect(find.text(format.label), findsOneWidget);
+      expect(canvasText(format.label), findsOneWidget);
     }
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(settings);
     await tester.pumpAndSettle();
-    expect(find.text('Приближение к ноде · 50%'), findsOneWidget);
-    await tester.tap(find.text('Сбросить'));
+    expect(canvasText('Приближение к ноде · 50%'), findsOneWidget);
+    await tester.tap(canvasText('Сбросить'));
     await tester.pumpAndSettle();
     expect(SettingsService.canvasFocusZoom.value, .85);
-    expect(find.text('Приближение к ноде · 85%'), findsOneWidget);
+    expect(canvasText('Приближение к ноде · 85%'), findsOneWidget);
     expect(tester.widget<graph.GraphView>(graphView).showGrid, isTrue);
     await disposeTestApp(tester, app);
   });
@@ -565,7 +567,7 @@ void main() {
         home: Scaffold(body: CanvasesPanel(model: app.pulseScreenViewModel)),
       ),
     );
-    await tester.runAsync(() => tester.tap(find.text('Первая доска')));
+    await tester.runAsync(() => tester.tap(canvasText('Первая доска')));
     final switcher = find.byTooltip('Переключить канвас');
     await _until(tester, switcher);
     await tester.pumpAndSettle();
@@ -580,11 +582,11 @@ void main() {
     expect(menu.right, lessThan(360));
     final current = find.widgetWithText(OutlinedButton, 'Первая доска');
     expect(tester.widget<OutlinedButton>(current).onPressed, isNull);
-    expect(find.text('Текущий канвас'), findsOneWidget);
+    expect(canvasText('Текущий канвас'), findsOneWidget);
     expect(find.byTooltip('Закрыть').hitTestable(), findsOneWidget);
     await tester.tap(find.byTooltip('Закрыть'));
     await tester.pumpAndSettle();
-    expect(find.text('Текущий канвас'), findsNothing);
+    expect(canvasText('Текущий канвас'), findsNothing);
     await tester.tap(switcher);
     await tester.pumpAndSettle();
     final camera = tester
@@ -601,10 +603,10 @@ void main() {
     expect(camera.viewportCenter, isNot(beforeDrag));
     await tester.tap(switcher);
     await tester.pumpAndSettle();
-    await tester.runAsync(() => tester.tap(find.text('Вторая доска')));
+    await tester.runAsync(() => tester.tap(canvasText('Вторая доска')));
     final header = find.descendant(
       of: find.byType(LifeGraphScreen),
-      matching: find.text('Вторая доска'),
+      matching: canvasText('Вторая доска'),
     );
     await _until(tester, header);
     await tester.pumpAndSettle();
@@ -635,12 +637,12 @@ void main() {
 
     Future<void> submit(String name) async {
       await tester.enterText(find.byType(TextField).first, name);
-      await tester.runAsync(() => tester.tap(find.text('Создать')));
+      await tester.runAsync(() => tester.tap(canvasText('Создать')));
       await _until(
         tester,
         find.descendant(
           of: find.byType(graph.GraphView),
-          matching: find.text(name),
+          matching: canvasText(name),
         ),
       );
       await tester.pumpAndSettle();
@@ -648,8 +650,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Добавить карточку'));
     await tester.pumpAndSettle();
-    expect(find.text('Добавить из списка'), findsOneWidget);
-    await tester.tap(find.text('Создать задачу'));
+    expect(canvasText('Добавить из списка'), findsOneWidget);
+    await tester.tap(canvasText('Создать задачу'));
     await tester.pumpAndSettle();
     await submit('Задача с канваса');
 
@@ -659,7 +661,7 @@ void main() {
       buttons: kSecondaryMouseButton,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Создать проект'));
+    await tester.tap(canvasText('Создать проект'));
     await tester.pumpAndSettle();
     await submit('Проект с канваса');
 
@@ -730,7 +732,7 @@ void main() {
           home: LifeGraphScreen(viewModel: editor),
         ),
       );
-      await _until(tester, find.text(task.title));
+      await _until(tester, canvasText(task.title));
       final camera = tester
           .widget<graph.GraphView>(find.byType(graph.GraphView))
           .camera!;
@@ -744,13 +746,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Редактировать карточку'));
-      final title = find.text('Редактировать задачу');
+      final title = canvasText('Редактировать задачу');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
       final entering = tester.getTopLeft(title).dx;
       final projectField = find.byType(DropdownButtonFormField<String>);
       await _until(tester, projectField);
-      await _until(tester, find.text(next.title));
+      await _until(tester, canvasText(next.title));
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(title).dx, lessThan(entering));
       expect(tester.getTopLeft(title).dx, greaterThan(690));
@@ -763,16 +765,16 @@ void main() {
       expect(taskCenter.dx, closeTo((viewport.left + panelLeft) / 2, .5));
       expect(taskCenter.dy, closeTo(viewport.center.dy, .5));
       expect(camera.scale.value, closeTo(scaleBeforeEditor, .001));
-      expect(find.text('Предыдущая задача'), findsOneWidget);
-      expect(find.text(previous.title), findsOneWidget);
-      expect(find.text('Следующая задача'), findsOneWidget);
+      expect(canvasText('Предыдущая задача'), findsOneWidget);
+      expect(canvasText(previous.title), findsOneWidget);
+      expect(canvasText('Следующая задача'), findsOneWidget);
       await tester.runAsync(
         () => app.tasksRepository.updateTask(
           next.copyWith(title: 'Отправить протокол'),
         ),
       );
-      await _until(tester, find.text('Отправить протокол'));
-      expect(find.text(next.title), findsNothing);
+      await _until(tester, canvasText('Отправить протокол'));
+      expect(canvasText(next.title), findsNothing);
 
       final before = camera.screenBoundsOfNode(task.id)!.center;
       await tester.dragFrom(const Offset(260, 300), const Offset(85, 55));
@@ -811,13 +813,13 @@ void main() {
       await tester.ensureVisible(priority);
       await tester.tap(priority);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Высокий').last);
+      await tester.tap(canvasText('Высокий').last);
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(projectField);
       await tester.tap(projectField);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(project.name).last);
+      await tester.tap(canvasText(project.name).last);
       await tester.pumpAndSettle();
 
       final clearDeadline = find.byTooltip('Очистить дату · Дедлайн');
@@ -833,10 +835,10 @@ void main() {
       );
       calendar.onDateChanged(DateTime(2027, 1, 13));
       await tester.pump();
-      await tester.tap(find.text('Выбрать'));
+      await tester.tap(canvasText('Выбрать'));
       await tester.pumpAndSettle();
 
-      await tester.runAsync(() => tester.tap(find.text('Сохранить')));
+      await tester.runAsync(() => tester.tap(canvasText('Сохранить')));
       await _until(tester, title, exists: false);
       await tester.pumpAndSettle();
       expect(title, findsNothing);
@@ -877,7 +879,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: LifeGraphScreen(viewModel: editor)),
     );
-    await _until(tester, find.text(task.title));
+    await _until(tester, canvasText(task.title));
     final camera = tester
         .widget<graph.GraphView>(find.byType(graph.GraphView))
         .camera!;
@@ -978,10 +980,10 @@ void main() {
       () => tester.tap(find.byIcon(Icons.account_tree_outlined).hitTestable()),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Только обычные'), findsOneWidget);
-    expect(find.text('Только пунктирные'), findsOneWidget);
-    await tester.runAsync(() => tester.tap(find.text('Только пунктирные')));
-    await _until(tester, find.text(next.title));
+    expect(canvasText('Только обычные'), findsOneWidget);
+    expect(canvasText('Только пунктирные'), findsOneWidget);
+    await tester.runAsync(() => tester.tap(canvasText('Только пунктирные')));
+    await _until(tester, canvasText(next.title));
     await tester.pumpAndSettle();
     expect(editor.nodeById(child.id), isNull);
     expect(
@@ -996,12 +998,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Достроить дерево').hitTestable().last);
     await tester.pumpAndSettle();
-    await tester.runAsync(() => tester.tap(find.text('Только обычные')));
-    await _until(tester, find.text(child.title));
+    await tester.runAsync(() => tester.tap(canvasText('Только обычные')));
+    await _until(tester, canvasText(child.title));
     await tester.pumpAndSettle();
 
     expect(editor.nodeById(child.id)?.parentId, task.id);
-    expect(find.text(child.title), findsOneWidget);
+    expect(canvasText(child.title), findsOneWidget);
   });
 
   testWidgets(
@@ -1031,7 +1033,7 @@ void main() {
           .camera!;
       camera.focusCard(task.id);
       await tester.pumpAndSettle();
-      final card = find.byType(GraphNodeCard).hitTestable();
+      final card = canvasCards().hitTestable();
       expect(card, findsOneWidget);
       final cursor = tester.getCenter(card);
       final position = editor.graph.single.position;
@@ -1115,8 +1117,8 @@ void main() {
     await tester.pumpAndSettle();
     camera.zoomBy(1 / camera.scale.value);
     await tester.pumpAndSettle();
-    expect(find.text(far.title), findsNothing);
-    expect(find.text(near.title).hitTestable(), findsOneWidget);
+    expect(canvasText(far.title), findsNothing);
+    expect(canvasText(near.title).hitTestable(), findsOneWidget);
 
     final nearPosition = editor.graph
         .firstWhere((node) => node.id == near.id)
@@ -1141,13 +1143,13 @@ void main() {
       buttons: kSecondaryMouseButton,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Создать задачу'));
+    await tester.tap(canvasText('Создать задачу'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Новая за краем');
-    await tester.runAsync(() => tester.tap(find.text('Создать')));
+    await tester.runAsync(() => tester.tap(canvasText('Создать')));
     await _until(
       tester,
-      find.descendant(of: graphView, matching: find.text('Новая за краем')),
+      find.descendant(of: graphView, matching: canvasText('Новая за краем')),
     );
     final created = editor.graph.singleWhere(
       (node) => node.label == 'Новая за краем',
@@ -1204,8 +1206,8 @@ void main() {
       buttons: kSecondaryMouseButton,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Объединить в рамку'));
-    final header = find.text('Группа');
+    await tester.tap(canvasText('Объединить в рамку'));
+    final header = canvasText('Группа');
     await _until(tester, header);
     await tester.pumpAndSettle();
     final frame = editor.canvasFrames.value.single;
@@ -1294,9 +1296,9 @@ void main() {
     }
 
     await openFrameMenu();
-    expect(find.text('Переименовать рамку'), findsNothing);
+    expect(canvasText('Переименовать рамку'), findsNothing);
     await openFrameMenu();
-    await tester.tap(find.text('Переименовать рамку'));
+    await tester.tap(canvasText('Переименовать рамку'));
     await tester.pumpAndSettle();
     final titleField = find.byKey(ValueKey('frame-title-editor:${frame.id}'));
     expect(titleField, findsOneWidget);
@@ -1304,13 +1306,13 @@ void main() {
     expect(frameOnScreen().contains(tester.getTopLeft(titleField)), isTrue);
     await tester.enterText(titleField, 'Рабочая группа');
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    final renamed = find.text('Рабочая группа');
+    final renamed = canvasText('Рабочая группа');
     await _until(tester, renamed);
     await tester.pumpAndSettle();
     expect(editor.canvasFrames.value.single.label, 'Рабочая группа');
 
     await openFrameMenu();
-    await tester.tap(find.text('Переименовать рамку'));
+    await tester.tap(canvasText('Переименовать рамку'));
     await tester.pumpAndSettle();
     await tester.enterText(titleField, 'Отменённое название');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -1319,7 +1321,7 @@ void main() {
     expect(editor.canvasFrames.value.single.label, 'Рабочая группа');
 
     await openFrameMenu(secondary: true);
-    await tester.tap(find.text('Удалить рамку'));
+    await tester.tap(canvasText('Удалить рамку'));
     await _until(tester, renamed, exists: false);
     expect(editor.canvasFrames.value, isEmpty);
     expect(editor.graph, hasLength(2));
@@ -1327,7 +1329,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Добавить карточку'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Создать рамку'));
+    await tester.tap(canvasText('Создать рамку'));
     await _until(tester, header);
     expect(
       editor.canvasFrames.value.single.bounds.center,
@@ -1389,7 +1391,7 @@ void main() {
     final moved = camera.screenBoundsOfNode(outside.id)!;
     expect((moved.topLeft - before.topLeft - delta).distance, lessThan(.01));
     await tester.dragFrom(
-      tester.getCenter(find.text('Группа')),
+      tester.getCenter(canvasText('Группа')),
       const Offset(45, 28),
       kind: PointerDeviceKind.mouse,
     );
@@ -1547,34 +1549,48 @@ void main() {
     await tester.pumpAndSettle();
 
     Finder cardWithTitle(String title) => find.ancestor(
-      of: find.text(title),
-      matching: find.byType(GraphNodeCard),
+      of: canvasText(title),
+      matching: canvasCards(),
+      matchRoot: true,
     );
     final projectCard = cardWithTitle(project.name);
     final goalCard = cardWithTitle(goal.name);
     final projectProgress = find.descendant(
       of: projectCard,
-      matching: find.text('50%'),
+      matching: canvasText('50%'),
     );
     final projectScale = find.descendant(
       of: projectCard,
-      matching: find.byType(LinearProgressIndicator),
+      matching: find.byElementPredicate((element) {
+        final w = element.widget;
+        return w is GraphTaskProgress ||
+            (w is Semantics && w.properties.value == '50%' &&
+             element.findAncestorWidgetOfExactType<GraphTaskProgress>() == null);
+      }),
     );
     final goalProgress = find.descendant(
       of: goalCard,
-      matching: find.text('1/2'),
+      matching: canvasText('1/2'),
     );
     final goalScale = find.descendant(
       of: goalCard,
-      matching: find.byType(LinearProgressIndicator),
+      matching: find.byElementPredicate((element) {
+        final w = element.widget;
+        return w is GraphTaskProgress ||
+            (w is Semantics && w.properties.value == '50%' &&
+             element.findAncestorWidgetOfExactType<GraphTaskProgress>() == null);
+      }),
     );
-    final deadline = find.textContaining('До ');
+    final deadline = find.byWidgetPredicate(
+      (w) =>
+          (w is Text && (w.data?.startsWith('До ') ?? false)) ||
+          (w is Semantics && (w.properties.label?.startsWith('До ') ?? false)),
+    );
     expect(projectProgress, findsOneWidget);
     expect(projectScale, findsOneWidget);
-    final projectIndicator = tester.widget<LinearProgressIndicator>(
-      projectScale,
-    );
-    expect(projectIndicator.value, .5);
+    final projectValue = tester.widget(projectScale);
+    expect(projectValue is GraphTaskProgress ? projectValue.graphPaintProgress :
+        (projectValue as Semantics).properties.value, projectValue is GraphTaskProgress ? .5 : '50%');
     expect(goalProgress, findsNothing);
     expect(goalScale, findsNothing);
     expect(deadline, findsOneWidget);
@@ -1597,10 +1613,9 @@ void main() {
     expect(projectScale, findsNothing);
     expect(goalProgress, findsOneWidget);
     expect(goalScale, findsOneWidget);
-    final goalIndicator = tester.widget<LinearProgressIndicator>(goalScale);
-    expect(goalIndicator.value, projectIndicator.value);
-    expect(goalIndicator.minHeight, projectIndicator.minHeight);
-    expect(goalIndicator.borderRadius, projectIndicator.borderRadius);
+    final goalValue = tester.widget(goalScale);
+    expect(goalValue is GraphTaskProgress ? goalValue.graphPaintProgress :
+        (goalValue as Semantics).properties.value, goalValue is GraphTaskProgress ? .5 : '50%');
     expect(deadline, findsOneWidget);
   });
 
@@ -1654,13 +1669,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.longPressAt(camera.screenBoundsOfNode(id)!.center);
       await tester.pumpAndSettle();
-      expect(find.text(title), findsOneWidget);
-      expect(find.text('Сохранить').hitTestable(), findsOneWidget);
+      expect(canvasText(title), findsOneWidget);
+      expect(canvasText('Сохранить').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
 
     Future<void> save() async {
-      await tester.runAsync(() => tester.tap(find.text('Сохранить')));
+      await tester.runAsync(() => tester.tap(canvasText('Сохранить')));
       await _until(tester, find.byTooltip('Закрыть редактор'), exists: false);
       await tester.pumpAndSettle();
     }
@@ -1673,12 +1688,12 @@ void main() {
     await tester.tap(zoom);
     await tester.pumpAndSettle();
     expect(camera.scale.value, greaterThan(scale));
-    expect(find.text('Редактировать проект'), findsOneWidget);
+    expect(canvasText('Редактировать проект'), findsOneWidget);
     final archived = find.byType(DropdownButtonFormField<bool>);
     await tester.ensureVisible(archived);
     await tester.tap(archived);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('В архиве').last);
+    await tester.tap(canvasText('В архиве').last);
     await tester.pumpAndSettle();
     await save();
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import '../../../support/canvas_finders.dart';
 import 'package:flutter/gestures.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
 import 'package:graph_api/graph_api.dart';
@@ -412,9 +413,9 @@ void main() {
           );
           await mouse.up();
           await tester.pumpAndSettle();
-          expect(find.text('Создать задачу'), findsOneWidget);
-          expect(find.text('Создать проект'), findsOneWidget);
-          await tester.tap(find.text(menuLabel));
+          expect(canvasText('Создать задачу'), findsOneWidget);
+          expect(canvasText('Создать проект'), findsOneWidget);
+          await tester.tap(canvasText(menuLabel));
           await tester.pumpAndSettle();
           await tester.enterText(
             find
@@ -425,7 +426,7 @@ void main() {
                 .first,
             title,
           );
-          await tester.tap(find.text('Создать'));
+          await tester.tap(canvasText('Создать'));
           await until(() => vm.graph.any((n) => n.label == title));
           final node = vm.graph.singleWhere((node) => node.label == title);
           expect(node.parentId, isNull);
@@ -476,7 +477,7 @@ void main() {
           );
           await mouse.moveBy(const Offset(-40, 0));
           await tester.pump();
-          await mouse.moveTo(tester.getCenter(find.text(targetTitle)));
+          await mouse.moveTo(tester.getCenter(canvasText(targetTitle)));
           await tester.pump();
           final viewer = tester.widget<InteractiveViewer>(
             find.byType(InteractiveViewer),
@@ -538,9 +539,9 @@ void main() {
           final gesture = await drag(sourceId ?? task.id, targetTitle);
           await gesture.up();
           await tester.pumpAndSettle();
-          expect(find.text('Сделать подзадачей'), findsOneWidget);
-          expect(find.text('Сделать следующей задачей'), findsOneWidget);
-          await tester.tap(find.text(option));
+          expect(canvasText('Сделать подзадачей'), findsOneWidget);
+          expect(canvasText('Сделать следующей задачей'), findsOneWidget);
+          await tester.tap(canvasText(option));
           await tester.pumpAndSettle();
         }
 
@@ -577,7 +578,7 @@ void main() {
             .position;
         Future<void> openChildMenu() async {
           final menu = await tester.startGesture(
-            tester.getCenter(find.text('Child task')),
+            tester.getCenter(canvasText('Child task')),
             kind: PointerDeviceKind.mouse,
             buttons: kSecondaryMouseButton,
           );
@@ -586,10 +587,10 @@ void main() {
         }
 
         await openChildMenu();
-        await tester.tap(find.text('Отсоединить…'));
+        await tester.tap(canvasText('Отсоединить…'));
         await tester.pumpAndSettle();
-        expect(find.text('Какую связь убрать?'), findsOneWidget);
-        await tester.tap(find.text('${task.label} → Child task'));
+        expect(canvasText('Какую связь убрать?'), findsOneWidget);
+        await tester.tap(canvasText('${task.label} → Child task'));
         await until(
           () => vm.nodeById(sub) != null && vm.nodeById(sub)!.parentId == null,
         );
@@ -600,21 +601,21 @@ void main() {
         expect(vm.sequencePredecessorsFor(next), [task.id, sub]);
 
         await tester.pumpAndSettle();
-        await tester.tap(find.text(task.label));
+        await tester.tap(canvasText(task.label));
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Отсоединить узел'));
         await tester.pumpAndSettle();
-        expect(find.text('Последовательность'), findsOneWidget);
-        await tester.tap(find.text('${task.label} → Next task'));
+        expect(canvasText('Последовательность'), findsOneWidget);
+        await tester.tap(canvasText('${task.label} → Next task'));
         await until(() => vm.sequencePredecessorsFor(next).length == 1);
         expect(vm.sequencePredecessorsFor(next), [sub]);
         await tester.pumpAndSettle();
         await openChildMenu();
-        expect(find.text('Убрать с графа'), findsNothing);
-        await tester.tap(find.text('Удалить'));
+        expect(canvasText('Убрать с графа'), findsNothing);
+        await tester.tap(canvasText('Удалить'));
         await tester.pumpAndSettle();
-        expect(find.text('Удалить задачу'), findsOneWidget);
-        await tester.tap(find.text('Убрать с графа'));
+        expect(canvasText('Удалить задачу'), findsOneWidget);
+        await tester.tap(canvasText('Убрать с графа'));
         await until(() => vm.graph.every((node) => node.id != sub));
         await finish(vm.flush());
         await tester.runAsync(() async {
@@ -669,9 +670,9 @@ void main() {
         );
         await contextMenu.up();
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Добавить существующую задачу'));
+        await tester.tap(canvasText('Добавить существующую задачу'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Child task'));
+        await tester.tap(canvasText('Child task'));
         await until(() => reopened.nodeById(sub) != null);
         await finish(reopened.flush());
         await tester.runAsync(() async {
@@ -703,13 +704,13 @@ void main() {
         await tester.tap(find.byTooltip('Fit graph'));
         await tester.pumpAndSettle();
         await openChildMenu();
-        await tester.tap(find.text('Удалить'));
+        await tester.tap(canvasText('Удалить'));
         await tester.pumpAndSettle();
-        expect(find.text('Убрать с графа'), findsOneWidget);
-        await tester.tap(find.text('Удалить задачу'));
+        expect(canvasText('Убрать с графа'), findsOneWidget);
+        await tester.tap(canvasText('Удалить задачу'));
         await until(() => reopened.nodeById(sub) == null);
         await until(
-          () => find.text('Что сделать с задачей?').evaluate().isEmpty,
+          () => canvasText('Что сделать с задачей?').evaluate().isEmpty,
         );
         expect(await finish(app.tasksRepository.getById(sub)), isNull);
         expect(await finish(app.tasksRepository.getById(next)), isNotNull);
@@ -767,7 +768,7 @@ void main() {
           await tester.tap(find.byTooltip('Add note'));
           await tester.pumpAndSettle();
           await tester.tap(
-            find.text(markdown ? 'Из Markdown-хранилища' : 'Из Obsidian'),
+            canvasText(markdown ? 'Из Markdown-хранилища' : 'Из Obsidian'),
           );
           await tester.pumpAndSettle();
           final list = find.descendant(
@@ -777,7 +778,7 @@ void main() {
           final last = find
               .descendant(
                 of: find.byType(AlertDialog),
-                matching: find.text('Note 059'),
+                matching: canvasText('Note 059'),
               )
               .hitTestable();
           // Scroll from the visible part of the dialog, even if its child
@@ -846,9 +847,9 @@ void main() {
       await vm.refreshNotes();
     });
     await tester.pumpAndSettle();
-    expect(find.text('UI note', findRichText: true), findsOneWidget);
-    expect(find.text('# UI note', findRichText: true), findsNothing);
-    expect(find.text('Converted UI'), findsNothing);
+    expect(canvasText('UI note', findRichText: true), findsOneWidget);
+    expect(canvasText('# UI note', findRichText: true), findsNothing);
+    expect(canvasText('Converted UI'), findsNothing);
     expect(find.byTooltip('Действия заметки'), findsNothing);
     expect(find.byTooltip('Перечитать Canvas'), findsNothing);
     final mouse = await tester.startGesture(
@@ -859,11 +860,11 @@ void main() {
     );
     await mouse.up();
     await tester.pumpAndSettle();
-    expect(find.text('Заметка'), findsOneWidget);
-    expect(find.text('Редактировать'), findsOneWidget);
-    expect(find.text('Удалить с доски'), findsOneWidget);
+    expect(canvasText('Заметка'), findsOneWidget);
+    expect(canvasText('Редактировать'), findsOneWidget);
+    expect(canvasText('Удалить с доски'), findsOneWidget);
     final menu = find.ancestor(
-      of: find.text('Редактировать'),
+      of: canvasText('Редактировать'),
       matching: find.byType(BackdropFilter),
     );
     final backdrop = tester.widget<BackdropFilter>(menu);
@@ -886,7 +887,7 @@ void main() {
           ),
       isTrue,
     );
-    await tester.tap(find.text('Преобразовать в .md'));
+    await tester.tap(canvasText('Преобразовать в .md'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('markdown-note-title')),
@@ -955,17 +956,17 @@ void main() {
     );
     await fileMouse.up();
     await tester.pumpAndSettle();
-    expect(find.text('Преобразовать в .md'), findsNothing);
-    expect(find.text('Редактировать'), findsOneWidget);
+    expect(canvasText('Преобразовать в .md'), findsNothing);
+    expect(canvasText('Редактировать'), findsOneWidget);
     final originalSource = vm.notes.single.source!.path;
-    await tester.tap(find.text('Сохранить копию .md в папку…'));
+    await tester.tap(canvasText('Сохранить копию .md в папку…'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('markdown-note-title')),
       'Exported UI',
     );
     await tester.pump();
-    await tester.tap(find.text('Сохранить копию'));
+    await tester.tap(canvasText('Сохранить копию'));
     await until(
       () =>
           find.textContaining('Копия заметки сохранена:').evaluate().isNotEmpty,
@@ -997,7 +998,7 @@ void main() {
     );
     await removeMouse.up();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Удалить с доски'));
+    await tester.tap(canvasText('Удалить с доски'));
     await until(
       () => vm.notes.isEmpty && vm.saveStatus.value == GraphSaveStatus.saved,
     );
@@ -1015,14 +1016,14 @@ void main() {
 
     await tester.tap(find.byTooltip('Add note'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Создать .md'));
+    await tester.tap(canvasText('Создать .md'));
     await tester.pumpAndSettle();
     final title = find.byKey(const ValueKey('markdown-note-title'));
     final body = find.byKey(const ValueKey('markdown-note-text'));
     final create = find.widgetWithText(FilledButton, 'Создать .md');
     await tester.enterText(body, 'body from dialog');
     await tester.enterText(title, 'Renamed UI.md');
-    final conflict = find.text(const MarkdownNoteNameConflict().toString());
+    final conflict = canvasText(const MarkdownNoteNameConflict().toString());
     await until(() => conflict.evaluate().isNotEmpty);
     expect(tester.widget<FilledButton>(create).onPressed, isNull);
     expect(tester.widget<TextField>(body).controller!.text, 'body from dialog');
@@ -1054,13 +1055,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add note'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Из Markdown-хранилища'));
+    await tester.tap(canvasText('Из Markdown-хранилища'));
     await tester.pumpAndSettle();
-    expect(find.text('Markdown-хранилище'), findsOneWidget);
+    expect(canvasText('Markdown-хранилище'), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.text('Renamed UI'),
+        matching: canvasText('Renamed UI'),
       ),
     );
     await until(

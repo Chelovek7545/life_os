@@ -64,6 +64,32 @@ Widget displayApp({
 );
 
 void main() {
+  testWidgets('passive card optimization is optional, live and resettable', (
+    tester,
+  ) async {
+    final options = ValueNotifier(const CanvasDisplayOptions());
+    addTearDown(options.dispose);
+    await tester.pumpWidget(
+      displayApp(options: options, controller: MenuController()),
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('canvas-display-passive-cards'));
+    await tester.ensureVisible(toggle);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(options.value.passiveCards, isTrue);
+    await tester.tap(find.byKey(const ValueKey('canvas-display-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    await tester.tap(find.byKey(const ValueKey('canvas-display-reset')));
+    await tester.pumpAndSettle();
+    expect(options.value.passiveCards, isFalse);
+  });
+
   testWidgets('persistence choice is live and survives display reset', (
     tester,
   ) async {

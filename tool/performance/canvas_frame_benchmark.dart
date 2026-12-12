@@ -12,9 +12,22 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:graph_canvas/graph_canvas.dart';
+import 'package:graph_api/graph_api.dart' show GraphNodeData;
+import 'package:graph_components/graph_components.dart';
+import 'package:graph_ui/graph_ui.dart';
 import 'package:life_os/core/ui/canvas_attachment_preview.dart';
 
 void main() => runApp(const MaterialApp(home: _Benchmark()));
+
+// Runtime options let one Profile binary cover multiple scene sizes.
+final _count =
+    int.tryParse(Platform.environment['CANVAS_BENCH_NODES'] ?? '') ?? 80;
+final _columns = _count == 80 ? 10 : math.sqrt(_count).ceil();
+final _business = Platform.environment['CANVAS_BENCH_BUSINESS'] == '1';
+final _lod = Platform.environment['CANVAS_BENCH_LOD'] != '0';
+final _scale = double.tryParse(
+  Platform.environment['CANVAS_BENCH_SCALE'] ?? '',
+);
 
 class _Benchmark extends StatefulWidget {
   const _Benchmark();
@@ -28,15 +41,18 @@ class _BenchmarkState extends State<_Benchmark>
   final _cache = CanvasAttachmentCache();
   final _frames = <ui.FrameTiming>[];
   late final _nodes = Stream.value([
-    for (var index = 0; index < 80; index++)
+    for (var index = 0; index < _count; index++)
       GraphNode(
         id: 'n$index',
         label: 'Project / task $index',
         index: index,
-        depth: index ~/ 10,
-        parentId: index < 10 ? null : 'n${index - 10}',
+        depth: index ~/ _columns,
+        parentId: index < _columns ? null : 'n${index - _columns}',
         predecessorIds: index % 4 == 1 ? ['n${index - 1}'] : const [],
-        position: Offset(500 + (index % 10) * 190, (index ~/ 10) * 110),
+        position: Offset(
+          500 + (index % _columns) * 190,
+          (index ~/ _columns) * 110,
+        ),
         size: const Size(160, 84),
       ),
   ]);
@@ -76,6 +92,12 @@ class _BenchmarkState extends State<_Benchmark>
       await Future<void>.delayed(const Duration(seconds: 2));
       if (!mounted) return;
       _camera.fitView(animate: false);
+      if (_scale case final scale?) {
+        _camera.restoreViewport((
+          center: Offset(500 + _columns * 95, (_count / _columns).ceil() * 55),
+          scale: scale,
+        ));
+      }
       await Future<void>.delayed(const Duration(milliseconds: 600));
       if (!mounted) return;
       _cursor = _camera.screenViewport!.center;
@@ -125,13 +147,21 @@ class _BenchmarkState extends State<_Benchmark>
           : sorted[((sorted.length - 1) * fraction).round()] / 1000;
     }
 
+    // A long UI stall can delay the ticker and leave almost no timed frames.
+    // Keep diagnostics, but do not treat such a run as a five-second sample.
+    final valid = frames.length >= 2 && _end - _start <= 7000000;
     final report = {
+      'measurement_valid': valid,
+      'requested_seconds': 5,
       'mode': const bool.fromEnvironment('dart.vm.profile')
           ? 'profile'
           : const bool.fromEnvironment('dart.vm.product')
           ? 'release'
           : 'debug',
-      'scene_nodes': 80,
+      'scene_nodes': _count,
+      'business_cards': _business,
+      'lod': _lod,
+      'scale': _camera.scale.value,
       'scene_tables': 3,
       'display_hz':
           ui.PlatformDispatcher.instance.views.first.display.refreshRate,
@@ -163,10 +193,11 @@ class _BenchmarkState extends State<_Benchmark>
           .length,
     };
     final file = File(
-      const String.fromEnvironment(
-        'CANVAS_BENCH_OUTPUT',
-        defaultValue: '.dart_tool/canvas-frame-benchmark.json',
-      ),
+      Platform.environment['CANVAS_BENCH_OUTPUT'] ??
+          const String.fromEnvironment(
+            'CANVAS_BENCH_OUTPUT',
+            defaultValue: '.dart_tool/canvas-frame-benchmark.json',
+          ),
     );
     await file.parent.create(recursive: true);
     await file.writeAsString(
@@ -174,7 +205,7 @@ class _BenchmarkState extends State<_Benchmark>
       flush: true,
     );
     // Exits only this synthetic runner, which never opens user data.
-    exit(frames.isEmpty ? 1 : 0);
+    exit(valid ? 0 : 1);
   }
 
   @override
@@ -196,6 +227,42 @@ class _BenchmarkState extends State<_Benchmark>
       animateTransitions: false,
       showControls: false,
       onAction: (_) {},
+      nodeBuilder: !_business
+          ? null
+          : (_, state) => GraphNodeCard(
+              node: GraphNodeData(
+                id: state.node.id,
+                kind: 'benchmark',
+                title: state.node.label,
+                color: '#4488ff',
+                subtitle: 'Planning and progress',
+              ),
+              spec: const GraphNodeComponentSpec(
+                kind: 'benchmark',
+                label: 'PROJECT',
+                icon: Icons.folder,
+                size: Size(160, 84),
+                editTitle: 'Edit',
+                createTitle: 'Create',
+              ),
+              state: GraphNodeInteraction(
+                size: state.size,
+                selected: state.selected,
+                hasChildren: state.hasChildren,
+                collapsed: state.collapsed,
+                hiddenCount: state.hiddenCount,
+                accent: state.accent,
+                select: state.select,
+                toggleCollapse: state.toggleCollapse,
+                dragStart: state.dragStart,
+                dragUpdate: state.dragUpdate,
+                dragEnd: state.dragEnd,
+                viewportScale: _lod ? _camera.scale : null,
+              ),
+              onTap: () {},
+              onAddChild: state.addChild,
+              onDelete: null,
+            ),
       noteBuilder: (context, state) => DefaultNoteCard(
         state: state,
         theme: GraphViewTheme.deep,

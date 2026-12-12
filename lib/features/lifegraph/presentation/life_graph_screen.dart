@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:graph_components/graph_components.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:life_os/core/ui/canvas_attachment_preview.dart';
@@ -106,11 +107,7 @@ enum _CanvasMoreAction {
   addToFilterGroup,
 }
 
-enum _CanvasFileMenuAction {
-  open,
-  delete,
-  addToFilterGroup,
-}
+enum _CanvasFileMenuAction { open, delete, addToFilterGroup }
 
 enum _CanvasTool { pointer, hand, frame }
 
@@ -138,7 +135,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   late final _displayMenu = MenuController();
   late final _filterMenu = MenuController();
   late ({Set<String> kinds, Map<String, String> projects, Set<String> tags})
-  _filterChoices = (kinds: <String>{}, projects: <String, String>{}, tags: <String>{});
+  _filterChoices = (
+    kinds: <String>{},
+    projects: <String, String>{},
+    tags: <String>{},
+  );
   late Future<void> _focusZoomWrites = Future.value();
   bool _writingFocusZoom = false;
   late final _canvasSearch = CanvasSearchController();
@@ -358,7 +359,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       oldWidget.viewModel.canvasDisplayOptions.removeListener(
         _onSavedDisplayChanged,
       );
-      oldWidget.viewModel.canvasCameraRestoration.removeListener(_restoreSavedCamera);
+      oldWidget.viewModel.canvasCameraRestoration.removeListener(
+        _restoreSavedCamera,
+      );
       _attachmentCache.clear();
       _restoreDisplayOptions();
       widget.viewModel.canvasDisplayOptions.addListener(_onSavedDisplayChanged);
@@ -369,8 +372,12 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   @override
   void dispose() {
     _saveCurrentCamera();
-    widget.viewModel.canvasDisplayOptions.removeListener(_onSavedDisplayChanged);
-    widget.viewModel.canvasCameraRestoration.removeListener(_restoreSavedCamera);
+    widget.viewModel.canvasDisplayOptions.removeListener(
+      _onSavedDisplayChanged,
+    );
+    widget.viewModel.canvasCameraRestoration.removeListener(
+      _restoreSavedCamera,
+    );
     SettingsService.canvasFocusZoom.removeListener(_onDefaultFocusZoomChanged);
     _canvasSearch.dispose();
     _attachmentCache.dispose();
@@ -552,8 +559,12 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                       : widget.viewModel.notesStream,
                   onAction: _onAction,
                   camera: _camera,
-                  initialViewport: _cameraViewport(widget.viewModel.canvasCamera),
-                  onViewportChanged: independent ? _onCanvasViewportChanged : null,
+                  initialViewport: _cameraViewport(
+                    widget.viewModel.canvasCamera,
+                  ),
+                  onViewportChanged: independent
+                      ? _onCanvasViewportChanged
+                      : null,
                   theme: AppGraphThemes.dark,
                   showControls: !independent,
                   showGrid: !independent || _display.grid,
@@ -568,8 +579,18 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     worldSize: widget.viewModel.canvasWorldSize,
                   ),
                   nodeBuilder: _nodeBuilder,
+                  nodePainterBuilder:
+                      _display.experimentalEngine || _display.passiveCards
+                      ? _nodePainter
+                      : null,
+                  sceneCardAdapter: _display.experimentalEngine
+                      ? _sceneCard
+                      : null,
                   noteBuilder: _noteBuilder,
-                  noteContentRevision: (_canvasTool, _attachmentCache.generation),
+                  noteContentRevision: (
+                    _canvasTool,
+                    _attachmentCache.generation,
+                  ),
                   nodeContentRevision: _nodeContentRevision,
                   doubleTapCreatesRoot: false,
                   longPressDeletes: false,
@@ -748,7 +769,10 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             groups: snapshot.data ?? const [],
             onGroupVisibilityChanged: (id, visible) => unawaited(
               _changeBoardPlacement(
-                () => widget.viewModel.updateCanvasFilterGroup(id, visible: visible),
+                () => widget.viewModel.updateCanvasFilterGroup(
+                  id,
+                  visible: visible,
+                ),
               ),
             ),
             onRenameGroup: (group) => unawaited(_editFilterGroup(group: group)),
@@ -1085,7 +1109,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     setState(() => _filters.add(filters));
     final saved = widget.viewModel.canvasDisplayOptions.value;
     if (saved != null) {
-      widget.viewModel.setCanvasDisplayOptions(saved.copyWith(filters: filters));
+      widget.viewModel.setCanvasDisplayOptions(
+        saved.copyWith(filters: filters),
+      );
     }
   }
 
@@ -1106,11 +1132,14 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         tags.addAll(names.whereType<String>());
       }
     }
-    setState(() => _filterChoices = (kinds: kinds, projects: projects, tags: tags));
+    setState(
+      () => _filterChoices = (kinds: kinds, projects: projects, tags: tags),
+    );
   }
 
   void _restoreDisplayOptions() {
-    _display = widget.viewModel.canvasDisplayOptions.value ??
+    _display =
+        widget.viewModel.canvasDisplayOptions.value ??
         CanvasDisplayOptions(focusZoom: SettingsService.canvasFocusZoom.value);
     if (_nodeScale.value != _display.nodeScale) {
       _nodeScale.add(_display.nodeScale);
@@ -1139,15 +1168,19 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   }
 
   graph.GraphCameraViewport? _cameraViewport(CanvasCameraState? state) =>
-      state == null ? null : (
-        center: Offset(state.centerX, state.centerY), scale: state.zoom,
-      );
+      state == null
+      ? null
+      : (center: Offset(state.centerX, state.centerY), scale: state.zoom);
 
   CanvasCameraState? _currentCamera() {
     final center = _camera.viewportCenter;
-    return center == null ? null : CanvasCameraState(
-      centerX: center.dx, centerY: center.dy, zoom: _camera.scale.value,
-    );
+    return center == null
+        ? null
+        : CanvasCameraState(
+            centerX: center.dx,
+            centerY: center.dy,
+            zoom: _camera.scale.value,
+          );
   }
 
   void _saveCurrentCamera() {
@@ -1158,11 +1191,13 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   }
 
   void _onCanvasViewportChanged(graph.GraphCameraViewport viewport) {
-    widget.viewModel.updateCanvasCamera(CanvasCameraState(
-      centerX: viewport.center.dx,
-      centerY: viewport.center.dy,
-      zoom: viewport.scale,
-    ));
+    widget.viewModel.updateCanvasCamera(
+      CanvasCameraState(
+        centerX: viewport.center.dx,
+        centerY: viewport.center.dy,
+        zoom: viewport.scale,
+      ),
+    );
   }
 
   void _restoreSavedCamera() {
@@ -1621,8 +1656,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           ),
         ),
         onOpen: () => _openAttachment(state.note),
-        onContextMenu:
-            state.selected && state.selectionCount > 1
+        onContextMenu: state.selected && state.selectionCount > 1
             ? state.onSelectionContextMenu
             : (position) => _showNoteMenu(state, position),
       );
@@ -1633,8 +1667,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         theme: AppGraphThemes.dark,
         title: context.l10n.unsupportedCanvasCard,
         preview: const InvalidCanvasData(),
-        onContextMenu:
-            state.selected && state.selectionCount > 1
+        onContextMenu: state.selected && state.selectionCount > 1
             ? state.onSelectionContextMenu
             : (position) => _showNoteMenu(state, position),
       );
@@ -1643,14 +1676,12 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         source?.sourceId == 'attachment-link') {
       final tablePreview =
           source!.sourceId == 'attachment' &&
-          canvasAttachmentKind(source.path) ==
-              CanvasAttachmentKind.spreadsheet;
+          canvasAttachmentKind(source.path) == CanvasAttachmentKind.spreadsheet;
       return graph.DefaultNoteCard(
         state: state,
         theme: AppGraphThemes.dark,
         title: p.basename(source.path),
-        interactivePreview:
-            tablePreview && _canvasTool != _CanvasTool.hand,
+        interactivePreview: tablePreview && _canvasTool != _CanvasTool.hand,
         preview:
             source.sourceId == 'attachment' &&
                 canvasAttachmentKind(source.path) == null
@@ -1662,11 +1693,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                 ),
               )
             : model.attachments == null
-            ? Center(
-                child: Text(
-                  context.l10n.attachmentPreviewError,
-                ),
-              )
+            ? Center(child: Text(context.l10n.attachmentPreviewError))
             : CanvasAttachmentPreview(
                 path: source.path,
                 read: model.attachments!.readAttachment,
@@ -1676,8 +1703,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                 changes: model.attachments!.watchAttachments(),
               ),
         onOpen: () => _openAttachment(state.note),
-        onContextMenu:
-            state.selected && state.selectionCount > 1
+        onContextMenu: state.selected && state.selectionCount > 1
             ? state.onSelectionContextMenu
             : (position) => _showNoteMenu(state, position),
       );
@@ -1705,114 +1731,142 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   }
 
   Object _nodeContentRevision(String id) => (
-    widget.viewModel.nodeById(id), widget.viewModel.taskProgressFor(id),
-    _display.labels, _display.details, _display.projectProgress, _display.goalProgress,
+    widget.viewModel.nodeById(id),
+    widget.viewModel.taskProgressFor(id),
+    _display.labels,
+    _display.details,
+    _display.projectProgress,
+    _display.goalProgress,
   );
-  Widget _nodeBuilder(
-    BuildContext context,
-    graph.NodeState state,
-  ) => ListenableBuilder(
-    listenable: widget.viewModel.nodeEditors,
-    builder: (context, _) {
-      final draft = _childDraft.value;
-      if (draft != null && state.node.id == draft.id) {
-        return CanvasChildDraftCard(
-          key: ValueKey(draft.id),
-          kind: draft.kind,
-          initialTitle: draft.title,
-          onTitleChanged: (title) => draft.title = title,
-          onSubmit: (title) => _saveChildDraft(draft, title),
-          onCancel: _cancelChildDraft,
-          onEnsureVisible: () => _focusCanvasCard(draft.id),
-        );
-      }
-      final node = widget.viewModel.nodeById(state.node.id);
-      if (node == null) return const SizedBox.shrink();
-      final independent = widget.viewModel.isIndependentCanvas;
-      final showProgress = switch (node.kind) {
-        ProjectsGraphContributor.kind =>
-          independent && _display.projectProgress,
-        GoalsGraphContributor.kind => !independent || _display.goalProgress,
-        _ => true,
-      };
-      final live = widget.viewModel.canEditCanvasEntity(node.id);
-      final actions = widget.viewModel.actionsFor(node.id);
-      final disconnections = state.selected
-          ? widget.viewModel.disconnectionsFor(node.id)
-          : const <GraphDisconnection>[];
-      final removeFromBoard = widget.viewModel.canRemoveTaskFromBoard(node.id)
-          ? widget.viewModel.removeTaskFromBoard(node.id)
-          : null;
-      final dialogs = GraphNodeDialogs(
-        registry: widget.viewModel.nodeEditors,
-        commands: widget.viewModel.commands,
+  graph.GraphSceneCard? _sceneCard(CustomPainter painter) =>
+      painter is GraphCardPainter
+      ? graph.GraphSceneCard(
+          paint: painter.paintInteractive,
+          regions: painter.interactiveRegions,
+          plus: painter.plusBounds,
+          remove: painter.removeBounds,
+        )
+      : null;
+
+  CustomPainter? _nodePainter(BuildContext context, graph.NodeState state) {
+    final view = _buildNode(context, state);
+    if (view is! GraphNodeView) return null;
+    final presentation = view.registry.lookup(view.node.kind);
+    if (presentation == null) return null;
+    if (presentation.scenePainter case final builder?) {
+      return builder(context, view.node, view.interaction);
+    }
+    final card = presentation.builder(context, view.node, view.interaction);
+    if (card is GraphNodeCard) {
+      return paintGraphCard(context, card.node, card.state, card.spec);
+    }
+    return null;
+  }
+
+  Widget _nodeBuilder(BuildContext context, graph.NodeState state) =>
+      ListenableBuilder(
+        listenable: widget.viewModel.nodeEditors,
+        builder: (context, _) => _buildNode(context, state),
       );
-      final canDelete = widget.viewModel.commands.canDelete(node.kind);
-      void showRemoveTaskDialog() => _showDeleteDialog(
-        count: 1,
-        hasNodes: true,
-        delete: canDelete ? actions.deleteNode : null,
-        removeFromGraph: removeFromBoard,
+
+  Widget _buildNode(BuildContext context, graph.NodeState state) {
+    final draft = _childDraft.value;
+    if (draft != null && state.node.id == draft.id) {
+      return CanvasChildDraftCard(
+        key: ValueKey(draft.id),
+        kind: draft.kind,
+        initialTitle: draft.title,
+        onTitleChanged: (title) => draft.title = title,
+        onSubmit: (title) => _saveChildDraft(draft, title),
+        onCancel: _cancelChildDraft,
+        onEnsureVisible: () => _focusCanvasCard(draft.id),
       );
-      return GraphNodeView(
-        registry: widget.viewModel.nodePresentations,
-        node: node.toData(),
-        interaction: GraphNodeInteraction(
-          size: state.size,
-          selected: state.selected,
-          hasChildren: state.hasChildren,
-          collapsed: state.collapsed,
-          hiddenCount: state.hiddenCount,
-          accent: state.accent,
-          showLabels: !independent || _display.labels,
-          showDetails: !independent || _display.details,
-          descendantProgress: showProgress
-              ? widget.viewModel.taskProgressFor(node.id)
-              : null,
-          select: state.select,
-          toggleCollapse: state.toggleCollapse,
-          dragStart: state.dragStart,
-          dragUpdate: state.dragUpdate,
-          dragEnd: state.dragEnd,
-          startConnection: state.startConnection,
-          disconnect: disconnections.isEmpty
-              ? null
-              : () => _chooseDisconnection(disconnections),
-          edit: live && dialogs.canEdit(node.kind)
-              ? independent
-                    ? () => _openEntityEditor(node.id)
-                    : () => dialogs.edit(context, actions)
-              : null,
-          addChild: independent
-              ? live && _quickChildKind(node.kind) != null
-                    ? () => _beginChildDraft(node.id)
-                    : null
-              : dialogs.canAddChild(node.kind)
-              ? () => dialogs.addChild(context, actions)
-              : null,
-          remove: independent
-              ? () => _changeBoardPlacement(
-                  () => widget.viewModel.removeCanvasSelection([
-                    node.id,
-                  ], const []),
-                )
-              : removeFromBoard != null
-              ? showRemoveTaskDialog
-              : canDelete
-              ? () => dialogs.remove(context, actions)
-              : null,
-          createChild: independent ? null : actions.createChild,
-          updateNode: live && widget.viewModel.commands.canUpdate(node.kind)
-              ? actions.updateNode
-              : null,
-          deleteNode:
-              (independent || widget.viewModel.commands.canDelete(node.kind))
-              ? actions.deleteNode
-              : null,
-        ),
-      );
-    },
-  );
+    }
+    final node = widget.viewModel.nodeById(state.node.id);
+    if (node == null) return const SizedBox.shrink();
+    final independent = widget.viewModel.isIndependentCanvas;
+    final showProgress = switch (node.kind) {
+      ProjectsGraphContributor.kind => independent && _display.projectProgress,
+      GoalsGraphContributor.kind => !independent || _display.goalProgress,
+      _ => true,
+    };
+    final live = widget.viewModel.canEditCanvasEntity(node.id);
+    final actions = widget.viewModel.actionsFor(node.id);
+    final disconnections = state.selected
+        ? widget.viewModel.disconnectionsFor(node.id)
+        : const <GraphDisconnection>[];
+    final removeFromBoard = widget.viewModel.canRemoveTaskFromBoard(node.id)
+        ? widget.viewModel.removeTaskFromBoard(node.id)
+        : null;
+    final dialogs = GraphNodeDialogs(
+      registry: widget.viewModel.nodeEditors,
+      commands: widget.viewModel.commands,
+    );
+    final canDelete = widget.viewModel.commands.canDelete(node.kind);
+    void showRemoveTaskDialog() => _showDeleteDialog(
+      count: 1,
+      hasNodes: true,
+      delete: canDelete ? actions.deleteNode : null,
+      removeFromGraph: removeFromBoard,
+    );
+    return GraphNodeView(
+      registry: widget.viewModel.nodePresentations,
+      node: node.toData(),
+      interaction: GraphNodeInteraction(
+        viewportScale: _camera.scale,
+        size: state.size,
+        selected: state.selected,
+        hasChildren: state.hasChildren,
+        collapsed: state.collapsed,
+        hiddenCount: state.hiddenCount,
+        accent: state.accent,
+        showLabels: !independent || _display.labels,
+        showDetails: !independent || _display.details,
+        descendantProgress: showProgress
+            ? widget.viewModel.taskProgressFor(node.id)
+            : null,
+        select: state.select,
+        toggleCollapse: state.toggleCollapse,
+        dragStart: state.dragStart,
+        dragUpdate: state.dragUpdate,
+        dragEnd: state.dragEnd,
+        startConnection: state.startConnection,
+        disconnect: disconnections.isEmpty
+            ? null
+            : () => _chooseDisconnection(disconnections),
+        edit: live && dialogs.canEdit(node.kind)
+            ? independent
+                  ? () => _openEntityEditor(node.id)
+                  : () => dialogs.edit(context, actions)
+            : null,
+        addChild: independent
+            ? live && _quickChildKind(node.kind) != null
+                  ? () => _beginChildDraft(node.id)
+                  : null
+            : dialogs.canAddChild(node.kind)
+            ? () => dialogs.addChild(context, actions)
+            : null,
+        remove: independent
+            ? () => _changeBoardPlacement(
+                () =>
+                    widget.viewModel.removeCanvasSelection([node.id], const []),
+              )
+            : removeFromBoard != null
+            ? showRemoveTaskDialog
+            : canDelete
+            ? () => dialogs.remove(context, actions)
+            : null,
+        createChild: independent ? null : actions.createChild,
+        updateNode: live && widget.viewModel.commands.canUpdate(node.kind)
+            ? actions.updateNode
+            : null,
+        deleteNode:
+            (independent || widget.viewModel.commands.canDelete(node.kind))
+            ? actions.deleteNode
+            : null,
+      ),
+    );
+  }
 
   bool _canStartConnection(String id) {
     final model = widget.viewModel;
@@ -2202,10 +2256,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       return;
     }
     if (action == _SelectionMenuAction.addToFilterGroup) {
-      await _addToFilterGroup(
-        selection,
-        position & Size.zero,
-      );
+      await _addToFilterGroup(selection, position & Size.zero);
       return;
     }
     if (action == _SelectionMenuAction.group) {
@@ -2308,11 +2359,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       title: context.l10n.addToCanvasFilterGroup,
       actions: [
         for (final group in groups)
-          CanvasContextOption(
-            group.id,
-            group.name,
-            Icons.playlist_add_rounded,
-          ),
+          CanvasContextOption(group.id, group.name, Icons.playlist_add_rounded),
       ],
     );
     if (id == null ||
@@ -2596,10 +2643,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     if (!mounted || widget.viewModel != model || model.isClosing) return;
     switch (action) {
       case _CanvasMoreAction.addToFilterGroup:
-        await _addToFilterGroup(
-          selected,
-          button,
-        );
+        await _addToFilterGroup(selected, button);
       case _CanvasMoreAction.focus:
         _camera.focusCard(id);
       case _CanvasMoreAction.branch:
@@ -2766,13 +2810,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         ],
       );
       if (!mounted || widget.viewModel != model || model.isClosing) return;
-      if (action == _CanvasFileMenuAction.open) await _openAttachment(state.note);
+      if (action == _CanvasFileMenuAction.open)
+        await _openAttachment(state.note);
       if (action == _CanvasFileMenuAction.delete) state.remove();
       if (action == _CanvasFileMenuAction.addToFilterGroup) {
-        await _addToFilterGroup(
-          selected,
-          position & Size.zero,
-        );
+        await _addToFilterGroup(selected, position & Size.zero);
       }
       return;
     }
@@ -2799,10 +2841,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     }
     switch (action) {
       case GraphNoteMenuAction.addToFilterGroup:
-        await _addToFilterGroup(
-          selected,
-          position & Size.zero,
-        );
+        await _addToFilterGroup(selected, position & Size.zero);
       case GraphNoteMenuAction.edit:
         state.beginEdit();
       case GraphNoteMenuAction.markdown:

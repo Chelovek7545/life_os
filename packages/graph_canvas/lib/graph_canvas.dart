@@ -18,12 +18,19 @@ export 'src/labels.dart';
 import 'src/spatial_index.dart';
 export 'src/spatial_index.dart';
 import 'package:flutter/foundation.dart'
-    show ValueListenable, defaultTargetPlatform, kIsWeb, listEquals;
+    show
+        ChangeNotifier,
+        ValueListenable,
+        defaultTargetPlatform,
+        kIsWeb,
+        listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 
 part 'src/render_graph_scene.dart';
+part 'src/scene_cards.dart';
 
 // Leave trackpad pan and zoom gestures to InteractiveViewer.
 const _objectDragDevices = {
@@ -290,7 +297,7 @@ sealed class GraphAction {
       MoveNoteEndAction;
   factory GraphAction.removeNote({required String id}) = RemoveNoteAction;
   factory GraphAction.selectNote(String? id) = SelectNoteAction;
-  
+
   // Ресайз заметок
   factory GraphAction.resizeNote({
     required String id,
@@ -500,7 +507,7 @@ class NoteState {
 
   /// Обновить размер заметки (при изменении через ручки изменения размера).
   final ValueChanged<Size>? onResize;
-  
+
   /// Завершение изменения размера (коммит).
   final VoidCallback? onResizeEnd;
 
@@ -546,7 +553,12 @@ abstract class _CameraDelegate {
   void zoomBy(double factor);
   void revealNodeById(String id);
   void editFrameLabel(String id);
-  void focusCard(String id, {required bool note, required bool zoom, required double zoomScale});
+  void focusCard(
+    String id, {
+    required bool note,
+    required bool zoom,
+    required double zoomScale,
+  });
   void centerNodeIn(String id, Rect screenArea);
   Rect? screenBoundsOfNode(String id);
   Rect? get screenViewport;
@@ -581,7 +593,12 @@ class GraphViewCamera {
 
   /// Unfolds ancestor branches and centers the card in the viewport.
   /// With [zoom], fits the card at up to [zoomScale] within the viewport.
-  void focusCard(String id, {bool note = false, bool zoom = false, double zoomScale = 1}) {
+  void focusCard(
+    String id, {
+    bool note = false,
+    bool zoom = false,
+    double zoomScale = 1,
+  }) {
     assert(zoomScale.isFinite && zoomScale > 0);
     _delegate?.focusCard(id, note: note, zoom: zoom, zoomScale: zoomScale);
   }
@@ -641,11 +658,16 @@ class GraphView extends StatefulWidget {
   final GraphCameraViewport? initialViewport;
   final ValueChanged<GraphCameraViewport>? onViewportChanged;
   final NodeWidgetBuilder? nodeBuilder;
+  final CustomPainter? Function(BuildContext, NodeState)? nodePainterBuilder;
+
+  /// Opts supported presentations into the shared interactive drawing layer.
+  final GraphSceneCard? Function(CustomPainter)? sceneCardAdapter;
   final Object? Function(String id)? nodeContentRevision;
   final Object? noteContentRevision;
   final bool showControls;
   final bool showGrid;
   final bool straightEdges;
+
   /// Controls card and branch transitions. Camera movement follows the
   /// platform's reduced-motion preference independently.
   final bool animateTransitions;
@@ -686,6 +708,8 @@ class GraphView extends StatefulWidget {
     this.initialViewport,
     this.onViewportChanged,
     this.nodeBuilder,
+    this.nodePainterBuilder,
+    this.sceneCardAdapter,
     this.nodeContentRevision,
     this.noteContentRevision,
     this.showControls = true,
@@ -723,6 +747,7 @@ class _CanvasTransformationController extends TransformationController {
     _ignorePreviewWheel = true;
     scheduleMicrotask(() => _ignorePreviewWheel = false);
   }
+
   ({Offset viewport, Offset scene})? _pinchAnchor;
 
   void anchorPinch(Offset viewport) {
@@ -741,7 +766,8 @@ class _CanvasTransformationController extends TransformationController {
       // Keep the anchor during updates and InteractiveViewer's zoom inertia.
       final delta =
           anchor.viewport - MatrixUtils.transformPoint(matrix, anchor.scene);
-      matrix = Matrix4.translationValues(delta.dx, delta.dy, 0)..multiply(matrix);
+      matrix = Matrix4.translationValues(delta.dx, delta.dy, 0)
+        ..multiply(matrix);
     }
     super.value = matrix;
   }
@@ -750,7 +776,8 @@ class _CanvasTransformationController extends TransformationController {
 class _GraphViewState extends State<GraphView>
     with TickerProviderStateMixin
     implements _CameraDelegate {
-  final _CanvasTransformationController _ctrl = _CanvasTransformationController();
+  final _CanvasTransformationController _ctrl =
+      _CanvasTransformationController();
   final GlobalKey _viewerKey = GlobalKey();
   final _zoom = ValueNotifier<double>(1);
   final _motion = ValueNotifier<int>(0);
@@ -780,6 +807,8 @@ class _GraphViewState extends State<GraphView>
   Widget? _worldContent;
   Object? _worldKey;
   String? _selectedId;
+  final _paintedConnectionDrags = <String, Drag>{};
+  final _paintedNodes = <String, (Object, CustomPainter?, GraphSceneCard?)>{};
   final Set<String> _selectedNodes = {};
   final Set<String> _selectedNotes = {};
   final Map<(bool, String), bool> _tapModifiers = {};
@@ -893,7 +922,8 @@ class _GraphViewState extends State<GraphView>
   @override
   void didUpdateWidget(covariant GraphView old) {
     super.didUpdateWidget(old);
-    if (old.theme != widget.theme || old.straightEdges != widget.straightEdges ||
+    if (old.theme != widget.theme ||
+        old.straightEdges != widget.straightEdges ||
         old.unbounded != widget.unbounded) {
       _edgeSpecs = null;
     }
@@ -921,6 +951,13 @@ class _GraphViewState extends State<GraphView>
       _booted = true;
     }
     if (old.nodes != widget.nodes) {
+      for (final entry in _paintedNodes.values) {
+        if (entry.$2 case final ChangeNotifier painter) {
+          painter.dispose();
+        }
+      }
+      _paintedNodes.clear();
+      _paintedConnectionDrags.clear();
       _tapModifiers.clear();
       _selectedNodes.clear();
       _selectedNotes.clear();
@@ -979,15 +1016,18 @@ class _GraphViewState extends State<GraphView>
       final center = viewportCenter;
       if (center != null) {
         widget.onViewportChanged!((
-          center: center, scale: _ctrl.value.getMaxScaleOnAxis(),
+          center: center,
+          scale: _ctrl.value.getMaxScaleOnAxis(),
         ));
       }
     }
   }
 
   bool get _movingCards =>
-      _groupNodes.isNotEmpty || _groupNotes.isNotEmpty ||
-      _frameDrag != null || _resizingNoteId != null;
+      _groupNodes.isNotEmpty ||
+      _groupNotes.isNotEmpty ||
+      _frameDrag != null ||
+      _resizingNoteId != null;
 
   void _hideCardTooltips() {
     _tooltipIdle?.cancel();
@@ -1009,6 +1049,10 @@ class _GraphViewState extends State<GraphView>
     _frameLabelController.dispose();
     _selectionFocus.dispose();
     _sub?.cancel();
+    for (final entry in _paintedNodes.values) {
+      if (entry.$2 case final ChangeNotifier painter) painter.dispose();
+    }
+    _paintedNodes.clear();
     _revealCtrl.dispose();
     _foldCtrl.dispose();
     _flyCtrl.dispose();
@@ -1160,10 +1204,12 @@ class _GraphViewState extends State<GraphView>
           existing.depth != fresh.depth ||
           existing.index != fresh.index) {
         _nodes[fresh.id] = fresh;
-        topologyChanged |= existing.parentId != fresh.parentId ||
+        topologyChanged |=
+            existing.parentId != fresh.parentId ||
             !listEquals(existing.predecessorIds, fresh.predecessorIds);
         moved.add(fresh.id);
-        if (_groupNodes.containsKey(fresh.id)) fresh.position = existing.position;
+        if (_groupNodes.containsKey(fresh.id))
+          fresh.position = existing.position;
         changed = true;
       } else if (existing.position != fresh.position &&
           !_groupNodes.containsKey(fresh.id)) {
@@ -1174,9 +1220,8 @@ class _GraphViewState extends State<GraphView>
     }
 
     _tapModifiers.removeWhere(
-      (key, _) => key.$1
-          ? !_notes.containsKey(key.$2)
-          : !_nodes.containsKey(key.$2),
+      (key, _) =>
+          key.$1 ? !_notes.containsKey(key.$2) : !_nodes.containsKey(key.$2),
     );
     _selectedNodes.removeWhere((id) => !_nodes.containsKey(id));
     if (_selectedId != null && !_nodes.containsKey(_selectedId))
@@ -1230,7 +1275,8 @@ class _GraphViewState extends State<GraphView>
     for (final k in _reveals.keys) {
       if (_reveals[k]! < 1) {
         _reveals[k] = v;
-        for (final edge in _revealEdgeKeys[k] ?? const <(String, String, bool)>{}) {
+        for (final edge
+            in _revealEdgeKeys[k] ?? const <(String, String, bool)>{}) {
           _refreshEdge(edge);
         }
         dirty = true;
@@ -1719,10 +1765,7 @@ class _GraphViewState extends State<GraphView>
         for (final id in _nodeIndex.query(rect))
           if (_nodeVisuals[id]!.vis >= 1) id,
       },
-      {
-        ..._frameNotes,
-        ..._noteIndex.query(rect),
-      },
+      {..._frameNotes, ..._noteIndex.query(rect)},
     );
     setState(() {});
   }
@@ -1942,7 +1985,8 @@ class _GraphViewState extends State<GraphView>
   }
 
   void _noteSelect(GraphNote n) => _selectObject(n.id, note: true);
-  void _noteDragStart(GraphNote n, DragStartDetails d) => _startGroup(n.id, d, note: true);
+  void _noteDragStart(GraphNote n, DragStartDetails d) =>
+      _startGroup(n.id, d, note: true);
   void _noteDragUpdate(GraphNote n, DragUpdateDetails d) => _updateGroup(d);
   void _noteDragEnd(GraphNote n) => _endGroup();
 
@@ -1973,9 +2017,7 @@ class _GraphViewState extends State<GraphView>
 
   void _noteResizeEnd(GraphNote n, {Offset? position}) {
     if (_resizingNoteId == n.id) _resizingNoteId = null;
-    _act(
-      GraphAction.resizeNoteEnd(id: n.id, size: n.size, position: position),
-    );
+    _act(GraphAction.resizeNoteEnd(id: n.id, size: n.size, position: position));
     _restoreCardTooltipsWhenIdle();
   }
 
@@ -2013,9 +2055,13 @@ class _GraphViewState extends State<GraphView>
   @override
   void restoreViewport(GraphCameraViewport viewport) {
     final box = _viewerBox;
-    if (box == null || !box.hasSize || box.size.isEmpty ||
-        !viewport.center.dx.isFinite || !viewport.center.dy.isFinite ||
-        !viewport.scale.isFinite || viewport.scale <= 0) {
+    if (box == null ||
+        !box.hasSize ||
+        box.size.isEmpty ||
+        !viewport.center.dx.isFinite ||
+        !viewport.center.dy.isFinite ||
+        !viewport.scale.isFinite ||
+        viewport.scale <= 0) {
       return;
     }
     if (widget.unbounded && viewport.scale < _minScale) {
@@ -2123,7 +2169,12 @@ class _GraphViewState extends State<GraphView>
   }
 
   @override
-  void focusCard(String id, {required bool note, required bool zoom, required double zoomScale}) {
+  void focusCard(
+    String id, {
+    required bool note,
+    required bool zoom,
+    required double zoomScale,
+  }) {
     final box = _viewerBox;
     if (box == null) return;
     final Offset point;
@@ -2157,7 +2208,9 @@ class _GraphViewState extends State<GraphView>
       box.size.width * .65 / cardSize.width,
       box.size.height * .65 / cardSize.height,
     );
-    final targetScale = math.min(fit, zoomScale).clamp(_minScale, widget.maxScale);
+    final targetScale = math
+        .min(fit, zoomScale)
+        .clamp(_minScale, widget.maxScale);
     _centerCamera(
       point,
       box.size.center(Offset.zero),
@@ -2261,14 +2314,17 @@ class _GraphViewState extends State<GraphView>
   List<_EdgeSpec> _buildEdges(GraphViewTheme theme, Rect? window) {
     if (_edgeSpecs == null) _createEdges(theme);
     for (final id in _dirtyEdgeNodes) {
-      for (final edge in _incidentEdges[id] ?? const <(String, String, bool)>{}) {
+      for (final edge
+          in _incidentEdges[id] ?? const <(String, String, bool)>{}) {
         _refreshEdge(edge);
       }
     }
     _dirtyEdgeNodes.clear();
-    return [for (final key in _edgeIndex.query(window))
-      if (_edgeSpecs![key] case final edge?)
-        if (edge.alpha > .01) edge];
+    return [
+      for (final key in _edgeIndex.query(window))
+        if (_edgeSpecs![key] case final edge?)
+          if (edge.alpha > .01) edge,
+    ];
   }
 
   void _refreshEdge((String, String, bool) key) {
@@ -2278,12 +2334,21 @@ class _GraphViewState extends State<GraphView>
     final vf = _nodeVisuals[from.id] ?? _visualOf(from);
     final vt = _nodeVisuals[to.id] ?? _visualOf(to);
     final edge = _EdgeSpec(
-      from, to, widget.theme.accentFor(from.depth), widget.theme.accentFor(to.depth),
+      from,
+      to,
+      widget.theme.accentFor(from.depth),
+      widget.theme.accentFor(to.depth),
       _reveals['${from.id}>${to.id}'] ?? 1,
-      math.min(vf.vis, vt.vis), vf.rect, vt.rect, key.$3,
+      math.min(vf.vis, vt.vis),
+      vf.rect,
+      vt.rect,
+      key.$3,
     );
     _edgeSpecs![key] = edge;
-    _edgeIndex.update(key, edge.rectFrom.expandToInclude(edge.rectTo).inflate(80));
+    _edgeIndex.update(
+      key,
+      edge.rectFrom.expandToInclude(edge.rectTo).inflate(80),
+    );
   }
 
   void _createEdges(GraphViewTheme theme) {
@@ -2392,7 +2457,8 @@ class _GraphViewState extends State<GraphView>
         );
       },
     );
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return viewer;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows)
+      return viewer;
     return Listener(
       onPointerPanZoomStart: (_) => _ctrl.clearPinchAnchor(),
       onPointerPanZoomUpdate: (event) {
@@ -2419,21 +2485,38 @@ class _GraphViewState extends State<GraphView>
     _worldKey = key;
     return _worldContent = ValueListenableBuilder<bool>(
       valueListenable: _tooltipsVisible,
-      child: _composeWorld(context, frameEnabled: frameEnabled,
-        target: target, preview: preview, window: window),
-      builder: (context, visible, child) => TooltipVisibility(
-        visible: visible,
-        child: child!,
+      child: _composeWorld(
+        context,
+        frameEnabled: frameEnabled,
+        target: target,
+        preview: preview,
+        window: window,
       ),
+      builder: (context, visible, child) =>
+          TooltipVisibility(visible: visible, child: child!),
     );
   }
 
   Widget _nodeContent(GraphNode node, bool collapsed, Widget Function() build) {
-    final key = (node, node.position, node.size, _selectedNodes.contains(node.id), collapsed,
+    final key = (
+      node,
+      node.position,
+      node.size,
+      _selectedNodes.contains(node.id),
+      collapsed,
       _childrenIdx[node.id]?.isNotEmpty ?? false,
-      collapsed ? _hiddenCounts.putIfAbsent(node.id, () => _descendantsOf(node.id).length) : 0,
-      widget.theme, widget.nodeBuilder, widget.longPressDeletes,
-      _canStartConnection(node.id), widget.nodeContentRevision?.call(node.id));
+      collapsed
+          ? _hiddenCounts.putIfAbsent(
+              node.id,
+              () => _descendantsOf(node.id).length,
+            )
+          : 0,
+      widget.theme,
+      widget.nodeBuilder,
+      widget.longPressDeletes,
+      _canStartConnection(node.id),
+      widget.nodeContentRevision?.call(node.id),
+    );
     if (_nodeContentKeys[node.id] != key) {
       _nodeContentKeys[node.id] = key;
       _nodeContents[node.id] = Semantics(
@@ -2446,10 +2529,19 @@ class _GraphViewState extends State<GraphView>
   }
 
   Widget _noteContent(GraphNote note, Widget Function() build) {
-    final key = (note, note.position, note.size, _noteDrafts[note.id] ?? note.text,
-      _selectedNotes.contains(note.id), _editingNoteId == note.id,
-      _selectedNodes.length + _selectedNotes.length, widget.notesDeletable,
-      widget.theme, widget.noteBuilder, widget.noteContentRevision);
+    final key = (
+      note,
+      note.position,
+      note.size,
+      _noteDrafts[note.id] ?? note.text,
+      _selectedNotes.contains(note.id),
+      _editingNoteId == note.id,
+      _selectedNodes.length + _selectedNotes.length,
+      widget.notesDeletable,
+      widget.theme,
+      widget.noteBuilder,
+      widget.noteContentRevision,
+    );
     if (_noteContentKeys[note.id] != key) {
       _noteContentKeys[note.id] = key;
       _noteContents[note.id] = Semantics(
@@ -2472,9 +2564,13 @@ class _GraphViewState extends State<GraphView>
         _frameIndex.update(frame.id, frame.bounds);
       }
     }
-    return [for (final id in _frameIndex.query(window, pinned: [
-      ?_frameDrag?.id, ?_editingFrameId,
-    ])) _framesById[id]!];
+    return [
+      for (final id in _frameIndex.query(
+        window,
+        pinned: [?_frameDrag?.id, ?_editingFrameId],
+      ))
+        _framesById[id]!,
+    ];
   }
 
   Widget _composeWorld(
@@ -2489,7 +2585,8 @@ class _GraphViewState extends State<GraphView>
     final origin = window?.topLeft ?? Offset.zero;
     _noteContents.removeWhere((id, _) {
       final note = _notes[id];
-      final remove = note == null ||
+      final remove =
+          note == null ||
           (window != null &&
               !window.overlaps(note.position & note.size) &&
               !_groupNotes.containsKey(id) &&
@@ -2503,6 +2600,22 @@ class _GraphViewState extends State<GraphView>
     // Слой нод с учётом сворачивания: лерп позиции к центру свёрнутой ноды,
     // масштаб и прозрачность по прогрессу.
     final nodeLayer = <Widget>[];
+    final sceneCards = <String, _SceneCardEntry>{};
+    final builder = widget.nodePainterBuilder;
+    final adapter = widget.sceneCardAdapter;
+    final paintStyle = builder == null
+        ? null
+        : (
+            widget.theme,
+            Theme.of(context),
+            DefaultTextStyle.of(context).style,
+            MediaQuery.boldTextOf(context),
+            MediaQuery.textScalerOf(context),
+            Localizations.maybeLocaleOf(context),
+            Directionality.of(context),
+            builder,
+            adapter,
+          );
     final visibleNodes = <String>{};
     for (final id in _nodeIndex.query(window, pinned: _groupNodes.keys)) {
       final n = _nodes[id]!;
@@ -2514,78 +2627,252 @@ class _GraphViewState extends State<GraphView>
       }
       final isCollapsed = _collapsed.contains(n.id);
       visibleNodes.add(n.id);
+      final state = NodeState(
+        node: n,
+        size: n.size,
+        selected: _selectedNodes.contains(n.id),
+        canDelete: widget.longPressDeletes,
+        hasChildren: _childrenIdx[n.id]?.isNotEmpty ?? false,
+        collapsed: isCollapsed,
+        hiddenCount: isCollapsed
+            ? _hiddenCounts.putIfAbsent(n.id, () => _descendantsOf(n.id).length)
+            : 0,
+        accent: theme.accentFor(n.depth),
+        select: () => _selectObject(n.id),
+        addChild: () => _requestChild(n),
+        remove: () {
+          HapticFeedback.mediumImpact();
+          _act(GraphAction.remove(id: n.id));
+        },
+        toggleCollapse: () => _toggleCollapse(n),
+        dragStart: (d) => _dragStart(n, d),
+        dragUpdate: (d) => _dragUpdate(n, d),
+        dragEnd: (_) => _dragEnd(n),
+        startConnection: _canStartConnection(n.id)
+            ? (d) => _startConnection(n.id, d)
+            : null,
+      );
+      final CustomPainter? painter;
+      if (builder != null) {
+        final key = (
+          paintStyle,
+          n.label,
+          n.size,
+          n.depth,
+          n.parentId,
+          isCollapsed,
+          state.hasChildren,
+          state.hiddenCount,
+          state.startConnection != null,
+          adapter != null && state.selected,
+          widget.nodeContentRevision?.call(n.id),
+        );
+        var entry = _paintedNodes[n.id];
+        if (entry == null || entry.$1 != key) {
+          if (entry?.$2 case final ChangeNotifier painter) painter.dispose();
+          final drawing = builder(context, state);
+          entry = (
+            key,
+            drawing,
+            drawing == null ? null : adapter?.call(drawing),
+          );
+          _paintedNodes[n.id] = entry;
+        }
+        if (entry.$3 case final card?) {
+          sceneCards[id] = (state: state, card: card);
+          continue;
+        }
+        painter =
+            adapter == null &&
+                v.vis == 1 &&
+                (_paintedConnectionDrags.containsKey(id) ||
+                    ((_connection?.sourceId != id) &&
+                        (!_selectedNodes.contains(id) ||
+                            _groupNodes.containsKey(id))))
+            ? entry.$2
+            : null;
+      } else {
+        painter = null;
+      }
+      final regions =
+          painter?.semanticsBuilder?.call(n.size) ??
+          const <CustomPainterSemantics>[];
       nodeLayer.add(
         _SceneSlot(
           key: ValueKey(n.id),
+          painter: painter,
           position: v.rect.topLeft - origin,
           extent: n.size,
           visibility: v.vis,
           dragPosition: _groupNodes.containsKey(id)
               ? () => (_nodeVisuals[id]?.rect.topLeft ?? n.position) - origin
               : null,
-          child: _PopIn(
-            enabled: widget.animateTransitions,
-            delayMs: _booted ? 0 : math.min(n.index * 120, 600),
-            child: Listener(
-              onPointerDown: (event) {
-                if (event.buttons & kPrimaryMouseButton != 0) {
-                  _tapModifiers[(false, n.id)] = _additive;
-                }
-              },
-              child: GestureDetector(
-                onSecondaryTapDown: widget.onSelectionContextMenu == null
-                    ? null
-                    : (d) =>
-                          _contextSelection(d.globalPosition, node: n.id),
-                onLongPressStart:
-                    widget.frames != null &&
-                        _selectedNodes.contains(n.id) &&
-                        _selectedNodes.length + _selectedNotes.length > 1
-                    ? (d) => _contextSelection(d.globalPosition, node: n.id)
-                    : null,
-                child: _nodeContent(
-                  n,
-                  isCollapsed,
-                  () => _NodeContent(
-                    builder: widget.nodeBuilder ?? _defaultBuilder,
-                    state: NodeState(
-                      node: n,
-                      size: n.size,
-                      selected: _selectedNodes.contains(n.id),
-                      canDelete: widget.longPressDeletes,
-                      hasChildren: _childrenIdx[n.id]?.isNotEmpty ?? false,
-                      collapsed: isCollapsed,
-                      hiddenCount: isCollapsed
-                          ? _hiddenCounts.putIfAbsent(
-                              n.id,
-                              () => _descendantsOf(n.id).length,
-                            )
-                          : 0,
-                      accent: theme.accentFor(n.depth),
-                      select: () => _selectObject(n.id),
-                      addChild: () => _requestChild(n),
-                      remove: () {
-                        HapticFeedback.mediumImpact();
-                        _act(GraphAction.remove(id: n.id));
+          child: MouseRegion(
+            cursor: SystemMouseCursors.grab,
+            child: painter != null
+                ? Listener(
+                    onPointerDown: (event) {
+                      _tapModifiers[(false, id)] = _additive;
+                    },
+                    child: Semantics(
+                      key: ValueKey('painted-node:$id'),
+                      label: n.label,
+                      onTap: state.select,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        supportedDevices: _objectDragDevices,
+                        onTapUp: (details) {
+                          for (final region in regions.reversed) {
+                            if (region.rect.contains(details.localPosition) &&
+                                region.properties.onTap != null) {
+                              region.properties.onTap!();
+                              return;
+                            }
+                          }
+                          state.select();
+                        },
+                        onDoubleTap: state.hasChildren || state.collapsed
+                            ? state.toggleCollapse
+                            : null,
+                        onLongPress: () {
+                          final edit =
+                              regions.firstOrNull?.properties.onLongPress;
+                          if (edit != null) {
+                            edit();
+                          } else {
+                            state.select();
+                          }
+                        },
+                        dragStartBehavior: DragStartBehavior.down,
+                        onPanStart: (details) {
+                          if (details.localPosition.dx >= n.size.width - 23 &&
+                              (details.localPosition.dy - n.size.height / 2)
+                                      .abs() <=
+                                  16 &&
+                              state.startConnection != null) {
+                            final drag = state.startConnection!(
+                              details.globalPosition,
+                            );
+                            if (drag != null) {
+                              _paintedConnectionDrags[id] = drag;
+                            }
+                          } else {
+                            state.dragStart(details);
+                          }
+                        },
+                        onPanUpdate: (details) {
+                          final drag = _paintedConnectionDrags[id];
+                          if (drag is _ConnectionDrag) {
+                            drag.globalPosition = details.globalPosition;
+                            _updateConnection(drag, Offset.zero);
+                          } else if (drag != null) {
+                            drag.update(details);
+                          } else {
+                            state.dragUpdate(details);
+                          }
+                        },
+                        onPanEnd: (details) {
+                          final drag = _paintedConnectionDrags.remove(id);
+                          if (drag != null) {
+                            drag.end(details);
+                          } else {
+                            state.dragEnd(details);
+                          }
+                        },
+                        onPanCancel: () {
+                          final drag = _paintedConnectionDrags.remove(id);
+                          if (drag != null) {
+                            drag.cancel();
+                          } else {
+                            state.dragEnd(DragEndDetails());
+                          }
+                        },
+                        onSecondaryTapDown:
+                            widget.onSelectionContextMenu == null
+                            ? null
+                            : (d) =>
+                                  _contextSelection(d.globalPosition, node: id),
+                        child: Stack(
+                          children: [
+                            const SizedBox.expand(),
+                            for (final region in regions)
+                              if (region.properties.label != n.label ||
+                                  region.properties.checked != null)
+                                Positioned.fromRect(
+                                  rect: region.rect,
+                                  child: Semantics.fromProperties(
+                                    key:
+                                        state.startConnection != null &&
+                                            region.properties.button == true &&
+                                            region.rect.right >= n.size.width
+                                        ? ValueKey('graph-connect:$id')
+                                        : null,
+                                    properties: region.properties,
+                                    child: GestureDetector(
+                                      behavior: region.properties.onTap == null
+                                          ? HitTestBehavior.deferToChild
+                                          : HitTestBehavior.opaque,
+                                      onTap: region.properties.onTap,
+                                      child: const SizedBox.expand(),
+                                    ),
+                                  ),
+                                ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : _PopIn(
+                    enabled: widget.animateTransitions,
+                    delayMs: _booted ? 0 : math.min(n.index * 120, 600),
+                    child: Listener(
+                      onPointerDown: (event) {
+                        if (event.buttons & kPrimaryMouseButton != 0) {
+                          _tapModifiers[(false, n.id)] = _additive;
+                        }
                       },
-                      toggleCollapse: () => _toggleCollapse(n),
-                      dragStart: (d) => _dragStart(n, d),
-                      dragUpdate: (d) => _dragUpdate(n, d),
-                      dragEnd: (_) => _dragEnd(n),
-                      startConnection: _canStartConnection(n.id)
-                          ? (d) => _startConnection(n.id, d)
-                          : null,
+                      child: GestureDetector(
+                        onSecondaryTapDown:
+                            widget.onSelectionContextMenu == null
+                            ? null
+                            : (d) => _contextSelection(
+                                d.globalPosition,
+                                node: n.id,
+                              ),
+                        onLongPressStart:
+                            widget.frames != null &&
+                                _selectedNodes.contains(n.id) &&
+                                _selectedNodes.length + _selectedNotes.length >
+                                    1
+                            ? (d) => _contextSelection(
+                                d.globalPosition,
+                                node: n.id,
+                              )
+                            : null,
+                        child: _nodeContent(
+                          n,
+                          isCollapsed,
+                          () => _NodeContent(
+                            builder: widget.nodeBuilder ?? _defaultBuilder,
+                            state: state,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       );
     }
+    for (final id
+        in _paintedNodes.keys
+            .where((id) => builder == null || !visibleNodes.contains(id))
+            .toList()) {
+      final removed = _paintedNodes.remove(id)?.$2;
+      if (removed is ChangeNotifier) (removed as ChangeNotifier).dispose();
+    }
     _nodeContents.removeWhere((id, _) {
-      final remove = !visibleNodes.contains(id);
+      final remove = !visibleNodes.contains(id) || sceneCards.containsKey(id);
       if (remove) _nodeContentKeys.remove(id);
       return remove;
     });
@@ -2673,74 +2960,91 @@ class _GraphViewState extends State<GraphView>
                 onGone: () => _ghostGone(g),
               ),
             ),
+          if (sceneCards.isNotEmpty)
+            _SceneSlot(
+              key: const ValueKey('graph-scene-cards'),
+              extent: extent,
+              child: _SceneCards(
+                view: this,
+                cards: sceneCards,
+                origin: origin,
+                animate:
+                    widget.animateTransitions &&
+                    !MediaQuery.disableAnimationsOf(context),
+              ),
+            ),
           ...nodeLayer,
           // Заметки рисуются поверх нод и первыми получают нажатие.
-          for (final id in _noteIndex.query(window, pinned: [
-            ..._groupNotes.keys, ?_editingNoteId, ?_resizingNoteId,
-          ]))
+          for (final id in _noteIndex.query(
+            window,
+            pinned: [..._groupNotes.keys, ?_editingNoteId, ?_resizingNoteId],
+          ))
             if (_notes[id] case final nt?)
-            if (window == null ||
-                window.overlaps(nt.position & nt.size) ||
-                _groupNotes.containsKey(nt.id) ||
-                _editingNoteId == nt.id ||
-                _resizingNoteId == nt.id)
-              _SceneSlot(
-                key: ValueKey('note:${nt.id}'),
-                position: nt.position - origin,
-                extent: nt.size,
-                dragPosition: _groupNotes.containsKey(id)
-                    ? () => nt.position - origin
-                    : null,
-                child: Listener(
-                  onPointerDown: (event) {
-                    if (event.buttons & kPrimaryMouseButton != 0) {
-                      _tapModifiers[(true, nt.id)] = _additive;
-                    }
-                  },
-                  child: _PopIn(
-                    enabled: widget.animateTransitions,
-                    delayMs: _booted ? 0 : math.min(nt.index * 90, 600),
-                    child: _noteContent(
-                      nt,
-                      () => RepaintBoundary(
-                        child: _NoteContent(
-                          builder: widget.noteBuilder ?? _defaultNoteBuilder,
-                          state: NoteState(
-                            note: nt,
-                            size: nt.size,
-                            text: _noteDrafts[nt.id] ?? nt.text,
-                            selected: _selectedNotes.contains(nt.id),
-                            selectionCount: _selectedNodes.length + _selectedNotes.length,
-                            onSelectionContextMenu:
-                                widget.onSelectionContextMenu == null
-                                ? null
-                                : (position) =>
-                                      _contextSelection(position, note: nt.id),
-                            editing: _editingNoteId == nt.id,
-                            canDelete: widget.notesDeletable,
-                            accent: theme.accentFor(nt.index),
-                            select: () => _noteSelect(nt),
-                            beginEdit: () => _beginNoteEdit(nt),
-                            endEdit: _commitNoteEdit,
-                            updateText: (t) => _updateNoteDraft(nt, t),
-                            remove: () {
-                              HapticFeedback.mediumImpact();
-                              _act(GraphAction.removeNote(id: nt.id));
-                            },
-                            dragStart: (d) => _noteDragStart(nt, d),
-                            dragUpdate: (d) => _noteDragUpdate(nt, d),
-                            dragEnd: (_) => _noteDragEnd(nt),
-                            onResize: (size) => _noteResizeUpdate(nt, size),
-                            onResizeEnd: () => _noteResizeEnd(nt),
-                            startResize: (edge, position) =>
-                                _startNoteResize(nt.id, edge, position),
+              if (window == null ||
+                  window.overlaps(nt.position & nt.size) ||
+                  _groupNotes.containsKey(nt.id) ||
+                  _editingNoteId == nt.id ||
+                  _resizingNoteId == nt.id)
+                _SceneSlot(
+                  key: ValueKey('note:${nt.id}'),
+                  position: nt.position - origin,
+                  extent: nt.size,
+                  dragPosition: _groupNotes.containsKey(id)
+                      ? () => nt.position - origin
+                      : null,
+                  child: Listener(
+                    onPointerDown: (event) {
+                      if (event.buttons & kPrimaryMouseButton != 0) {
+                        _tapModifiers[(true, nt.id)] = _additive;
+                      }
+                    },
+                    child: _PopIn(
+                      enabled: widget.animateTransitions,
+                      delayMs: _booted ? 0 : math.min(nt.index * 90, 600),
+                      child: _noteContent(
+                        nt,
+                        () => RepaintBoundary(
+                          child: _NoteContent(
+                            builder: widget.noteBuilder ?? _defaultNoteBuilder,
+                            state: NoteState(
+                              note: nt,
+                              size: nt.size,
+                              text: _noteDrafts[nt.id] ?? nt.text,
+                              selected: _selectedNotes.contains(nt.id),
+                              selectionCount:
+                                  _selectedNodes.length + _selectedNotes.length,
+                              onSelectionContextMenu:
+                                  widget.onSelectionContextMenu == null
+                                  ? null
+                                  : (position) => _contextSelection(
+                                      position,
+                                      note: nt.id,
+                                    ),
+                              editing: _editingNoteId == nt.id,
+                              canDelete: widget.notesDeletable,
+                              accent: theme.accentFor(nt.index),
+                              select: () => _noteSelect(nt),
+                              beginEdit: () => _beginNoteEdit(nt),
+                              endEdit: _commitNoteEdit,
+                              updateText: (t) => _updateNoteDraft(nt, t),
+                              remove: () {
+                                HapticFeedback.mediumImpact();
+                                _act(GraphAction.removeNote(id: nt.id));
+                              },
+                              dragStart: (d) => _noteDragStart(nt, d),
+                              dragUpdate: (d) => _noteDragUpdate(nt, d),
+                              dragEnd: (_) => _noteDragEnd(nt),
+                              onResize: (size) => _noteResizeUpdate(nt, size),
+                              onResizeEnd: () => _noteResizeEnd(nt),
+                              startResize: (edge, position) =>
+                                  _startNoteResize(nt.id, edge, position),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
           if (target != null)
             _outline(
               _visualOf(target).rect.inflate(3).shift(-origin),
@@ -2781,8 +3085,18 @@ class _GraphViewState extends State<GraphView>
     final rect = frame.bounds.shift(-origin);
     final extent = math.min(6 / scale, rect.shortestSide / 4);
     final outer = rect.inflate(extent / 2);
-    final xs = [outer.left, rect.left + extent, rect.right - extent, outer.right];
-    final ys = [outer.top, rect.top + extent, rect.bottom - extent, outer.bottom];
+    final xs = [
+      outer.left,
+      rect.left + extent,
+      rect.right - extent,
+      outer.right,
+    ];
+    final ys = [
+      outer.top,
+      rect.top + extent,
+      rect.bottom - extent,
+      outer.bottom,
+    ];
     final menu = widget.onFrameContextMenu;
     for (var row = 0; row < 3; row++) {
       for (var col = 0; col < 3; col++) {
@@ -2988,22 +3302,25 @@ class _GraphViewState extends State<GraphView>
                 ),
               ),
             ),
-            LayoutBuilder(builder: (context, constraints) {
-              if (_viewportSize != constraints.biggest) {
-                _viewportSize = constraints.biggest;
-                _renderWindow = null;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) _publishScale();
-                });
-              }
-              final frames = widget.frames;
-              return frames != null
-                  ? ListenableBuilder(
-                      listenable: frames,
-                      builder: (context, _) => _buildViewer(context, frameEnabled),
-                    )
-                  : _buildViewer(context, frameEnabled);
-            }),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (_viewportSize != constraints.biggest) {
+                  _viewportSize = constraints.biggest;
+                  _renderWindow = null;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _publishScale();
+                  });
+                }
+                final frames = widget.frames;
+                return frames != null
+                    ? ListenableBuilder(
+                        listenable: frames,
+                        builder: (context, _) =>
+                            _buildViewer(context, frameEnabled),
+                      )
+                    : _buildViewer(context, frameEnabled);
+              },
+            ),
             if (widget.showControls)
               Positioned(
                 right: 16,
@@ -3029,12 +3346,13 @@ class _GraphViewState extends State<GraphView>
 
   Widget _defaultBuilder(BuildContext context, NodeState state) =>
       DefaultNodeCard(state: state, theme: widget.theme);
-      
+
   Widget _defaultNoteBuilder(BuildContext context, NoteState state) =>
       DefaultNoteCard(
         state: state,
         theme: widget.theme,
-        onContextMenu: widget.onSelectionContextMenu == null ? null
+        onContextMenu: widget.onSelectionContextMenu == null
+            ? null
             : (position) => _contextSelection(position, note: state.note.id),
       );
 }
@@ -3380,9 +3698,9 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
       return null;
     }
     final box = context.findRenderObject()! as RenderBox;
-    final scale = (box.localToGlobal(const Offset(1, 0)) -
-            box.localToGlobal(Offset.zero))
-        .distance;
+    final scale =
+        (box.localToGlobal(const Offset(1, 0)) - box.localToGlobal(Offset.zero))
+            .distance;
     final extent = math.min(8 / scale, state.size.shortestSide / 4);
     final x = point.dx <= extent
         ? -1.0
@@ -3463,14 +3781,18 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         supportedDevices: _objectDragDevices,
-        onTap: widget.editOnTap &&
+        onTap:
+            widget.editOnTap &&
                 !s.editing &&
                 !_titleEditing &&
                 !s.note.isReadOnly
             ? s.beginEdit
             : s.select,
-        onDoubleTap: widget.onOpen ??
-            (widget.editOnTap || s.editing || _titleEditing ? null : s.beginEdit),
+        onDoubleTap:
+            widget.onOpen ??
+            (widget.editOnTap || s.editing || _titleEditing
+                ? null
+                : s.beginEdit),
         onSecondaryTapDown: widget.onContextMenu == null
             ? null
             : (details) => widget.onContextMenu!(details.globalPosition),
@@ -3513,10 +3835,12 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                           child: _EditableNoteTitle(
                             title: title,
                             theme: t,
-                            enabled: s.editing && widget.onTitleSubmitted != null,
+                            enabled:
+                                s.editing && widget.onTitleSubmitted != null,
                             onSubmitted: widget.onTitleSubmitted,
                             commitBody: s.endEdit,
-                            onEditingChanged: (editing) => setState(() => _titleEditing = editing),
+                            onEditingChanged: (editing) =>
+                                setState(() => _titleEditing = editing),
                           ),
                         ),
                       Expanded(
@@ -3556,8 +3880,14 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                                       onPointerSignal: widget.interactivePreview
                                           ? (event) {
                                               if (event is PointerScrollEvent &&
-                                                  event.kind == PointerDeviceKind.mouse) {
-                                                context.findAncestorStateOfType<_GraphViewState>()?._ctrl.ignorePreviewWheel();
+                                                  event.kind ==
+                                                      PointerDeviceKind.mouse) {
+                                                context
+                                                    .findAncestorStateOfType<
+                                                      _GraphViewState
+                                                    >()
+                                                    ?._ctrl
+                                                    .ignorePreviewWheel();
                                               }
                                             }
                                           : null,
@@ -3568,7 +3898,8 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                                     alignment: Alignment.topLeft,
                                     child: s.text.isEmpty
                                         ? Text(
-                                            GraphCanvasLabel.notePlaceholder.text(context),
+                                            GraphCanvasLabel.notePlaceholder
+                                                .text(context),
                                             style: TextStyle(
                                               fontSize: 13.5,
                                               color: t.textDim.withOpacity(0.7),
@@ -3634,8 +3965,14 @@ class _DefaultNoteCardState extends State<DefaultNoteCard> {
                     child: GestureDetector(
                       supportedDevices: _objectDragDevices,
                       onPanUpdate: (d) {
-                        final w = (s.size.width + d.delta.dx).clamp(120.0, 800.0);
-                        final h = (s.size.height + d.delta.dy).clamp(80.0, 800.0);
+                        final w = (s.size.width + d.delta.dx).clamp(
+                          120.0,
+                          800.0,
+                        );
+                        final h = (s.size.height + d.delta.dy).clamp(
+                          80.0,
+                          800.0,
+                        );
                         s.onResize?.call(Size(w, h));
                       },
                       onPanEnd: (_) => s.onResizeEnd?.call(),
@@ -3929,14 +4266,14 @@ class _GridPainter extends CustomPainter {
 }
 
 MouseCursor _resizeCursor(Alignment? edge) => switch (edge) {
-  Alignment.topLeft || Alignment.bottomRight =>
-    SystemMouseCursors.resizeUpLeftDownRight,
-  Alignment.topRight || Alignment.bottomLeft =>
-    SystemMouseCursors.resizeUpRightDownLeft,
-  Alignment.topCenter || Alignment.bottomCenter =>
-    SystemMouseCursors.resizeUpDown,
-  Alignment.centerLeft || Alignment.centerRight =>
-    SystemMouseCursors.resizeLeftRight,
+  Alignment.topLeft ||
+  Alignment.bottomRight => SystemMouseCursors.resizeUpLeftDownRight,
+  Alignment.topRight ||
+  Alignment.bottomLeft => SystemMouseCursors.resizeUpRightDownLeft,
+  Alignment.topCenter ||
+  Alignment.bottomCenter => SystemMouseCursors.resizeUpDown,
+  Alignment.centerLeft ||
+  Alignment.centerRight => SystemMouseCursors.resizeLeftRight,
   _ => SystemMouseCursors.grab,
 };
 
@@ -4178,10 +4515,11 @@ class _EdgeDrawing {
         if (metric != null) {
           path = metric.extractPath(0, metric.length * edge.reveal);
           tip =
-              metric.getTangentForOffset(metric.length * edge.reveal)?.position ??
+              metric
+                  .getTangentForOffset(metric.length * edge.reveal)
+                  ?.position ??
               b;
-          tipOuter = Paint()
-            ..color = text.withValues(alpha: .18 * edge.alpha);
+          tipOuter = Paint()..color = text.withValues(alpha: .18 * edge.alpha);
           tipInner = Paint()..color = text.withValues(alpha: edge.alpha);
         }
       }
@@ -4581,7 +4919,7 @@ class _EditableNoteTitleState extends State<_EditableNoteTitle> {
                             if (_error != null) setState(() => _error = null);
                           },
                           onEditingComplete: () {},
-                      onTapOutside: (_) => _focus.unfocus(),
+                          onTapOutside: (_) => _focus.unfocus(),
                           onSubmitted: (_) => unawaited(_submit()),
                         )
                       : Tooltip(

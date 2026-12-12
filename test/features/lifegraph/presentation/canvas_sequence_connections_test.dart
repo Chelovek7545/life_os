@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../../../support/canvas_finders.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
@@ -57,9 +58,9 @@ void main() {
       await tester.pump();
       await drag.up();
       await tester.pumpAndSettle();
-      expect(find.text('Тип связи'), findsOneWidget);
-      expect(find.text('Обычная · иерархия'), findsOneWidget);
-      await tester.tap(find.text('Пунктирная · последовательность'));
+      expect(canvasText('Тип связи'), findsOneWidget);
+      expect(canvasText('Обычная · иерархия'), findsOneWidget);
+      await tester.tap(canvasText('Пунктирная · последовательность'));
       await tester.pumpAndSettle();
 
       Future<void> waitFor(String target, String predecessor) async {
@@ -94,10 +95,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Связать с карточкой'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(third.title).last);
+      await tester.tap(canvasText(third.title).last);
       await tester.pumpAndSettle();
-      expect(find.text('Пунктирная · последовательность'), findsOneWidget);
-      await tester.tap(find.text('Пунктирная · последовательность'));
+      expect(canvasText('Пунктирная · последовательность'), findsOneWidget);
+      await tester.tap(canvasText('Пунктирная · последовательность'));
       await tester.pumpAndSettle();
       await waitFor(third.id, second.id);
       expect(

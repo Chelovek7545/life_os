@@ -74,6 +74,8 @@ void main() {
       );
       final before = await model.snapshotCanvas();
       const options = CanvasDisplayOptions(
+        passiveCards: true,
+        experimentalEngine: true,
         nodeScale: 1.3,
         focusZoom: .65,
         grid: false,
@@ -189,6 +191,26 @@ void main() {
   );
 
   test('display metadata validates types and finite slider ranges', () {
+    expect(const CanvasDisplayOptions().passiveCards, isFalse);
+    expect(const CanvasDisplayOptions().experimentalEngine, isFalse);
+    expect(
+      CanvasDisplayOptions.read({
+        'experimentalEngine': 'yes',
+      })!.experimentalEngine,
+      isFalse,
+    );
+    expect(
+      CanvasDisplayOptions.read({'grid': false})!.experimentalEngine,
+      isFalse,
+    );
+    expect(
+      CanvasDisplayOptions.read({'passiveCards': 'true'})!.passiveCards,
+      isFalse,
+    );
+    final optimized = const CanvasDisplayOptions().copyWith(passiveCards: true);
+    expect(CanvasDisplayOptions.read(optimized.toJson())!.passiveCards, isTrue);
+    expect(optimized.copyWith(grid: false).passiveCards, isTrue);
+    expect(optimized.copyWith(passiveCards: false).passiveCards, isFalse);
     for (final data in [null, 'invalid', [], 12]) {
       expect(CanvasDisplayOptions.read(data), isNull);
     }

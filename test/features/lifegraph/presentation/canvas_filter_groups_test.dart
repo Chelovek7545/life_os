@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../../../support/canvas_finders.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
@@ -154,7 +155,7 @@ void main() {
         buttons: kSecondaryMouseButton,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Создать фильтрационную группу'));
+      await tester.tap(canvasText('Создать фильтрационную группу'));
       await tester.pumpAndSettle();
       final name = find.byKey(const ValueKey('canvas-filter-group-name'));
       await tester.enterText(name, 'Материалы исследования');
@@ -171,9 +172,9 @@ void main() {
       const addLabel = 'Добавить в фильтрационную группу…';
       const removeLabel = 'Убрать из фильтрационной группы…';
       Future<void> chooseMembership(String label, int expectedCount) async {
-        await tester.tap(find.text(label));
+        await tester.tap(canvasText(label));
         await tester.pumpAndSettle();
-        await tester.runAsync(() => tester.tap(find.text(group.name)));
+        await tester.runAsync(() => tester.tap(canvasText(group.name)));
         await until(
           tester,
           () => model.canvasFilterGroups.single.length == expectedCount,
@@ -199,8 +200,8 @@ void main() {
         find.byKey(const ValueKey('canvas-context-filter-groups')),
         findsNothing,
       );
-      expect(find.text(addLabel), findsNothing);
-      expect(find.text(removeLabel), findsNothing);
+      expect(canvasText(addLabel), findsNothing);
+      expect(canvasText(removeLabel), findsNothing);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       model.updateCanvasFilterGroupMembers(
@@ -215,8 +216,8 @@ void main() {
       expect(model.graph, hasLength(2));
       expect(model.notes, hasLength(1));
       await mixedMenu();
-      expect(find.text('Не входит в группы'), findsNothing);
-      expect(find.text(removeLabel), findsNothing);
+      expect(canvasText('Не входит в группы'), findsNothing);
+      expect(canvasText(removeLabel), findsNothing);
       await chooseMembership(addLabel, 2);
       expect(model.canvasFilterGroups.single.nodeIds, {task.id});
       expect(model.canvasFilterGroups.single.noteIds, {attachment});
@@ -227,13 +228,13 @@ void main() {
       );
       await tester.tap(filtersButton);
       await tester.pumpAndSettle();
-      expect(find.text(group.name), findsOneWidget);
+      expect(canvasText(group.name), findsOneWidget);
       await tester.tap(toggle);
       await until(tester, () => !model.canvasFilterGroups.single.visible);
       await tester.pumpAndSettle();
       expect(filtersPanel, findsOneWidget);
       expect(
-        find.descendant(of: graphView, matching: find.text(task.title)),
+        find.descendant(of: graphView, matching: canvasText(task.title)),
         findsNothing,
       );
       expect(find.byType(graph.DefaultNoteCard), findsNothing);
@@ -244,7 +245,7 @@ void main() {
       await until(tester, () => model.canvasFilterGroups.single.visible);
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: graphView, matching: find.text(task.title)),
+        find.descendant(of: graphView, matching: canvasText(task.title)),
         findsOneWidget,
       );
       expect(find.byType(graph.DefaultNoteCard), findsOneWidget);
@@ -280,7 +281,7 @@ void main() {
           buttons: kSecondaryMouseButton,
         );
         await tester.pumpAndSettle();
-        expect(find.text(removeLabel), findsNothing);
+        expect(canvasText(removeLabel), findsNothing);
         expect(
           find.byKey(ValueKey('canvas-context-filter-group-${group.id}')),
           findsNothing,
@@ -288,7 +289,7 @@ void main() {
       }
 
       await attachmentMenu();
-      expect(find.text(addLabel), findsNothing);
+      expect(canvasText(addLabel), findsNothing);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       model.updateCanvasFilterGroupMembers(
@@ -328,7 +329,7 @@ void main() {
           find.byKey(const ValueKey('canvas-context-filter-groups')),
           findsOneWidget,
         );
-        expect(find.text(removeLabel), findsNothing);
+        expect(canvasText(removeLabel), findsNothing);
         expect(
           find.byKey(ValueKey('canvas-context-filter-group-${group.id}')),
           model.canvasFilterGroups.single.nodeIds.contains(outside.id)
@@ -383,7 +384,7 @@ void main() {
           buttons: kSecondaryMouseButton,
         );
         await tester.pumpAndSettle();
-        expect(find.text(removeLabel), findsNothing);
+        expect(canvasText(removeLabel), findsNothing);
         expect(
           find.byKey(ValueKey('canvas-context-filter-group-${group.id}')),
           findsNothing,
@@ -394,7 +395,7 @@ void main() {
       await chooseMembership(addLabel, 3);
       expect(model.canvasFilterGroups.single.noteIds, {attachment, sticker.id});
       await stickerMenu();
-      expect(find.text(addLabel), findsNothing);
+      expect(canvasText(addLabel), findsNothing);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       expect(model.canvasFilterGroups.single.noteIds, {attachment, sticker.id});
@@ -409,7 +410,7 @@ void main() {
       }
 
       await more();
-      await tester.tap(find.text('Переименовать'));
+      await tester.tap(canvasText('Переименовать'));
       await tester.pumpAndSettle();
       await tester.enterText(name, 'Справочники');
       await tester.pump();
@@ -422,7 +423,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await more();
-      await tester.tap(find.text('Удалить группу'));
+      await tester.tap(canvasText('Удалить группу'));
       await until(tester, () => model.canvasFilterGroups.isEmpty);
       await tester.pumpAndSettle();
       expect(model.graph, hasLength(2));

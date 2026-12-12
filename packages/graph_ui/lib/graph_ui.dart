@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:graph_api/graph_api.dart';
 import 'package:plugin_runtime/plugin_runtime.dart';
@@ -40,6 +41,7 @@ class GraphNodeInteraction {
     this.descendantProgress,
     this.showLabels = true,
     this.showDetails = true,
+    this.viewportScale,
   });
   final Size size;
   final bool selected;
@@ -63,6 +65,9 @@ class GraphNodeInteraction {
   final ({int total, int completed})? descendantProgress;
   final bool showLabels;
   final bool showDetails;
+
+  /// Optional live camera scale. Presentations can simplify distant cards.
+  final ValueListenable<double>? viewportScale;
 }
 
 class GraphNodePresentation {
@@ -70,11 +75,18 @@ class GraphNodePresentation {
     required this.kind,
     required this.size,
     required this.builder,
+    this.scenePainter,
   });
   final String kind;
   final Size size;
   final Widget Function(BuildContext, GraphNodeData, GraphNodeInteraction)
   builder;
+  final CustomPainter? Function(
+    BuildContext,
+    GraphNodeData,
+    GraphNodeInteraction,
+  )?
+  scenePainter;
 }
 
 class GraphNodePresentationRegistry extends ChangeNotifier {

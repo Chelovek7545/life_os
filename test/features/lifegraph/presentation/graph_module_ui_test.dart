@@ -1,6 +1,7 @@
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../support/canvas_finders.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graph_api/graph_api.dart';
 import 'package:graph_ui/graph_ui.dart';
@@ -120,8 +121,10 @@ Finder plusFor(String id) => find.descendant(
   of: find.byKey(ValueKey(id)),
   matching: find.byWidgetPredicate(
     (widget) =>
-        widget is Tooltip &&
-        (widget.message?.startsWith('Добавить элемент') ?? false),
+        (widget is Tooltip &&
+            (widget.message?.startsWith('Добавить элемент') ?? false)) ||
+        (widget is Semantics &&
+            (widget.properties.label?.startsWith('Добавить элемент') ?? false)),
   ),
 );
 
@@ -195,12 +198,12 @@ void main() {
       await showGraph(tester, vm);
       await tester.tap(plusFor(project.id));
       await tester.pumpAndSettle();
-      expect(find.text('Существующую задачу'), findsOneWidget);
-      expect(find.text('Новую задачу'), findsOneWidget);
-      await tester.tap(find.text('Новый подпроект'));
+      expect(canvasText('Существующую задачу'), findsOneWidget);
+      expect(canvasText('Новую задачу'), findsOneWidget);
+      await tester.tap(canvasText('Новый подпроект'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Nested from UI');
-      await tester.tap(find.text('Создать'));
+      await tester.tap(canvasText('Создать'));
       await settleUntil(
         tester,
         () => vm.graph.length == 4 && find.byType(TextField).evaluate().isEmpty,
@@ -213,12 +216,12 @@ void main() {
       });
       await tester.tap(plusFor(project.id));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Существующую задачу'));
+      await tester.tap(canvasText('Существующую задачу'));
       await settleUntil(
         tester,
-        () => find.text('Attach me').evaluate().isNotEmpty,
+        () => canvasText('Attach me').evaluate().isNotEmpty,
       );
-      await tester.tap(find.text('Attach me'));
+      await tester.tap(canvasText('Attach me'));
       await settleUntil(tester, () => vm.graph.length == 5);
       await tester.runAsync(
         () async => expect(
@@ -262,18 +265,37 @@ void main() {
     await showGraph(tester, vm);
     Finder checkboxFor(Task item) => find.descendant(
       of: find.byKey(ValueKey(item.id)),
-      matching: find.byType(Checkbox),
+      matching: find.byElementPredicate((element) {
+        final w = element.widget;
+        return w is Checkbox || (w is Semantics && w.properties.checked != null &&
+          element.findAncestorWidgetOfExactType<Checkbox>() == null);
+      }),
     );
-    expect(find.text('0/2'), findsOneWidget);
+    expect(canvasText('0/2'), findsOneWidget);
     await tester.tap(checkboxFor(task));
-    await settleUntil(tester, () => find.text('1/2').evaluate().isNotEmpty);
-    expect(tester.widget<Checkbox>(checkboxFor(task)).value, isTrue);
+    await settleUntil(tester, () => canvasText('1/2').evaluate().isNotEmpty);
+    expect(
+      (tester.widget(checkboxFor(task)) is Checkbox
+          ? tester.widget<Checkbox>(checkboxFor(task)).value
+          : tester.widget<Semantics>(checkboxFor(task)).properties.checked),
+      isTrue,
+    );
     await tester.tap(checkboxFor(subtask));
-    await settleUntil(tester, () => find.text('2/2').evaluate().isNotEmpty);
-    expect(tester.widget<Checkbox>(checkboxFor(subtask)).value, isTrue);
+    await settleUntil(tester, () => canvasText('2/2').evaluate().isNotEmpty);
+    expect(
+      (tester.widget(checkboxFor(subtask)) is Checkbox
+          ? tester.widget<Checkbox>(checkboxFor(subtask)).value
+          : tester.widget<Semantics>(checkboxFor(subtask)).properties.checked),
+      isTrue,
+    );
     await tester.tap(checkboxFor(task));
-    await settleUntil(tester, () => find.text('1/2').evaluate().isNotEmpty);
-    expect(tester.widget<Checkbox>(checkboxFor(task)).value, isFalse);
+    await settleUntil(tester, () => canvasText('1/2').evaluate().isNotEmpty);
+    expect(
+      (tester.widget(checkboxFor(task)) is Checkbox
+          ? tester.widget<Checkbox>(checkboxFor(task)).value
+          : tester.widget<Semantics>(checkboxFor(task)).properties.checked),
+      isFalse,
+    );
     await tester.runAsync(() async {
       final savedTask = (await app.tasksRepository.getById(task.id))!;
       expect(savedTask.status, TaskStatus.inProgress);
@@ -301,11 +323,11 @@ void main() {
         await vm.graphStream.firstWhere((nodes) => nodes.length == 1);
       });
       await showGraph(tester, vm);
-      await tester.longPress(find.text('Original sphere').first);
+      await tester.longPress(canvasText('Original sphere').first);
       await tester.pumpAndSettle();
-      expect(find.text('Редактировать сферу'), findsOneWidget);
+      expect(canvasText('Редактировать сферу'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, 'Edited sphere');
-      await tester.tap(find.text('Сохранить'));
+      await tester.tap(canvasText('Сохранить'));
       await settleUntil(
         tester,
         () => vm.nodeById(sphere.id)?.title == 'Edited sphere',
@@ -346,13 +368,13 @@ void main() {
       await showGraph(tester, vm);
       await tester.tap(plusFor(sphere.id));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sample entry'));
+      await tester.tap(canvasText('Sample entry'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextField),
         'Created via registered form',
       );
-      await tester.tap(find.text('Save sample'));
+      await tester.tap(canvasText('Save sample'));
       await settleUntil(
         tester,
         () => vm.graph.length == 2 && find.byType(TextForm).evaluate().isEmpty,
@@ -362,14 +384,14 @@ void main() {
       const id = 'editable:1';
       await tester.tap(find.byKey(const ValueKey('graph-actions:$id')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Изменить'));
+      await tester.tap(canvasText('Изменить'));
       await tester.pumpAndSettle();
-      expect(find.text('Sample editor'), findsOneWidget);
+      expect(canvasText('Sample editor'), findsOneWidget);
       await tester.enterText(
         find.byType(TextField),
         'Edited via registered form',
       );
-      await tester.tap(find.text('Save sample'));
+      await tester.tap(canvasText('Save sample'));
       await settleUntil(
         tester,
         () =>
@@ -378,7 +400,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('graph-actions:$id')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Удалить'));
+      await tester.tap(canvasText('Удалить'));
       await tester.pumpAndSettle();
       // A confirmation opened for a previous command owner must not act on a
       // replacement registered with the same module ID and node kind.
@@ -386,20 +408,20 @@ void main() {
         await app.graphCommands.unregister(spec.id);
         app.graphCommands.register(spec.id, spec.commands);
       });
-      await tester.tap(find.text('Удалить всё поддерево'));
+      await tester.tap(canvasText('Удалить всё поддерево'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Не удалось удалить узел. Повторите попытку.'),
+        canvasText('Не удалось удалить узел. Повторите попытку.'),
         findsOneWidget,
       );
       expect(feature.nodes, isNotEmpty);
-      await tester.tap(find.text('Отмена'));
+      await tester.tap(canvasText('Отмена'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('graph-actions:$id')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Удалить'));
+      await tester.tap(canvasText('Удалить'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Удалить всё поддерево'));
+      await tester.tap(canvasText('Удалить всё поддерево'));
       await settleUntil(tester, () => vm.graph.length == 1);
       expect(feature.nodes, isEmpty);
       await disposeTestApp(tester, app);
@@ -587,7 +609,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Open editor'));
+      await tester.tap(canvasText('Open editor'));
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
         feature.createGate = Completer<void>();
@@ -612,8 +634,8 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(feature.nodes[id]!.title, 'Original');
-      expect(find.text('Действие больше недоступно'), findsOneWidget);
-      await tester.tap(find.text('Закрыть'));
+      expect(canvasText('Действие больше недоступно'), findsOneWidget);
+      await tester.tap(canvasText('Закрыть'));
       await tester.pumpAndSettle();
       await disposeTestApp(tester, app);
       await feature.changes.close();
@@ -645,15 +667,15 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Open delete'));
+      await tester.tap(canvasText('Open delete'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Удалить всё поддерево'));
+      await tester.tap(canvasText('Удалить всё поддерево'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Не удалось удалить узел. Повторите попытку.'),
+        canvasText('Не удалось удалить узел. Повторите попытку.'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Удалить всё поддерево'));
+      await tester.tap(canvasText('Удалить всё поддерево'));
       await tester.pumpAndSettle();
       expect(attempts, 2);
       expect(find.byType(GraphDeleteDialog), findsNothing);
