@@ -32,6 +32,8 @@ class MarkdownNoteEditor extends StatefulWidget {
     this.projects,
     this.modifiedAt,
     this.tagSuggestions,
+    this.embedded = false,
+    this.onClosed,
   });
 
   final String title;
@@ -43,9 +45,11 @@ class MarkdownNoteEditor extends StatefulWidget {
   final ProjectsQueries? projects;
   final DateTime? modifiedAt;
   final List<String> Function()? tagSuggestions;
+  final bool embedded;
+  final VoidCallback? onClosed;
 
   @override
-  State<MarkdownNoteEditor> createState() => _MarkdownNoteEditorState();
+  MarkdownNoteEditorState createState() => MarkdownNoteEditorState();
 }
 
 enum _NoteMode {
@@ -63,12 +67,16 @@ enum _NoteMode {
   };
 }
 
-class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
+class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   late final _controller = MarkdownSourceController(
     text: widget.initialContent,
   );
   final _sourceFocus = FocusNode();
-  late final _previewScroll = ScrollController();
+  var _sourceScroll = ScrollController();
+  final _fullScreenOverlay = OverlayPortalController();
+  bool _fullScreen = false;
+  bool _movingSurface = false;
+  var _previewScroll = ScrollController();
   ThemeData? _previewTheme;
   bool? _previewRoomy;
   MarkdownStyleSheet? _previewStyle;
@@ -84,6 +92,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   String? _error;
   NoteProperties? _previewProperties;
   String? _lastText;
+  late String _savedContent = widget.initialContent;
 
   @override
   void initState() {
@@ -108,27 +117,91 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     return _previewProperties = NoteProperties.parse(_controller.text);
   }
 
-  bool get _dirty =>
-      widget.onSave != null && _controller.text != widget.initialContent;
+  bool get _dirty => widget.onSave != null && _controller.text != _savedContent;
 
-  Future<void> _requestClose() async {
-    if (_saving || _renaming || _confirmingClose) return;
-    if (!_dirty) {
+  String get path => _path;
+
+  void updatePath(String path) {
+    setState(() {
+      _path = path;
+      _title = p.basenameWithoutExtension(path);
+    });
+  }
+
+  void startEditing() {
+    if (widget.onSave != null) setState(() => _mode = _NoteMode.split);
+  }
+
+  void _toggleFullScreen() {
+    if (_movingSurface) return;
+    final sourceOffset = _sourceScroll.hasClients ? _sourceScroll.offset : 0.0;
+    final previewOffset = _previewScroll.hasClients
+        ? _previewScroll.offset
+        : 0.0;
+    final restoreFocus = _sourceFocus.hasFocus;
+    setState(() {
+      _fullScreen = !_fullScreen;
+      _movingSurface = true;
+    });
+    if (_fullScreen) {
+      _fullScreenOverlay.show();
+    } else {
+      _fullScreenOverlay.hide();
+    }
+    // Let the old surface and its nested tooltip/menu portals finish detaching
+    // before mounting the new surface. Reparenting active portals by GlobalKey
+    // inside a LayoutBuilder can mutate the root overlay during layout.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _sourceScroll.dispose();
+      _previewScroll.dispose();
+      _sourceScroll = ScrollController(initialScrollOffset: sourceOffset);
+      _previewScroll = ScrollController(initialScrollOffset: previewOffset);
+      setState(() => _movingSurface = false);
+      if (restoreFocus) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_saving) _sourceFocus.requestFocus();
+        });
+      }
+    });
+  }
+
+  Future<void> dismiss() async {
+    if (_fullScreen) {
+      _toggleFullScreen();
+    } else {
+      await requestClose();
+    }
+  }
+
+  void _close() {
+    if (_fullScreen) _fullScreenOverlay.hide();
+    if (widget.onClosed case final close?) {
+      close();
+    } else {
       Navigator.pop(context);
-      return;
+    }
+  }
+
+  Future<bool> requestClose() async {
+    if (_saving || _renaming || _confirmingClose) return false;
+    if (!_dirty) {
+      _close();
+      return true;
     }
     _confirmingClose = true;
     try {
       final decision = await showUnsavedChangesDialog(context);
-      if (!mounted) return;
+      if (!mounted) return false;
       switch (decision) {
         case UnsavedChangesDecision.save:
-          await _save();
+          return await _save(closeAfterSave: true);
         case UnsavedChangesDecision.discard:
-          Navigator.pop(context);
+          _close();
+          return true;
         case UnsavedChangesDecision.keepEditing:
         case null:
-          break;
+          return false;
       }
     } finally {
       _confirmingClose = false;
@@ -140,6 +213,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     _controller.removeListener(_documentChanged);
     _controller.dispose();
     _sourceFocus.dispose();
+    _sourceScroll.dispose();
     _previewScroll.dispose();
     super.dispose();
   }
@@ -164,77 +238,160 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     }
   }
 
-  Future<void> _save() async {
+  Future<bool> _save({bool closeAfterSave = false}) async {
     final save = widget.onSave;
-    if (_saving || save == null) return;
+    if (_saving || save == null) return false;
+    final content = _controller.text;
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      await save(_path, _controller.text);
-      if (mounted) Navigator.pop(context);
+      await save(_path, content);
+      if (!mounted) return false;
+      setState(() {
+        _savedContent = content;
+        _saving = false;
+      });
+      if (closeAfterSave) {
+        if (_dirty) return false;
+        _close();
+      }
+      return true;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         _saving = false;
         _error = error.toString();
       });
+      return false;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return PopScope<void>(
-      canPop: !_saving && !_dirty,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _requestClose();
-      },
-      child: Actions(
-        actions: {
-          DismissIntent: CallbackAction<DismissIntent>(
-            onInvoke: (_) {
-              _requestClose();
-              return null;
+    // The screen deck keeps inactive pages mounted with their tickers disabled.
+    final active = !widget.embedded || TickerMode.valuesOf(context).enabled;
+    final content = _movingSurface
+        ? const SizedBox.expand()
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final width = widget.embedded || _fullScreen
+                  ? constraints.maxWidth
+                  : math.min(1232.0, constraints.maxWidth);
+              final height = widget.embedded || _fullScreen
+                  ? constraints.maxHeight
+                  : math.min(726.0, constraints.maxHeight);
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final roomy = width >= 1000 * textScale;
+              final canSplit = width >= 840 * textScale;
+              final minHeight = 560.0 * math.max(1.0, textScale);
+              return SingleChildScrollView(
+                primary: false,
+                physics: height < minHeight
+                    ? null
+                    : const NeverScrollableScrollPhysics(),
+                child: SizedBox(
+                  width: width,
+                  height: math.max(height, minHeight),
+                  child: _layout(context, roomy: roomy, canSplit: canSplit),
+                ),
+              );
             },
-          ),
-        },
-        child: Focus(
-          autofocus: true,
-          child: Dialog(
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 16,
-            ),
-            backgroundColor: AppColors.surface,
-            surfaceTintColor: Colors.transparent,
-            elevation: 12,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-              side: BorderSide(color: AppColors.borderGlass),
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = math.min(1232.0, constraints.maxWidth);
-                final height = math.min(726.0, constraints.maxHeight);
-                final textScale =
-                    MediaQuery.textScalerOf(context).scale(14) / 14;
-                final roomy = width >= 1000 * textScale;
-                final canSplit = width >= 840 * textScale;
-                final minHeight = 560.0 * math.max(1.0, textScale);
-                return SingleChildScrollView(
-                  primary: false,
-                  physics: height < minHeight
-                      ? null
-                      : const NeverScrollableScrollPhysics(),
-                  child: SizedBox(
-                    width: width,
-                    height: math.max(height, minHeight),
-                    child: _layout(context, roomy: roomy, canSplit: canSplit),
-                  ),
-                );
+          );
+    return PopScope<void>(
+      canPop:
+          !active || (!_fullScreen && !widget.embedded && !_saving && !_dirty),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && active) dismiss();
+      },
+      child: ExcludeFocus(
+        excluding: !active,
+        child: Actions(
+          actions: {
+            DismissIntent: CallbackAction<DismissIntent>(
+              onInvoke: (_) {
+                dismiss();
+                return null;
               },
+            ),
+          },
+          child: Focus(
+            autofocus: true,
+            child: OverlayPortal(
+              controller: _fullScreenOverlay,
+              overlayLocation: OverlayChildLocation.rootOverlay,
+              overlayChildBuilder: (context) => Positioned.fill(
+                child: BlockSemantics(
+                  child: Stack(
+                    children: [
+                      const Positioned.fill(
+                        child: ModalBarrier(
+                          dismissible: false,
+                          color: Colors.black54,
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: SafeArea(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              12,
+                              12,
+                              12,
+                              12 + MediaQuery.viewInsetsOf(context).bottom,
+                            ),
+                            child: FocusScope(
+                              autofocus: true,
+                              child: Material(
+                                key: const ValueKey(
+                                  'resource-note-fullscreen-window',
+                                ),
+                                color: AppColors.surface,
+                                clipBehavior: Clip.antiAlias,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                  side: BorderSide(
+                                    color: AppColors.borderGlass,
+                                  ),
+                                ),
+                                child: content,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              child: _fullScreen
+                  ? const SizedBox.expand()
+                  : widget.embedded
+                  ? Material(
+                      key: const ValueKey('resource-note-side-panel'),
+                      color: AppColors.surface,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(color: AppColors.borderGlass),
+                      ),
+                      child: content,
+                    )
+                  : Dialog(
+                      insetPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 16,
+                      ),
+                      backgroundColor: AppColors.surface,
+                      surfaceTintColor: Colors.transparent,
+                      elevation: 12,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        side: BorderSide(color: AppColors.borderGlass),
+                      ),
+                      child: content,
+                    ),
             ),
           ),
         ),
@@ -268,7 +425,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     );
     final close = IconButton(
       tooltip: context.l10n.close,
-      onPressed: _saving ? null : _requestClose,
+      onPressed: _saving ? null : requestClose,
       style: IconButton.styleFrom(
         foregroundColor: AppColors.onSurfaceVariant,
         shape: RoundedRectangleBorder(
@@ -288,6 +445,18 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
               Expanded(child: _titleBar(roomy: roomy)),
               if (roomy && canEdit) ...[const SizedBox(width: 16), modes],
               const SizedBox(width: 8),
+              IconButton(
+                key: const ValueKey('resource-note-fullscreen'),
+                tooltip: _fullScreen
+                    ? context.l10n.noteExitFullScreen
+                    : context.l10n.noteEnterFullScreen,
+                onPressed: _saving || _renaming || _movingSurface
+                    ? null
+                    : _toggleFullScreen,
+                icon: Icon(
+                  _fullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
+                ),
+              ),
               close,
             ],
           ),
@@ -368,6 +537,7 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                               },
                               child: MarkdownSourceField(
                                 controller: _controller,
+                                scrollController: _sourceScroll,
                                 focus: _sourceFocus,
                                 enabled: !_saving,
                                 onChanged: (_) {},
@@ -439,7 +609,10 @@ class _MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
-                    onPressed: _saving || !dirty ? null : _save,
+                    key: const ValueKey('resource-note-save'),
+                    onPressed: _saving || !dirty
+                        ? null
+                        : () => _save(closeAfterSave: !widget.embedded),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primaryContainer,
                       foregroundColor: AppColors.surfaceDim,

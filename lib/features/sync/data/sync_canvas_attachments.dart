@@ -13,6 +13,7 @@ class SyncCanvasAttachments implements SyncAttachmentStore {
   final String root;
   static const _readLimit = SyncAttachment.maxBytes + 1;
   final _linkedPaths = <String, String>{};
+  final _localPaths = <String, String>{};
   Future<Set<String>>? _registeredLinks;
   static final _alias = RegExp(r'^(.*) \[pulse-([0-9a-f]{64})\]$');
 
@@ -50,11 +51,18 @@ class SyncCanvasAttachments implements SyncAttachmentStore {
               FileSystemEntityType.file) {
         return null;
       }
-    } else if (!p.equals(root, p.dirname(path)) ||
+    } else if (!p.isWithin(root, path) ||
         await storage.files.type(root, followLinks: false) !=
             FileSystemEntityType.directory ||
         await storage.files.type(path, followLinks: false) !=
             FileSystemEntityType.file) {
+      return null;
+    }
+    if (!linked &&
+        !p.isWithin(
+          await storage.files.canonicalPath(root),
+          await storage.files.canonicalPath(path),
+        )) {
       return null;
     }
     final actualName = p.basename(path);
@@ -87,7 +95,11 @@ class SyncCanvasAttachments implements SyncAttachmentStore {
       );
     }
     final entry = SyncAttachment(name, digest, bytes.length);
-    if (linked) _linkedPaths[entry.key] = path;
+    if (linked) {
+      _linkedPaths[entry.key] = path;
+    } else {
+      _localPaths[entry.key] = path;
+    }
     return entry;
   }
 
@@ -119,6 +131,11 @@ class SyncCanvasAttachments implements SyncAttachmentStore {
   // overwriting a different local file with the same name.
   Future<String> localPath(SyncAttachment entry) async {
     _checkFolder();
+    final existing = _localPaths[entry.key];
+    if (existing != null &&
+        (await describePath(existing))?.digest == entry.digest) {
+      return existing;
+    }
     final original = p.join(root, entry.name);
     final alias = p.join(root, _aliasName(entry));
     if ((await describePath(alias))?.digest == entry.digest) return alias;

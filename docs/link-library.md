@@ -1,8 +1,114 @@
 # File-based link library
 
-Library has a separate Links panel. It reads the physical `Links` directory next
-to `Attachments` in the active Pulse storage. Folders, including empty ones, are
-real directories. The panel offers list/gallery views, search, favorites,
+Library combines links, Markdown, optional Obsidian notes, stickers and attachments
+in one gallery with shared search and All / Notes / Tables / Photo / Other / Links filters.
+Notes includes Markdown, Obsidian notes and stickers; Other includes unsupported files.
+Tags and projects filter all
+resource types. Links are searchable by title, URL, description, path and tags,
+including links in nested folders. Selecting a link opens its details in the same
+right sidebar used by Markdown notes, without a modal layer. The folder button
+opens the Links browser in that sidebar. Related notes replace the link details
+with the note editor; switching from a dirty note checks unsaved changes first.
+New links can also be created directly from the shared gallery.
+
+The resource browser uses the app's existing dark surfaces and orange accent,
+the original note/file card designs, compact horizontal folder tiles, category
+pills, breadcrumbs, back/forward/up history, sorting and
+grid/list views. All is a flat recursive collection with no folder tiles. Individual
+categories show immediate folders and files; search and metadata filters recurse
+within the current folder. Search is retained when changing categories.
+
+The header stays pinned while cards scroll beneath its bottom gradient. Refresh,
+sort, grid/list and tag/project filters share one toolbar with outlined surfaces.
+On narrow screens categories scroll horizontally and sorting uses a compact icon.
+The header is bounded to 68% of the viewport, with internal scrolling when enlarged
+text needs more space; the gallery's outer top fade and overscroll stretch are disabled.
+The header gradient matches Pulse's Canvases panel: a stationary layer behind the
+transparent header, with its height plus 24 dp, surfaceDim alpha 1/.85/.48/0 and
+stops 0/.35/.76/1. It stays constant while scrolling and reserves no blank space. The initial gap below
+the toolbar is 10 dp. The list's bottom fade uses a color overlay rather than a
+viewport-wide shader mask. HeaderGlass clips an 8 sigma grouped backdrop blur to
+each translucent header control; a shared BackdropGroup combines sibling filters.
+The app-wide blur setting enables/disables the effect without replacing control
+state. The header has no opaque backing or repaint-boundary wrapper around these
+filters. Folder height accounts for both text lines at the current text scale,
+padding and borders. See [the implementation guide](ui/pinned-scroll-headers.md).
+ScrollTooltipGuard removes tooltip portals before scrolling layout can clip their
+anchors out of the semantics tree, preventing orphan AXTree updates on Windows.
+Tooltips return after 150 ms of idle time; the catalog child is retained. The
+resource semantics regression records incremental engine updates in grid/list
+layouts at desktop and narrow widths, with accessibility enabled.
+
+Folder counts are indexed in one pass. Stable Links snapshots do not notify the
+UI again; Markdown source snapshots and library item descriptors are reused while
+data and locale stay unchanged. A regression scrolls 100 folders backed by 1000
+materials without rescanning their paths for newly visible folder tiles.
+
+Right-click a folder (or long-press) to rename or delete it. The optional
+`ResourceFolderManagementApi` supports Notes, Links and Attachments. Renaming
+preserves nested files and empty folders, rewrites Canvas paths, related note
+paths in `.link` metadata, project registrations and open editors. A failed
+reference update restores the original folder. Collection roots and service
+folders are protected, and name collisions never overwrite another directory.
+
+Deleting requires confirmation and relocates the entire tree to
+`Backups/ResourceFolders/.<uuid>/<name>` for recovery; the hidden UUID keeps saved
+Markdown copies outside the note index. An open draft is checked before deleting
+its folder. Native files use directory rename; Android SAF copies and verifies
+bytes before removing sources. Directory watches are paused during the operation
+to avoid Windows handle locks, then resumed and refreshed.
+
+Notes, Links and Attachments keep separate physical roots. Photo, Tables and Other
+share the Attachments directory tree and show only their respective file types.
+The new-folder button creates a real directory in the current category; from All
+it first asks which collection to use. The + menu creates notes, links or imports
+files into the current folder. Link cards offer Move to folder. Notes retain their
+existing movement actions and folder drop targets.
+
+Link and attachment cards can be dragged onto folder tiles or breadcrumbs,
+including the collection root, in grid and list views. Mouse dragging starts
+immediately; touch uses a long press. Targets highlight on hover and reject moves
+between physical collections or into the current directory.
+
+The optional `CanvasAttachmentMoveApi` copies without overwriting an existing file,
+remaps Canvas references and live graph sources, and updates registered project
+file paths while preserving IDs and pins. It removes the original only after
+successful updates and byte verification. A failure retains both copies for
+recovery. External references use their separate `libraryPath`; moving them moves
+only the `.pulse-link-*` metadata file, leaving the external file untouched.
+
+`CanvasAttachmentFoldersApi` optionally adds a recursive directory snapshot,
+folder creation and import into a selected directory. Existing providers only
+implementing `CanvasAttachmentsApi` remain usable. Linked external files carry
+their library directory separately from their source path. Empty directories are
+listed and copied during a Pulse root change; symlink directories are not traversed.
+The existing attachment sync transports nested file contents by basename/digest;
+the receiver retains its own folder layout (new files arrive at its attachment
+root). Empty directories and folder layout are local, without a protocol migration.
+
+On wide screens, drag the sidebar's left edge to change its width, or double-click
+to reset. Arrow keys and accessibility increase/decrease actions also resize it.
+The minimum is 360 dp, with space reserved for the gallery. The chosen width is
+shared by notes and links for the screen session and survives closing, reopening
+and temporary window narrowing. Narrow windows use the full content width.
+
+The note header's full-screen button opens the editor above the entire app,
+including navigation, with a blocking backdrop. The button, Escape or Back restores
+the previous panel without losing the draft, cursor or undo history. Closing the
+note still checks unsaved changes. The expanded view accounts for the on-screen
+keyboard and supports read-only notes.
+Saving from the sidebar or its full-screen view keeps the note open and updates
+the saved baseline. Further edits and undo/redo are compared with the last successful
+save. Saving from the close confirmation completes the requested close or switch;
+a failed write or a newer draft keeps the note open.
+The editor owns the document controller across both surfaces. A transition detaches
+the previous surface before mounting the next one after the frame, restoring scroll
+positions. This avoids reparenting active tooltip/menu portals during layout; hovering
+the full-screen button before clicking is covered by the regression test.
+
+The Links browser reads the physical `Links` directory next to `Attachments` in
+the active Pulse storage. Folders, including empty ones, are real directories.
+The browser offers list/gallery views, search, favorites,
 sorting, creation, editing, deletion, and moving files into folders (menu or
 dragging onto a folder). Selecting a link opens its details on the right; closing
 it returns the full width to the browser. Narrow panels show details in place.

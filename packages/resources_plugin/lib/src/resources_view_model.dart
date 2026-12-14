@@ -50,6 +50,19 @@ class ResourcesViewModel extends ChangeNotifier {
   StreamSubscription<List<NoteDocument>>? _notesSubscription;
   StreamSubscription<void>? _attachmentsSubscription;
   List<CanvasAttachment> _attachments = const [];
+  List<String> attachmentDirectories = const [];
+  ResourceFolderManagementApi? get folderManagementApi =>
+      _vault is ResourceFolderManagementApi
+      ? _vault as ResourceFolderManagementApi
+      : null;
+  CanvasAttachmentMoveApi? get attachmentMoveApi =>
+      _vault is CanvasAttachmentMoveApi
+      ? _vault as CanvasAttachmentMoveApi
+      : null;
+  CanvasAttachmentFoldersApi? get attachmentFoldersApi =>
+      _vault is CanvasAttachmentFoldersApi
+      ? _vault as CanvasAttachmentFoldersApi
+      : null;
   String? attachmentError;
   int _attachmentRefresh = 0;
   CanvasAttachmentsApi? get attachmentsApi {
@@ -67,10 +80,16 @@ class ResourcesViewModel extends ChangeNotifier {
   Future<void> _refreshAttachments() async {
     final generation = ++_attachmentRefresh;
     try {
+      final library = await attachmentFoldersApi?.readAttachmentLibrary();
       final result =
-          await attachmentsApi?.listAttachments() ?? <CanvasAttachment>[];
+          library?.files ??
+          await attachmentsApi?.listAttachments() ??
+          <CanvasAttachment>[];
       if (_disposed || generation != _attachmentRefresh) return;
       _attachments = List.unmodifiable(result);
+      attachmentDirectories = List.unmodifiable(
+        library?.directories ?? <String>[],
+      );
       attachmentError = null;
     } catch (error) {
       if (_disposed || generation != _attachmentRefresh) return;

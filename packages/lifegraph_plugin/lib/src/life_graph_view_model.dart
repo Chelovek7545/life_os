@@ -10,7 +10,8 @@ import 'package:plugin_runtime/owned_streams.dart';
 import 'package:graph_api/graph_api.dart';
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ValueListenable, compute, listEquals;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, compute, listEquals;
 import 'package:flutter/material.dart';
 import 'package:spheres_api/spheres_api.dart';
 import 'package:tasks_api/tasks_api.dart'
@@ -101,14 +102,18 @@ class LifeGraphViewModel {
   Timer? _cameraSaveTimer;
 
   void updateCanvasCamera(CanvasCameraState camera) {
-    if (!_accepting || _canvasDisplayOptions.value == null ||
+    if (!_accepting ||
+        _canvasDisplayOptions.value == null ||
         (_canvasCamera?.isCloseTo(camera) ?? false)) {
       return;
     }
     _canvasCamera = camera;
     saveStatus.value = GraphSaveStatus.saving;
     _cameraSaveTimer?.cancel();
-    _cameraSaveTimer = Timer(const Duration(milliseconds: 300), _flushCameraSave);
+    _cameraSaveTimer = Timer(
+      const Duration(milliseconds: 300),
+      _flushCameraSave,
+    );
   }
 
   void _flushCameraSave() {
@@ -119,8 +124,9 @@ class LifeGraphViewModel {
   }
 
   void setCanvasDisplayOptions(
-    CanvasDisplayOptions? options, {CanvasCameraState? camera}
-  ) {
+    CanvasDisplayOptions? options, {
+    CanvasCameraState? camera,
+  }) {
     if (!_accepting || !isIndependentCanvas || !hasCanvasBoard) {
       throw StateError('Canvas is not open for editing');
     }
@@ -196,39 +202,37 @@ class LifeGraphViewModel {
   }
 
   List<CanvasEntity> _canvasEntities() => [
-        for (final view in graph)
-          CanvasEntity(
-            node: _domainNode(view.id).toData(),
-            position: GraphPoint(
-              (_positions[view.id] ?? view.position).dx + _boardOrigin.dx,
-              (_positions[view.id] ?? view.position).dy + _boardOrigin.dy,
-            ),
-            width: view.size.width,
-            height: view.size.height,
-            standalone: _standalonePositions.value.containsKey(view.id),
-          ),
-      ];
+    for (final view in graph)
+      CanvasEntity(
+        node: _domainNode(view.id).toData(),
+        position: GraphPoint(
+          (_positions[view.id] ?? view.position).dx + _boardOrigin.dx,
+          (_positions[view.id] ?? view.position).dy + _boardOrigin.dy,
+        ),
+        width: view.size.width,
+        height: view.size.height,
+        standalone: _standalonePositions.value.containsKey(view.id),
+      ),
+  ];
 
   Map<String, Object?> _canvasMetadata() => switch (_canvas) {
-      final canvas? => <String, Object?>{
-        'version': 1,
-        'canvasId': canvas.id,
-        'title': canvas.title,
-        'updatedAt': DateTime.now().toUtc().toIso8601String(),
-        'sourceId': ?canvas.sourceId,
-        'sourceKind': ?canvas.sourceKind,
-        'displaySettings': _canvasDisplayMetadata(),
-        'filterGroups': [
-          for (final group in canvasFilterGroups) group.toJson(),
-        ],
-      },
-      null => <String, Object?>{
-        'version': 1,
-        'sphereId': _scope().rootId,
-        if (_removedTaskIds.isNotEmpty)
-          'removedTaskIds': _removedTaskIds.toList()..sort(),
-      },
-    };
+    final canvas? => <String, Object?>{
+      'version': 1,
+      'canvasId': canvas.id,
+      'title': canvas.title,
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      'sourceId': ?canvas.sourceId,
+      'sourceKind': ?canvas.sourceKind,
+      'displaySettings': _canvasDisplayMetadata(),
+      'filterGroups': [for (final group in canvasFilterGroups) group.toJson()],
+    },
+    null => <String, Object?>{
+      'version': 1,
+      'sphereId': _scope().rootId,
+      if (_removedTaskIds.isNotEmpty)
+        'removedTaskIds': _removedTaskIds.toList()..sort(),
+    },
+  };
 
   List<CanvasNote> _canvasNotes() => [
     for (final note in notes)
@@ -254,12 +258,14 @@ class LifeGraphViewModel {
         for (final entry in previous.entries)
           if (entry.key is String) entry.key as String: entry.value,
       ...options.toJson(),
-      'camera': _canvasCamera == null ? null : {
-        if (previousCamera is Map)
-          for (final entry in previousCamera.entries)
-            if (entry.key is String) entry.key as String: entry.value,
-        ..._canvasCamera!.toJson(),
-      },
+      'camera': _canvasCamera == null
+          ? null
+          : {
+              if (previousCamera is Map)
+                for (final entry in previousCamera.entries)
+                  if (entry.key is String) entry.key as String: entry.value,
+              ..._canvasCamera!.toJson(),
+            },
       if (previousFilters is Map)
         'filters': {
           for (final entry in previousFilters.entries)
@@ -297,9 +303,7 @@ class LifeGraphViewModel {
     _cameraSaveTimer?.cancel();
     _cameraSaveTimer = null;
     if (!metadataOnly) board.contentRevision++;
-    _boardWriter.schedule(
-      _CanvasBoardWrite(board, sphereId),
-    );
+    _boardWriter.schedule(_CanvasBoardWrite(board, sphereId));
     _boardBuildFailure = null;
   }
 
@@ -317,7 +321,12 @@ class LifeGraphViewModel {
     final filePaths = <String, String?>{};
     for (final note in notes) {
       final source = note.document.source;
-      if (source == null || !const {'obsidian', 'attachment', 'canvas'}.contains(source.sourceId) ||
+      if (source == null ||
+          !const {
+            'obsidian',
+            'attachment',
+            'canvas',
+          }.contains(source.sourceId) ||
           filePaths.containsKey(source.path)) {
         continue;
       }
@@ -354,7 +363,9 @@ class LifeGraphViewModel {
     }
     final catalog = notesRepository;
     if (catalog is CanvasNotesCatalog && board.notesNeedRefresh) {
-      await (catalog as CanvasNotesCatalog).refreshCanvasNotes(snapshot.sphereId);
+      await (catalog as CanvasNotesCatalog).refreshCanvasNotes(
+        snapshot.sphereId,
+      );
       board.notesNeedRefresh = false;
     } else if (catalog is! CanvasNotesCatalog && !metadataOnly) {
       await notesRepository.saveNotes(snapshot.sphereId, notes);
@@ -485,10 +496,10 @@ class LifeGraphViewModel {
       _canvasCards = CanvasCards.fromDocument(document);
       final metadata = document.data['pulse'];
       final display = metadata is Map ? metadata['displaySettings'] : null;
-      _canvasCamera = CanvasCameraState.read(display is Map ? display['camera'] : null);
-      _canvasDisplayOptions.value = CanvasDisplayOptions.read(
-        display,
+      _canvasCamera = CanvasCameraState.read(
+        display is Map ? display['camera'] : null,
       );
+      _canvasDisplayOptions.value = CanvasDisplayOptions.read(display);
       _cameraRestoration.value = _canvasCamera;
       _setCanvasFilterGroups(
         CanvasFilterGroup.read(
@@ -1242,7 +1253,14 @@ class LifeGraphViewModel {
       for (final note in notes)
         () {
           final source = note.source;
-          if (source == null || source.sourceId != 'obsidian') return note;
+          if (source == null ||
+              !const {
+                'obsidian',
+                'attachment',
+                'attachment-link',
+              }.contains(source.sourceId)) {
+            return note;
+          }
           final path = renamer.resolveNotePath(source.path);
           if (path == source.path) return note;
           changed = true;
@@ -1405,16 +1423,25 @@ class LifeGraphViewModel {
     final normalized = <GraphNode>[];
     for (final node in nodes) {
       final old = _domainById[node.id];
-      normalized.add(old != null && old.kind == node.kind && old.title == node.title &&
-        old.subtitle == node.subtitle && old.color == node.color &&
-        old.parentId == node.parentId && old.taskStatus == node.taskStatus &&
-        sameCanvasValue(old.attributes, node.attributes) ? old : node);
+      normalized.add(
+        old != null &&
+                old.kind == node.kind &&
+                old.title == node.title &&
+                old.subtitle == node.subtitle &&
+                old.color == node.color &&
+                old.parentId == node.parentId &&
+                old.taskStatus == node.taskStatus &&
+                sameCanvasValue(old.attributes, node.attributes)
+            ? old
+            : node,
+      );
     }
     if (listEquals(normalized, _domainNodeList)) return;
     _domainNodeList = normalized;
     _domainById = {for (final node in normalized) node.id: node};
     if (isIndependentCanvas) _board?.contentRevision++;
   }
+
   List<gv.GraphNode>? _indexedViews;
   Map<String, gv.GraphNode> _viewsById = {};
   Map<String, gv.GraphNode> get _viewIndex {
@@ -2723,10 +2750,7 @@ class _CanvasBoardState {
 }
 
 class _CanvasBoardWrite {
-  _CanvasBoardWrite(
-    this.board,
-    this.sphereId,
-  );
+  _CanvasBoardWrite(this.board, this.sphereId);
   final _CanvasBoardState board;
   final String sphereId;
 }

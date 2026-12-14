@@ -29,6 +29,119 @@ void main() {
   });
 
   test(
+    'moving an attachment preserves project identity, pins and open Canvas references',
+    () async {
+      final api = app.projectResourcesRepository;
+      final bytes = Uint8List.fromList(utf8.encode('a,b\n1,2'));
+      final resource = await api.importResource(
+        project.id,
+        'budget.csv',
+        bytes,
+      );
+      await api.setResourcePinned(project.id, resource, true);
+      final board = await api.createProjectCanvas(project.id);
+      final model = await app.pulseScreenViewModel.openCanvas(
+        app.pulseScreenViewModel.canvases.firstWhere(
+          (entry) => entry.id == board.id,
+        ),
+      );
+      addTearDown(model.dispose);
+      expect(
+        model.notes.any(
+          (note) => p.equals(note.source?.path ?? '', resource.path),
+        ),
+        isTrue,
+      );
+      final storage = app.graphStorageRepository;
+      final folder = await storage.createAttachmentFolder(
+        storage.attachmentsPath,
+        'Research',
+      );
+      final original = (await storage.listAttachments()).single;
+      final moved = await storage.moveAttachment(original, folder);
+      await model.flush();
+      final current = (await api.resourcesForProject(
+        project.id,
+      )).singleWhere((item) => item.id == resource.id);
+      expect(current.path, moved.path);
+      expect(current.available, isTrue);
+      expect(await api.pinnedResourceIds(project.id), contains(resource.key));
+      expect(await File(resource.path).exists(), isFalse);
+      expect(await storage.readAttachment(moved.path), bytes);
+      expect(
+        model.notes.any(
+          (note) => p.equals(note.source?.path ?? '', moved.path),
+        ),
+        isTrue,
+      );
+      await model.flush();
+      final session = await storage.openCatalogCanvas(board.id);
+      final raw = await session.read();
+      expect(raw, isNot(contains('Attachments/budget.csv')));
+      expect(raw, contains('Attachments/Research/budget.csv'));
+      final destinationConflict = await storage.importAttachment(
+        'budget.csv',
+        Uint8List.fromList([7, 42]),
+      );
+      await expectLater(
+        storage.moveAttachment(destinationConflict, folder),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await storage.readAttachment(moved.path), bytes);
+      expect(await storage.readAttachment(destinationConflict.path), [7, 42]);
+      final renamed = await storage.renameResourceFolder(
+        ResourceFolderKind.attachments,
+        folder,
+        'Renamed',
+      );
+      await model.flush();
+      final newPath = p.join(renamed, 'budget.csv');
+      expect(
+        (await api.resourcesForProject(
+          project.id,
+        )).singleWhere((item) => item.id == resource.id).path,
+        newPath,
+      );
+      expect(
+        model.notes.any((note) => p.equals(note.source?.path ?? '', newPath)),
+        isTrue,
+      );
+      expect(await api.pinnedResourceIds(project.id), contains(resource.key));
+    },
+  );
+
+  test(
+    'moving an external attachment reference leaves its source untouched',
+    () async {
+      final storage = app.graphStorageRepository;
+      final external = File(p.join(directory.path, 'outside.txt'));
+      await external.writeAsString('Original external file');
+      final original = await storage.linkAttachment(
+        'outside.txt',
+        external.path,
+      );
+      final folder = await storage.createAttachmentFolder(
+        storage.attachmentsPath,
+        'References',
+      );
+      final moved = await storage.moveAttachment(original, folder);
+      expect(moved.path, external.path);
+      expect(moved.directory, folder);
+      expect(moved.linked, isTrue);
+      expect(await external.readAsString(), 'Original external file');
+      expect(await File(original.libraryPath!).exists(), isFalse);
+      expect(
+        (await storage.listAttachments()).single.libraryPath,
+        moved.libraryPath,
+      );
+      await expectLater(
+        storage.moveAttachment(moved, directory.path),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test(
     'file, YAML and canvas metadata are combined without storing note links in SQLite',
     () async {
       final api = app.projectResourcesRepository;

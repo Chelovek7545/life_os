@@ -30,6 +30,21 @@ class _Projects implements ProjectsQueries {
       data.where((p) => p.id == id).firstOrNull;
 }
 
+class _DelayedProjects extends _Projects {
+  _DelayedProjects(super.data);
+  final changes = StreamController<List<Project>>.broadcast();
+  Completer<void>? readGate;
+  int reads = 0;
+  @override
+  Stream<List<Project>> watchAllProjects() => changes.stream;
+  @override
+  Future<Project?> getProjectById(String id) async {
+    reads++;
+    await readGate?.future;
+    return super.getProjectById(id);
+  }
+}
+
 class _Files extends Fake implements VaultNotesApi, NotesLibrarySourcesApi {
   _Files(List<VaultNote> notes)
     : _state = VaultState(vaultPath: '/Notes', notes: notes);
@@ -81,6 +96,77 @@ Widget app(Widget child) => MaterialApp(
 );
 
 void main() {
+  testWidgets(
+    'project filter resolves IDs before the catalog stream emits and follows renames',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1100, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final project = Project.create(name: 'Доступный проект');
+      final projects = _DelayedProjects([project])
+        ..readGate = Completer<void>();
+      final state = VaultState(
+        vaultPath: '/Notes',
+        notes: [
+          VaultNote(
+            absolutePath: '/Notes/Linked.md',
+            relativePath: 'Linked.md',
+            title: 'Linked',
+            modifiedAt: DateTime(2026),
+            content: '---\nprojects: [${project.id}, deleted]\n---\nBody',
+          ),
+          VaultNote(
+            absolutePath: '/Notes/Other.md',
+            relativePath: 'Other.md',
+            title: 'Other',
+            modifiedAt: DateTime(2026),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        app(
+          SingleChildScrollView(
+            child: MarkdownNotesPanel(
+              state: state,
+              projects: projects,
+              onOpen: (_, {required editing}) async {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final filter = find.byKey(const ValueKey('notes.project-filter'));
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
+      expect(find.text('Недоступный проект (${project.id})'), findsNothing);
+      expect(find.textContaining('Недоступный проект'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      projects.readGate!.complete();
+      projects.readGate = null;
+      await tester.pumpAndSettle();
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
+      expect(find.text(project.name), findsOneWidget);
+      expect(find.textContaining('deleted'), findsOneWidget);
+      await tester.tap(find.text(project.name));
+      await tester.pumpAndSettle();
+      expect(find.text('Linked'), findsOneWidget);
+      expect(find.text('Other'), findsNothing);
+      final reads = projects.reads;
+      projects.data[0] = project.copyWith(name: 'Новое название');
+      projects.changes.add(projects.data.toList());
+      await tester.pumpAndSettle();
+      expect(find.text('Новое название'), findsOneWidget);
+      await tester.binding.setSurfaceSize(const Size(360, 900));
+      await tester.pumpAndSettle();
+      expect(find.text('Новое название'), findsOneWidget);
+      expect(projects.reads, lessThanOrEqualTo(reads + 1));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      expect(projects.changes.hasListener, isFalse);
+      await projects.changes.close();
+    },
+  );
+
   for (final width in [360.0, 1100.0]) {
     testWidgets(
       'project notes inherit global fade and keep the header fixed at $width',

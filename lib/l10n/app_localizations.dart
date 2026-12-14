@@ -3584,6 +3584,30 @@ abstract class AppLocalizations {
   /// **'Ресурсы и заметки'**
   String get resourceNotes;
 
+  /// No description provided for @librarySearchHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск ресурсов'**
+  String get librarySearchHint;
+
+  /// No description provided for @noteEnterFullScreen.
+  ///
+  /// In ru, this message translates to:
+  /// **'На весь экран'**
+  String get noteEnterFullScreen;
+
+  /// No description provided for @noteExitFullScreen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выйти из полноэкранного режима'**
+  String get noteExitFullScreen;
+
+  /// No description provided for @resourceResizePanel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Потяните, чтобы изменить ширину панели ресурса. Двойной щелчок — сброс'**
+  String get resourceResizePanel;
+
   /// No description provided for @refreshNotes.
   ///
   /// In ru, this message translates to:
@@ -3595,12 +3619,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось обновить хранилище.'**
   String get vaultRefreshError;
-
-  /// No description provided for @librarySubtitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Заметки Obsidian, Markdown-файлы и стикеры графа.'**
-  String get librarySubtitle;
 
   /// No description provided for @graphStickersAllSpheres.
   ///
@@ -7357,6 +7375,60 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Убрать из группы «{group}»'**
   String removeFromNamedCanvasFilterGroup(String group);
+
+  /// No description provided for @libraryForward.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вперёд'**
+  String get libraryForward;
+
+  /// No description provided for @librarySubtitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заметки, ссылки и файлы в одном месте'**
+  String get librarySubtitle;
+
+  /// No description provided for @libraryAddResource.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить ресурс'**
+  String get libraryAddResource;
+
+  /// No description provided for @libraryUp.
+  ///
+  /// In ru, this message translates to:
+  /// **'На уровень выше'**
+  String get libraryUp;
+
+  /// No description provided for @libraryItemCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Материалов: {count}'**
+  String libraryItemCount(int count);
+
+  /// No description provided for @resourceRenameFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переименовать папку'**
+  String get resourceRenameFolder;
+
+  /// No description provided for @resourceDeleteFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить папку'**
+  String get resourceDeleteFolder;
+
+  /// No description provided for @resourceDeleteFolderPrompt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить папку «{name}» и всё содержимое из библиотеки? Резервная копия сохранится в Backups/ResourceFolders.'**
+  String resourceDeleteFolderPrompt(String name);
+
+  /// No description provided for @resourceFolderError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось изменить папку: {details}'**
+  String resourceFolderError(String details);
 }
 
 class _AppLocalizationsDelegate

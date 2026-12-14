@@ -53,6 +53,191 @@ void main() {
     localPath: p.join(temporary.path, 'Pulse'),
   );
 
+  for (final kind in ResourceFolderKind.values) {
+    test(
+      'rename and delete ${kind.name} folders preserve contents and references',
+      () async {
+        await storage.refreshLinks();
+        final root = switch (kind) {
+          ResourceFolderKind.notes => storage.graphMarkdownState.vaultPath,
+          ResourceFolderKind.links => storage.linksState.rootPath,
+          ResourceFolderKind.attachments => storage.attachmentsPath,
+        };
+        await storage.files.createDirectory(root);
+        final original = p.join(root, 'Original');
+        final nested = p.join(original, 'Nested');
+        final empty = p.join(nested, 'Empty');
+        await storage.files.createDirectory(empty);
+        final file = p.join(nested, 'Item.md');
+        await storage.files.writeNew(file, '# Kept content');
+        if (kind == ResourceFolderKind.notes) {
+          await storage.createLink(
+            storage.linksState.rootPath,
+            const LinkMetadata(
+              title: 'Related',
+              url: 'https://example.com',
+              notes: ['Original/Nested/Item.md'],
+            ),
+          );
+        }
+        final board = await storage.openCanvasBoard('folder-board');
+        await board.write(
+          jsonEncode({
+            'nodes': [
+              {
+                'id': 'file',
+                'type': 'file',
+                'file': p
+                    .relative(file, from: storage.state.vaultPath)
+                    .replaceAll('\\', '/'),
+                'x': 0,
+                'y': 0,
+                'width': 300,
+                'height': 200,
+              },
+            ],
+            'edges': [],
+          }),
+          expected: null,
+        );
+        await storage.refresh();
+        final moved = await storage.renameResourceFolder(
+          kind,
+          original,
+          'Renamed',
+        );
+        expect(
+          await storage.files.type(original),
+          FileSystemEntityType.notFound,
+        );
+        expect(
+          await storage.files.read(p.join(moved, 'Nested', 'Item.md')),
+          '# Kept content',
+        );
+        expect(
+          await storage.files.type(p.join(moved, 'Nested', 'Empty')),
+          FileSystemEntityType.directory,
+        );
+        expect(
+          storage.resolveNotePath(file),
+          p.join(moved, 'Nested', 'Item.md'),
+        );
+        expect(await board.read(), contains('/Renamed/Nested/Item.md'));
+        if (kind == ResourceFolderKind.notes) {
+          expect(storage.linksState.links.single.metadata!.notes, [
+            'Renamed/Nested/Item.md',
+          ]);
+        }
+        final collision = p.join(root, 'Occupied');
+        await storage.files.createDirectory(collision);
+        await expectLater(
+          storage.renameResourceFolder(kind, moved, 'Occupied'),
+          throwsA(isA<MarkdownNoteNameConflict>()),
+        );
+        await expectLater(
+          storage.renameResourceFolder(kind, root, 'Escape'),
+          throwsArgumentError,
+        );
+        await expectLater(
+          storage.renameResourceFolder(kind, moved, '../Escape'),
+          throwsArgumentError,
+        );
+        final backup = await storage.deleteResourceFolder(kind, moved);
+        expect(await storage.files.type(moved), FileSystemEntityType.notFound);
+        expect(
+          p.isWithin(
+            p.join(
+              storage.state.vaultPath,
+              storage.folders.backups,
+              'ResourceFolders',
+            ),
+            backup,
+          ),
+          isTrue,
+        );
+        expect(
+          await storage.files.read(p.join(backup, 'Nested', 'Item.md')),
+          '# Kept content',
+        );
+        expect(
+          await storage.files.type(p.join(backup, 'Nested', 'Empty')),
+          FileSystemEntityType.directory,
+        );
+        expect(storage.state.notes.any((note) => p.isWithin(backup, note.absolutePath)), isFalse);
+      },
+    );
+  }
+
+  test(
+    'a failed folder reference update restores the original folder and redirects',
+    () async {
+      await storage.dispose();
+      storage = GraphStorageRepository(
+        target: target,
+        vaultFolders: folders,
+        obsidian: vault,
+        beforeSwitch: () async {},
+        onResourceFolderMoved: (_, _) async =>
+            throw StateError('Reference update failed'),
+      );
+      await storage.start();
+      final root = storage.graphMarkdownState.vaultPath;
+      await storage.files.createDirectory(p.join(root, 'Original'));
+      final path = p.join(root, 'Original', 'Kept.md');
+      await storage.files.writeNew(path, 'Kept');
+      await storage.refresh();
+      final snapshot = storage.graphMarkdownState;
+      expect(identical(snapshot, storage.graphMarkdownState), isTrue);
+      await expectLater(
+        storage.renameResourceFolder(
+          ResourceFolderKind.notes,
+          p.dirname(path),
+          'Renamed',
+        ),
+        throwsStateError,
+      );
+      expect(await storage.files.read(path), 'Kept');
+      expect(storage.resolveNotePath(path), path);
+      expect(
+        await storage.files.type(p.join(root, 'Renamed')),
+        FileSystemEntityType.notFound,
+      );
+      expect(storage.graphMarkdownState.notes.single.absolutePath, path);
+    },
+  );
+
+  test(
+    'failed attachment reference updates retain the original and the new copy',
+    () async {
+      await storage.dispose();
+      storage = GraphStorageRepository(
+        target: target,
+        vaultFolders: folders,
+        obsidian: vault,
+        beforeSwitch: () async {},
+        onAttachmentMoved: (_, _) async =>
+            throw StateError('Reference update failed'),
+      );
+      await storage.start();
+      final bytes = Uint8List.fromList([7, 42, 99]);
+      final original = await storage.importAttachment('Original.bin', bytes);
+      final folder = await storage.createAttachmentFolder(
+        storage.attachmentsPath,
+        'Research',
+      );
+      await expectLater(
+        storage.moveAttachment(original, folder),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await storage.readAttachment(original.path), bytes);
+      expect(
+        await storage.readAttachment(p.join(folder, original.name)),
+        bytes,
+      );
+      expect(await storage.listAttachments(), hasLength(2));
+    },
+  );
+
   test('Links files and empty folders follow a Pulse root change', () async {
     await storage.refreshLinks();
     final oldRoot = storage.linksState.rootPath;

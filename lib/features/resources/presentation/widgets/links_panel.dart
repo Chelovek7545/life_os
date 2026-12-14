@@ -22,12 +22,18 @@ class LinksPanel extends StatefulWidget {
     required this.onOpenNote,
     this.projects,
     this.tagSuggestions,
+    this.initialSelectedPath,
+    this.detailsOnly = false,
+    this.onClose,
   });
   final LinksLibraryApi api;
   final VaultState notes;
   final ProjectsQueries? projects;
   final Future<void> Function(VaultNote) onOpenNote;
   final List<String> Function()? tagSuggestions;
+  final String? initialSelectedPath;
+  final bool detailsOnly;
+  final VoidCallback? onClose;
   @override
   State<LinksPanel> createState() => _LinksPanelState();
 }
@@ -35,7 +41,8 @@ class LinksPanel extends StatefulWidget {
 class _LinksPanelState extends State<LinksPanel> {
   late Stream<LinksState> _stream = widget.api.watchLinks();
   final _search = TextEditingController();
-  String? _directory, _selected;
+  String? _directory;
+  late String? _selected = widget.initialSelectedPath;
   bool _gallery = false,
       _alphabetical = false,
       _favorites = false,
@@ -139,7 +146,12 @@ class _LinksPanelState extends State<LinksPanel> {
         ],
       ),
     );
-    if (confirmed == true) await _run(() => widget.api.deleteLink(link));
+    if (confirmed == true) {
+      await _run(() async {
+        await widget.api.deleteLink(link);
+        if (mounted && widget.detailsOnly) widget.onClose?.call();
+      });
+    }
   }
 
   Future<void> _move(LinkNote link, LinksState state) async {
@@ -186,7 +198,47 @@ class _LinksPanelState extends State<LinksPanel> {
       final selected = state.links
           .where((e) => e.path == _selected)
           .firstOrNull;
-      return Material(
+      final content = LayoutBuilder(
+        builder: (context, constraints) {
+          if (widget.detailsOnly) {
+            return selected != null
+                ? _details(selected, state, directory)
+                : Column(
+                    children: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: IconButton(
+                          tooltip: context.l10n.close,
+                          onPressed: widget.onClose,
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ),
+                      Expanded(
+                        child: Center(child: Text(context.l10n.nothingFound)),
+                      ),
+                    ],
+                  );
+          }
+          final split = constraints.maxWidth >= 860;
+          if (!split && selected != null) {
+            return _details(selected, state, directory);
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _browser(state, directory)),
+              if (selected != null) ...[
+                VerticalDivider(width: 1, color: AppColors.borderGlass),
+                SizedBox(
+                  width: (constraints.maxWidth * .4).clamp(340, 430),
+                  child: _details(selected, state, directory),
+                ),
+              ],
+            ],
+          );
+        },
+      );
+      final panel = Material(
         key: const ValueKey('library-links-panel'),
         color: AppColors.surface,
         clipBehavior: Clip.antiAlias,
@@ -194,29 +246,20 @@ class _LinksPanelState extends State<LinksPanel> {
           borderRadius: BorderRadius.circular(24),
           side: BorderSide(color: AppColors.borderGlass),
         ),
-        child: SizedBox(
-          height: 680,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final split = constraints.maxWidth >= 860;
-              if (!split && selected != null) {
-                return _details(selected, state, directory);
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: _browser(state, directory)),
-                  if (selected != null) ...[
-                    VerticalDivider(width: 1, color: AppColors.borderGlass),
-                    SizedBox(
-                      width: (constraints.maxWidth * .4).clamp(340, 430),
-                      child: _details(selected, state, directory),
-                    ),
-                  ],
-                ],
-              );
-            },
-          ),
+        child: widget.onClose == null
+            ? SizedBox(height: 680, child: content)
+            : content,
+      );
+      if (widget.onClose == null) return panel;
+      final active = TickerMode.valuesOf(context).enabled;
+      return PopScope<void>(
+        canPop: !active,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && active) widget.onClose?.call();
+        },
+        child: ExcludeFocus(
+          excluding: !active,
+          child: Focus(autofocus: true, child: panel),
         ),
       );
     },
@@ -310,6 +353,12 @@ class _LinksPanelState extends State<LinksPanel> {
                     ),
                   ],
                 ),
+                if (widget.onClose != null)
+                  IconButton(
+                    tooltip: context.l10n.close,
+                    onPressed: widget.onClose,
+                    icon: const Icon(Icons.close_rounded),
+                  ),
               ],
             ),
           ),
@@ -723,7 +772,9 @@ class _LinksPanelState extends State<LinksPanel> {
               IconButton(
                 key: const ValueKey('link-details-close'),
                 tooltip: context.l10n.close,
-                onPressed: () => setState(() => _selected = null),
+                onPressed: widget.detailsOnly
+                    ? widget.onClose
+                    : () => setState(() => _selected = null),
                 icon: const Icon(Icons.close_rounded, size: 19),
               ),
             ],

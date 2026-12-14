@@ -6,21 +6,24 @@ import 'package:path/path.dart' as p;
 Future<String?> showCreateMarkdownFolderDialog(
   BuildContext context, {
   required Future<String> Function(String) onCreate,
+  String? initialName,
 }) => showDialog<String>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => _CreateFolderDialog(onCreate: onCreate),
+  builder: (_) =>
+      _CreateFolderDialog(onCreate: onCreate, initialName: initialName),
 );
 
 class _CreateFolderDialog extends StatefulWidget {
-  const _CreateFolderDialog({required this.onCreate});
+  const _CreateFolderDialog({required this.onCreate, this.initialName});
   final Future<String> Function(String) onCreate;
+  final String? initialName;
   @override
   State<_CreateFolderDialog> createState() => _CreateFolderDialogState();
 }
 
 class _CreateFolderDialogState extends State<_CreateFolderDialog> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController(text: widget.initialName ?? '');
   bool _saving = false;
   Object? _error;
   @override
@@ -53,7 +56,11 @@ class _CreateFolderDialogState extends State<_CreateFolderDialog> {
     canPop: !_saving,
     child: AlertDialog(
       scrollable: true,
-      title: Text(context.l10n.newNotesFolder),
+      title: Text(
+        widget.initialName == null
+            ? context.l10n.newNotesFolder
+            : context.l10n.resourceRenameFolder,
+      ),
       content: SizedBox(
         width: 420,
         child: TextField(
@@ -67,7 +74,10 @@ class _CreateFolderDialogState extends State<_CreateFolderDialog> {
               null => null,
               MarkdownNoteNameConflict() => context.l10n.folderNameConflict,
               ArgumentError() => context.l10n.folderInvalidName,
-              final error => context.l10n.folderCreateError(error.toString()),
+              final error =>
+                widget.initialName == null
+                    ? context.l10n.folderCreateError(error.toString())
+                    : context.l10n.resourceFolderError(error.toString()),
             },
             errorMaxLines: 4,
           ),
@@ -81,8 +91,17 @@ class _CreateFolderDialogState extends State<_CreateFolderDialog> {
           child: Text(context.l10n.cancel),
         ),
         FilledButton(
-          onPressed: _saving || _name.text.trim().isEmpty ? null : _save,
-          child: Text(context.l10n.create),
+          onPressed:
+              _saving ||
+                  _name.text.trim().isEmpty ||
+                  _name.text.trim() == widget.initialName
+              ? null
+              : _save,
+          child: Text(
+            widget.initialName == null
+                ? context.l10n.create
+                : context.l10n.rename,
+          ),
         ),
       ],
     ),

@@ -96,12 +96,14 @@ class MarkdownSourceField extends StatefulWidget {
   const MarkdownSourceField({
     super.key,
     required this.controller,
+    required this.scrollController,
     required this.focus,
     required this.enabled,
     required this.onChanged,
   });
 
   final MarkdownSourceController controller;
+  final ScrollController scrollController;
   final FocusNode focus;
   final bool enabled;
   final ValueChanged<String> onChanged;
@@ -111,13 +113,7 @@ class MarkdownSourceField extends StatefulWidget {
 }
 
 class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
-  final _scroll = ScrollController();
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
+  ScrollController get _scroll => widget.scrollController;
 
   @override
   Widget build(BuildContext context) {

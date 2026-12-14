@@ -28,9 +28,22 @@ class GraphNotesRepository
 
   CanvasNote _resolveSource(CanvasNote note) {
     final source = note.document.source;
-    final path = source == null
+    String? path = source == null
         ? null
         : _renamedPaths[p.normalize(source.path)];
+    if (path == null && source != null) {
+      final parents =
+          _renamedPaths.entries
+              .where((entry) => p.isWithin(entry.key, source.path))
+              .toList()
+            ..sort((a, b) => b.key.length.compareTo(a.key.length));
+      if (parents.isNotEmpty) {
+        path = p.join(
+          parents.first.value,
+          p.relative(source.path, from: parents.first.key),
+        );
+      }
+    }
     if (source == null ||
         path == null ||
         !const {
@@ -60,7 +73,11 @@ class GraphNotesRepository
   Future<void> renameSource(String previous, String next) async {
     final redirects = <String, String>{
       for (final entry in _renamedPaths.entries)
-        entry.key: p.equals(entry.value, previous) ? next : entry.value,
+        entry.key: p.equals(entry.value, previous)
+            ? next
+            : p.isWithin(previous, entry.value)
+            ? p.join(next, p.relative(entry.value, from: previous))
+            : entry.value,
       p.normalize(previous): next,
     }..removeWhere((key, value) => p.equals(key, value));
     _renamedPaths

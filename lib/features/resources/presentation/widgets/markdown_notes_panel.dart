@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:life_os/core/ui/glass_panel.dart';
+import 'package:life_os/core/ui/scroll/header_glass.dart';
+import 'package:life_os/core/ui/scroll/scroll_tooltip_guard.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:notes_api/notes_api.dart';
@@ -14,6 +18,10 @@ import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'markdown_note_rename_dialog.dart';
 import 'markdown_folder_dialog.dart';
+import 'library_item.dart';
+import 'resource_card.dart';
+
+part 'resource_library_browser.dart';
 
 const _accent = AppColors.primaryContainer;
 const _ink = Color(0xFFF4F3F2);
@@ -62,9 +70,17 @@ class MarkdownNotesPanel extends StatefulWidget {
     this.onCreateFolder,
     this.onMove,
     this.projects,
+    this.libraryItems,
+    this.libraryActions = const [],
+    this.libraryMessages = const [],
+    this.libraryFolders = const {},
   });
   final VaultState state;
   final ProjectsQueries? projects;
+  final List<LibraryItem>? libraryItems;
+  final List<Widget> libraryActions;
+  final List<String> libraryMessages;
+  final Map<LibraryFilter, LibraryFolderSource> libraryFolders;
   final Future<void> Function(VaultNote, {required bool editing}) onOpen;
   final Future<VaultNote?> Function(String directory)? onCreate;
   final Future<String> Function(String directory, String name)? onCreateFolder;
@@ -80,15 +96,91 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
   final _properties = NotePropertiesIndex();
   String? _tagFilter;
   String? _projectFilter;
-  late Stream<List<Project>>? _projects = widget.projects?.watchAllProjects();
+  LibraryFilter _kind = LibraryFilter.all;
+  bool get _showNotes =>
+      _kind == LibraryFilter.all || _kind == LibraryFilter.notes;
+  StreamSubscription<List<Project>>? _projectsSubscription;
+  final _projectNames = <String, String>{};
+  final _checkedProjects = <String>{};
+  final _loadingProjects = <String>{};
+  final _projectErrors = <String>{};
+  int _projectsGeneration = 0;
+
+  Iterable<String> get _referencedProjects => {
+    ...widget.state.notes.expand(
+      (note) => _properties.properties(note).projects,
+    ),
+    ...?widget.libraryItems?.expand((item) => item.projects),
+  };
+
+  void _watchProjects() {
+    unawaited(_projectsSubscription?.cancel());
+    _projectsGeneration++;
+    _projectNames.clear();
+    _checkedProjects.clear();
+    _loadingProjects.clear();
+    _projectErrors.clear();
+    _projectsSubscription = widget.projects?.watchAllProjects().listen(
+      (projects) {
+        if (!mounted) return;
+        setState(() {
+          _projectsGeneration++;
+          _projectNames
+            ..clear()
+            ..addEntries(projects.map((p) => MapEntry(p.id, p.name)));
+          _checkedProjects.clear();
+          _loadingProjects.clear();
+          _projectErrors.clear();
+          _resolveProjectNames();
+        });
+      },
+      onError: (Object _) {
+        if (mounted) setState(_resolveProjectNames);
+      },
+    );
+    _resolveProjectNames();
+  }
+
+  void _resolveProjectNames() {
+    final projects = widget.projects;
+    if (projects == null) return;
+    final generation = _projectsGeneration;
+    for (final id in _referencedProjects) {
+      if (_projectNames.containsKey(id) || !_checkedProjects.add(id)) continue;
+      _loadingProjects.add(id);
+      unawaited(() async {
+        Project? project;
+        var failed = false;
+        try {
+          project = await projects.getProjectById(id);
+        } catch (_) {
+          failed = true;
+        }
+        if (!mounted || generation != _projectsGeneration) return;
+        setState(() {
+          _loadingProjects.remove(id);
+          if (project != null) _projectNames[id] = project.name;
+          if (failed) _projectErrors.add(id);
+        });
+      }());
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _properties.replace(widget.state.notes);
+    _watchProjects();
   }
 
   final _search = TextEditingController();
+  final _libraryScroll = ScrollController();
+  Set<String>? _noteDirectories;
+  List<String>? _sourceDirectoryList;
+  String? _sourceDirectoryRoot;
+  Set<String> _sourceDirectorySet = {};
+  final _folderCounts = <String, int>{};
+  final _folderChildCounts = <String, int>{};
   String? _selectedPath;
   String? _directory;
   bool _creating = false;
@@ -96,8 +188,14 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
   bool _renaming = false;
   bool _deleting = false;
   bool _organizing = false;
+  bool _libraryList = false;
+  String _librarySort = 'updated';
+  final _back = <({LibraryFilter kind, String? directory})>[];
+  final _forward = <({LibraryFilter kind, String? directory})>[];
+  void _update(VoidCallback change) => setState(change);
 
   Set<String> get _directories {
+    if (_noteDirectories != null) return _noteDirectories!;
     final root = widget.state.vaultPath;
     final result = <String>{};
     if (root.isEmpty) return result;
@@ -111,7 +209,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
         parent = p.dirname(parent);
       }
     }
-    return result;
+    return _noteDirectories = result;
   }
 
   String get _currentDirectory => _directory ?? widget.state.vaultPath;
@@ -119,14 +217,22 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
   @override
   void didUpdateWidget(covariant MarkdownNotesPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.state.notes, widget.state.notes)) {
+    if (!listEquals(oldWidget.state.notes, widget.state.notes)) {
       _properties.replace(widget.state.notes);
     }
+    if (oldWidget.state.vaultPath != widget.state.vaultPath ||
+        !listEquals(oldWidget.state.notes, widget.state.notes) ||
+        !listEquals(oldWidget.state.directories, widget.state.directories)) {
+      _noteDirectories = null;
+    }
     if (oldWidget.projects != widget.projects) {
-      _projects = widget.projects?.watchAllProjects();
+      _watchProjects();
+    } else {
+      _resolveProjectNames();
     }
     if (!p.equals(oldWidget.state.vaultPath, widget.state.vaultPath) ||
         (!widget.state.isLoading &&
+            (widget.libraryItems == null || _kind == LibraryFilter.notes) &&
             _directory != null &&
             !_directories.contains(_directory))) {
       _directory = null;
@@ -316,16 +422,18 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
 
   @override
   void dispose() {
+    _libraryScroll.dispose();
+    unawaited(_projectsSubscription?.cancel());
     _search.dispose();
     super.dispose();
   }
 
-  Future<void> _create() async {
+  Future<void> _create({String? directory}) async {
     final create = widget.onCreate;
     if (create == null || _creating) return;
     setState(() => _creating = true);
     try {
-      final note = await create(_currentDirectory);
+      final note = await create(directory ?? _currentDirectory);
       if (mounted && note != null) {
         _search.clear();
         setState(() => _selectedPath = note.absolutePath);
@@ -358,6 +466,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.libraryItems != null) return _buildLibraryBrowser(context);
     final query = _search.text.trim().toLowerCase();
     final files = <String, VaultNote>{
       for (final note in widget.state.notes) note.absolutePath: note,
@@ -366,6 +475,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
         files.values
             .where(
               (note) =>
+                  _showNotes &&
                   (_tagFilter == null ||
                       _properties.properties(note).tags.contains(_tagFilter)) &&
                   (_projectFilter == null ||
@@ -389,6 +499,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
         _directories
             .where(
               (path) =>
+                  _showNotes &&
                   _tagFilter == null &&
                   _projectFilter == null &&
                   (query.isEmpty
@@ -403,9 +514,28 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                 .toLowerCase()
                 .compareTo(p.basename(b).toLowerCase()),
           );
-    final entries = <({String path, VaultNote? note})>[
-      for (final path in folders) (path: path, note: null),
-      for (final note in notes) (path: note.absolutePath, note: note),
+    final extraItems = (widget.libraryItems ?? const <LibraryItem>[]).where(
+      (item) =>
+          _directory == null &&
+          (_kind == LibraryFilter.all || item.kind == _kind) &&
+          (_tagFilter == null || item.tags.contains(_tagFilter)) &&
+          (_projectFilter == null || item.projects.contains(_projectFilter)) &&
+          item.searchText.toLowerCase().contains(query),
+    );
+    final resources =
+        <({String path, VaultNote? note, LibraryItem? item})>[
+          for (final note in notes)
+            (path: note.absolutePath, note: note, item: null),
+          for (final item in extraItems)
+            (path: item.id, note: null, item: item),
+        ]..sort(
+          (a, b) => (b.note?.modifiedAt ?? b.item!.modifiedAt).compareTo(
+            a.note?.modifiedAt ?? a.item!.modifiedAt,
+          ),
+        );
+    final entries = <({String path, VaultNote? note, LibraryItem? item})>[
+      for (final path in folders) (path: path, note: null, item: null),
+      ...resources,
     ];
     final selected = notes.any((note) => note.absolutePath == _selectedPath)
         ? _selectedPath
@@ -420,7 +550,9 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                context.l10n.graphMarkdownNotes,
+                widget.libraryItems == null
+                    ? context.l10n.graphMarkdownNotes
+                    : context.l10n.resourceNotes,
                 style: AppTypography.bodyMd.copyWith(
                   color: _ink,
                   fontSize: 18,
@@ -437,7 +569,9 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
           onChanged: (_) => setState(() {}),
           style: AppTypography.bodySm.copyWith(color: _ink),
           decoration: InputDecoration(
-            hintText: context.l10n.searchNotesHint,
+            hintText: widget.libraryItems == null
+                ? context.l10n.searchNotesHint
+                : context.l10n.librarySearchHint,
             hintStyle: const TextStyle(color: _muted),
             prefixIcon: const Icon(Icons.search, color: _muted, size: 22),
             suffixIcon: query.isEmpty
@@ -573,22 +707,24 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                     create,
                   ],
                 ),
-              const SizedBox(height: 10),
-              Tooltip(
-                message: AndroidGraphFiles.displayPath(_currentDirectory),
-                child: Text(
-                  widget.state.vaultPath.isEmpty
-                      ? context.l10n.notesFolderNotSelected
-                      : AndroidGraphFiles.displayPath(_currentDirectory),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodySm.copyWith(
-                    color: _muted,
-                    fontSize: 12,
+              if (widget.libraryItems == null || _directory != null) ...[
+                const SizedBox(height: 10),
+                Tooltip(
+                  message: AndroidGraphFiles.displayPath(_currentDirectory),
+                  child: Text(
+                    widget.state.vaultPath.isEmpty
+                        ? context.l10n.notesFolderNotSelected
+                        : AndroidGraphFiles.displayPath(_currentDirectory),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodySm.copyWith(
+                      color: _muted,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-              ),
-              if (widget.state.vaultPath.isNotEmpty) ...[
+              ],
+              if (_showNotes && widget.state.vaultPath.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -637,6 +773,34 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                 const SizedBox(height: 16),
                 search,
               ],
+              if (widget.libraryItems != null) ...[
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (kind, label) in [
+                      (LibraryFilter.all, 'All'),
+                      (LibraryFilter.notes, 'Notes'),
+                      (LibraryFilter.tables, 'Tables'),
+                      (LibraryFilter.photo, 'Photo'),
+                      (LibraryFilter.other, 'Other'),
+                      (LibraryFilter.links, 'Links'),
+                    ])
+                      ChoiceChip(
+                        key: ValueKey('library-filter-${kind.name}'),
+                        label: Text(label),
+                        selected: _kind == kind,
+                        onSelected: (_) => setState(() {
+                          _kind = kind;
+                          _directory = null;
+                          _selectedPath = null;
+                        }),
+                      ),
+                    ...widget.libraryActions,
+                  ],
+                ),
+              ],
               _propertyFilters(),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 22),
@@ -655,7 +819,17 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                     ),
                   ),
                 ),
-              if (widget.state.isLoading && files.isEmpty)
+              for (final message in widget.libraryMessages)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              if (widget.state.isLoading && entries.isEmpty)
                 const SizedBox(
                   height: 260,
                   child: Center(
@@ -678,7 +852,9 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          query.isEmpty
+                          widget.libraryItems != null
+                              ? context.l10n.noFilesFound
+                              : query.isEmpty
                               ? context.l10n.noMarkdownNotes
                               : context.l10n.nothingFound,
                           style: const TextStyle(
@@ -686,17 +862,19 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          query.isEmpty
-                              ? context.l10n.noMarkdownNotesHelp
-                              : context.l10n.searchMarkdownAgainHelp,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.bodySm.copyWith(
-                            color: _muted,
-                            fontSize: 12,
+                        if (widget.libraryItems == null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            query.isEmpty
+                                ? context.l10n.noMarkdownNotesHelp
+                                : context.l10n.searchMarkdownAgainHelp,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.bodySm.copyWith(
+                              color: _muted,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -739,6 +917,12 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                         itemBuilder: (context, row) {
                           Widget card(int index) {
                             final entry = entries[index];
+                            if (entry.item case final item?) {
+                              return KeyedSubtree(
+                                key: ValueKey(item.id),
+                                child: item.builder(context),
+                              );
+                            }
                             final note = entry.note;
                             if (note == null) {
                               return _folderDropTarget(
@@ -845,83 +1029,86 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
     );
   }
 
-  Widget _propertyFilters() {
+  Widget _propertyFilters() => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: LayoutBuilder(
+      builder: (context, constraints) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: _propertyFilterControls(constraints.maxWidth),
+      ),
+    ),
+  );
+
+  List<Widget> _propertyFilterControls(double maxWidth) {
     final metadata = widget.state.notes.map(_properties.properties).toList();
-    final tags = {...metadata.expand((p) => p.tags), ?_tagFilter}.toList()
-      ..sort();
+    final tags = {
+      ...metadata.expand((p) => p.tags),
+      ...?widget.libraryItems?.expand((item) => item.tags),
+      ?_tagFilter,
+    }.toList()..sort();
     final ids = {
       ...metadata.expand((p) => p.projects),
+      ...?widget.libraryItems?.expand((item) => item.projects),
       ?_projectFilter,
     }.toList()..sort();
-    if (tags.isEmpty && ids.isEmpty) return const SizedBox.shrink();
-    return StreamBuilder<List<Project>>(
-      stream: _projects,
-      builder: (context, snapshot) {
-        final names = {
-          for (final p in snapshot.data ?? <Project>[]) p.id: p.name,
-        };
-        final projectLabels = {
-          for (final id in ids)
-            id: names[id] ?? context.l10n.noteMissingProject(id),
-        };
-        final sortedIds = ids.toList()
-          ..sort((a, b) => projectLabels[a]!.compareTo(projectLabels[b]!));
-        return Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: LayoutBuilder(
-            builder: (context, constraints) => Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (tags.isNotEmpty)
-                  _NotePropertyFilter(
-                    key: const ValueKey('notes.tag-filter'),
-                    icon: Icons.sell_outlined,
-                    label: context.l10n.noteTagsLabel,
-                    allLabel: context.l10n.noteAllTags,
-                    value: _tagFilter,
-                    options: {for (final tag in tags) tag: '#$tag'},
-                    maxWidth: math.min(280, constraints.maxWidth),
-                    onChanged: (value) => setState(() => _tagFilter = value),
-                  ),
-                if (ids.isNotEmpty)
-                  _NotePropertyFilter(
-                    key: const ValueKey('notes.project-filter'),
-                    icon: Icons.folder_outlined,
-                    label: context.l10n.projects,
-                    allLabel: context.l10n.allProjects,
-                    value: _projectFilter,
-                    options: {
-                      for (final id in sortedIds) id: projectLabels[id]!,
-                    },
-                    maxWidth: math.min(280, constraints.maxWidth),
-                    onChanged: (value) =>
-                        setState(() => _projectFilter = value),
-                  ),
-                if (_tagFilter != null || _projectFilter != null)
-                  TextButton.icon(
-                    key: const ValueKey('notes.filters-reset'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.onSurfaceVariant,
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      textStyle: AppTypography.bodySm.copyWith(fontSize: 12),
-                      shape: const StadiumBorder(),
-                    ),
-                    icon: const Icon(Icons.restart_alt, size: 16),
-                    label: Text(context.l10n.reset),
-                    onPressed: () => setState(() {
-                      _tagFilter = null;
-                      _projectFilter = null;
-                    }),
-                  ),
-              ],
-            ),
+    if (tags.isEmpty && ids.isEmpty) return const [];
+    final projectLabels = {
+      for (final id in ids)
+        id:
+            _projectNames[id] ??
+            (_loadingProjects.contains(id)
+                ? context.l10n.noteProjectLoading
+                : _projectErrors.contains(id)
+                ? context.l10n.noteProjectsLoadError
+                : context.l10n.noteMissingProject(id)),
+    };
+    final sortedIds = ids.toList()
+      ..sort((a, b) => projectLabels[a]!.compareTo(projectLabels[b]!));
+    return [
+      if (tags.isNotEmpty)
+        _NotePropertyFilter(
+          key: const ValueKey('notes.tag-filter'),
+          glass: widget.libraryItems != null,
+          icon: Icons.sell_outlined,
+          label: context.l10n.noteTagsLabel,
+          allLabel: context.l10n.noteAllTags,
+          value: _tagFilter,
+          options: {for (final tag in tags) tag: '#$tag'},
+          maxWidth: math.min(280, maxWidth),
+          onChanged: (value) => setState(() => _tagFilter = value),
+        ),
+      if (ids.isNotEmpty)
+        _NotePropertyFilter(
+          key: const ValueKey('notes.project-filter'),
+          glass: widget.libraryItems != null,
+          icon: Icons.folder_outlined,
+          label: context.l10n.projects,
+          allLabel: context.l10n.allProjects,
+          value: _projectFilter,
+          options: {for (final id in sortedIds) id: projectLabels[id]!},
+          maxWidth: math.min(280, maxWidth),
+          onChanged: (value) => setState(() => _projectFilter = value),
+        ),
+      if (_tagFilter != null || _projectFilter != null)
+        TextButton.icon(
+          key: const ValueKey('notes.filters-reset'),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.onSurfaceVariant,
+            minimumSize: const Size(0, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            textStyle: AppTypography.bodySm.copyWith(fontSize: 12),
+            shape: const StadiumBorder(),
           ),
-        );
-      },
-    );
+          icon: const Icon(Icons.restart_alt, size: 16),
+          label: Text(context.l10n.reset),
+          onPressed: () => setState(() {
+            _tagFilter = null;
+            _projectFilter = null;
+          }),
+        ),
+    ];
   }
 }
 
@@ -935,6 +1122,7 @@ class _NotePropertyFilter extends StatelessWidget {
     required this.options,
     required this.maxWidth,
     required this.onChanged,
+    this.glass = false,
   });
 
   final IconData icon;
@@ -944,6 +1132,7 @@ class _NotePropertyFilter extends StatelessWidget {
   final Map<String, String> options;
   final double maxWidth;
   final ValueChanged<String?> onChanged;
+  final bool glass;
 
   @override
   Widget build(BuildContext context) {
@@ -958,14 +1147,14 @@ class _NotePropertyFilter extends StatelessWidget {
       fontWeight: FontWeight.w500,
       height: 1.4,
     );
-    return ConstrainedBox(
+    final control = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: PopupMenuTheme(
         data: AppMenuStyles.popup,
         child: Material(
           color: active
               ? AppColors.primary.withValues(alpha: .08)
-              : AppColors.surfaceBright,
+              : AppColors.surfaceBright.withValues(alpha: glass ? .72 : 1),
           shape: StadiumBorder(
             side: BorderSide(
               color: active
@@ -1014,6 +1203,7 @@ class _NotePropertyFilter extends StatelessWidget {
         ),
       ),
     );
+    return glass ? HeaderGlass(child: control) : control;
   }
 
   PopupMenuItem<int> _item(
@@ -1069,12 +1259,18 @@ class _MarkdownFolderCard extends StatefulWidget {
     required this.count,
     required this.folderCount,
     required this.onOpen,
+    this.countLabel,
+    this.compact = false,
+    this.onContextMenu,
   });
   final String path;
   final bool dropHighlighted;
   final int count;
   final int folderCount;
   final VoidCallback onOpen;
+  final String? countLabel;
+  final bool compact;
+  final ValueChanged<Offset>? onContextMenu;
   @override
   State<_MarkdownFolderCard> createState() => _MarkdownFolderCardState();
 }
@@ -1086,61 +1282,125 @@ class _MarkdownFolderCardState extends State<_MarkdownFolderCard> {
     onEnter: (_) => setState(() => _hovered = true),
     onExit: (_) => setState(() => _hovered = false),
     cursor: SystemMouseCursors.click,
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 160),
-      decoration: _tileDecoration(_hovered || widget.dropHighlighted),
-      child: Material(
-        type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: widget.onOpen,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Center(
-                    child: Icon(
-                      widget.dropHighlighted
-                          ? Icons.folder_open_outlined
-                          : Icons.folder_outlined,
-                      size: 56,
-                      color: _hovered || widget.dropHighlighted
-                          ? _accent
-                          : AppColors.onSurfaceVariant,
+    child: GestureDetector(
+      onSecondaryTapUp: widget.onContextMenu == null
+          ? null
+          : (details) => widget.onContextMenu!(details.globalPosition),
+      onLongPressStart: widget.onContextMenu == null
+          ? null
+          : (details) => widget.onContextMenu!(details.globalPosition),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        decoration: _tileDecoration(_hovered || widget.dropHighlighted)
+            .copyWith(
+              borderRadius: BorderRadius.circular(widget.compact ? 18 : 24),
+            ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(widget.compact ? 18 : 24),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onOpen,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: widget.compact
+                  ? Row(
+                      children: [
+                        Icon(
+                          widget.dropHighlighted
+                              ? Icons.folder_open_outlined
+                              : Icons.folder_outlined,
+                          size: 36,
+                          color: _hovered || widget.dropHighlighted
+                              ? _accent
+                              : AppColors.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                p.basename(widget.path),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.bodyMd.copyWith(
+                                  color: _ink,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                widget.countLabel ??
+                                    context.l10n.libraryItemCount(widget.count),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.bodySm.copyWith(
+                                  color: _muted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right,
+                          size: 18,
+                          color: _muted,
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: Icon(
+                              widget.dropHighlighted
+                                  ? Icons.folder_open_outlined
+                                  : Icons.folder_outlined,
+                              size: 56,
+                              color: _hovered || widget.dropHighlighted
+                                  ? _accent
+                                  : AppColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          p.basename(widget.path),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyMd.copyWith(
+                            color: _ink,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          widget.countLabel ??
+                              (widget.count == 0 && widget.folderCount == 0
+                                  ? context.l10n.emptyNotesFolder
+                                  : [
+                                      context.l10n.folderNoteCount(
+                                        widget.count,
+                                      ),
+                                      if (widget.folderCount > 0)
+                                        context.l10n.folderChildCount(
+                                          widget.folderCount,
+                                        ),
+                                    ].join(' · ')),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodySm.copyWith(
+                            color: _muted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  p.basename(widget.path),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodyMd.copyWith(
-                    color: _ink,
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  widget.count == 0 && widget.folderCount == 0
-                      ? context.l10n.emptyNotesFolder
-                      : [
-                          context.l10n.folderNoteCount(widget.count),
-                          if (widget.folderCount > 0)
-                            context.l10n.folderChildCount(widget.folderCount),
-                        ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodySm.copyWith(
-                    color: _muted,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
             ),
           ),
         ),
@@ -1158,6 +1418,20 @@ class _MarkdownNoteDraggable extends Draggable<VaultNote> {
     required super.maxSimultaneousDrags,
   }) : super(dragAnchorStrategy: pointerDragAnchorStrategy, rootOverlay: true);
 
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) => _MarkdownNoteDragRecognizer()..onStart = onStart;
+}
+
+class _LibraryItemDraggable extends Draggable<LibraryItem> {
+  const _LibraryItemDraggable({
+    required super.data,
+    required super.child,
+    required super.feedback,
+    required super.childWhenDragging,
+    required super.maxSimultaneousDrags,
+  }) : super(dragAnchorStrategy: pointerDragAnchorStrategy, rootOverlay: true);
   @override
   MultiDragGestureRecognizer createRecognizer(
     GestureMultiDragStartCallback onStart,

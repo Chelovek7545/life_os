@@ -1947,14 +1947,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resourceNotes => 'Resources and notes';
 
   @override
+  String get librarySearchHint => 'Search resources';
+
+  @override
+  String get noteEnterFullScreen => 'Full screen';
+
+  @override
+  String get noteExitFullScreen => 'Exit full screen';
+
+  @override
+  String get resourceResizePanel =>
+      'Drag to resize the resource panel. Double-click to reset';
+
+  @override
   String get refreshNotes => 'Refresh notes';
 
   @override
   String get vaultRefreshError => 'Could not refresh the vault.';
-
-  @override
-  String get librarySubtitle =>
-      'Obsidian notes, Markdown files, and graph stickers.';
 
   @override
   String get graphStickersAllSpheres => 'Graph stickers (all spheres)';
@@ -4065,5 +4074,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String removeFromNamedCanvasFilterGroup(String group) {
     return 'Remove from “$group”';
+  }
+
+  @override
+  String get libraryForward => 'Forward';
+
+  @override
+  String get librarySubtitle => 'All your notes, links and files in one place';
+
+  @override
+  String get libraryAddResource => 'Add resource';
+
+  @override
+  String get libraryUp => 'Parent folder';
+
+  @override
+  String libraryItemCount(int count) {
+    return 'Items: $count';
+  }
+
+  @override
+  String get resourceRenameFolder => 'Rename folder';
+
+  @override
+  String get resourceDeleteFolder => 'Delete folder';
+
+  @override
+  String resourceDeleteFolderPrompt(String name) {
+    return 'Remove “$name” and all its contents from the library? A recovery copy will be kept in Backups/ResourceFolders.';
+  }
+
+  @override
+  String resourceFolderError(String details) {
+    return 'Could not update the folder: $details';
   }
 }

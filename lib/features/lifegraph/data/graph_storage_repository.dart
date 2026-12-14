@@ -12,6 +12,8 @@ import 'package:uuid/uuid.dart';
 import 'package:life_os/features/resources/data/links_repository.dart';
 import 'package:life_os/features/resources/data/links_sync_folder.dart';
 
+part 'resource_folder_operations.dart';
+
 class GraphStorageRepository
     implements
         AppPlugin,
@@ -22,6 +24,9 @@ class GraphStorageRepository
         CanvasCatalogStore,
         CanvasStorageFoldersApi,
         CanvasAttachmentsApi,
+        CanvasAttachmentFoldersApi,
+        CanvasAttachmentMoveApi,
+        ResourceFolderManagementApi,
         MarkdownNoteSaveApi,
         MarkdownNoteDeleteApi,
         MarkdownNoteFoldersApi,
@@ -33,6 +38,9 @@ class GraphStorageRepository
     required this.beforeSwitch,
     this.obsidian,
     this.onNoteRenamed,
+    this.onAttachmentMoved,
+    this.onResourceFolderMoved,
+    this.beforeFolderChange,
     this.defaultLocalRoot,
     this.volatileFallback,
     this.files = const LocalVaultFiles(),
@@ -42,6 +50,20 @@ class GraphStorageRepository
   final Future<void> Function() beforeSwitch;
   final ObsidianVault? obsidian;
   final Future<void> Function(String previous, String next)? onNoteRenamed;
+  final Future<void> Function(String previous, String next)? onAttachmentMoved;
+  final Future<void> Function(String previous, String next)?
+  onResourceFolderMoved;
+  final Future<void> Function()? beforeFolderChange;
+
+  @override
+  Future<String> renameResourceFolder(
+    ResourceFolderKind kind,
+    String path,
+    String name,
+  ) => _manageResourceFolder(kind, path, name);
+  @override
+  Future<String> deleteResourceFolder(ResourceFolderKind kind, String path) =>
+      _manageResourceFolder(kind, path, null);
   final Future<String> Function()? defaultLocalRoot;
   final CanvasCatalogStore? volatileFallback;
   final VaultFiles files;
@@ -51,7 +73,9 @@ class GraphStorageRepository
   LinksRepository? _linkStore;
   LinksRepository get _links => _linkStore ??= LinksRepository(
     files: files,
-    rootPath: () => attachmentsPath.isEmpty ? '' : p.join(p.dirname(attachmentsPath), 'Links'),
+    rootPath: () => attachmentsPath.isEmpty
+        ? ''
+        : p.join(p.dirname(attachmentsPath), 'Links'),
     rootChanges: watch(),
   );
   @override
@@ -61,25 +85,30 @@ class GraphStorageRepository
   @override
   Future<void> refreshLinks() => _links.refreshLinks();
   @override
-  Future<LinkNote> createLink(String directory, LinkMetadata metadata) => _links.createLink(directory, metadata);
+  Future<LinkNote> createLink(String directory, LinkMetadata metadata) =>
+      _links.createLink(directory, metadata);
   @override
-  Future<LinkNote> updateLink(LinkNote original, LinkMetadata metadata) => _links.updateLink(original, metadata);
+  Future<LinkNote> updateLink(LinkNote original, LinkMetadata metadata) =>
+      _links.updateLink(original, metadata);
   @override
   Future<void> deleteLink(LinkNote original) => _links.deleteLink(original);
   @override
-  Future<String> createLinksFolder(String parent, String name) => _links.createLinksFolder(parent, name);
+  Future<String> createLinksFolder(String parent, String name) =>
+      _links.createLinksFolder(parent, name);
   @override
-  Future<String> moveLink(LinkNote original, String directory) => _links.moveLink(original, directory);
+  Future<String> moveLink(LinkNote original, String directory) =>
+      _links.moveLink(original, directory);
 
-  Future<bool> withLinksSyncFolder(Future<void> Function(LinksSyncFolder) action) =>
-      withSyncStorage(() async {
-        if (state.vaultPath.isEmpty) return false;
-        return _links.withSyncFolder(
-          vaultRoot: state.vaultPath,
-          backups: p.join(state.vaultPath, folders.backups, 'Links'),
-          action: action,
-        );
-      });
+  Future<bool> withLinksSyncFolder(
+    Future<void> Function(LinksSyncFolder) action,
+  ) => withSyncStorage(() async {
+    if (state.vaultPath.isEmpty) return false;
+    return _links.withSyncFolder(
+      vaultRoot: state.vaultPath,
+      backups: p.join(state.vaultPath, folders.backups, 'Links'),
+      action: action,
+    );
+  });
 
   @override
   String get attachmentsPath {
@@ -93,7 +122,11 @@ class GraphStorageRepository
 
   static const _attachmentLinkPrefix = '.pulse-link-';
 
-  CanvasAttachment _readAttachmentLink(String content) {
+  CanvasAttachment _readAttachmentLink(
+    String content,
+    String directory, {
+    String? libraryPath,
+  }) {
     final link = jsonDecode(content) as Map<String, dynamic>;
     return CanvasAttachment(
       name: link['name'] as String,
@@ -103,32 +136,230 @@ class GraphStorageRepository
         link['modifiedAt'] as int,
       ),
       linked: true,
+      directory: directory,
+      libraryPath: libraryPath,
     );
   }
 
   @override
-  Future<List<CanvasAttachment>> listAttachments() async {
+  Future<List<CanvasAttachment>> listAttachments() async =>
+      (await readAttachmentLibrary()).files;
+
+  @override
+  Future<CanvasAttachmentLibrary> readAttachmentLibrary() async {
     _check();
     final root = attachmentsPath;
     if (root.isEmpty ||
-        await files.type(root) != FileSystemEntityType.directory) {
-      return [];
+        await files.type(root, followLinks: false) !=
+            FileSystemEntityType.directory) {
+      return const CanvasAttachmentLibrary(files: [], directories: []);
     }
-    return [
-      for (final entry in await files.list(root))
-        if (entry.type == FileSystemEntityType.file)
-          if (entry.name.startsWith(_attachmentLinkPrefix))
-            _readAttachmentLink((await files.read(p.join(root, entry.name)))!)
-          else if (!entry.name.startsWith('.pulse-'))
-            CanvasAttachment(
-              path: p.join(root, entry.name),
-              name: entry.name,
-              kind:
-                  canvasAttachmentKind(entry.name) ??
-                  CanvasAttachmentKind.unsupported,
-              modifiedAt: entry.modifiedAt,
-            ),
-    ]..sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+    final directories = <String>[];
+    final attachments = <CanvasAttachment>[];
+    final pending = [root];
+    while (pending.isNotEmpty) {
+      final directory = pending.removeLast();
+      for (final entry in await files.list(directory)) {
+        final path = p.join(directory, entry.name);
+        if (entry.type == FileSystemEntityType.directory &&
+            await files.type(path, followLinks: false) ==
+                FileSystemEntityType.directory) {
+          directories.add(path);
+          pending.add(path);
+        }
+        if (entry.type == FileSystemEntityType.file) {
+          if (entry.name.startsWith(_attachmentLinkPrefix)) {
+            attachments.add(
+              _readAttachmentLink(
+                (await files.read(path))!,
+                directory,
+                libraryPath: path,
+              ),
+            );
+          } else if (!entry.name.startsWith('.pulse-')) {
+            attachments.add(
+              CanvasAttachment(
+                path: path,
+                directory: directory,
+                name: entry.name,
+                kind:
+                    canvasAttachmentKind(entry.name) ??
+                    CanvasAttachmentKind.unsupported,
+                modifiedAt: entry.modifiedAt,
+              ),
+            );
+          }
+        }
+      }
+    }
+    attachments.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+    directories.sort();
+    return CanvasAttachmentLibrary(
+      files: attachments,
+      directories: directories,
+    );
+  }
+
+  Future<void> _validateAttachmentDirectory(
+    String root,
+    String directory,
+  ) async {
+    if (!p.equals(root, directory) && !p.isWithin(root, directory)) {
+      throw ArgumentError('Папка вне каталога вложений.');
+    }
+    await files.createDirectory(root);
+    if (await files.type(directory, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      throw ArgumentError('Папка вложений недоступна.');
+    }
+    final canonicalRoot = await files.canonicalPath(root);
+    final canonical = await files.canonicalPath(directory);
+    final vault = await files.canonicalPath(_files.state.vaultPath);
+    if (!p.isWithin(vault, canonicalRoot) ||
+        (!p.equals(canonicalRoot, canonical) &&
+            !p.isWithin(canonicalRoot, canonical))) {
+      throw ArgumentError('Папка вне каталога вложений.');
+    }
+  }
+
+  @override
+  Future<String> createAttachmentFolder(String parent, String name) {
+    _check();
+    final root = attachmentsPath;
+    final epoch = _rootEpoch;
+    if (root.isEmpty ||
+        name.trim().isEmpty ||
+        name == '.' ||
+        name == '..' ||
+        name.endsWith('.') ||
+        name.endsWith(' ') ||
+        RegExp(r'[<>:"/\\|?*\x00-\x1f]').hasMatch(name)) {
+      return Future.error(ArgumentError('Недопустимое имя папки.'));
+    }
+    final operation = _attachmentOperations.then((_) async {
+      if (epoch != _rootEpoch) throw StateError('Папка Pulse изменилась.');
+      await _validateAttachmentDirectory(root, parent);
+      final path = p.join(parent, name);
+      if (await files.type(path, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        throw const MarkdownNoteNameConflict();
+      }
+      await files.createDirectory(path);
+      if (!_attachmentChanges.isClosed) _attachmentChanges.add(null);
+      return path;
+    });
+    _attachmentOperations = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return operation;
+  }
+
+  @override
+  Future<CanvasAttachment> importAttachmentToFolder(
+    String directory,
+    String name,
+    Uint8List bytes,
+  ) => importAttachment(name, bytes, directory: directory);
+
+  @override
+  Future<CanvasAttachment> moveAttachment(
+    CanvasAttachment file,
+    String directory,
+  ) {
+    _check();
+    final root = attachmentsPath;
+    final epoch = _rootEpoch;
+    final source = file.linked ? file.libraryPath : file.path;
+    if (root.isEmpty || source == null || !p.isWithin(root, source)) {
+      return Future.error(ArgumentError('Файл вне каталога вложений.'));
+    }
+    final operation = _attachmentOperations.then((_) async {
+      if (epoch != _rootEpoch) throw StateError('Папка Pulse изменилась.');
+      await _validateAttachmentDirectory(root, p.dirname(source));
+      await _validateAttachmentDirectory(root, directory);
+      if (await files.type(source, followLinks: false) !=
+              FileSystemEntityType.file ||
+          (!file.linked && p.basename(source).startsWith('.pulse-'))) {
+        throw ArgumentError('Вложение недоступно.');
+      }
+      final destination = p.join(directory, p.basename(source));
+      if (p.equals(source, destination)) return file;
+      if (await files.type(destination, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        throw FileSystemException(
+          'В папке уже есть файл с таким именем.',
+          destination,
+        );
+      }
+      if (file.linked) {
+        final content = await files.read(source);
+        if (content == null ||
+            !p.basename(source).startsWith(_attachmentLinkPrefix)) {
+          throw StateError('Ссылка на вложение недоступна.');
+        }
+        final current = _readAttachmentLink(content, p.dirname(source));
+        if (!p.equals(current.path, file.path) || current.name != file.name) {
+          throw StateError(
+            'Ссылка на вложение изменилась. Обновите библиотеку.',
+          );
+        }
+        await files.writeNew(destination, content);
+        try {
+          if (await files.read(source) != content ||
+              await files.read(destination) != content) {
+            throw StateError('Ссылка изменилась во время перемещения.');
+          }
+          await files.delete(source);
+        } finally {
+          if (!_attachmentChanges.isClosed) _attachmentChanges.add(null);
+        }
+        return _readAttachmentLink(
+          content,
+          directory,
+          libraryPath: destination,
+        );
+      }
+      final binary = files;
+      if (binary is! VaultBinaryFiles) {
+        throw UnsupportedError('Недоступное хранилище вложений.');
+      }
+      final binaryFiles = binary as VaultBinaryFiles;
+      final bytes = await binaryFiles.readBytes(source);
+      await binaryFiles.writeNewBytes(destination, bytes);
+      try {
+        await remapResourceReferences(source, destination);
+        await onAttachmentMoved?.call(source, destination);
+        if (!listEquals(bytes, await binaryFiles.readBytes(source)) ||
+            !listEquals(bytes, await binaryFiles.readBytes(destination))) {
+          throw StateError(
+            'Исходное вложение изменилось во время перемещения.',
+          );
+        }
+        await files.delete(source);
+      } catch (error) {
+        // Keep both copies when any reference update fails, like note moves.
+        throw FileSystemException(
+          'Перемещение не завершено. Исходник сохранён, новая копия: $destination. $error',
+          source,
+        );
+      } finally {
+        if (!_attachmentChanges.isClosed) _attachmentChanges.add(null);
+      }
+      return CanvasAttachment(
+        path: destination,
+        name: file.name,
+        kind: file.kind,
+        modifiedAt: DateTime.now(),
+        directory: directory,
+        libraryPath: destination,
+      );
+    });
+    _attachmentOperations = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return operation;
   }
 
   @override
@@ -148,8 +379,12 @@ class GraphStorageRepository
         throw StateError('Папка вложений изменилась.');
       }
       final modifiedAt = DateTime.now();
+      final libraryPath = p.join(
+        root,
+        '$_attachmentLinkPrefix${const Uuid().v4()}.json',
+      );
       await files.writeNew(
-        p.join(root, '$_attachmentLinkPrefix${const Uuid().v4()}.json'),
+        libraryPath,
         jsonEncode({
           'name': name,
           'path': path,
@@ -163,6 +398,8 @@ class GraphStorageRepository
         kind: CanvasAttachmentKind.unsupported,
         modifiedAt: modifiedAt,
         linked: true,
+        directory: root,
+        libraryPath: libraryPath,
       );
     });
     _attachmentOperations = operation.then<void>(
@@ -177,6 +414,7 @@ class GraphStorageRepository
     String name,
     Uint8List bytes, {
     bool exactName = false,
+    String? directory,
   }) {
     _check();
     final root = attachmentsPath;
@@ -188,6 +426,11 @@ class GraphStorageRepository
       );
     }
     if (name.isEmpty ||
+        name == '.' ||
+        name == '..' ||
+        name.endsWith('.') ||
+        name.endsWith(' ') ||
+        name.startsWith('.pulse-') ||
         p.basename(name) != name ||
         RegExp(r'[<>:"/\\|?*\x00-\x1f]').hasMatch(name)) {
       return Future.error(ArgumentError('Недопустимый формат или имя файла.'));
@@ -199,7 +442,9 @@ class GraphStorageRepository
         throw UnsupportedError('Хранилище не поддерживает вложения.');
       }
       await files.createDirectory(root);
-      var destination = p.join(root, name);
+      final parent = directory ?? root;
+      await _validateAttachmentDirectory(root, parent);
+      var destination = p.join(parent, name);
       var suffix = 1;
       while (await files.type(destination, followLinks: false) !=
           FileSystemEntityType.notFound) {
@@ -207,7 +452,7 @@ class GraphStorageRepository
           throw FileSystemException('Путь вложения занят.', destination);
         }
         destination = p.join(
-          root,
+          parent,
           '${p.basenameWithoutExtension(name)} (${suffix++})${p.extension(name)}',
         );
       }
@@ -215,7 +460,8 @@ class GraphStorageRepository
       final canonicalVault = await files.canonicalPath(_files.state.vaultPath);
       final canonicalParent = await files.canonicalPath(p.dirname(destination));
       if (!p.isWithin(canonicalVault, canonicalRoot) ||
-          !p.equals(canonicalRoot, canonicalParent)) {
+          (!p.equals(canonicalRoot, canonicalParent) &&
+              !p.isWithin(canonicalRoot, canonicalParent))) {
         throw StateError('Папка вложений изменилась.');
       }
       await (binary as VaultBinaryFiles).writeNewBytes(destination, bytes);
@@ -225,6 +471,8 @@ class GraphStorageRepository
         name: p.basename(destination),
         kind: kind,
         modifiedAt: DateTime.now(),
+        directory: parent,
+        libraryPath: destination,
       );
     });
     _attachmentOperations = operation.then<void>(
@@ -633,7 +881,11 @@ class GraphStorageRepository
     }
     final binaryPlans = <String, (String, Uint8List)>{};
     final oldLinks = p.join(root, p.dirname(source.folders.boards), 'Links');
-    final nextLinks = p.join(nextRoot, p.dirname(destination.folders.boards), 'Links');
+    final nextLinks = p.join(
+      nextRoot,
+      p.dirname(destination.folders.boards),
+      'Links',
+    );
     if (!p.equals(oldLinks, nextLinks) &&
         await files.type(oldLinks) == FileSystemEntityType.directory) {
       final canonicalLinks = await files.canonicalPath(oldLinks);
@@ -653,11 +905,14 @@ class GraphStorageRepository
             await copyLinks(path);
           } else if (p.extension(path).toLowerCase() == '.link') {
             final content = await files.read(path);
-            if (content == null) throw FileSystemException('Link unavailable', path);
+            if (content == null) {
+              throw FileSystemException('Link unavailable', path);
+            }
             plans[target] = (path, content, content);
           }
         }
       }
+
       await copyLinks(oldLinks);
     }
     final oldAttachments = p.normalize(
@@ -667,34 +922,52 @@ class GraphStorageRepository
       p.join(nextRoot, p.dirname(destination.folders.boards), 'Attachments'),
     );
     final binary = files;
+    final attachmentFolderPlans = <String>[];
     if (binary is VaultBinaryFiles &&
         !p.equals(oldAttachments, nextAttachments) &&
         await files.type(oldAttachments) == FileSystemEntityType.directory) {
-      for (final entry in await files.list(oldAttachments)) {
-        if (entry.type == FileSystemEntityType.file &&
-            entry.name.startsWith(_attachmentLinkPrefix)) {
-          final original = p.join(oldAttachments, entry.name);
-          final content = await files.read(original);
-          if (content == null) {
-            throw FileSystemException('Ссылка недоступна', original);
-          }
-          plans[p.join(nextAttachments, entry.name)] = (
-            original,
-            content,
-            content,
-          );
-          continue;
-        }
-        if (entry.type != FileSystemEntityType.file ||
-            entry.name.startsWith('.pulse-')) {
-          continue;
-        }
-        final original = p.join(oldAttachments, entry.name);
-        final copied = p.join(nextAttachments, entry.name);
-        final bytes = await (binary as VaultBinaryFiles).readBytes(original);
-        binaryPlans[copied] = (original, bytes);
-        movedNotes[original] = copied;
+      final canonicalAttachments = await files.canonicalPath(oldAttachments);
+      if (!p.isWithin(await files.canonicalPath(root), canonicalAttachments)) {
+        throw StateError('Папка вложений вне Pulse.');
       }
+      Future<void> copyAttachments(String directory) async {
+        for (final entry in await files.list(directory)) {
+          final original = p.join(directory, entry.name);
+          if (!p.isWithin(
+            canonicalAttachments,
+            await files.canonicalPath(original),
+          )) {
+            continue;
+          }
+          final copied = p.join(
+            nextAttachments,
+            p.relative(original, from: oldAttachments),
+          );
+          if (entry.type == FileSystemEntityType.directory) {
+            attachmentFolderPlans.add(copied);
+            await copyAttachments(original);
+            continue;
+          }
+          if (entry.type == FileSystemEntityType.file &&
+              entry.name.startsWith(_attachmentLinkPrefix)) {
+            final content = await files.read(original);
+            if (content == null) {
+              throw FileSystemException('Ссылка недоступна', original);
+            }
+            plans[copied] = (original, content, content);
+            continue;
+          }
+          if (entry.type != FileSystemEntityType.file ||
+              entry.name.startsWith('.pulse-')) {
+            continue;
+          }
+          final bytes = await (binary as VaultBinaryFiles).readBytes(original);
+          binaryPlans[copied] = (original, bytes);
+          movedNotes[original] = copied;
+        }
+      }
+
+      await copyAttachments(oldAttachments);
     }
     final boards = await files.type(directory) == FileSystemEntityType.directory
         ? await files.list(directory)
@@ -813,6 +1086,13 @@ class GraphStorageRepository
         );
       }
     }
+    for (final folder in attachmentFolderPlans) {
+      final type = await files.type(folder, followLinks: false);
+      if (type != FileSystemEntityType.directory &&
+          type != FileSystemEntityType.notFound) {
+        throw FileSystemException('Путь папки вложений занят.', folder);
+      }
+    }
     for (final entry in binaryPlans.entries) {
       if (await files.type(entry.key) != FileSystemEntityType.notFound &&
           !listEquals(
@@ -824,6 +1104,9 @@ class GraphStorageRepository
           entry.key,
         );
       }
+    }
+    for (final folder in attachmentFolderPlans) {
+      await files.createDirectory(folder);
     }
     for (final entry in binaryPlans.entries) {
       if (await files.type(entry.key) == FileSystemEntityType.notFound) {
@@ -1044,7 +1327,9 @@ class GraphStorageRepository
 
     await release(() => _tail);
     await release(() => _attachmentOperations);
-    await release(() async { await _linkStore?.close(); });
+    await release(() async {
+      await _linkStore?.close();
+    });
     _linkStore = null;
     await release(() async {
       await _active?.flush();

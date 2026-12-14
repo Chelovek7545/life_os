@@ -32,8 +32,26 @@ abstract interface class VaultBinaryFiles {
   Future<void> writeNewBytes(String path, Uint8List bytes);
 }
 
-class LocalVaultFiles implements VaultFiles, VaultBinaryFiles {
+abstract interface class VaultDirectoryFiles {
+  Future<void> moveDirectory(String previous, String next);
+  Future<void> deleteEmptyDirectory(String path);
+}
+
+class LocalVaultFiles
+    implements VaultFiles, VaultBinaryFiles, VaultDirectoryFiles {
   const LocalVaultFiles();
+
+  @override
+  Future<void> moveDirectory(String previous, String next) async {
+    if (await FileSystemEntity.type(next, followLinks: false) !=
+        FileSystemEntityType.notFound) {
+      throw FileSystemException('Destination already exists', next);
+    }
+    await Directory(previous).rename(next);
+  }
+
+  @override
+  Future<void> deleteEmptyDirectory(String path) => Directory(path).delete();
 
   @override
   Future<Uint8List> readBytes(String path, {int? limit}) async {

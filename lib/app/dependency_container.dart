@@ -172,6 +172,28 @@ class DependencyContainer {
       volatileFallback: database != null ? MemoryCanvasCatalog() : null,
       onNoteRenamed: (previous, next) =>
           graphNotesRepository.renameSource(previous, next),
+      onAttachmentMoved: (previous, next) async {
+        for (final file in await resourceLinksStore.files()) {
+          if (p.equals(
+            resourceLinksStore.resolvePath(file.localPath),
+            previous,
+          )) {
+            await resourceLinksStore.rebind(file.id, next);
+          }
+        }
+      },
+      beforeFolderChange: () => lifeGraphPlugin.viewModel.flushGraphs(),
+      onResourceFolderMoved: (previous, next) async {
+        for (final file in await resourceLinksStore.files()) {
+          final path = resourceLinksStore.resolvePath(file.localPath);
+          if (p.isWithin(previous, path)) {
+            await resourceLinksStore.rebind(
+              file.id,
+              p.join(next, p.relative(path, from: previous)),
+            );
+          }
+        }
+      },
       beforeSwitch: () async {
         await projectResourcesRepository.flush();
         await Future.wait([
@@ -306,9 +328,12 @@ class DependencyContainer {
             graphStorageRepository,
             flushEdits: flushEdits,
           ).reconcile();
-      final linksReady = !notes || await SyncLinkFiles(
-        taskSyncStore, graphStorageRepository,
-      ).reconcile();
+      final linksReady =
+          !notes ||
+          await SyncLinkFiles(
+            taskSyncStore,
+            graphStorageRepository,
+          ).reconcile();
       final ready = markdownReady && linksReady;
       if (!boards) return ready && resourcesReady;
       if (!notes) await flushEdits();
@@ -581,8 +606,9 @@ class DependencyContainer {
     await close('graphNotes', graphNotesRepository.dispose);
     await close('graphData', graphData.dispose);
     await close('graphStorage', graphStorageRepository.dispose);
-    if (obsidianRepository != null)
+    if (obsidianRepository != null) {
       await close('obsidian', obsidianRepository!.dispose);
+    }
     await close('navigation', navigation.dispose);
     await close('pluginUi', ui.dispose);
     await close('database', database.close);

@@ -22,6 +22,8 @@ class CanvasAttachment {
     required this.kind,
     required this.modifiedAt,
     this.linked = false,
+    this.directory,
+    this.libraryPath,
   });
 
   final String path;
@@ -29,6 +31,52 @@ class CanvasAttachment {
   final CanvasAttachmentKind kind;
   final DateTime modifiedAt;
   final bool linked;
+
+  /// Library location, including for references to files outside the library.
+  final String? directory;
+
+  /// Metadata path for an external reference, otherwise the physical file path.
+  final String? libraryPath;
+}
+
+class CanvasAttachmentLibrary {
+  const CanvasAttachmentLibrary({
+    required this.files,
+    required this.directories,
+  });
+  final List<CanvasAttachment> files;
+  final List<String> directories;
+}
+
+/// Optional folder support; existing attachment providers remain compatible.
+abstract interface class CanvasAttachmentFoldersApi {
+  Future<CanvasAttachmentLibrary> readAttachmentLibrary();
+  Future<String> createAttachmentFolder(String parent, String name);
+  Future<CanvasAttachment> importAttachmentToFolder(
+    String directory,
+    String name,
+    Uint8List bytes,
+  );
+}
+
+abstract interface class CanvasAttachmentMoveApi {
+  Future<CanvasAttachment> moveAttachment(
+    CanvasAttachment file,
+    String directory,
+  );
+}
+
+enum ResourceFolderKind { notes, links, attachments }
+
+abstract interface class ResourceFolderManagementApi {
+  Future<String> renameResourceFolder(
+    ResourceFolderKind kind,
+    String path,
+    String name,
+  );
+
+  /// Removes the folder from its collection, retaining a recovery copy in Backups.
+  Future<String> deleteResourceFolder(ResourceFolderKind kind, String path);
 }
 
 abstract interface class CanvasAttachmentsApi {

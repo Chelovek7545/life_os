@@ -33,6 +33,64 @@ ScrollableState previewScroll(WidgetTester tester) =>
     );
 
 void main() {
+  testWidgets(
+    'a read-only dialog note expands and returns without closing its route',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ru'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => const MarkdownNoteEditor(
+                    title: 'Read only',
+                    path: '/Notes/Read only.md',
+                    initialContent: '# Read-only content',
+                    startEditing: false,
+                  ),
+                ),
+                child: const Text('Open note'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open note'));
+      await tester.pumpAndSettle();
+      final maximize = find.byKey(const ValueKey('resource-note-fullscreen'));
+      final window = find.byKey(
+        const ValueKey('resource-note-fullscreen-window'),
+      );
+      await tester.tap(maximize);
+      await tester.pumpAndSettle();
+      expect(window, findsOneWidget);
+      expect(
+        find.text('Read-only content', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Сохранить'), findsNothing);
+      expect(find.text('Редактирование'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(window, findsNothing);
+      expect(find.byType(MarkdownNoteEditor), findsOneWidget);
+      await tester.tap(maximize);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Закрыть'));
+      await tester.pumpAndSettle();
+      expect(window, findsNothing);
+      expect(find.byType(MarkdownNoteEditor), findsNothing);
+      expect(find.text('Open note'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   for (final split in [false, true]) {
     testWidgets(
       'properties stay fixed while wheel scrolls ${split ? 'Split' : 'Preview'}',

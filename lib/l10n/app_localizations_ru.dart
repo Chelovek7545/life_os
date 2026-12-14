@@ -1968,14 +1968,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get resourceNotes => 'Ресурсы и заметки';
 
   @override
+  String get librarySearchHint => 'Поиск ресурсов';
+
+  @override
+  String get noteEnterFullScreen => 'На весь экран';
+
+  @override
+  String get noteExitFullScreen => 'Выйти из полноэкранного режима';
+
+  @override
+  String get resourceResizePanel =>
+      'Потяните, чтобы изменить ширину панели ресурса. Двойной щелчок — сброс';
+
+  @override
   String get refreshNotes => 'Обновить заметки';
 
   @override
   String get vaultRefreshError => 'Не удалось обновить хранилище.';
-
-  @override
-  String get librarySubtitle =>
-      'Заметки Obsidian, Markdown-файлы и стикеры графа.';
 
   @override
   String get graphStickersAllSpheres => 'Стикеры графа (все сферы)';
@@ -4086,5 +4095,38 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String removeFromNamedCanvasFilterGroup(String group) {
     return 'Убрать из группы «$group»';
+  }
+
+  @override
+  String get libraryForward => 'Вперёд';
+
+  @override
+  String get librarySubtitle => 'Заметки, ссылки и файлы в одном месте';
+
+  @override
+  String get libraryAddResource => 'Добавить ресурс';
+
+  @override
+  String get libraryUp => 'На уровень выше';
+
+  @override
+  String libraryItemCount(int count) {
+    return 'Материалов: $count';
+  }
+
+  @override
+  String get resourceRenameFolder => 'Переименовать папку';
+
+  @override
+  String get resourceDeleteFolder => 'Удалить папку';
+
+  @override
+  String resourceDeleteFolderPrompt(String name) {
+    return 'Удалить папку «$name» и всё содержимое из библиотеки? Резервная копия сохранится в Backups/ResourceFolders.';
+  }
+
+  @override
+  String resourceFolderError(String details) {
+    return 'Не удалось изменить папку: $details';
   }
 }

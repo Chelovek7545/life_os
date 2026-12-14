@@ -29,13 +29,20 @@ class ObsidianVault
   final _changes = StreamController<VaultState>.broadcast();
   @override
   VaultState get obsidianState => state;
+  VaultState? _graphSource, _graphMarkdown;
+  String? _graphNotesFolder;
   @override
   VaultState get graphMarkdownState {
-    if (state.vaultPath.isEmpty) return VaultState();
+    if (identical(_graphSource, state) && _graphNotesFolder == folders.notes) {
+      return _graphMarkdown!;
+    }
+    _graphSource = state;
+    _graphNotesFolder = folders.notes;
+    if (state.vaultPath.isEmpty) return _graphMarkdown = VaultState();
     final directory = p.normalize(
       p.joinAll([state.vaultPath, ...p.posix.split(folders.notes)]),
     );
-    return VaultState(
+    return _graphMarkdown = VaultState(
       vaultPath: directory,
       directories: state.directories
           .where((path) => p.isWithin(directory, path))
@@ -52,13 +59,39 @@ class ObsidianVault
   final _noteRenames = StreamController<NotePathChange>.broadcast();
   final _renamedPaths = <String, String>{};
   @override
-  String resolveNotePath(String path) =>
-      _renamedPaths[p.normalize(path)] ?? path;
+  String resolveNotePath(String path) {
+    final exact = _renamedPaths[p.normalize(path)];
+    if (exact != null) return exact;
+    final parents =
+        _renamedPaths.entries
+            .where((entry) => p.isWithin(entry.key, path))
+            .toList()
+          ..sort((a, b) => b.key.length.compareTo(a.key.length));
+    return parents.isEmpty
+        ? path
+        : p.join(
+            parents.first.value,
+            p.relative(path, from: parents.first.key),
+          );
+  }
+
   @override
   Stream<NotePathChange> watchNoteRenames() => _noteRenames.stream;
   VaultState _state = VaultState();
   final Map<String, StreamSubscription<FileSystemEvent>> _watchers = {};
   Timer? _debounce;
+  bool _folderWatchPaused = false;
+
+  Future<void> suspendFolderWatching() => _enqueue(() async {
+    _folderWatchPaused = true;
+    _debounce?.cancel();
+    await _cancelWatchers();
+  });
+  Future<void> resumeFolderWatching() async {
+    _folderWatchPaused = false;
+    await refresh();
+  }
+
   Future<void> _tail = Future.value();
   bool _active = false;
   bool _disposed = false;
@@ -209,8 +242,9 @@ class ObsidianVault
   }
 
   Future<void> openVault(String path) {
-    if (_disposed || _disposal != null)
+    if (_disposed || _disposal != null) {
       return Future.error(StateError('Vault is disposed.'));
+    }
     _active = true;
     _vaultSelectionGeneration++;
     final generation = ++_generation;
@@ -265,7 +299,7 @@ class ObsidianVault
         await _syncWatchers(directories, vaultPath, generation);
       }
       notes.sort((a, b) => a.relativePath.compareTo(b.relativePath));
-      if (_active && generation == _generation)
+      if (_active && generation == _generation) {
         _publish(
           VaultState(
             vaultPath: vaultPath,
@@ -273,6 +307,7 @@ class ObsidianVault
             directories: directories,
           ),
         );
+      }
     } catch (error) {
       if (_active && generation == _generation) {
         _publish(
@@ -325,7 +360,9 @@ class ObsidianVault
     String root,
     int generation,
   ) async {
-    if (!_active || generation != _generation) return false;
+    if (!_active || generation != _generation || _folderWatchPaused) {
+      return false;
+    }
     final paths = directories.toSet();
     for (final old
         in _watchers.keys.where((path) => !paths.contains(path)).toList()) {
@@ -455,8 +492,9 @@ class ObsidianVault
     final root = state.vaultPath;
     final selection = _vaultSelectionGeneration;
     final relative = folders.notes;
-    if (!_active || root.isEmpty || relative.isEmpty)
+    if (!_active || root.isEmpty || relative.isEmpty) {
       return Future.value(false);
+    }
     return _enqueue(() async {
       void check() {
         _checkActive();
@@ -809,7 +847,11 @@ class ObsidianVault
       final updated = _rewriteNotePaths(
         raw,
         root,
-        (path) => p.equals(path, previous) ? next : path,
+        (path) => p.equals(path, previous)
+            ? next
+            : p.isWithin(previous, path)
+            ? p.join(next, p.relative(path, from: previous))
+            : path,
       );
       if (updated == raw) continue;
       final board = _VaultCanvasBoard(
@@ -825,7 +867,11 @@ class ObsidianVault
   void _registerRenamedPath(String previous, String next) {
     final redirects = <String, String>{
       for (final entry in _renamedPaths.entries)
-        entry.key: p.equals(entry.value, previous) ? next : entry.value,
+        entry.key: p.equals(entry.value, previous)
+            ? next
+            : p.isWithin(previous, entry.value)
+            ? p.join(next, p.relative(entry.value, from: previous))
+            : entry.value,
       p.normalize(previous): next,
     }..removeWhere((key, value) => p.equals(key, value));
     _renamedPaths
@@ -837,11 +883,17 @@ class ObsidianVault
         directories: state.directories,
         notes: [
           for (final note in state.notes)
-            if (p.equals(note.absolutePath, previous))
+            if (p.equals(note.absolutePath, previous) ||
+                p.isWithin(previous, note.absolutePath))
               VaultNote(
-                absolutePath: next,
-                relativePath: p.relative(next, from: state.vaultPath),
-                title: p.basenameWithoutExtension(next),
+                absolutePath: resolveNotePath(note.absolutePath),
+                relativePath: p.relative(
+                  resolveNotePath(note.absolutePath),
+                  from: state.vaultPath,
+                ),
+                title: p.basenameWithoutExtension(
+                  resolveNotePath(note.absolutePath),
+                ),
                 modifiedAt: note.modifiedAt,
                 content: note.content,
               )

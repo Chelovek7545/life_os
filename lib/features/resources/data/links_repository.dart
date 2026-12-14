@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:notes_api/notes_api.dart';
 import 'package:obsidian_plugin/obsidian_plugin.dart';
@@ -28,6 +29,20 @@ class LinksRepository implements LinksLibraryApi {
   Timer? _poller;
   bool _accepting = true;
   bool _closed = false;
+  bool _folderWatchPaused = false;
+
+  Future<void> suspendFolderWatching() => _enqueue(() async {
+    _folderWatchPaused = true;
+    _debounce?.cancel();
+    for (final subscription in _watchers.values) {
+      await subscription.cancel();
+    }
+    _watchers.clear();
+  });
+  Future<void> resumeFolderWatching() => _enqueue(() async {
+    _folderWatchPaused = false;
+    await _scan();
+  });
 
   @override
   LinksState get linksState => _state;
@@ -43,7 +58,7 @@ class LinksRepository implements LinksLibraryApi {
   }, isBroadcast: true);
 
   void _schedule() {
-    if (!_accepting) return;
+    if (!_accepting || _folderWatchPaused) return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 200), () {
       unawaited(
@@ -65,6 +80,13 @@ class LinksRepository implements LinksLibraryApi {
 
   void _publish(LinksState value) {
     if (_closed) return;
+    if (_state.rootPath == value.rootPath &&
+        _state.error == value.error &&
+        _state.loading == value.loading &&
+        listEquals(_state.links, value.links) &&
+        listEquals(_state.directories, value.directories)) {
+      return;
+    }
     _state = value;
     _changes.add(value);
   }
@@ -204,6 +226,7 @@ class LinksRepository implements LinksLibraryApi {
   }
 
   Future<void> _watchDirectories(List<String> directories) async {
+    if (_folderWatchPaused) return;
     for (final old in _watchers.keys.toList()) {
       if (!directories.contains(old)) await _watchers.remove(old)!.cancel();
     }
@@ -389,41 +412,48 @@ class LinksRepository implements LinksLibraryApi {
     });
   }
 
-  Future<void> remapNote(String previous, String next, String notesRoot) =>
-      _enqueue(() async {
-        if (!p.isWithin(notesRoot, previous) || !p.isWithin(notesRoot, next)) {
-          return;
-        }
-        await _scan();
-        final before = p.posix.joinAll(
-          p.split(p.relative(previous, from: notesRoot)),
-        );
-        final after = p.posix.joinAll(
-          p.split(p.relative(next, from: notesRoot)),
-        );
-        for (final link in _state.links) {
-          final data = link.metadata;
-          if (data == null ||
-              !data.notes.any(
-                (note) => note.toLowerCase() == before.toLowerCase(),
-              )) {
-            continue;
-          }
-          final content = _content(
-            data.copyWith(
-              notes: [
-                for (final note in data.notes)
-                  note.toLowerCase() == before.toLowerCase() ? after : note,
-              ],
-            ),
-            source: link.source,
-          );
-          if (!await files.replace(link.path, content, expected: link.source)) {
-            throw StateError('Related link changed outside Pulse.');
-          }
-        }
-        await _scan();
-      });
+  Future<void> remapNote(
+    String previous,
+    String next,
+    String notesRoot,
+  ) => _enqueue(() async {
+    if (!p.isWithin(notesRoot, previous) || !p.isWithin(notesRoot, next)) {
+      return;
+    }
+    await _scan();
+    final before = p.posix.joinAll(
+      p.split(p.relative(previous, from: notesRoot)),
+    );
+    final after = p.posix.joinAll(p.split(p.relative(next, from: notesRoot)));
+    for (final link in _state.links) {
+      final data = link.metadata;
+      if (data == null ||
+          !data.notes.any(
+            (note) =>
+                note.toLowerCase() == before.toLowerCase() ||
+                note.toLowerCase().startsWith('${before.toLowerCase()}/'),
+          )) {
+        continue;
+      }
+      final content = _content(
+        data.copyWith(
+          notes: [
+            for (final note in data.notes)
+              note.toLowerCase() == before.toLowerCase()
+                  ? after
+                  : note.toLowerCase().startsWith('${before.toLowerCase()}/')
+                  ? '$after${note.substring(before.length)}'
+                  : note,
+          ],
+        ),
+        source: link.source,
+      );
+      if (!await files.replace(link.path, content, expected: link.source)) {
+        throw StateError('Related link changed outside Pulse.');
+      }
+    }
+    await _scan();
+  });
   Future<void> close() async {
     if (_closed) return;
     _accepting = false;

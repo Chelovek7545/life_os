@@ -30,6 +30,23 @@ void main() {
     await temp.delete(recursive: true);
   });
 
+  test('unchanged refreshes do not rebuild library subscribers', () async {
+    final events = <LinksState>[];
+    final subscription = repository.watchLinks().listen(events.add);
+    addTearDown(subscription.cancel);
+    await Future<void>.delayed(Duration.zero);
+    await repository.refreshLinks();
+    await repository.refreshLinks();
+    await Future<void>.delayed(Duration.zero);
+    expect(events, hasLength(1));
+    await repository.createLink(
+      root,
+      const LinkMetadata(title: 'New', url: 'https://example.com'),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(events, hasLength(2));
+  });
+
   test('YAML round trip preserves unknown fields, tags and note references', () {
     const source =
         '# Keep this\ntitle: Research\nurl: https://example.com/paper\nrating: 4.5\ntags: ["#dev", research]\nprojects: [p1]\nnotes: [Research/Idea.md]\n';
@@ -67,12 +84,12 @@ void main() {
         ),
       );
       await File(p.join(root, 'broken.link')).writeAsString('url: [broken');
-    await File(p.join(root, 'binary.link')).writeAsBytes([255, 254, 128]);
+      await File(p.join(root, 'binary.link')).writeAsBytes([255, 254, 128]);
       await repository.refreshLinks();
-    expect(repository.linksState.links, hasLength(3));
+      expect(repository.linksState.links, hasLength(3));
       expect(
         repository.linksState.links.where((e) => e.error != null),
-      hasLength(2),
+        hasLength(2),
       );
       expect(
         repository.linksState.directories,

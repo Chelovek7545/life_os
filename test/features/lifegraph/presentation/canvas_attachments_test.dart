@@ -14,6 +14,7 @@ import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
 import 'package:life_os/features/resources/presentation/resources_screen.dart';
 import 'package:life_os/features/resources/presentation/widgets/canvas_attachments_panel.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/features/sync/data/sync_canvas_attachments.dart';
 import 'package:lifegraph_plugin/canvas_board.dart';
 import 'package:lifegraph_plugin/graph_storage_settings.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
@@ -429,6 +430,77 @@ void main() {
     },
   );
 
+  test(
+    'attachment folders retain empty directories and nested imports when root changes',
+    () async {
+      final app = await createTestApp(enableObsidian: false);
+      addTearDown(app.dispose);
+      final storage = app.graphStorageRepository;
+      // Initialize the physical library without touching the user's Pulse.
+      await app.pulseScreenViewModel.createCanvas(title: 'Folders');
+      final root = storage.attachmentsPath;
+      final folder = await storage.createAttachmentFolder(root, 'Research');
+      final empty = await storage.createAttachmentFolder(folder, 'Empty');
+      final imported = await storage.importAttachmentToFolder(
+        folder,
+        'Photo.png',
+        _image,
+      );
+      final duplicate = await storage.importAttachmentToFolder(
+        folder,
+        'Photo.png',
+        _image,
+      );
+      expect(duplicate.name, 'Photo (1).png');
+      expect(await storage.readAttachment(imported.path), _image);
+      final library = await storage.readAttachmentLibrary();
+      expect(library.directories, containsAll([folder, empty]));
+      expect(library.files.map((file) => file.path), contains(imported.path));
+      expect(library.files.every((file) => file.directory == folder), isTrue);
+      final transport = SyncCanvasAttachments(storage);
+      final payloads = await transport.list();
+      expect(payloads, hasLength(2));
+      expect(await transport.read(payloads.first), _image);
+      expect(await transport.localPath(payloads.first), startsWith(folder));
+      await expectLater(
+        storage.createAttachmentFolder(root, 'Research'),
+        throwsA(isA<MarkdownNoteNameConflict>()),
+      );
+      await expectLater(
+        storage.createAttachmentFolder(root, '../escape'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        storage.createAttachmentFolder(temporary.path, 'Escape'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        storage.importAttachmentToFolder(temporary.path, 'Escape.png', _image),
+        throwsArgumentError,
+      );
+      expect(
+        await File(p.join(temporary.path, 'Escape.png')).exists(),
+        isFalse,
+      );
+      final nextRoot = p.join(temporary.path, 'NextPulse');
+      await storage.selectTarget(
+        GraphStorageTarget(mode: GraphStorageMode.local, localPath: nextRoot),
+      );
+      final next = await storage.readAttachmentLibrary();
+      expect(
+        next.directories,
+        contains(p.join(nextRoot, 'Attachments', 'Research', 'Empty')),
+      );
+      expect(
+        await storage.readAttachment(
+          p.join(nextRoot, 'Attachments', 'Research', 'Photo.png'),
+        ),
+        _image,
+      );
+      expect(await File(imported.path).exists(), isTrue);
+    },
+  );
+
   for (final workbook in [false, true]) {
     testWidgets(
       'canvas ${workbook ? 'Excel' : 'CSV'} scrolls to the last row and preserves camera gestures',
@@ -559,9 +631,9 @@ void main() {
         ),
       ),
     );
-    final panel = find.byType(CanvasAttachmentsPanel);
+    final panel = find.byKey(const ValueKey('markdown-gallery'));
     final budgetPath = model.notes.last.source!.path;
-    final budget = find.byKey(ValueKey(budgetPath));
+    final budget = find.byKey(ValueKey('attachment:$budgetPath'));
     await tester.ensureVisible(panel);
     await _until(tester, find.text('Расходы'));
     await tester.tap(

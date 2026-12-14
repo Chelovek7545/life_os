@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:lifegraph_plugin/graph_storage_settings.dart';
 import 'package:obsidian_plugin/obsidian_plugin.dart';
 import 'package:path/path.dart' as p;
@@ -10,6 +11,66 @@ class AndroidGraphFiles extends LocalVaultFiles {
   const AndroidGraphFiles({this.languageCode});
 
   final String? Function()? languageCode;
+
+  @override
+  Future<void> deleteEmptyDirectory(String path) async {
+    if (!_isShared(path)) return super.deleteEmptyDirectory(path);
+    if ((await list(path)).isNotEmpty) {
+      throw FileSystemException('Directory is not empty', path);
+    }
+    await _invoke<void>('delete', path);
+  }
+
+  @override
+  Future<void> moveDirectory(String previous, String next) async {
+    if (!_isShared(previous) && !_isShared(next)) {
+      return super.moveDirectory(previous, next);
+    }
+    if (await type(next, followLinks: false) != FileSystemEntityType.notFound ||
+        p.isWithin(previous, next)) {
+      throw FileSystemException('Invalid folder destination', next);
+    }
+    final directories = <String>[];
+    final copied = <String, String>{};
+    Future<void> copy(String directory) async {
+      directories.add(directory);
+      final destination = p.equals(previous, directory)
+          ? next
+          : p.join(next, p.relative(directory, from: previous));
+      await createDirectory(destination);
+      for (final entry in await list(directory)) {
+        final source = p.join(directory, entry.name);
+        if (entry.type == FileSystemEntityType.directory) {
+          await copy(source);
+        } else if (entry.type == FileSystemEntityType.file) {
+          final target = p.join(destination, entry.name);
+          await writeNewBytes(target, await readBytes(source));
+          copied[source] = target;
+        } else {
+          throw FileSystemException('Unsupported folder entry', source);
+        }
+      }
+    }
+
+    await copy(previous);
+    for (final file in copied.entries) {
+      if (!listEquals(await readBytes(file.key), await readBytes(file.value))) {
+        throw FileSystemException(
+          'File changed during folder move; both copies retained',
+          file.key,
+        );
+      }
+    }
+    for (final file in copied.entries) {
+      if (!listEquals(await readBytes(file.key), await readBytes(file.value))) {
+        throw FileSystemException('File changed during folder move', file.key);
+      }
+      await delete(file.key);
+    }
+    for (final directory in directories.reversed) {
+      await deleteEmptyDirectory(directory);
+    }
+  }
 
   static const _picker = MethodChannel('pulse/graph_folder_picker');
   static const _channel = MethodChannel('pulse/graph_files');
