@@ -1551,6 +1551,37 @@ class AppLocalizationsRu extends AppLocalizations {
   String get goals => 'Цели';
 
   @override
+  String get annualFocus => 'Фокус года';
+
+  @override
+  String get annualFocusSelectYear => 'Выбрать год';
+
+  @override
+  String get annualFocusChooseGoals => 'Выбрать цели';
+
+  @override
+  String get annualFocusSearchGoals => 'Поиск по цели или сфере';
+
+  @override
+  String annualFocusSelectionCount(int count, int limit) {
+    return 'Выбрано $count из $limit';
+  }
+
+  @override
+  String annualFocusMoveUp(String name) {
+    return 'Переместить выше: $name';
+  }
+
+  @override
+  String annualFocusRemoveGoal(String name) {
+    return 'Убрать из фокуса: $name';
+  }
+
+  @override
+  String get annualFocusSaveError =>
+      'Не удалось сохранить цели года. Попробуйте ещё раз.';
+
+  @override
   String get chooseNoteSource => 'Выберите способ создания заметки на графе:';
 
   @override

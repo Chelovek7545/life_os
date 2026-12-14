@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:goals_api/goals_api.dart';
+import 'package:life_os/app.dart';
+import 'package:life_os/features/lifegraph/presentation/pulse_screen.dart';
+import 'package:life_os/features/lifegraph/presentation/widgets/annual_focus_editor.dart';
+import 'package:life_os/features/lifegraph/presentation/widgets/annual_focus_panel.dart';
+import 'package:life_os/features/settings/settings_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spheres_api/spheres_api.dart';
+
+import '../support/test_app.dart';
+import 'today_composition_test.dart' show pumpStorage;
+
+Finder _inFocus(String text) => find.descendant(
+  of: find.byType(AnnualFocusPanel),
+  matching: find.text(text),
+);
+
+Finder _inEditor(String text) => find.descendant(
+  of: find.byType(AnnualFocusEditor),
+  matching: find.text(text),
+);
+
+void main() {
+  testWidgets('Pulse remembers ordered goals by year and follows live goals', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = (await tester.runAsync(() async {
+      final app = await createTestApp(enableObsidian: false);
+      await SettingsService.init();
+      await SettingsService.setLocale(const Locale('ru'));
+      return app;
+    }))!;
+    addTearDown(() async {
+      SharedPreferences.setMockInitialValues({});
+      await SettingsService.init();
+    });
+    final year = DateTime.now().year;
+    final sphere = Sphere.create(name: 'Развитие');
+    final language = Goal.create(
+      name: 'Выучить испанский',
+      description: 'Сдать экзамен B2',
+      dueDate: DateTime(year, 12, 31),
+      sphereId: sphere.id,
+    );
+    final reading = Goal.create(
+      name: 'Читать каждый день',
+      sphereId: sphere.id,
+    );
+    final running = Goal.create(
+      name: 'Пробежать полумарафон',
+      sphereId: sphere.id,
+    );
+    final saving = Goal.create(name: 'Накопить резерв', sphereId: sphere.id);
+
+    try {
+      await tester.runAsync(() async {
+        await app.spheresRepository.addSphere(sphere);
+        for (final goal in [language, reading, running, saving]) {
+          await app.goalsRepository.addGoal(goal);
+        }
+      });
+      await tester.pumpWidget(MyApp(diContainer: app));
+      app.navigation.open('pulse');
+      await pumpStorage(tester);
+      expect(
+        tester.getTopLeft(_inFocus('Фокус года')).dy,
+        lessThan(tester.getTopLeft(find.byType(StatsPanel)).dy),
+      );
+
+      await tester.tap(_inFocus('Выбрать цели'));
+      await tester.pumpAndSettle();
+      final search = find.descendant(
+        of: find.byType(AnnualFocusEditor),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(search, 'испанский');
+      await tester.pump();
+      expect(_inEditor(running.name), findsNothing);
+      await tester.tap(_inEditor(language.name));
+      await tester.enterText(search, 'Развитие');
+      await tester.pump();
+      await tester.tap(_inEditor(reading.name));
+      await tester.pump();
+      await tester.tap(_inEditor(running.name));
+      await tester.pumpAndSettle();
+      expect(_inEditor('Выбрано 3 из 3'), findsOneWidget);
+      final fourth = find.ancestor(
+        of: _inEditor(saving.name),
+        matching: find.byType(ListTile),
+      );
+      expect(tester.widget<ListTile>(fourth).enabled, isFalse);
+
+      await tester.tap(find.byTooltip('Переместить выше: ${running.name}'));
+      await tester.pump();
+      await tester.tap(_inEditor('Сохранить'));
+      await tester.pumpAndSettle();
+      final languagePosition = tester.getTopLeft(_inFocus(language.name));
+      final runningPosition = tester.getTopLeft(_inFocus(running.name));
+      final readingPosition = tester.getTopLeft(_inFocus(reading.name));
+      expect(languagePosition.dy, runningPosition.dy);
+      expect(languagePosition.dx, lessThan(runningPosition.dx));
+      expect(runningPosition.dx, lessThan(readingPosition.dx));
+
+      await tester.tap(_inFocus(language.name));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(language.description, findRichText: true),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Закрыть'));
+      await tester.pumpAndSettle();
+
+      await _chooseYear(tester, year + 1);
+      expect(_inFocus(language.name), findsNothing);
+      await tester.tap(_inFocus('Выбрать цели'));
+      await tester.pumpAndSettle();
+      await tester.tap(_inEditor(saving.name));
+      await tester.pump();
+      await tester.tap(_inEditor('Сохранить'));
+      await tester.pumpAndSettle();
+      expect(_inFocus(saving.name), findsOneWidget);
+
+      tester.view.physicalSize = const Size(360, 800);
+      await tester.pumpAndSettle();
+      expect(_inFocus(saving.name), findsOneWidget);
+      await _chooseYear(tester, year);
+      final first = tester.getTopLeft(_inFocus(language.name));
+      final second = tester.getTopLeft(_inFocus(running.name));
+      final third = tester.getTopLeft(_inFocus(reading.name));
+      expect(first.dx, second.dx);
+      expect(first.dy, lessThan(second.dy));
+      expect(second.dy, lessThan(third.dy));
+
+      final renamed = language.copyWith(name: 'Сдать экзамен по испанскому');
+      await tester.runAsync(() async {
+        await app.goalsRepository.updateGoal(renamed);
+        await app.goalsRepository.deleteGoal(running.id);
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.reload();
+        await SettingsService.init();
+      });
+      await pumpStorage(tester);
+      expect(_inFocus(running.name), findsNothing);
+      expect(_inFocus(renamed.name), findsOneWidget);
+      expect(SettingsService.annualFocus.value[year], [
+        language.id,
+        running.id,
+        reading.id,
+      ]);
+      expect(SettingsService.annualFocus.value[year + 1], [saving.id]);
+
+      await tester.tap(_inFocus('Редактировать'));
+      await tester.pumpAndSettle();
+      expect(_inEditor('Выбрано 2 из 3'), findsOneWidget);
+      await tester.tap(find.byTooltip('Убрать из фокуса: ${reading.name}'));
+      await tester.pump();
+      await tester.tap(_inEditor('Отмена'));
+      await tester.pumpAndSettle();
+      expect(_inFocus(reading.name), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await disposeTestApp(tester, app);
+    }
+  });
+}
+
+Future<void> _chooseYear(WidgetTester tester, int year) async {
+  await tester.tap(find.byTooltip('Выбрать год'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(PopupMenuItem<int>, '$year'));
+  await tester.pumpAndSettle();
+}

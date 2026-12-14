@@ -10,6 +10,11 @@ class SettingsService {
   static const String _localeKey = 'app_locale';
   static const String _libraryObsidianPanelKey = 'library_show_obsidian_vault';
   static const String _canvasFocusZoomKey = 'canvas_focus_zoom';
+  static const String _annualFocusKeyPrefix = 'pulse_annual_focus_';
+  static const int annualFocusLimit = 3;
+  static final _annualFocus = ValueNotifier<Map<int, List<String>>>(const {});
+  static ValueListenable<Map<int, List<String>>> get annualFocus =>
+      _annualFocus;
   static const double defaultCanvasFocusZoom = .85;
   static final ValueNotifier<double> canvasFocusZoom = ValueNotifier(
     defaultCanvasFocusZoom,
@@ -51,6 +56,21 @@ class SettingsService {
     canvasFocusZoom.value = focusZoom != null && focusZoom.isFinite
         ? focusZoom.clamp(.5, 1.5)
         : defaultCanvasFocusZoom;
+    final annualFocus = <int, List<String>>{};
+    for (final key in prefs.getKeys()) {
+      if (!key.startsWith(_annualFocusKeyPrefix)) continue;
+      final year = int.tryParse(key.substring(_annualFocusKeyPrefix.length));
+      final value = prefs.get(key);
+      if (year == null || value is! List) continue;
+      final ids = value
+          .whereType<String>()
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      if (ids.isNotEmpty) {
+        annualFocus[year] = List.unmodifiable(ids.take(annualFocusLimit));
+      }
+    }
+    _annualFocus.value = Map.unmodifiable(annualFocus);
     obsidianVaultPath.value = prefs.getString(_obsidianPathKey) ?? '';
     final folders =
         prefs.getString(_graphFoldersKey) ??
@@ -97,6 +117,33 @@ class SettingsService {
       throw StateError('Could not persist canvas focus zoom.');
     }
     canvasFocusZoom.value = value;
+  }
+
+  static Future<void> setAnnualFocus(int year, List<String> goalIds) async {
+    if (goalIds.length > annualFocusLimit ||
+        goalIds.toSet().length != goalIds.length ||
+        goalIds.any((id) => id.isEmpty)) {
+      throw ArgumentError.value(
+        goalIds,
+        'goalIds',
+        'Expected up to three goal IDs.',
+      );
+    }
+    final ids = List<String>.unmodifiable(goalIds);
+    final prefs = await SharedPreferences.getInstance();
+    final key = '$_annualFocusKeyPrefix$year';
+    final saved = ids.isEmpty
+        ? await prefs.remove(key)
+        : await prefs.setStringList(key, ids);
+    if (!saved) throw StateError('Could not persist annual focus.');
+
+    final updated = {..._annualFocus.value};
+    if (ids.isEmpty) {
+      updated.remove(year);
+    } else {
+      updated[year] = ids;
+    }
+    _annualFocus.value = Map.unmodifiable(updated);
   }
 
   static Future<void> setShowLibraryObsidianVault(bool value) async {

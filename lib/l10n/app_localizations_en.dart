@@ -1540,6 +1540,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goals => 'Goals';
 
   @override
+  String get annualFocus => 'Yearly focus';
+
+  @override
+  String get annualFocusSelectYear => 'Select year';
+
+  @override
+  String get annualFocusChooseGoals => 'Choose goals';
+
+  @override
+  String get annualFocusSearchGoals => 'Search by goal or life area';
+
+  @override
+  String annualFocusSelectionCount(int count, int limit) {
+    return '$count of $limit selected';
+  }
+
+  @override
+  String annualFocusMoveUp(String name) {
+    return 'Move up: $name';
+  }
+
+  @override
+  String annualFocusRemoveGoal(String name) {
+    return 'Remove from focus: $name';
+  }
+
+  @override
+  String get annualFocusSaveError =>
+      'Could not save your goals for the year. Try again.';
+
+  @override
   String get chooseNoteSource => 'Choose how to add a note to the graph:';
 
   @override

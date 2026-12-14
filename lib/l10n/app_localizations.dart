@@ -2864,6 +2864,54 @@ abstract class AppLocalizations {
   /// **'Цели'**
   String get goals;
 
+  /// No description provided for @annualFocus.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фокус года'**
+  String get annualFocus;
+
+  /// No description provided for @annualFocusSelectYear.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать год'**
+  String get annualFocusSelectYear;
+
+  /// No description provided for @annualFocusChooseGoals.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать цели'**
+  String get annualFocusChooseGoals;
+
+  /// No description provided for @annualFocusSearchGoals.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск по цели или сфере'**
+  String get annualFocusSearchGoals;
+
+  /// No description provided for @annualFocusSelectionCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрано {count} из {limit}'**
+  String annualFocusSelectionCount(int count, int limit);
+
+  /// No description provided for @annualFocusMoveUp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переместить выше: {name}'**
+  String annualFocusMoveUp(String name);
+
+  /// No description provided for @annualFocusRemoveGoal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать из фокуса: {name}'**
+  String annualFocusRemoveGoal(String name);
+
+  /// No description provided for @annualFocusSaveError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить цели года. Попробуйте ещё раз.'**
+  String get annualFocusSaveError;
+
   /// No description provided for @chooseNoteSource.
   ///
   /// In ru, this message translates to:

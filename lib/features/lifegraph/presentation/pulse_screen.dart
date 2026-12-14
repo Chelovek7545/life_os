@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart'
     show PulsePanelSlots, PulseScreenViewModel;
@@ -15,6 +17,7 @@ import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:goals_api/goals_api.dart' show Goal;
+import 'widgets/annual_focus_panel.dart';
 import 'widgets/canvases_panel.dart';
 import 'widgets/confirm_graph_deletion.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/create_sphere_dialog.dart';
@@ -64,6 +67,38 @@ class PulseScreen extends StatefulWidget {
 }
 
 class _PulseScreenState extends State<PulseScreen> {
+  int _currentYear = DateTime.now().year;
+  int? _previewYear;
+  Timer? _yearCheck;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _checkFocusYear);
+    _checkFocusYear();
+  }
+
+  void _checkFocusYear() {
+    final now = DateTime.now();
+    if (now.year != _currentYear) {
+      setState(() {
+        _currentYear = now.year;
+        _previewYear = null;
+      });
+    }
+    _yearCheck?.cancel();
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    _yearCheck = Timer(midnight.difference(now), _checkFocusYear);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _yearCheck?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) =>
       ListenableBuilder(listenable: widget.registry, builder: _buildScreen);
@@ -94,8 +129,15 @@ class _PulseScreenState extends State<PulseScreen> {
             )
           : null,
       body: LayoutBuilder(
-        builder: (context, asyncSnapshot) {
-          final isSplit = asyncSnapshot.maxWidth >= 906;
+        builder: (context, constraints) {
+          final isSplit = constraints.maxWidth >= 906;
+          final annualFocus = AnnualFocusPanel(
+            viewModel: widget.viewModel,
+            currentYear: _currentYear,
+            year: _previewYear ?? _currentYear,
+            horizontal: isSplit,
+            onYearChanged: (year) => setState(() => _previewYear = year),
+          );
 
           final spheresPanel = SingleChildScrollView(
             child: SpheresPanel(
@@ -130,7 +172,7 @@ class _PulseScreenState extends State<PulseScreen> {
                 ],
               ),
             );
-            body = SplitView(
+            final splitView = SplitView(
               key: ValueKey(isLandscape),
               minSizes: const [282, 300, 300],
               axis: Axis.horizontal,
@@ -150,6 +192,12 @@ class _PulseScreenState extends State<PulseScreen> {
                 spheresPanel,
               ],
             );
+            body = Column(
+              children: [
+                annualFocus,
+                Expanded(child: splitView),
+              ],
+            );
           } else {
             body = PluginPanelSlot(
               registry: widget.registry,
@@ -157,6 +205,7 @@ class _PulseScreenState extends State<PulseScreen> {
               layout: (context, panels) => ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
+                  annualFocus,
                   StatsPanel(
                     viewModel: widget.viewModel,
                     expand: false,
