@@ -6,8 +6,10 @@ import 'package:life_os/features/lifegraph/presentation/pulse_screen.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/annual_focus_editor.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/annual_focus_panel.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:projects_api/projects_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spheres_api/spheres_api.dart';
+import 'package:tasks_api/tasks_api.dart';
 
 import '../support/test_app.dart';
 import 'today_composition_test.dart' show pumpStorage;
@@ -56,6 +58,13 @@ void main() {
       sphereId: sphere.id,
     );
     final saving = Goal.create(name: 'Накопить резерв', sphereId: sphere.id);
+    final study = Project.create(name: 'Учёба', goalId: language.id);
+    final exams = Project.create(name: 'Экзамены', parentProjectId: study.id);
+    final task = Task.blank().copyWith(
+      projectId: Wrapped(exams.id),
+      status: TaskStatus.done,
+    );
+    final subtask = Task.blank().copyWith(parentTaskId: Wrapped(task.id));
 
     try {
       await tester.runAsync(() async {
@@ -63,12 +72,16 @@ void main() {
         for (final goal in [language, reading, running, saving]) {
           await app.goalsRepository.addGoal(goal);
         }
+        await app.projectsRepository.addProject(study);
+        await app.projectsRepository.addProject(exams);
+        await app.tasksRepository.addTask(task);
+        await app.tasksRepository.addTask(subtask);
       });
       await tester.pumpWidget(MyApp(diContainer: app));
       app.navigation.open('pulse');
       await pumpStorage(tester);
       expect(
-        tester.getTopLeft(_inFocus('Фокус года')).dy,
+        tester.getTopLeft(_inFocus('Цели года')).dy,
         lessThan(tester.getTopLeft(find.byType(StatsPanel)).dy),
       );
 
@@ -105,6 +118,17 @@ void main() {
       expect(languagePosition.dy, runningPosition.dy);
       expect(languagePosition.dx, lessThan(runningPosition.dx));
       expect(runningPosition.dx, lessThan(readingPosition.dx));
+      expect(_inFocus('$year · 3 главных приоритета'), findsOneWidget);
+      expect(_inFocus('01  /  РАЗВИТИЕ'), findsOneWidget);
+      expect(_inFocus('50%'), findsOneWidget);
+      expect(_inFocus('0%'), findsNWidgets(2));
+
+      await tester.runAsync(
+        () => app.tasksRepository.setTaskStatus(subtask.id, TaskStatus.done),
+      );
+      await pumpStorage(tester);
+      expect(_inFocus('50%'), findsNothing);
+      expect(_inFocus('100%'), findsOneWidget);
 
       await tester.tap(_inFocus(language.name));
       await tester.pumpAndSettle();
@@ -154,7 +178,7 @@ void main() {
       ]);
       expect(SettingsService.annualFocus.value[year + 1], [saving.id]);
 
-      await tester.tap(_inFocus('Редактировать'));
+      await tester.tap(find.byTooltip('Редактировать'));
       await tester.pumpAndSettle();
       expect(_inEditor('Выбрано 2 из 3'), findsOneWidget);
       await tester.tap(find.byTooltip('Убрать из фокуса: ${reading.name}'));

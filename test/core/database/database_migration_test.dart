@@ -30,6 +30,97 @@ void main() {
 
   late Directory directory;
   late File file;
+
+  for (final existingIndex in [true, false]) {
+    test(
+      'v7 marker on a newer schema preserves data (index: $existingIndex)',
+      () async {
+        final old = AppDatabase(NativeDatabase(file));
+        final tag = TagsCompanion.insert(
+          id: const Value(42),
+          name: 'Existing tag',
+          colorHex: 123,
+          syncId: const Value('portable-tag'),
+        );
+        final parent = Task.blank();
+        final child = Task.blank().copyWith(parentTaskId: Wrapped(parent.id));
+        late final List<SyncRevisionRow> revisions;
+        try {
+          await old.into(old.tags).insert(tag);
+          final journal = DriftSyncStore(old);
+          await journal.initialize('dataset');
+          await journal.saveTask(parent, expectedHeads: {});
+          await journal.saveTask(child, expectedHeads: {});
+          revisions = await old.select(old.syncRevisions).get();
+          if (!existingIndex) {
+            await old.customStatement('DROP INDEX tags_sync_id_unique');
+          }
+          await old.customStatement('PRAGMA user_version = 7');
+        } finally {
+          await old.close();
+        }
+
+        final upgraded = AppDatabase(NativeDatabase.createInBackground(file));
+        try {
+          final migratedTag = await upgraded.select(upgraded.tags).getSingle();
+          expect(migratedTag.id, 42);
+          expect(migratedTag.syncId, 'portable-tag');
+          final dao = TasksDao(upgraded, journal: DriftSyncStore(upgraded));
+          expect(
+            (await dao.getTaskWithTags(child.id))?.parentTaskId,
+            parent.id,
+          );
+          expect(
+            await upgraded.select(upgraded.syncRevisions).get(),
+            unorderedEquals(revisions),
+          );
+          expect(
+            await upgraded
+                .customSelect(
+                  "SELECT name FROM sqlite_master WHERE name = 'tags_sync_id_unique'",
+                )
+                .get(),
+            hasLength(1),
+          );
+          final version = await upgraded
+              .customSelect('PRAGMA user_version')
+              .getSingle();
+          expect(version.read<int>('user_version'), databaseSchemaVersion);
+        } finally {
+          await upgraded.close();
+        }
+      },
+    );
+  }
+
+  test('opening a newer database leaves its version marker intact', () async {
+    const newerVersion = databaseSchemaVersion + 1;
+    final old = AppDatabase(NativeDatabase(file));
+    try {
+      await old.customStatement('PRAGMA user_version = $newerVersion');
+    } finally {
+      await old.close();
+    }
+
+    final downgraded = AppDatabase(NativeDatabase(file));
+    try {
+      await expectLater(
+        downgraded.customSelect('SELECT 1').get(),
+        throwsStateError,
+      );
+    } finally {
+      await downgraded.close();
+    }
+    final newer = _NewerDatabase(NativeDatabase(file));
+    try {
+      final version = await newer
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(version.read<int>('user_version'), newerVersion);
+    } finally {
+      await newer.close();
+    }
+  });
   test(
     'upgrade from v17 keeps the journal and replaces coordinator ownership',
     () async {
@@ -432,4 +523,11 @@ void main() {
       }
     },
   );
+}
+
+class _NewerDatabase extends AppDatabase {
+  _NewerDatabase(super.executor);
+
+  @override
+  int get schemaVersion => databaseSchemaVersion + 1;
 }

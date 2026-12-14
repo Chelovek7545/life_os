@@ -2867,8 +2867,14 @@ abstract class AppLocalizations {
   /// No description provided for @annualFocus.
   ///
   /// In ru, this message translates to:
-  /// **'Фокус года'**
+  /// **'Цели года'**
   String get annualFocus;
+
+  /// No description provided for @annualFocusSummary.
+  ///
+  /// In ru, this message translates to:
+  /// **'{year} · {count, plural, one{{count} главный приоритет} few{{count} главных приоритета} many{{count} главных приоритетов} other{{count} главного приоритета}}'**
+  String annualFocusSummary(int year, int count);
 
   /// No description provided for @annualFocusSelectYear.
   ///

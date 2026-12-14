@@ -1551,7 +1551,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get goals => 'Цели';
 
   @override
-  String get annualFocus => 'Фокус года';
+  String get annualFocus => 'Цели года';
+
+  @override
+  String annualFocusSummary(int year, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count главного приоритета',
+      many: '$count главных приоритетов',
+      few: '$count главных приоритета',
+      one: '$count главный приоритет',
+    );
+    return '$year · $_temp0';
+  }
 
   @override
   String get annualFocusSelectYear => 'Выбрать год';

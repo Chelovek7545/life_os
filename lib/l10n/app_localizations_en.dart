@@ -1540,7 +1540,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goals => 'Goals';
 
   @override
-  String get annualFocus => 'Yearly focus';
+  String get annualFocus => 'Yearly goals';
+
+  @override
+  String annualFocusSummary(int year, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count top priorities',
+      one: '$count top priority',
+    );
+    return '$year · $_temp0';
+  }
 
   @override
   String get annualFocusSelectYear => 'Select year';

@@ -190,7 +190,7 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _createSyncProjectionTriggers() async {
     for (final event in ['INSERT', 'UPDATE', 'DELETE']) {
       await customStatement('''
-        CREATE TRIGGER sync_entity_heads_after_${event.toLowerCase()}
+        CREATE TRIGGER IF NOT EXISTS sync_entity_heads_after_${event.toLowerCase()}
         AFTER $event ON sync_revisions
         BEGIN
           DELETE FROM sync_entity_heads WHERE entity_key = '';
@@ -207,6 +207,20 @@ class AppDatabase extends _$AppDatabase {
     END
   ''');
 
+  Future<bool> _addMissingColumn(
+    Migrator migrator,
+    TableInfo table,
+    GeneratedColumn column,
+  ) async {
+    final existing = await customSelect(
+      'SELECT 1 FROM pragma_table_info(?) WHERE name = ?',
+      variables: [Variable(table.actualTableName), Variable(column.$name)],
+    ).getSingleOrNull();
+    if (existing != null) return false;
+    await migrator.addColumn(table, column);
+    return true;
+  }
+
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
@@ -222,86 +236,73 @@ class AppDatabase extends _$AppDatabase {
         );
       },
       onUpgrade: (Migrator m, int from, int to) async {
-        if (from < 19) {
-          final existing = (await customSelect(
-            "SELECT name FROM sqlite_master WHERE type = 'table'",
-          ).get()).map((row) => row.read<String>('name')).toSet();
-          if (!existing.contains('resources')) {
-            await m.createTable(resources);
-          }
-          if (!existing.contains('resource_files')) {
-            await m.createTable(resourceFiles);
-          }
-          if (!existing.contains('resource_cleanup_jobs')) {
-            await m.createTable(resourceCleanupJobs);
-          }
-          await _createResourceTriggers();
-        }
-        if (from < 16) {
-          final columns = await customSelect('PRAGMA table_info(tasks)').get();
-          if (!columns.any(
-            (row) =>
-                row.read<String>('name') == 'additional_predecessor_task_ids',
-          )) {
-            await m.addColumn(tasks, tasks.additionalPredecessorTaskIds);
-          }
-        }
-        if (from < 15) await m.createTable(syncNoteCheckpoints);
-        if (from < 17) {
-          await m.createTable(syncConflictSettings);
-          await m.createTable(syncConflictRequests);
-        }
-        if (from < 18) {
-          if (from >= 13) {
-            final columns = await customSelect(
-              'PRAGMA table_info(sync_entity_heads)',
-            ).get();
-            if (!columns.any(
-              (column) => column.read<String>('name') == 'multiple_heads',
-            )) {
-              await m.addColumn(syncEntityHeads, syncEntityHeads.multipleHeads);
-            }
-            await delete(syncEntityHeads).go();
-          }
-        }
-        if (from < 14) {
-          // Миграция могла добавить колонку до обновления user_version.
-          final columns = await customSelect('PRAGMA table_info(tasks)').get();
-          final hasPredecessor = columns.any(
-            (column) => column.read<String>('name') == 'predecessor_task_id',
-          );
-          if (!hasPredecessor)
-            await m.addColumn(tasks, tasks.predecessorTaskId);
-        }
-        if (from < 12) {
-          await m.addColumn(tags, tags.syncId);
-          await customStatement(
-            'CREATE UNIQUE INDEX tags_sync_id_unique ON tags(sync_id)',
+        if (from > to) {
+          throw StateError(
+            'Для этой базы нужна более новая версия Pulse ($from).',
           );
         }
-        if (from < 11) {
-          await m.createTable(syncIdentities);
-          await m.createTable(syncRevisions);
-          await m.createTable(syncCursors);
-        }
-        if (from < 13) {
-          await m.createTable(syncEntityHeads);
-          await _createSyncProjectionTriggers();
-        }
-        if (from <= 2) {
-          await m.database.customStatement(
-            'DROP TABLE IF EXISTS dashboard_widgets',
-          );
-        }
-        if (from <= 4) {
-          // Миграция v4 была сломана: зависела от несуществующей таблицы `spaces`
-          // (в v3 её не было) и создавала таблицы с camelCase-колонками, тогда
-          // как drift ожидает snake_case. Здесь делаем всё идемпотентно:
-          // чистим мусор от сломанной миграции и создаём таблицы корректно.
-          await m.database.customStatement('DROP TABLE IF EXISTS spheres_new');
-          await m.database.customStatement('DROP TABLE IF EXISTS goals_new');
-          await m.database.customStatement('DROP TABLE IF EXISTS spaces');
-          await m.database.customStatement('''
+        // Старая сборка могла снизить user_version при открытии новой схемы.
+        // Проверяем существующие столбцы и оставляем их данные на месте.
+        await transaction(() => _upgrade(m, from));
+      },
+    );
+  }
+
+  Future<void> _upgrade(Migrator m, int from) async {
+    if (from < 19) {
+      await m.createTable(resources);
+      await m.createTable(resourceFiles);
+      await m.createTable(resourceCleanupJobs);
+      await _createResourceTriggers();
+    }
+    if (from < 16) {
+      await _addMissingColumn(m, tasks, tasks.additionalPredecessorTaskIds);
+    }
+    if (from < 15) await m.createTable(syncNoteCheckpoints);
+    if (from < 17) {
+      await m.createTable(syncConflictSettings);
+      await m.createTable(syncConflictRequests);
+    }
+    if (from < 14) {
+      await _addMissingColumn(m, tasks, tasks.predecessorTaskId);
+    }
+    if (from < 12) {
+      await _addMissingColumn(m, tags, tags.syncId);
+      await customStatement(
+        'CREATE UNIQUE INDEX IF NOT EXISTS tags_sync_id_unique ON tags(sync_id)',
+      );
+    }
+    if (from < 11) {
+      await m.createTable(syncIdentities);
+      await m.createTable(syncRevisions);
+      await m.createTable(syncCursors);
+    }
+    if (from < 13) {
+      await m.createTable(syncEntityHeads);
+      await _createSyncProjectionTriggers();
+    }
+    if (from < 18) {
+      final added = await _addMissingColumn(
+        m,
+        syncEntityHeads,
+        syncEntityHeads.multipleHeads,
+      );
+      if (from >= 13 || added) await delete(syncEntityHeads).go();
+    }
+    if (from <= 2) {
+      await m.database.customStatement(
+        'DROP TABLE IF EXISTS dashboard_widgets',
+      );
+    }
+    if (from <= 4) {
+      // Миграция v4 была сломана: зависела от несуществующей таблицы `spaces`
+      // (в v3 её не было) и создавала таблицы с camelCase-колонками, тогда
+      // как drift ожидает snake_case. Здесь делаем всё идемпотентно:
+      // чистим мусор от сломанной миграции и создаём таблицы корректно.
+      await m.database.customStatement('DROP TABLE IF EXISTS spheres_new');
+      await m.database.customStatement('DROP TABLE IF EXISTS goals_new');
+      await m.database.customStatement('DROP TABLE IF EXISTS spaces');
+      await m.database.customStatement('''
             CREATE TABLE IF NOT EXISTS "spheres" (
               "id" TEXT NOT NULL,
               "name" TEXT NOT NULL,
@@ -311,7 +312,7 @@ class AppDatabase extends _$AppDatabase {
               PRIMARY KEY ("id")
             )
           ''');
-          await m.database.customStatement('''
+      await m.database.customStatement('''
             CREATE TABLE IF NOT EXISTS "goals" (
               "id" TEXT NOT NULL,
               "name" TEXT NOT NULL,
@@ -324,25 +325,23 @@ class AppDatabase extends _$AppDatabase {
               PRIMARY KEY ("id")
             )
           ''');
-        }
-        if (from < 6) {
-          await m.createTable(habits);
-          await m.createTable(habitEntries);
-        }
-        if (from < 7) {
-          await m.addColumn(tasks, tasks.parentTaskId);
-        }
-        if (from < 8) {
-          await m.addColumn(projects, projects.parentProejectId);
-        }
-        if (from < 9) {
-          await m.createTable(workLogs);
-        } else if (from < 10) {
-          await m.addColumn(workLogs, workLogs.startedAt);
-          await m.addColumn(workLogs, workLogs.endedAt);
-        }
-      },
-    );
+    }
+    if (from < 6) {
+      await m.createTable(habits);
+      await m.createTable(habitEntries);
+    }
+    if (from < 7) {
+      await _addMissingColumn(m, tasks, tasks.parentTaskId);
+    }
+    if (from < 8) {
+      await _addMissingColumn(m, projects, projects.parentProejectId);
+    }
+    if (from < 9) {
+      await m.createTable(workLogs);
+    } else if (from < 10) {
+      await _addMissingColumn(m, workLogs, workLogs.startedAt);
+      await _addMissingColumn(m, workLogs, workLogs.endedAt);
+    }
   }
 }
 
