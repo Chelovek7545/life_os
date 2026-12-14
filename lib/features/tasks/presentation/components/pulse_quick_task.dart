@@ -104,7 +104,10 @@ class _PulseQuickTaskActionState extends State<PulseQuickTaskAction> {
         ),
         onPressed: _open,
         icon: icon,
-        label: Text(context.l10n.quickTaskTitle),
+        label: Text(
+          context.l10n.quickTaskTitle,
+          style: const TextStyle(fontFamily: 'Inter'),
+        ),
       ),
     );
   }

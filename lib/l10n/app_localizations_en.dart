@@ -418,6 +418,87 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layoutDone => 'Done';
 
   @override
+  String get pulseWidgetLibrary => 'Widget library';
+
+  @override
+  String get pulseBoardLayouts => 'Pulse layouts';
+
+  @override
+  String get pulseBoardOverview => 'Overview';
+
+  @override
+  String get pulseBoardDaily => 'Daily plan';
+
+  @override
+  String get pulseBoardSaveCopy => 'Save layout as…';
+
+  @override
+  String get pulseBoardLayoutName => 'Layout name';
+
+  @override
+  String get pulseBoardDuplicateName =>
+      'A layout with this name already exists';
+
+  @override
+  String get pulseBoardSaveError => 'Could not save the Pulse layout';
+
+  @override
+  String get pulseBoardHelp =>
+      'Drag a widget by its title to move it, or drag an edge to resize it.';
+
+  @override
+  String get pulseBoardAlreadyAdded => 'On the board';
+
+  @override
+  String get pulseBoardNoSpace => 'No space on the board';
+
+  @override
+  String get pulseBoardAddWidget => 'Add widget';
+
+  @override
+  String get pulseBoardRemoveWidget => 'Remove widget from the board';
+
+  @override
+  String get pulseBoardSwap => 'Swap widgets';
+
+  @override
+  String get pulseBoardBlocked => 'Widgets cannot overlap';
+
+  @override
+  String get pulseGreeting => 'Good day';
+
+  @override
+  String get pulseFocusNow => 'Focus now';
+
+  @override
+  String get pulseFocusEmpty => 'No task in focus';
+
+  @override
+  String get pulseWeek => '7 days';
+
+  @override
+  String get pulseMonth => '30 days';
+
+  @override
+  String get pulseYear => 'Year';
+
+  @override
+  String get pulseTasksDone => 'Tasks completed';
+
+  @override
+  String get pulseAverageRate => 'Average pace';
+
+  @override
+  String pulsePerDay(String value) {
+    return '$value / day';
+  }
+
+  @override
+  String pulseMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
   String get workspaceEditHelp =>
       'Choose content in the pane header. Use the ⋮ menu to split or close the pane. Drag dividers to resize.';
 

@@ -422,6 +422,86 @@ class AppLocalizationsRu extends AppLocalizations {
   String get layoutDone => 'Готово';
 
   @override
+  String get pulseWidgetLibrary => 'Библиотека виджетов';
+
+  @override
+  String get pulseBoardLayouts => 'Макеты Pulse';
+
+  @override
+  String get pulseBoardOverview => 'Обзор';
+
+  @override
+  String get pulseBoardDaily => 'Дела на день';
+
+  @override
+  String get pulseBoardSaveCopy => 'Сохранить макет как…';
+
+  @override
+  String get pulseBoardLayoutName => 'Название макета';
+
+  @override
+  String get pulseBoardDuplicateName => 'Макет с таким названием уже есть';
+
+  @override
+  String get pulseBoardSaveError => 'Не удалось сохранить макет Pulse';
+
+  @override
+  String get pulseBoardHelp =>
+      'Тяните за заголовок, чтобы переместить виджет, за край — чтобы изменить размер.';
+
+  @override
+  String get pulseBoardAlreadyAdded => 'Уже на доске';
+
+  @override
+  String get pulseBoardNoSpace => 'На доске нет места';
+
+  @override
+  String get pulseBoardAddWidget => 'Добавить виджет';
+
+  @override
+  String get pulseBoardRemoveWidget => 'Убрать виджет с доски';
+
+  @override
+  String get pulseBoardSwap => 'Обмен местами';
+
+  @override
+  String get pulseBoardBlocked => 'Пересечение запрещено';
+
+  @override
+  String get pulseGreeting => 'Добрый день';
+
+  @override
+  String get pulseFocusNow => 'Фокус сейчас';
+
+  @override
+  String get pulseFocusEmpty => 'Нет задачи в фокусе';
+
+  @override
+  String get pulseWeek => '7 дней';
+
+  @override
+  String get pulseMonth => '30 дней';
+
+  @override
+  String get pulseYear => 'Год';
+
+  @override
+  String get pulseTasksDone => 'Выполнено задач';
+
+  @override
+  String get pulseAverageRate => 'Средний темп';
+
+  @override
+  String pulsePerDay(String value) {
+    return '$value / день';
+  }
+
+  @override
+  String pulseMinutes(int minutes) {
+    return '$minutes мин';
+  }
+
+  @override
   String get workspaceEditHelp =>
       'Выберите содержимое в заголовке области. В меню ⋮ можно разделить область или закрыть её. Границы можно перетаскивать.';
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:goals_api/goals_api.dart';
+import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/features/settings/settings_service.dart';
@@ -14,13 +15,17 @@ import 'package:tasks_api/tasks_api.dart';
 
 import 'annual_focus_editor.dart';
 
-const _panelColor = Color(0xFF1D1D1D);
-const _cardColor = Color(0xFF242323);
-const _borderColor = Color(0xFF383535);
-const _textColor = Color(0xFFECE8E6);
-const _mutedColor = Color(0xFFA8A09D);
-const _accentColor = Color(0xFFE8AD95);
-const _priorityColors = [_accentColor, Color(0xFFFF7B42), Color(0xFF88A981)];
+const _panelColor = AppColors.surface;
+const _cardColor = AppColors.surfaceBright;
+const _borderColor = AppColors.surfaceContainerHigh;
+const _textColor = AppColors.onSurface;
+const _mutedColor = AppColors.onSurfaceVariant;
+const _accentColor = AppColors.primary;
+const _priorityColors = [
+  _accentColor,
+  AppColors.primaryContainer,
+  Color(0xFF88A981),
+];
 
 class AnnualFocusPanel extends StatelessWidget {
   const AnnualFocusPanel({
@@ -68,99 +73,93 @@ class AnnualFocusPanel extends StatelessWidget {
           builder: (_) =>
               AnnualFocusEditor(year: year, goalIds: ids, viewModel: viewModel),
         );
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: _panelColor,
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-              border: Border.all(color: _borderColor),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      const Icon(
-                        Icons.track_changes_rounded,
-                        color: _accentColor,
-                      ),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            l10n.annualFocus,
-                            style: AppTypography.bodyMd.copyWith(
-                              color: _textColor,
-                              fontSize: 18,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                      PopupMenuButton<int>(
-                        icon: const Icon(Icons.more_horiz_rounded),
-                        iconColor: _mutedColor,
-                        style: headerButtonStyle,
-                        tooltip: l10n.annualFocusSelectYear,
-                        initialValue: year,
-                        onSelected: onYearChanged,
-                        itemBuilder: (context) => [
-                          for (final option in years)
-                            PopupMenuItem(
-                              value: option,
-                              child: Text('$option'),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Row(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          selected.isEmpty
-                              ? '$year'
-                              : l10n.annualFocusSummary(year, selected.length),
-                          style: AppTypography.bodySm.copyWith(
-                            color: _mutedColor,
-                          ),
-                        ),
-                      ),
-                      if (selected.isEmpty)
-                        Flexible(
-                          child: TextButton(
-                            onPressed: edit,
-                            child: Text(
-                              l10n.annualFocusChooseGoals,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        )
-                      else
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 20),
-                          color: _mutedColor,
-                          style: headerButtonStyle,
-                          tooltip: l10n.edit,
-                          onPressed: edit,
-                        ),
-                    ],
-                  ),
-                  if (selected.isNotEmpty)
-                    _GoalCards(
-                      viewModel: viewModel,
-                      goals: selected,
-                      horizontal: horizontal,
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: _panelColor,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            border: Border.all(color: _borderColor),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    const Icon(
+                      Icons.track_changes_rounded,
+                      color: _accentColor,
                     ),
-                ],
-              ),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          l10n.annualFocus,
+                          style: AppTypography.bodyMd.copyWith(
+                            color: _textColor,
+                            fontSize: 18,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    PopupMenuButton<int>(
+                      icon: const Icon(Icons.more_horiz_rounded),
+                      iconColor: _mutedColor,
+                      style: headerButtonStyle,
+                      tooltip: l10n.annualFocusSelectYear,
+                      initialValue: year,
+                      onSelected: onYearChanged,
+                      itemBuilder: (context) => [
+                        for (final option in years)
+                          PopupMenuItem(value: option, child: Text('$option')),
+                      ],
+                    ),
+                  ],
+                ),
+                Row(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        selected.isEmpty
+                            ? '$year'
+                            : l10n.annualFocusSummary(year, selected.length),
+                        style: AppTypography.bodySm.copyWith(
+                          color: _mutedColor,
+                        ),
+                      ),
+                    ),
+                    if (selected.isEmpty)
+                      Flexible(
+                        child: TextButton(
+                          onPressed: edit,
+                          child: Text(
+                            l10n.annualFocusChooseGoals,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
+                    else
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        color: _mutedColor,
+                        style: headerButtonStyle,
+                        tooltip: l10n.edit,
+                        onPressed: edit,
+                      ),
+                  ],
+                ),
+                if (selected.isNotEmpty)
+                  _GoalCards(
+                    viewModel: viewModel,
+                    goals: selected,
+                    horizontal: horizontal,
+                  ),
+              ],
             ),
           ),
         );

@@ -4,6 +4,7 @@ import 'package:plugin_ui/plugin_ui.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart'
     show PulsePanelSlots, PulseScreenViewModel;
 import 'package:graph_api/graph_api.dart';
+import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/features/tasks/presentation/task_status_visuals.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_button_styles.dart';
@@ -11,18 +12,23 @@ import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
-import 'package:life_os/core/ui/layout/split_view.dart';
 import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:goals_api/goals_api.dart' show Goal;
+import 'pulse_board_layout.dart';
 import 'widgets/annual_focus_panel.dart';
+import 'widgets/pulse_board.dart';
 import 'widgets/canvases_panel.dart';
 import 'widgets/confirm_graph_deletion.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/create_sphere_dialog.dart';
 import 'package:spheres_api/spheres_api.dart' show Sphere;
-import 'package:tasks_api/tasks_api.dart' show Task, TaskStatus;
+import 'package:tasks_api/tasks_api.dart'
+    show Task, TaskStatus, TaskCreationRequest;
+import 'widgets/pulse_dashboard_cards.dart';
+import 'widgets/pulse_dashboard_header.dart';
+import 'package:life_os/core/ui/pulse_style.dart';
 
 /// Задача идёт прямо сейчас: не выполнена и её окно `startsAt..endsAt`
 /// содержит текущий момент.
@@ -68,7 +74,10 @@ class PulseScreen extends StatefulWidget {
 
 class _PulseScreenState extends State<PulseScreen> {
   int _currentYear = DateTime.now().year;
-  int? _previewYear;
+  final _previewYear = ValueNotifier<int?>(null);
+  DateTime? _selectedDate;
+  DateTime _today = DateUtils.dateOnly(DateTime.now());
+  DateTime get _date => _selectedDate ?? _today;
   Timer? _yearCheck;
   late final AppLifecycleListener _lifecycle;
 
@@ -81,10 +90,13 @@ class _PulseScreenState extends State<PulseScreen> {
 
   void _checkFocusYear() {
     final now = DateTime.now();
-    if (now.year != _currentYear) {
+    if (!DateUtils.isSameDay(now, _today)) {
       setState(() {
-        _currentYear = now.year;
-        _previewYear = null;
+        _today = DateUtils.dateOnly(now);
+        if (now.year != _currentYear) {
+          _currentYear = now.year;
+          _previewYear.value = null;
+        }
       });
     }
     _yearCheck?.cancel();
@@ -96,6 +108,7 @@ class _PulseScreenState extends State<PulseScreen> {
   void dispose() {
     _lifecycle.dispose();
     _yearCheck?.cancel();
+    _previewYear.dispose();
     super.dispose();
   }
 
@@ -110,11 +123,17 @@ class _PulseScreenState extends State<PulseScreen> {
         isLandscape ||
         widget.registry.panelsFor(PulsePanelSlots.toolbar).isNotEmpty;
     return Scaffold(
-      backgroundColor: AppColors.surfaceDim,
+      backgroundColor: PulseStyle.background,
       appBar: hasToolbar
           ? AppBar(
               centerTitle: true,
-              title: Text('PULSE', style: AppTypography.headlineLgMobile),
+              toolbarHeight: 50,
+              title: Text(
+                'PULSE',
+                style: AppTypography.headlineLgMobile.copyWith(
+                  color: PulseStyle.accent,
+                ),
+              ),
               forceMaterialTransparency: true,
               backgroundColor: Colors.transparent,
               elevation: 0,
@@ -128,127 +147,236 @@ class _PulseScreenState extends State<PulseScreen> {
               ],
             )
           : null,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isSplit = constraints.maxWidth >= 906;
-          final annualFocus = AnnualFocusPanel(
-            viewModel: widget.viewModel,
-            currentYear: _currentYear,
-            year: _previewYear ?? _currentYear,
-            horizontal: isSplit,
-            onYearChanged: (year) => setState(() => _previewYear = year),
-          );
-
-          final spheresPanel = SingleChildScrollView(
-            child: SpheresPanel(
-              viewModel: widget.viewModel,
-              onCreate: () => _showCreateSphereDialog(context),
-              onOpenSphere: (sphere) => showRelatedCanvases(
-                context,
-                widget.viewModel,
-                sourceId: sphere.id,
-                title: sphere.name,
+      body: Stack(
+        children: [
+          PulseBoard(
+            widgets: _boardWidgets(context),
+            header: (_, tools) => PulseDashboardHeader(
+              date: _date,
+              onDate: (date) => setState(
+                () => _selectedDate = DateUtils.isSameDay(date, DateTime.now())
+                    ? null
+                    : date,
               ),
+              tools: tools,
             ),
-          );
-
-          final Widget body;
-          if (isSplit) {
-            final centerColumn = PluginPanelSlot(
+          ),
+          Positioned.fill(
+            child: PluginPanelSlot(
               registry: widget.registry,
-              slot: PulsePanelSlots.center,
-              expand: true,
-              layout: (context, panels) => Column(
-                children: [
-                  Expanded(
-                    child: StatsPanel(
-                      viewModel: widget.viewModel,
-                      onOpenTask: widget.onOpenTask,
-                      onCompleteTask: widget.onCompleteTask,
-                    ),
-                  ),
-                  for (final panel in panels)
-                    Expanded(key: panel.key, child: panel),
-                ],
-              ),
-            );
-            final splitView = SplitView(
-              key: ValueKey(isLandscape),
-              minSizes: const [282, 300, 300],
-              axis: Axis.horizontal,
-              dividerThickness: 2,
-              dividerBuilder: (context, dividerIndex, axis) {
-                return Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.borderGlass,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                );
-              },
-              initialWeights: const [.25, .5, .25],
-              children: [
-                CanvasesPanel(model: widget.viewModel),
-                centerColumn,
-                spheresPanel,
-              ],
-            );
-            body = Column(
-              children: [
-                annualFocus,
-                Expanded(child: splitView),
-              ],
-            );
-          } else {
-            body = PluginPanelSlot(
-              registry: widget.registry,
-              slot: PulsePanelSlots.center,
-              layout: (context, panels) => ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                children: [
-                  annualFocus,
-                  StatsPanel(
-                    viewModel: widget.viewModel,
-                    expand: false,
-                    onOpenTask: widget.onOpenTask,
-                    onCompleteTask: widget.onCompleteTask,
-                  ),
-                  for (final panel in panels) ...[
-                    const SizedBox(height: 12),
-                    panel,
-                  ],
-                  const SizedBox(height: 12),
-                  CanvasesPanel(model: widget.viewModel, embedded: true),
-                  const SizedBox(height: 12),
-                  SpheresPanel(
-                    viewModel: widget.viewModel,
-                    expand: false,
-                    onCreate: () => _showCreateSphereDialog(context),
-                    onOpenSphere: (sphere) => showRelatedCanvases(
-                      context,
-                      widget.viewModel,
-                      sourceId: sphere.id,
-                      title: sphere.name,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-          return Stack(
-            children: [
-              body,
-              Positioned.fill(
-                child: PluginPanelSlot(
-                  registry: widget.registry,
-                  slot: PulsePanelSlots.overlay,
-                  layout: (context, panels) => Stack(children: panels),
-                ),
-              ),
-            ],
-          );
-        },
+              slot: PulsePanelSlots.overlay,
+              layout: (_, panels) => Stack(children: panels),
+            ),
+          ),
+        ],
       ),
     );
+  }
+
+  List<PulseBoardWidget> _boardWidgets(BuildContext context) {
+    final l10n = context.l10n;
+    final model = widget.viewModel;
+    final screen = PluginScreenScope.maybeOf(context);
+    return [
+      PulseBoardWidget(
+        PulseWidgetId.annual,
+        l10n.annualFocus,
+        Icons.track_changes_rounded,
+        (_) => LayoutBuilder(
+          builder: (_, constraints) => SingleChildScrollView(
+            primary: false,
+            child: ValueListenableBuilder<int?>(
+              valueListenable: _previewYear,
+              builder: (_, year, _) => AnnualFocusPanel(
+                viewModel: model,
+                currentYear: _currentYear,
+                year: year ?? _currentYear,
+                horizontal: constraints.maxWidth >= 520,
+                onYearChanged: (year) => _previewYear.value = year,
+              ),
+            ),
+          ),
+        ),
+        summary: (_) => ValueListenableBuilder<int?>(
+          valueListenable: _previewYear,
+          builder: (_, preview, _) {
+            final year = preview ?? _currentYear;
+            return ValueListenableBuilder(
+              valueListenable: SettingsService.annualFocus,
+              builder: (_, plans, _) => StreamBuilder<List<Goal>>(
+                stream: model.goalsStream,
+                initialData: model.goals,
+                builder: (_, snapshot) {
+                  final goals = {
+                    for (final goal in snapshot.data ?? const <Goal>[])
+                      goal.id: goal,
+                  };
+                  final selected = plans[year]
+                      ?.map((id) => goals[id])
+                      .nonNulls
+                      .firstOrNull;
+                  return Text(
+                    selected?.name ?? '$year',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  );
+                },
+              ),
+            );
+          },
+        ),
+        minHeight: 120,
+        ownsSurface: true,
+      ),
+      PulseBoardWidget(
+        PulseWidgetId.today,
+        l10n.today,
+        Icons.event_available_outlined,
+        (_) => PulseTodayCard(
+          model: model,
+          date: _date,
+          onOpen: widget.onOpenTask,
+          onToggle: widget.onCompleteTask,
+          onCreate: screen == null
+              ? null
+              : () => screen.openScreen(
+                  'tasks',
+                  argument: TaskCreationRequest(startsAt: _date),
+                  select: false,
+                ),
+        ),
+        minHeight: 118,
+        summary: (_) => StreamBuilder<List<Task>>(
+          stream: model.tasksStream,
+          initialData: model.tasks,
+          builder: (_, snapshot) {
+            final tasks = pulseTasksForDay(snapshot.data ?? const [], _date);
+            return Text(
+              '${tasks.where((task) => task.isCompleted).length}/${tasks.length}',
+            );
+          },
+        ),
+      ),
+      PulseBoardWidget(
+        PulseWidgetId.focus,
+        l10n.pulseFocusNow,
+        Icons.track_changes_rounded,
+        (_) => PulseNowCard(
+          model: model,
+          onOpen: widget.onOpenTask,
+          selectTask: (tasks) =>
+              _activeTaskOf(tasks) ??
+              tasks
+                  .where((task) => task.status == TaskStatus.inProgress)
+                  .firstOrNull ??
+              pulseTasksForDay(
+                tasks,
+                DateTime.now(),
+              ).where((task) => !task.isCompleted).firstOrNull,
+        ),
+        minHeight: 118,
+      ),
+      PulseBoardWidget(
+        PulseWidgetId.statistics,
+        l10n.statistics,
+        Icons.bar_chart_rounded,
+        (_) => LayoutBuilder(
+          builder: (_, constraints) => StatsPanel(
+            viewModel: model,
+            compact: constraints.maxHeight < 320 || constraints.maxWidth < 280,
+            dashboardDate: _date,
+            onOpenTask: widget.onOpenTask,
+            onCompleteTask: widget.onCompleteTask,
+          ),
+        ),
+        minHeight: 118,
+        summary: (context) => StreamBuilder<List<Task>>(
+          stream: model.tasksStream,
+          initialData: model.tasks,
+          builder: (context, snapshot) => Text(
+            '${_completedToday(snapshot.data ?? const [])} ${context.l10n.completedTasks.toLowerCase()}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+      PulseBoardWidget(
+        PulseWidgetId.canvases,
+        l10n.canvases,
+        Icons.dashboard_outlined,
+        (_) => CanvasesPanel(model: model, dashboard: true),
+        summary: (_) => StreamBuilder(
+          stream: model.canvasesStream,
+          initialData: model.canvases,
+          builder: (_, snapshot) => Text('${snapshot.data?.length ?? 0}'),
+        ),
+      ),
+      PulseBoardWidget(
+        PulseWidgetId.spheres,
+        l10n.spheres,
+        Icons.donut_large_rounded,
+        (_) => SingleChildScrollView(
+          primary: false,
+          child: SpheresPanel(
+            expand: false,
+            dashboard: true,
+            showGoals: false,
+            viewModel: model,
+            onCreate: () => _showCreateSphereDialog(context),
+            onOpenSphere: (sphere) => showRelatedCanvases(
+              context,
+              model,
+              sourceId: sphere.id,
+              title: sphere.name,
+            ),
+          ),
+        ),
+        summary: (_) => StreamBuilder(
+          stream: model.spheresStream,
+          initialData: model.spheres,
+          builder: (_, snapshot) => Text('${snapshot.data?.length ?? 0}'),
+        ),
+      ),
+      PulseBoardWidget(
+        PulseWidgetId.goals,
+        l10n.goals,
+        Icons.track_changes_rounded,
+        (_) => SingleChildScrollView(
+          primary: false,
+          child: _GoalsSection(
+            viewModel: model,
+            expand: false,
+            dashboard: true,
+          ),
+        ),
+        minHeight: 118,
+      ),
+      for (final panel in widget.registry.panelsFor(PulsePanelSlots.center))
+        PulseBoardWidget(
+          panel.id,
+          panel.id == PulseWidgetId.habits ? l10n.habits : panel.id,
+          panel.id == PulseWidgetId.habits
+              ? Icons.check_circle_outline
+              : Icons.widgets_outlined,
+          (context) => panel.builder(
+            context,
+            PluginPanelContext(
+              expand: true,
+              screen: PluginScreenScope.maybeOf(context),
+              isCurrent: () => widget.registry
+                  .panelsFor(PulsePanelSlots.center)
+                  .contains(panel),
+            ),
+          ),
+          summary: panel.id == PulseWidgetId.habits
+              ? (context) => Text(
+                  context.l10n.today,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                )
+              : null,
+        ),
+    ];
   }
 
   Future<void> _showCreateSphereDialog(BuildContext context) async {
@@ -263,60 +391,72 @@ class _PulseScreenState extends State<PulseScreen> {
 class _GoalTile extends StatelessWidget {
   final Goal goal;
   final String sphereName;
+  final bool dashboard;
 
-  const _GoalTile({required this.goal, required this.sphereName});
+  const _GoalTile({
+    required this.goal,
+    required this.sphereName,
+    this.dashboard = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final color = parseHexColor(goal.color);
 
+    final label = Row(
+      children: [
+        Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: color,
+            boxShadow: [
+              BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 10),
+            ],
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                goal.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.onSurface,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                sphereName.isEmpty ? context.l10n.noSphere : sphereName,
+                style: const TextStyle(
+                  color: AppColors.onSurfaceVariant,
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (dashboard) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: PulseStyle.surface(raised: true, radius: 11),
+        child: label,
+      );
+    }
     return GlassPanel(
       borderColor: color.withAlpha(20),
       hasBlur: false,
       borderRadius: 14,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-
-      child: Row(
-        children: [
-          Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color,
-              boxShadow: [
-                BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 10),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  goal.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.onSurface,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  sphereName.isEmpty ? context.l10n.noSphere : sphereName,
-                  style: const TextStyle(
-                    color: AppColors.onSurfaceVariant,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: label,
     );
   }
 }
@@ -327,6 +467,8 @@ class SpheresPanel extends StatelessWidget {
   final VoidCallback onCreate;
   final ValueChanged<Sphere> onOpenSphere;
   final bool expand;
+  final bool showGoals;
+  final bool dashboard;
 
   const SpheresPanel({
     super.key,
@@ -334,6 +476,8 @@ class SpheresPanel extends StatelessWidget {
     required this.onCreate,
     required this.onOpenSphere,
     this.expand = true,
+    this.showGoals = true,
+    this.dashboard = false,
   });
 
   @override
@@ -359,6 +503,7 @@ class SpheresPanel extends StatelessWidget {
                 _SphereTile(
                   key: ValueKey(spheres[i].id),
                   sphere: spheres[i],
+                  dashboard: dashboard,
                   viewModel: viewModel,
                   onTap: () => onOpenSphere(spheres[i]),
                 ),
@@ -373,22 +518,41 @@ class SpheresPanel extends StatelessWidget {
 
     return Column(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            const Spacer(),
-            Text(context.l10n.spheres, style: AppTypography.headlineLg),
-            const Spacer(),
-            IconButton(
+        if (dashboard)
+          PulsePanelHeader(
+            icon: Icons.layers_outlined,
+            title: context.l10n.spheres,
+            trailing: IconButton(
               visualDensity: VisualDensity.compact,
-              style: AppButtonStyles.menuButtonStyle(),
-              icon: const Icon(Icons.add, color: Colors.white),
               tooltip: context.l10n.newSphere,
+              icon: const Icon(Icons.add, size: 20),
               onPressed: onCreate,
             ),
-            const SizedBox(width: AppMargins.md),
-          ],
-        ),
+          )
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              const SizedBox(width: AppMargins.md),
+              Expanded(
+                child: Text(
+                  context.l10n.spheres,
+                  style: AppTypography.headlineLg,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                style: AppButtonStyles.menuButtonStyle(),
+                icon: const Icon(Icons.add, color: Colors.white),
+                tooltip: context.l10n.newSphere,
+                onPressed: onCreate,
+              ),
+              const SizedBox(width: AppMargins.md),
+            ],
+          ),
         LayoutBuilder(
           builder: (context, constraints) {
             final flexible = expand && constraints.maxHeight.isFinite;
@@ -397,7 +561,7 @@ class SpheresPanel extends StatelessWidget {
                 : SingleChildScrollView(child: list);
           },
         ),
-        goalsSection,
+        if (showGoals) goalsSection,
       ],
     );
   }
@@ -407,8 +571,13 @@ class SpheresPanel extends StatelessWidget {
 class _GoalsSection extends StatelessWidget {
   final PulseScreenViewModel viewModel;
   final bool expand;
+  final bool dashboard;
 
-  const _GoalsSection({required this.viewModel, this.expand = true});
+  const _GoalsSection({
+    required this.viewModel,
+    this.expand = true,
+    this.dashboard = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -445,6 +614,7 @@ class _GoalsSection extends StatelessWidget {
                     if (i > 0) const SizedBox(height: 10),
                     _GoalTile(
                       goal: goals[i],
+                      dashboard: dashboard,
                       sphereName: sphereNameOf[goals[i].sphereId] ?? '',
                     ),
                   ],
@@ -459,16 +629,28 @@ class _GoalsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            const Spacer(),
-            Text(context.l10n.goals, style: AppTypography.headlineLg),
-            const Spacer(),
-            const SizedBox(width: AppMargins.md),
-          ],
-        ),
+        if (dashboard)
+          PulsePanelHeader(
+            icon: Icons.track_changes_rounded,
+            title: context.l10n.goals,
+          )
+        else ...[
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              Expanded(
+                child: Text(
+                  context.l10n.goals,
+                  style: AppTypography.headlineLg,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ],
         LayoutBuilder(
           builder: (context, constraints) {
             final flexible = expand && constraints.maxHeight.isFinite;
@@ -487,6 +669,8 @@ class _GoalsSection extends StatelessWidget {
 class StatsPanel extends StatelessWidget {
   final PulseScreenViewModel viewModel;
   final bool expand;
+  final bool compact;
+  final DateTime? dashboardDate;
   final ValueChanged<Task>? onOpenTask;
   final ValueChanged<Task>? onCompleteTask;
 
@@ -494,12 +678,17 @@ class StatsPanel extends StatelessWidget {
     super.key,
     required this.viewModel,
     this.expand = true,
+    this.compact = false,
+    this.dashboardDate,
     this.onOpenTask,
     this.onCompleteTask,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (dashboardDate case final date?) {
+      return PulsePerformanceCard(model: viewModel, date: date);
+    }
     final content = StreamBuilder<List<Task>>(
       stream: viewModel.tasksStream,
       initialData: viewModel.tasks,
@@ -537,11 +726,16 @@ class StatsPanel extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              _TodayTimeline(
-                tasks: tasks,
-                onTap: onOpenTask,
-                onComplete: onCompleteTask,
-              ),
+              if (compact)
+                Text(
+                  '${_completedToday(tasks)} ${context.l10n.completedTasks.toLowerCase()}',
+                )
+              else
+                _TodayTimeline(
+                  tasks: tasks,
+                  onTap: onOpenTask,
+                  onComplete: onCompleteTask,
+                ),
               const SizedBox(height: 16),
               _WeekBars(tasks: tasks),
             ],
@@ -555,10 +749,17 @@ class StatsPanel extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            const Spacer(),
-            Text(context.l10n.statistics, style: AppTypography.headlineLg),
-            const Spacer(),
-            const SizedBox(width: AppMargins.md),
+            Expanded(
+              child: Text(
+                context.l10n.statistics,
+                style: compact
+                    ? Theme.of(context).textTheme.titleLarge
+                    : AppTypography.headlineLg,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 6),
@@ -576,6 +777,17 @@ class StatsPanel extends StatelessWidget {
       ],
     );
   }
+}
+
+int _completedToday(List<Task> tasks) {
+  final today = DateTime.now();
+  return tasks
+      .where(
+        (task) =>
+            task.isCompleted &&
+            DateUtils.isSameDay(task.startsAt ?? task.updatedAt, today),
+      )
+      .length;
 }
 
 /// Карточка активной задачи (окно времени `startsAt..endsAt` содержит сейчас).
@@ -1137,19 +1349,23 @@ class _SphereTile extends StatelessWidget {
   final Sphere sphere;
   final PulseScreenViewModel viewModel;
   final VoidCallback onTap;
+  final bool dashboard;
 
   const _SphereTile({
     super.key,
     required this.sphere,
     required this.viewModel,
     required this.onTap,
+    this.dashboard = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final color = parseHexColor(sphere.color);
     return Material(
-      color: AppColors.surfaceContainerHigh,
+      color: dashboard
+          ? PulseStyle.panelRaised
+          : AppColors.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),

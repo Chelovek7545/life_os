@@ -22,6 +22,7 @@ HabitsPlugin createHabitsPlugin({
     showToolbar: false,
     today: (context, model, expand, openCalendar) => TodaysHabitsPanel(
       viewModel: model,
+      dashboard: true,
       expand: expand,
       onOpenCalendar: openCalendar,
       onEditHabits: () {

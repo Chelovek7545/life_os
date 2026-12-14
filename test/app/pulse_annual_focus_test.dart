@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:goals_api/goals_api.dart';
 import 'package:life_os/app.dart';
+import 'package:life_os/core/ui/pulse_style.dart';
 import 'package:life_os/features/lifegraph/presentation/pulse_screen.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/annual_focus_editor.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/annual_focus_panel.dart';
+import 'package:life_os/features/lifegraph/presentation/widgets/pulse_dashboard_cards.dart';
+import 'package:life_os/features/lifegraph/presentation/widgets/pulse_dashboard_header.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,6 +45,9 @@ void main() {
       await SettingsService.init();
     });
     final year = DateTime.now().year;
+    final now = DateTime.now();
+    final today = DateUtils.dateOnly(now);
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
     final sphere = Sphere.create(name: 'Развитие');
     final language = Goal.create(
       name: 'Выучить испанский',
@@ -76,10 +82,42 @@ void main() {
         await app.projectsRepository.addProject(exams);
         await app.tasksRepository.addTask(task);
         await app.tasksRepository.addTask(subtask);
+        await app.tasksRepository.addTask(
+          Task.blank().copyWith(
+            title: 'План сегодня',
+            startsAt: Wrapped(today),
+          ),
+        );
+        await app.tasksRepository.addTask(
+          Task.blank().copyWith(
+            title: 'План завтра',
+            startsAt: Wrapped(tomorrow),
+          ),
+        );
       });
       await tester.pumpWidget(MyApp(diContainer: app));
       app.navigation.open('pulse');
       await pumpStorage(tester);
+      expect(
+        find.descendant(
+          of: find.byType(PulseDashboardHeader),
+          matching: find.byType(PulseWave),
+        ),
+        findsNothing,
+      );
+      Finder inToday(String text) => find.descendant(
+        of: find.byType(PulseTodayCard),
+        matching: find.text(text),
+      );
+      expect(inToday('План сегодня'), findsOneWidget);
+      expect(inToday('План завтра'), findsNothing);
+      await tester.tap(find.byTooltip('Следующий день'));
+      await tester.pumpAndSettle();
+      expect(inToday('План завтра'), findsOneWidget);
+      expect(inToday('План сегодня'), findsNothing);
+      await tester.tap(find.byTooltip('Предыдущий день'));
+      await tester.pumpAndSettle();
+      expect(inToday('План сегодня'), findsOneWidget);
       expect(
         tester.getTopLeft(_inFocus('Цели года')).dy,
         lessThan(tester.getTopLeft(find.byType(StatsPanel)).dy),
@@ -120,6 +158,20 @@ void main() {
       expect(runningPosition.dx, lessThan(readingPosition.dx));
       expect(_inFocus('$year · 3 главных приоритета'), findsOneWidget);
       expect(_inFocus('01  /  РАЗВИТИЕ'), findsOneWidget);
+      final annualTile = tester.getRect(
+        find.byKey(const ValueKey('pulse.board.tile.annual-goals')),
+      );
+      final indicators = find.descendant(
+        of: find.byType(AnnualFocusPanel),
+        matching: find.byType(LinearProgressIndicator),
+      );
+      expect(indicators, findsNWidgets(3));
+      for (var index = 0; index < 3; index++) {
+        expect(
+          tester.getBottomLeft(indicators.at(index)).dy,
+          lessThan(annualTile.bottom),
+        );
+      }
       expect(_inFocus('50%'), findsOneWidget);
       expect(_inFocus('0%'), findsNWidgets(2));
 

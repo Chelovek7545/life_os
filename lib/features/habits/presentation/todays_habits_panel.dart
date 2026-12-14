@@ -6,6 +6,10 @@ import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/features/habits/presentation/widgets/habit_card.dart';
+import 'package:habits_api/habits_api.dart' show formatDateKey;
+import 'package:habits_plugin/habits_panels.dart'
+    show habitColorFor, habitIconFor;
+import 'package:life_os/core/ui/pulse_style.dart';
 
 /// Сегодняшние привычки: панель для экрана Pulse.
 ///
@@ -22,6 +26,7 @@ class TodaysHabitsPanel extends StatefulWidget {
     this.onEditHabits,
     this.expand = true,
     this.backgroundColor = AppColors.surfaceDim,
+    this.dashboard = false,
   });
 
   final HabitsViewModel viewModel;
@@ -31,6 +36,7 @@ class TodaysHabitsPanel extends StatefulWidget {
   final VoidCallback? onEditHabits;
   final bool expand;
   final Color backgroundColor;
+  final bool dashboard;
 
   @override
   State<TodaysHabitsPanel> createState() => _TodaysHabitsPanelState();
@@ -44,9 +50,19 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) => _panel(
+      context,
+      showWeek:
+          widget.dashboard &&
+          bounds.maxWidth >= 450 &&
+          MediaQuery.textScalerOf(context).scale(14) < 20,
+    ),
+  );
+
+  Widget _panel(BuildContext context, {required bool showWeek}) {
     final list = ColoredBox(
-      color: widget.backgroundColor,
+      color: widget.dashboard ? Colors.transparent : widget.backgroundColor,
       child: StreamBuilder<HabitsScreenState>(
         stream: widget.viewModel.state,
         initialData: const HabitsLoading(),
@@ -73,6 +89,7 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
                   ),
                 );
               }
+              if (showWeek) return _habitWeek(context, todayItems);
               return ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 itemCount: todayItems.length,
@@ -83,12 +100,14 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final item = todayItems[index];
+                  void toggle() => widget.viewModel.toggleHabit(
+                    item.habit,
+                    widget.viewModel.selectedDate,
+                  );
                   return HabitCard(
                     item: item,
-                    onToggle: () => widget.viewModel.toggleHabit(
-                      item.habit,
-                      widget.viewModel.selectedDate,
-                    ),
+                    onTap: widget.dashboard ? toggle : null,
+                    onToggle: toggle,
                     onSkip: () => widget.viewModel.skipHabit(
                       item.habit,
                       widget.viewModel.selectedDate,
@@ -104,42 +123,232 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
 
     return Column(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            const SizedBox(width: AppMargins.md),
+        if (widget.dashboard)
+          PulsePanelHeader(
+            icon: Icons.task_alt_rounded,
+            title: context.l10n.habits,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: context.l10n.habitMap,
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  onPressed: widget.onOpenCalendar,
+                ),
+                if (widget.onEditHabits != null)
+                  IconButton(
+                    tooltip: context.l10n.editHabits,
+                    icon: const Icon(Icons.more_horiz),
+                    onPressed: widget.onEditHabits,
+                  ),
+              ],
+            ),
+          )
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              const SizedBox(width: AppMargins.md),
 
-            if (widget.onEditHabits != null)
+              if (widget.onEditHabits != null)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  style: AppButtonStyles.menuButtonStyle(),
+                  icon: const Icon(Icons.edit_outlined, color: Colors.white),
+                  tooltip: context.l10n.editHabits,
+                  onPressed: widget.onEditHabits,
+                ),
+              Expanded(
+                child: Text(
+                  context.l10n.habits,
+                  style: AppTypography.headlineLg,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+
               IconButton(
                 visualDensity: VisualDensity.compact,
                 style: AppButtonStyles.menuButtonStyle(),
-                icon: const Icon(Icons.edit_outlined, color: Colors.white),
-                tooltip: context.l10n.editHabits,
-                onPressed: widget.onEditHabits,
+                icon: const Icon(Icons.calendar_month, color: Colors.white),
+                tooltip: context.l10n.habitMap,
+                onPressed: widget.onOpenCalendar,
               ),
-            Expanded(
-              child: Text(
-                context.l10n.habits,
-                style: AppTypography.headlineLg,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              style: AppButtonStyles.menuButtonStyle(),
-              icon: const Icon(Icons.calendar_month, color: Colors.white),
-              tooltip: context.l10n.habitMap,
-              onPressed: widget.onOpenCalendar,
-            ),
-            const SizedBox(width: AppMargins.md),
-          ],
-        ),
+              const SizedBox(width: AppMargins.md),
+            ],
+          ),
         const SizedBox(height: AppSpacing.sm),
         if (widget.expand) Flexible(child: list) else list,
       ],
+    );
+  }
+
+  Widget _habitWeek(BuildContext context, List<HabitWithEntry> items) {
+    final end = widget.viewModel.selectedDate;
+    final days = [
+      for (var i = 6; i >= 0; i--) DateTime(end.year, end.month, end.day - i),
+    ];
+    final formatter = context.dateFormat('E');
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      itemCount: items.length + 1,
+      separatorBuilder: (_, _) => const SizedBox(height: 4),
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Row(
+            children: [
+              const Spacer(),
+              for (final day in days)
+                SizedBox(
+                  width: 31,
+                  child: Text(
+                    formatter.format(day).toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: PulseStyle.muted,
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 62),
+            ],
+          );
+        }
+        final item = items[index - 1];
+        final habit = item.habit;
+        void toggle() => widget.viewModel.toggleHabit(habit, end);
+        final completed = widget.viewModel.completedDateKeysOf(habit.id);
+        final accent = habitColorFor(habit.colorHex);
+        final planned = days
+            .where(
+              (day) =>
+                  habit.schedule.isScheduledOn(day) &&
+                  habit.schedule.isActiveOn(day, createdAt: habit.createdAt),
+            )
+            .toList();
+        final done = planned
+            .where((day) => completed.contains(formatDateKey(day)))
+            .length;
+        final fraction = planned.isEmpty ? 0.0 : done / planned.length;
+        final progressLabel = '${(fraction * 100).round()}%';
+        return Container(
+          padding: const EdgeInsetsDirectional.only(start: 6),
+          decoration: PulseStyle.surface(radius: 9),
+          child: Row(
+            children: [
+              Expanded(
+                child: Material(
+                  color: Colors.transparent,
+                  child: Semantics(
+                    toggled: item.isCompleted,
+                    child: InkWell(
+                      onTap: toggle,
+                      borderRadius: BorderRadius.circular(7),
+                      child: SizedBox(
+                        height: 36,
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: .17),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Icon(
+                                habitIconFor(habit.icon),
+                                color: accent,
+                                size: 15,
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                habit.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              for (final day in days)
+                SizedBox(
+                  width: 31,
+                  height: 36,
+                  child: Semantics(
+                    label: context.dateFormat('yMMMd').format(day),
+                    toggled: completed.contains(formatDateKey(day)),
+                    child: InkWell(
+                      onTap: () => widget.viewModel.toggleHabit(habit, day),
+                      onSecondaryTap: DateUtils.isSameDay(day, end)
+                          ? () => widget.viewModel.skipHabit(habit, end)
+                          : null,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Center(
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: completed.contains(formatDateKey(day))
+                                ? const Color(0xFF608A63)
+                                : planned.contains(day)
+                                ? PulseStyle.panelRaised
+                                : Colors.transparent,
+                            border: Border.all(color: PulseStyle.border),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: DateUtils.isSameDay(day, end) && item.isSkipped
+                              ? const Icon(
+                                  Icons.remove,
+                                  size: 12,
+                                  color: PulseStyle.muted,
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              SizedBox(
+                width: 62,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 5,
+                  children: [
+                    SizedBox.square(
+                      dimension: 17,
+                      child: CircularProgressIndicator(
+                        value: fraction,
+                        strokeWidth: 2,
+                        color: PulseStyle.accent,
+                        backgroundColor: PulseStyle.border,
+                        semanticsLabel: progressLabel,
+                      ),
+                    ),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          progressLabel,
+                          style: const TextStyle(fontSize: 10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

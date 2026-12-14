@@ -177,7 +177,10 @@ class SlidingNavBar extends StatelessWidget {
         );
         final itemWidth = width / destinations.length;
         return Container(
-          height: 74,
+          height:
+              74 +
+              math.max(0, MediaQuery.textScalerOf(context).scale(10) - 12) *
+                  1.5,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceDim,

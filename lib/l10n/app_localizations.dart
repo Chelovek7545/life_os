@@ -884,6 +884,156 @@ abstract class AppLocalizations {
   /// **'Готово'**
   String get layoutDone;
 
+  /// No description provided for @pulseWidgetLibrary.
+  ///
+  /// In ru, this message translates to:
+  /// **'Библиотека виджетов'**
+  String get pulseWidgetLibrary;
+
+  /// No description provided for @pulseBoardLayouts.
+  ///
+  /// In ru, this message translates to:
+  /// **'Макеты Pulse'**
+  String get pulseBoardLayouts;
+
+  /// No description provided for @pulseBoardOverview.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обзор'**
+  String get pulseBoardOverview;
+
+  /// No description provided for @pulseBoardDaily.
+  ///
+  /// In ru, this message translates to:
+  /// **'Дела на день'**
+  String get pulseBoardDaily;
+
+  /// No description provided for @pulseBoardSaveCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить макет как…'**
+  String get pulseBoardSaveCopy;
+
+  /// No description provided for @pulseBoardLayoutName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название макета'**
+  String get pulseBoardLayoutName;
+
+  /// No description provided for @pulseBoardDuplicateName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Макет с таким названием уже есть'**
+  String get pulseBoardDuplicateName;
+
+  /// No description provided for @pulseBoardSaveError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить макет Pulse'**
+  String get pulseBoardSaveError;
+
+  /// No description provided for @pulseBoardHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тяните за заголовок, чтобы переместить виджет, за край — чтобы изменить размер.'**
+  String get pulseBoardHelp;
+
+  /// No description provided for @pulseBoardAlreadyAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уже на доске'**
+  String get pulseBoardAlreadyAdded;
+
+  /// No description provided for @pulseBoardNoSpace.
+  ///
+  /// In ru, this message translates to:
+  /// **'На доске нет места'**
+  String get pulseBoardNoSpace;
+
+  /// No description provided for @pulseBoardAddWidget.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить виджет'**
+  String get pulseBoardAddWidget;
+
+  /// No description provided for @pulseBoardRemoveWidget.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать виджет с доски'**
+  String get pulseBoardRemoveWidget;
+
+  /// No description provided for @pulseBoardSwap.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обмен местами'**
+  String get pulseBoardSwap;
+
+  /// No description provided for @pulseBoardBlocked.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пересечение запрещено'**
+  String get pulseBoardBlocked;
+
+  /// No description provided for @pulseGreeting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добрый день'**
+  String get pulseGreeting;
+
+  /// No description provided for @pulseFocusNow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фокус сейчас'**
+  String get pulseFocusNow;
+
+  /// No description provided for @pulseFocusEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет задачи в фокусе'**
+  String get pulseFocusEmpty;
+
+  /// No description provided for @pulseWeek.
+  ///
+  /// In ru, this message translates to:
+  /// **'7 дней'**
+  String get pulseWeek;
+
+  /// No description provided for @pulseMonth.
+  ///
+  /// In ru, this message translates to:
+  /// **'30 дней'**
+  String get pulseMonth;
+
+  /// No description provided for @pulseYear.
+  ///
+  /// In ru, this message translates to:
+  /// **'Год'**
+  String get pulseYear;
+
+  /// No description provided for @pulseTasksDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выполнено задач'**
+  String get pulseTasksDone;
+
+  /// No description provided for @pulseAverageRate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Средний темп'**
+  String get pulseAverageRate;
+
+  /// No description provided for @pulsePerDay.
+  ///
+  /// In ru, this message translates to:
+  /// **'{value} / день'**
+  String pulsePerDay(String value);
+
+  /// No description provided for @pulseMinutes.
+  ///
+  /// In ru, this message translates to:
+  /// **'{minutes} мин'**
+  String pulseMinutes(int minutes);
+
   /// No description provided for @workspaceEditHelp.
   ///
   /// In ru, this message translates to:

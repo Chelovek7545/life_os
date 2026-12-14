@@ -274,6 +274,7 @@ class TasksViewModel {
     draftTask = Task.blank().copyWith(
       projectId: Wrapped(request.projectId),
       parentTaskId: Wrapped(request.parentTaskId),
+      startsAt: Wrapped(request.startsAt),
     );
     _openForm();
   }

@@ -10,6 +10,7 @@ import '../life_graph_screen.dart';
 import 'canvas_visuals.dart';
 import 'confirm_graph_deletion.dart';
 import 'create_canvas_dialog.dart';
+import 'package:life_os/core/ui/pulse_style.dart';
 
 enum _CanvasAction { open, delete }
 
@@ -36,9 +37,15 @@ enum _CanvasSort {
 }
 
 class CanvasesPanel extends StatefulWidget {
-  const CanvasesPanel({super.key, required this.model, this.embedded = false});
+  const CanvasesPanel({
+    super.key,
+    required this.model,
+    this.embedded = false,
+    this.dashboard = false,
+  });
   final PulseScreenViewModel model;
   final bool embedded;
+  final bool dashboard;
 
   @override
   State<CanvasesPanel> createState() => _CanvasesPanelState();
@@ -212,7 +219,7 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
               children: [header, const SizedBox(height: 12), cards],
             );
           }
-          return Stack(
+          final catalog = Stack(
             children: [
               Positioned.fill(child: cards),
               Positioned(
@@ -254,6 +261,45 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
               ),
             ],
           );
+          if (!widget.dashboard || all.isEmpty) return catalog;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: catalog),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: PulseStyle.text,
+                    side: const BorderSide(color: PulseStyle.border),
+                  ),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => Dialog(
+                      insetPadding: const EdgeInsets.all(14),
+                      child: SizedBox(
+                        width: 900,
+                        height: MediaQuery.sizeOf(context).height * .8,
+                        child: Column(
+                          children: [
+                            const Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: CloseButton(),
+                            ),
+                            Expanded(child: CanvasesPanel(model: widget.model)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    context.l10n.allCanvases,
+                    style: PulseStyle.controlText,
+                  ),
+                ),
+              ),
+            ],
+          );
         },
       );
     },
@@ -261,7 +307,16 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
 
   Widget _header(BuildContext context, double width) {
     final compact =
-        width < 390 || MediaQuery.textScalerOf(context).scale(14) > 18;
+        width < (widget.dashboard ? 320 : 390) ||
+        MediaQuery.textScalerOf(context).scale(14) > 18;
+    final primary = widget.dashboard
+        ? canvasPrimaryButton().copyWith(
+            backgroundColor: const WidgetStatePropertyAll(PulseStyle.orange),
+            foregroundColor: const WidgetStatePropertyAll(
+              PulseStyle.background,
+            ),
+          )
+        : canvasPrimaryButton();
     void create() => showCreateCanvas(context, widget.model);
     return Row(
       children: [
@@ -281,7 +336,7 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
             child: FilledButton(
               key: const ValueKey('canvas-create'),
               onPressed: create,
-              style: canvasPrimaryButton().copyWith(
+              style: primary.copyWith(
                 minimumSize: const WidgetStatePropertyAll(Size(38, 38)),
                 padding: const WidgetStatePropertyAll(EdgeInsets.zero),
               ),
@@ -292,9 +347,12 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
           FilledButton.icon(
             key: const ValueKey('canvas-create'),
             onPressed: create,
-            style: canvasPrimaryButton(),
+            style: primary,
             icon: const Icon(Icons.add, size: 19),
-            label: Text(context.l10n.newCanvas),
+            label: Text(
+              context.l10n.newCanvas,
+              style: widget.dashboard ? PulseStyle.controlText : null,
+            ),
           ),
       ],
     );
