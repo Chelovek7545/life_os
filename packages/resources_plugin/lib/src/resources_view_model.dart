@@ -59,6 +59,14 @@ class ResourcesViewModel extends ChangeNotifier {
       _vault is CanvasAttachmentMoveApi
       ? _vault as CanvasAttachmentMoveApi
       : null;
+  CanvasAttachmentDeleteApi? get attachmentDeleteApi =>
+      _vault is CanvasAttachmentDeleteApi
+      ? _vault as CanvasAttachmentDeleteApi
+      : null;
+  CanvasAttachmentTrashApi? get attachmentTrashApi =>
+      _vault is CanvasAttachmentTrashApi
+      ? _vault as CanvasAttachmentTrashApi
+      : null;
   CanvasAttachmentFoldersApi? get attachmentFoldersApi =>
       _vault is CanvasAttachmentFoldersApi
       ? _vault as CanvasAttachmentFoldersApi

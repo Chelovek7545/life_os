@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 enum LibraryFilter { all, notes, tables, photo, other, links }
 
+typedef LibraryTrashAction = ({Stream<bool> nonempty, VoidCallback onOpen});
+
 /// A non-Markdown resource displayed alongside notes in the library gallery.
 class LibraryItem {
   const LibraryItem({

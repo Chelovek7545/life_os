@@ -3,8 +3,11 @@ import 'package:life_os/features/resources/presentation/resource_file_opener.dar
 import 'package:graph_api/graph_api.dart'
     show GraphLinkType, GraphNodeData, GraphNodeDraft, graphPredecessorIds;
 import 'dart:async';
+import 'dart:io' show File;
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:file_selector/file_selector.dart';
@@ -129,6 +132,13 @@ class _PendingCanvasChild {
 }
 
 class _LifeGraphScreenState extends State<LifeGraphScreen> {
+  static const _canvasClipboard = MethodChannel('pulse/canvas_clipboard');
+  static const _pasteShortcut = SingleActivator(
+    LogicalKeyboardKey.keyV,
+    control: true,
+    includeRepeats: false,
+  );
+
   final graph.GraphViewCamera _camera = graph.GraphViewCamera();
   final _attachmentCache = CanvasAttachmentCache();
   final MenuController _canvasSwitchMenu = MenuController();
@@ -689,12 +699,18 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
               ))) {
         return;
       }
-      await _addCanvasFiles(details.files.whereType<DropItemFile>(), point);
+      await _changeBoardPlacement(
+        () => _addCanvasFiles(details.files.whereType<DropItemFile>(), point),
+      );
     },
     child: Stack(
       fit: StackFit.expand,
       children: [
-        child,
+        Focus(
+          canRequestFocus: false,
+          onKeyEvent: _handleCanvasPaste,
+          child: child,
+        ),
         if (_fileDropHover)
           IgnorePointer(
             child: DecoratedBox(
@@ -715,6 +731,58 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       ],
     ),
   );
+
+  KeyEventResult _handleCanvasPaste(FocusNode _, KeyEvent event) {
+    final model = widget.viewModel;
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.windows ||
+        !_pasteShortcut.accepts(event, HardwareKeyboard.instance) ||
+        !model.isIndependentCanvas ||
+        _closing ||
+        model.isClosing ||
+        !(ModalRoute.of(context)?.isCurrent ?? true) ||
+        FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<EditableText>() !=
+            null) {
+      return KeyEventResult.ignored;
+    }
+    final point = _camera.viewportCenter;
+    if (point == null) return KeyEventResult.ignored;
+    unawaited(_pasteCanvasFiles(model, point));
+    return KeyEventResult.handled;
+  }
+
+  Future<void> _pasteCanvasFiles(LifeGraphViewModel model, Offset point) =>
+      _changeBoardPlacement(() async {
+        final Object? content;
+        try {
+          content = await _canvasClipboard.invokeMethod<Object>('read');
+        } on MissingPluginException {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.l10n.canvasClipboardRestart)),
+            );
+          }
+          return;
+        }
+        if (!mounted || widget.viewModel != model || model.isClosing) return;
+
+        if (content is Uint8List) {
+          const name = 'Clipboard.png';
+          if (!await canPreviewCanvasAttachment(name, content)) {
+            throw const FormatException('Invalid clipboard image');
+          }
+          if (!mounted || widget.viewModel != model || model.isClosing) return;
+          await model.addAttachment(name, content, point);
+        } else if (content is List) {
+          final files = <XFile>[
+            for (final path in content.whereType<String>())
+              if (await File(path).exists()) XFile(path),
+          ];
+          if (!mounted || widget.viewModel != model || model.isClosing) return;
+          await _addCanvasFiles(files, point);
+        }
+      });
 
   Widget _editorChrome() => LayoutBuilder(
     builder: (context, constraints) {
@@ -1319,28 +1387,25 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         await _addCanvasFiles(selected, point);
       });
 
-  Future<void> _addCanvasFiles(Iterable<XFile> files, Offset point) =>
-      _changeBoardPlacement(() async {
-        final model = widget.viewModel;
-        for (final (index, file) in files.indexed) {
-          if (!mounted || widget.viewModel != model || model.isClosing) return;
-          final position = point + Offset(32.0 * index, 32.0 * index);
-          if (canvasAttachmentKind(file.name) == null) {
-            await model.linkAttachment(file.name, file.path, position);
-          } else {
-            final bytes = await file.readAsBytes();
-            final valid = await canPreviewCanvasAttachment(file.name, bytes);
-            if (!mounted || widget.viewModel != model || model.isClosing) {
-              return;
-            }
-            if (valid) {
-              await model.addAttachment(file.name, bytes, position);
-            } else {
-              await model.linkAttachment(file.name, file.path, position);
-            }
-          }
+  Future<void> _addCanvasFiles(Iterable<XFile> files, Offset point) async {
+    final model = widget.viewModel;
+    for (final (index, file) in files.indexed) {
+      if (!mounted || widget.viewModel != model || model.isClosing) return;
+      final position = point + Offset(32.0 * index, 32.0 * index);
+      if (canvasAttachmentKind(file.name) == null) {
+        await model.linkAttachment(file.name, file.path, position);
+      } else {
+        final bytes = await file.readAsBytes();
+        final valid = await canPreviewCanvasAttachment(file.name, bytes);
+        if (!mounted || widget.viewModel != model || model.isClosing) return;
+        if (valid) {
+          await model.addAttachment(file.name, bytes, position);
+        } else {
+          await model.linkAttachment(file.name, file.path, position);
         }
-      });
+      }
+    }
+  }
 
   Future<void> _placeLibraryFile(Offset point) =>
       _changeBoardPlacement(() async {

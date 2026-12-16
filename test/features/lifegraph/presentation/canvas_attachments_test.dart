@@ -249,6 +249,422 @@ void main() {
   );
 
   testWidgets(
+    'Ctrl+V pastes clipboard images and copied files onto the canvas',
+    (tester) async {
+      final (app, model, photo, secondPhoto) = (await tester.runAsync(() async {
+        final app = await createTestApp(enableObsidian: false);
+        final board = await app.pulseScreenViewModel.createCanvas(
+          title: 'Вставка',
+        );
+        final photo = File(p.join(temporary.path, 'Фото.png'));
+        final secondPhoto = File(p.join(temporary.path, 'Второе фото.png'));
+        await photo.writeAsBytes(_image);
+        await secondPhoto.writeAsBytes(_image);
+        return (
+          app,
+          await app.pulseScreenViewModel.openCanvas(board),
+          photo,
+          secondPhoto,
+        );
+      }))!;
+      addTearDown(() => disposeTestApp(tester, app));
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const channel = MethodChannel('pulse/canvas_clipboard');
+      Object content = _image;
+      var clipboardReads = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'read');
+        clipboardReads++;
+        return content;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      Future<void> shortcut(LogicalKeyboardKey key) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(key);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      }
+
+      Future<void> paste(int expectedCount) async {
+        final readsBefore = clipboardReads;
+        await shortcut(LogicalKeyboardKey.keyV);
+        for (
+          var index = 0;
+          index < 120 && model.notes.length < expectedCount;
+          index++
+        ) {
+          await tester.pump(const Duration(milliseconds: 15));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 15)),
+          );
+        }
+        await tester.pump();
+        expect(clipboardReads, readsBefore + 1);
+        final snackText = find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.byType(Text),
+        );
+        expect(
+          model.notes,
+          hasLength(expectedCount),
+          reason: tester
+              .widgetList<Text>(snackText)
+              .map((text) => text.data)
+              .join('\n'),
+        );
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(home: LifeGraphScreen(viewModel: model)),
+      );
+      await tester.pumpAndSettle();
+      final camera = tester
+          .widget<graph.GraphView>(find.byType(graph.GraphView))
+          .camera!;
+      final point = camera.viewportCenter!;
+      await paste(1);
+      expect(model.notes.single.text, 'Clipboard.png');
+      expect(model.notes.single.position, point);
+      content = [photo.path, temporary.path, secondPhoto.path];
+      await paste(3);
+      expect(model.notes.map((note) => note.text), [
+        'Clipboard.png',
+        'Фото.png',
+        'Второе фото.png',
+      ]);
+      await tester.runAsync(() async {
+        for (final note in model.notes) {
+          expect(note.source!.sourceId, 'attachment');
+          expect(await File(note.source!.path).readAsBytes(), _image);
+        }
+      });
+
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.getData') {
+          return {'text': 'Paste into search'};
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await shortcut(LogicalKeyboardKey.keyF);
+      await _until(tester, find.byKey(const ValueKey('canvas-search-field')));
+      await shortcut(LogicalKeyboardKey.keyV);
+      await _until(tester, find.text('Paste into search'));
+      expect(clipboardReads, 2);
+
+      messenger.setMockMethodCallHandler(channel, null);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.tapAt(const Offset(160, 300));
+      await tester.pump();
+      await shortcut(LogicalKeyboardKey.keyV);
+      await _until(
+        tester,
+        find.text(
+          'Чтобы вставлять файлы, перезапустите Pulse из свежей сборки Windows.',
+        ),
+      );
+      expect(model.notes, hasLength(3));
+      await tester.pump(const Duration(milliseconds: 500));
+    },
+    variant: TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
+  testWidgets(
+    'Library trash shows its state and clears multiple items after confirmation',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (app, photo, reference, external) = (await tester.runAsync(
+        () async {
+          final app = await createTestApp(enableObsidian: false);
+          final storage = app.graphStorageRepository;
+          final photo = await storage.importAttachment('Delete.png', _image);
+          final extra = await storage.importAttachment('Extra.png', _image);
+          await storage.deleteAttachment(extra);
+          final external = File(p.join(temporary.path, 'External.dat'));
+          await external.writeAsString('external data');
+          final reference = await storage.linkAttachment(
+            'External.dat',
+            external.path,
+          );
+          await app.resourcesViewModel.refreshAttachments();
+          return (app, photo, reference, external);
+        },
+      ))!;
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ResourcesScreen(viewModel: app.resourcesViewModel),
+            ),
+          ),
+        );
+        final photoCard = find.byKey(ValueKey('attachment:${photo.path}'));
+        final referenceCard = find.byKey(
+          ValueKey('attachment:${reference.libraryPath}'),
+        );
+        await _until(tester, photoCard);
+        final trashChip = find.byKey(const ValueKey('resource-trash-open'));
+        Finder trashIcon(IconData icon) =>
+            find.descendant(of: trashChip, matching: find.byIcon(icon));
+        expect(
+          find.descendant(of: trashChip, matching: find.text('Trash')),
+          findsOneWidget,
+        );
+        await _until(tester, trashIcon(Icons.delete_rounded));
+        expect(
+          tester.getCenter(trashChip).dy,
+          tester
+              .getCenter(find.byKey(const ValueKey('library-filter-other')))
+              .dy,
+        );
+
+        Future<void> settleMenu() async {
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+        }
+
+        Future<void> waitForRemoval(Finder card) async {
+          for (
+            var index = 0;
+            index < 60 && card.evaluate().isNotEmpty;
+            index++
+          ) {
+            await tester.pump(const Duration(milliseconds: 50));
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 15)),
+            );
+          }
+          final snack = find.descendant(
+            of: find.byType(SnackBar),
+            matching: find.byType(Text),
+          );
+          expect(
+            card,
+            findsNothing,
+            reason: tester
+                .widgetList<Text>(snack)
+                .map((text) => text.data)
+                .join('\n'),
+          );
+        }
+
+        Future<void> openPhotoDelete() async {
+          await tester.tap(
+            photoCard,
+            kind: PointerDeviceKind.mouse,
+            buttons: kSecondaryMouseButton,
+          );
+          await settleMenu();
+          await tester.tap(find.text('Удалить файл'));
+          await settleMenu();
+        }
+
+        await openPhotoDelete();
+        await tester.tap(find.text('Отмена'));
+        await settleMenu();
+        expect(photoCard, findsOneWidget);
+        await openPhotoDelete();
+        final confirm = find.byKey(
+          const ValueKey('resource-file-delete-confirm'),
+        );
+        await tester.tap(confirm);
+        await waitForRemoval(photoCard);
+        await _until(tester, trashIcon(Icons.delete_rounded));
+
+        await tester.tap(find.byKey(const ValueKey('library-list')));
+        await settleMenu();
+
+        Future<void> deleteFromList(Finder card, String action) async {
+          await tester.tap(
+            find.descendant(
+              of: card,
+              matching: find.byTooltip('Другие действия'),
+            ),
+          );
+          await settleMenu();
+          await tester.tap(find.text(action));
+          await settleMenu();
+          await tester.tap(confirm);
+          await waitForRemoval(card);
+          await settleMenu();
+        }
+
+        await deleteFromList(referenceCard, 'Удалить ссылку на файл');
+
+        await tester.runAsync(() async {
+          final storage = app.graphStorageRepository;
+          final backups = Directory(
+            p.join(
+              storage.state.vaultPath,
+              storage.folders.backups,
+              'DeletedResources',
+            ),
+          );
+          final archived = await backups
+              .list(recursive: true)
+              .where((entry) => entry is File)
+              .cast<File>()
+              .toList();
+          final image = archived.singleWhere(
+            (entry) => p.basename(entry.path) == photo.name,
+          );
+          expect(await image.readAsBytes(), _image);
+          expect(
+            archived.any(
+              (entry) =>
+                  p.basename(entry.path) == p.basename(reference.libraryPath!),
+            ),
+            isTrue,
+          );
+          expect(await File(photo.path).exists(), isFalse);
+          expect(await File(reference.libraryPath!).exists(), isFalse);
+          expect(await external.readAsString(), 'external data');
+        });
+
+        await tester.tap(trashChip);
+        await settleMenu();
+        final trash = find.byType(AlertDialog);
+        await _until(
+          tester,
+          find.descendant(of: trash, matching: find.text(photo.name)),
+        );
+        Finder entry(String name) => find.widgetWithText(ListTile, name);
+        await tester.tap(
+          find.descendant(
+            of: entry(photo.name),
+            matching: find.byTooltip('Восстановить'),
+          ),
+        );
+        await waitForRemoval(entry(photo.name));
+        await _until(tester, entry(reference.name));
+        await tester.tap(
+          find.descendant(
+            of: entry(reference.name),
+            matching: find.byTooltip('Удалить навсегда'),
+          ),
+        );
+        await settleMenu();
+        final purge = find.byKey(
+          const ValueKey('resource-trash-purge-confirm'),
+        );
+        expect(purge, findsOneWidget);
+        await tester.tap(find.text('Отмена'));
+        await settleMenu();
+        final clear = find.byKey(const ValueKey('resource-trash-clear'));
+        await tester.tap(clear);
+        await settleMenu();
+        final clearConfirm = find.byKey(
+          const ValueKey('resource-trash-clear-confirm'),
+        );
+        expect(clearConfirm, findsOneWidget);
+        await tester.tap(find.text('Отмена'));
+        await settleMenu();
+        expect(entry(reference.name), findsOneWidget);
+        expect(entry('Extra.png'), findsOneWidget);
+        await tester.tap(clear);
+        await settleMenu();
+        await tester.tap(clearConfirm);
+        await _until(tester, find.text('Корзина пуста'));
+        expect(tester.widget<TextButton>(clear).onPressed, isNull);
+        await tester.tap(find.widgetWithText(TextButton, 'Закрыть'));
+        await settleMenu();
+        await _until(tester, trashIcon(Icons.delete_outline_rounded));
+        await _until(tester, photoCard);
+        expect(referenceCard, findsNothing);
+        await tester.runAsync(() async {
+          expect(await File(photo.path).readAsBytes(), _image);
+          expect(await external.readAsString(), 'external data');
+          final storage = app.graphStorageRepository;
+          final backups = Directory(
+            p.join(
+              storage.state.vaultPath,
+              storage.folders.backups,
+              'DeletedResources',
+            ),
+          );
+          expect(
+            await backups
+                .list(recursive: true)
+                .where((entry) => entry is File)
+                .isEmpty,
+            isTrue,
+          );
+        });
+        tester.view.physicalSize = const Size(390, 844);
+        await settleMenu();
+        await tester.ensureVisible(trashChip);
+        await settleMenu();
+        expect(trashChip.hitTestable(), findsOneWidget);
+        await _until(tester, trashIcon(Icons.delete_outline_rounded));
+      } finally {
+        await disposeTestApp(tester, app);
+      }
+    },
+  );
+
+  test('trash restores nested attachments and handles older backups', () async {
+    final app = await createTestApp(enableObsidian: false);
+    addTearDown(app.dispose);
+    final storage = app.graphStorageRepository;
+    final source = await storage.createAttachmentFolder(
+      storage.attachmentsPath,
+      'Nested',
+    );
+    final file = await storage.importAttachmentToFolder(
+      source,
+      'Original.png',
+      _image,
+    );
+    final archived = await storage.deleteAttachment(file);
+    final item = (await storage.listTrashedAttachments()).single;
+    expect(item.originalRelativePath, p.join('Nested', file.name));
+    expect(item.deletedAt, isNotNull);
+
+    final existing = File(file.path);
+    await existing.writeAsString('keep both');
+    await expectLater(
+      storage.restoreTrashedAttachment(item.id),
+      throwsA(isA<MarkdownNoteNameConflict>()),
+    );
+    expect(await existing.readAsString(), 'keep both');
+    expect(await File(archived).readAsBytes(), _image);
+
+    await existing.delete();
+    await Directory(source).delete();
+    await storage.restoreTrashedAttachment(item.id);
+    expect(await existing.readAsBytes(), _image);
+    expect(await storage.listTrashedAttachments(), isEmpty);
+
+    final toPurge = await storage.deleteAttachment(file);
+    await expectLater(storage.purgeTrashedAttachment(source), throwsStateError);
+    await storage.purgeTrashedAttachment(p.dirname(toPurge));
+    expect(await existing.exists(), isFalse);
+    expect(await File(toPurge).exists(), isFalse);
+    expect(await storage.listTrashedAttachments(), isEmpty);
+
+    final legacy = await Directory(
+      p.join(
+        p.dirname(p.dirname(archived)),
+        '.a5a40705-c740-4409-ae27-327a1df76f95',
+      ),
+    ).create();
+    await File(p.join(legacy.path, 'Legacy.png')).writeAsBytes(_image);
+    final oldItem = (await storage.listTrashedAttachments()).single;
+    expect(oldItem.originalRelativePath, isNull);
+    await storage.restoreTrashedAttachment(oldItem.id);
+    expect(
+      await File(p.join(storage.attachmentsPath, 'Legacy.png')).readAsBytes(),
+      _image,
+    );
+    expect(await storage.listTrashedAttachments(), isEmpty);
+  });
+
+  testWidgets(
     'Explorer drops copy valid files and link invalid files at the camera position',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 900);

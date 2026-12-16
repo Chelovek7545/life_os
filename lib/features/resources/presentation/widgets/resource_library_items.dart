@@ -8,11 +8,15 @@ import 'package:life_os/l10n/l10n.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:path/path.dart' as p;
 import 'package:resources_plugin/resources_plugin.dart';
+import 'package:rxdart/rxdart.dart';
 
 import 'library_item.dart';
 import 'link_editor_dialog.dart';
 import 'markdown_folder_dialog.dart';
 import 'resource_card.dart';
+import 'resource_trash_dialog.dart';
+
+enum _FileAction { path, delete }
 
 /// Owns link updates and attachment previews for the shared library gallery.
 class ResourceLibraryItems extends StatefulWidget {
@@ -36,6 +40,7 @@ class ResourceLibraryItems extends StatefulWidget {
     BuildContext,
     List<LibraryItem>,
     List<Widget>,
+    LibraryTrashAction?,
     List<String>,
     Map<LibraryFilter, LibraryFolderSource>,
   )
@@ -49,6 +54,8 @@ class _ResourceLibraryItemsState extends State<ResourceLibraryItems> {
   final _cache = CanvasAttachmentCache();
   ResourcesViewModel get model => widget.viewModel;
   late Stream<LinksState>? _linksStream = model.linksApi?.watchLinks();
+  Stream<bool>? _trashStatus;
+  String? _trashStoragePath;
   List<LibraryItem>? _cachedItems;
   ResourcesViewModel? _cachedModel;
   List<CanvasAttachment>? _cachedAttachments;
@@ -64,6 +71,7 @@ class _ResourceLibraryItemsState extends State<ResourceLibraryItems> {
     if (oldWidget.viewModel != model) {
       _cache.clear();
       _linksStream = model.linksApi?.watchLinks();
+      _trashStatus = null;
     }
   }
 
@@ -111,18 +119,120 @@ class _ResourceLibraryItemsState extends State<ResourceLibraryItems> {
     ),
   );
 
+  Future<void> _openTrash(CanvasAttachmentTrashApi api) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ResourceTrashDialog(api: api),
+    );
+    if (mounted) _cache.clear();
+  }
+
+  LibraryTrashAction? _trashAction() {
+    final api = model.attachmentTrashApi;
+    final storage = model.attachmentsApi;
+    if (api == null || storage == null) return null;
+    final path = storage.attachmentsPath;
+    if (_trashStatus == null || path != _trashStoragePath) {
+      _trashStoragePath = path;
+      _trashStatus = storage
+          .watchAttachments()
+          .startWith(null)
+          .asyncMap((_) => api.hasTrashedAttachments())
+          .distinct();
+    }
+    return (nonempty: _trashStatus!, onOpen: () => _openTrash(api));
+  }
+
   Future<void> _fileMenu(CanvasAttachment file, Offset position) async {
     final overlay =
         Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
     final point = overlay.globalToLocal(position);
-    final showPath = await showMenu<bool>(
+    final action = await showMenu<_FileAction>(
       context: context,
       position: RelativeRect.fromSize(point & Size.zero, overlay.size),
-      items: [
-        PopupMenuItem(value: true, child: Text(context.l10n.syncFieldPath)),
-      ],
+      items: _fileActions(context, file),
     );
-    if (showPath == true && mounted) await _path(file);
+    if (action != null && mounted) await _runFileAction(file, action);
+  }
+
+  List<PopupMenuEntry<_FileAction>> _fileActions(
+    BuildContext context,
+    CanvasAttachment file,
+  ) => [
+    PopupMenuItem(
+      value: _FileAction.path,
+      child: Text(context.l10n.syncFieldPath),
+    ),
+    if (model.attachmentDeleteApi != null)
+      PopupMenuItem(
+        value: _FileAction.delete,
+        child: Text(
+          file.linked
+              ? context.l10n.resourceDeleteFileLink
+              : context.l10n.deleteFile,
+        ),
+      ),
+  ];
+
+  Widget _fileActionsButton(CanvasAttachment file) =>
+      PopupMenuButton<_FileAction>(
+        tooltip: context.l10n.moreActions,
+        padding: EdgeInsets.zero,
+        icon: const Icon(Icons.more_horiz, size: 20),
+        itemBuilder: (context) => _fileActions(context, file),
+        onSelected: (action) => _runFileAction(file, action),
+      );
+
+  Future<void> _runFileAction(CanvasAttachment file, _FileAction action) async {
+    if (action == _FileAction.path) return _path(file);
+    final owner = model;
+    final api = owner.attachmentDeleteApi;
+    if (api == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final l10n = context.l10n;
+        return AlertDialog(
+          title: Text(
+            file.linked ? l10n.resourceDeleteFileLink : l10n.deleteFile,
+          ),
+          content: Text(
+            file.linked
+                ? l10n.resourceDeleteFileLinkPrompt(file.name)
+                : l10n.resourceDeleteFilePrompt(file.name),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              key: const ValueKey('resource-file-delete-confirm'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.delete),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted || model != owner) return;
+    try {
+      await api.deleteAttachment(file);
+      if (mounted && model == owner) {
+        _cache.clear();
+        await owner.refreshAttachments();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.l10n.resourceDeleteFileError(error.toString()),
+            ),
+          ),
+        );
+      }
+    }
   }
 
   String _linkTitle(LinkNote link) {
@@ -333,6 +443,7 @@ class _ResourceLibraryItemsState extends State<ResourceLibraryItems> {
             },
             onLongPress: () => _path(file),
             onSecondaryTap: (position) => _fileMenu(file, position),
+            menu: _fileActionsButton(file),
             onTap: storage == null
                 ? null
                 : () => showCanvasAttachment(
@@ -380,6 +491,8 @@ class _ResourceLibraryItemsState extends State<ResourceLibraryItems> {
                     modifiedAt: file.modifiedAt,
                   ),
             onLongPress: () => _path(file),
+            onSecondaryTap: (position) => _fileMenu(file, position),
+            menu: _fileActionsButton(file),
           ),
         ),
       for (final link in links?.links ?? <LinkNote>[])
@@ -521,13 +634,15 @@ class _ResourceLibraryItemsState extends State<ResourceLibraryItems> {
                     },
               icon: const Icon(Icons.add_link),
             ),
+          ],
+          if (model.linksApi != null)
             IconButton(
               tooltip: context.l10n.libraryLinks,
               onPressed: () => widget.onOpenLinks(null),
               icon: const Icon(Icons.folder_open_outlined),
             ),
-          ],
         ],
+        _trashAction(),
         [
           if (showObsidian && model.obsidianState?.error != null)
             context.l10n.obsidianReadError(model.obsidianState!.error!),

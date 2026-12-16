@@ -1326,6 +1326,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get canvasDeletedDuringSync => 'This canvas was deleted during sync.';
 
   @override
+  String get canvasClipboardRestart =>
+      'Restart Pulse using the latest Windows build to paste files.';
+
+  @override
   String get goBack => 'Go back';
 
   @override
@@ -4221,6 +4225,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resourceDeleteFolder => 'Delete folder';
+
+  @override
+  String resourceDeleteFilePrompt(String name) {
+    return '“$name” will be moved to the trash. You can restore it from Resources.';
+  }
+
+  @override
+  String get resourceTrash => 'Trash';
+
+  @override
+  String get resourceTrashEmpty => 'Trash is empty';
+
+  @override
+  String get resourceTrashClear => 'Empty trash';
+
+  @override
+  String get resourceTrashClearPrompt =>
+      'Permanently delete all attachments and reference records in the trash?';
+
+  @override
+  String get resourceTrashRestore => 'Restore';
+
+  @override
+  String get resourceTrashPurge => 'Delete permanently';
+
+  @override
+  String resourceTrashPurgePrompt(String name) {
+    return 'Permanently delete “$name” from disk?';
+  }
+
+  @override
+  String resourceTrashPurgeLinkPrompt(String name) {
+    return 'Permanently remove the reference to “$name” from the trash? Only the reference record will be deleted.';
+  }
+
+  @override
+  String get resourceTrashUnknownFolder =>
+      'Original folder unknown. Restore to the attachments root.';
+
+  @override
+  String get resourceTrashConflict =>
+      'The folder already contains a file with that name. Rename it before restoring.';
+
+  @override
+  String resourceTrashError(String details) {
+    return 'Could not update the trash: $details';
+  }
+
+  @override
+  String get resourceDeleteFileLink => 'Remove file reference';
+
+  @override
+  String resourceDeleteFileLinkPrompt(String name) {
+    return 'Remove the reference to “$name” from the library?';
+  }
+
+  @override
+  String resourceDeleteFileError(String details) {
+    return 'Could not delete the file: $details';
+  }
 
   @override
   String resourceDeleteFolderPrompt(String name) {

@@ -1338,6 +1338,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get canvasDeletedDuringSync => 'Канвас удалён при синхронизации.';
 
   @override
+  String get canvasClipboardRestart =>
+      'Чтобы вставлять файлы, перезапустите Pulse из свежей сборки Windows.';
+
+  @override
   String get goBack => 'Вернуться';
 
   @override
@@ -4243,6 +4247,66 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get resourceDeleteFolder => 'Удалить папку';
+
+  @override
+  String resourceDeleteFilePrompt(String name) {
+    return 'Файл «$name» будет перемещён в корзину. Его можно восстановить из меню «Ресурсы».';
+  }
+
+  @override
+  String get resourceTrash => 'Корзина';
+
+  @override
+  String get resourceTrashEmpty => 'Корзина пуста';
+
+  @override
+  String get resourceTrashClear => 'Очистить корзину';
+
+  @override
+  String get resourceTrashClearPrompt =>
+      'Удалить все вложения и записи о ссылках из корзины навсегда?';
+
+  @override
+  String get resourceTrashRestore => 'Восстановить';
+
+  @override
+  String get resourceTrashPurge => 'Удалить навсегда';
+
+  @override
+  String resourceTrashPurgePrompt(String name) {
+    return 'Удалить «$name» с диска без возможности восстановления из корзины?';
+  }
+
+  @override
+  String resourceTrashPurgeLinkPrompt(String name) {
+    return 'Удалить ссылку на «$name» из корзины навсегда? Будет удалена только запись о ссылке.';
+  }
+
+  @override
+  String get resourceTrashUnknownFolder =>
+      'Исходная папка неизвестна. Восстановление в корень вложений.';
+
+  @override
+  String get resourceTrashConflict =>
+      'В папке уже есть файл с таким именем. Переименуйте его перед восстановлением.';
+
+  @override
+  String resourceTrashError(String details) {
+    return 'Не удалось выполнить операцию с корзиной: $details';
+  }
+
+  @override
+  String get resourceDeleteFileLink => 'Удалить ссылку на файл';
+
+  @override
+  String resourceDeleteFileLinkPrompt(String name) {
+    return 'Убрать ссылку на «$name» из библиотеки?';
+  }
+
+  @override
+  String resourceDeleteFileError(String details) {
+    return 'Не удалось удалить файл: $details';
+  }
 
   @override
   String resourceDeleteFolderPrompt(String name) {

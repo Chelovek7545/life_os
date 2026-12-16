@@ -13,6 +13,7 @@ import 'package:life_os/features/resources/data/links_repository.dart';
 import 'package:life_os/features/resources/data/links_sync_folder.dart';
 
 part 'resource_folder_operations.dart';
+part 'resource_trash_operations.dart';
 
 class GraphStorageRepository
     implements
@@ -26,6 +27,8 @@ class GraphStorageRepository
         CanvasAttachmentsApi,
         CanvasAttachmentFoldersApi,
         CanvasAttachmentMoveApi,
+        CanvasAttachmentDeleteApi,
+        CanvasAttachmentTrashApi,
         ResourceFolderManagementApi,
         MarkdownNoteSaveApi,
         MarkdownNoteDeleteApi,
@@ -261,6 +264,31 @@ class GraphStorageRepository
     String name,
     Uint8List bytes,
   ) => importAttachment(name, bytes, directory: directory);
+
+  @override
+  Future<String> deleteAttachment(CanvasAttachment file) =>
+      _withResourceTrash(() => _trashAttachment(file));
+
+  @override
+  Future<bool> hasTrashedAttachments() => _hasTrashedAttachments();
+
+  @override
+  Future<List<TrashedCanvasAttachment>> listTrashedAttachments() =>
+      _withResourceTrash(_listTrashedAttachments);
+
+  @override
+  Future<void> restoreTrashedAttachment(String id) =>
+      _withResourceTrash(() => _restoreTrashedAttachment(id));
+
+  @override
+  Future<void> purgeTrashedAttachment(String id) =>
+      purgeTrashedAttachments([id]);
+
+  @override
+  Future<void> purgeTrashedAttachments(List<String> ids) {
+    final selected = ids.toSet();
+    return _withResourceTrash(() => _purgeTrashedAttachments(selected));
+  }
 
   @override
   Future<CanvasAttachment> moveAttachment(

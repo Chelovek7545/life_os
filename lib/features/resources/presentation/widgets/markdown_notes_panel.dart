@@ -72,6 +72,7 @@ class MarkdownNotesPanel extends StatefulWidget {
     this.projects,
     this.libraryItems,
     this.libraryActions = const [],
+    this.libraryTrash,
     this.libraryMessages = const [],
     this.libraryFolders = const {},
   });
@@ -79,6 +80,7 @@ class MarkdownNotesPanel extends StatefulWidget {
   final ProjectsQueries? projects;
   final List<LibraryItem>? libraryItems;
   final List<Widget> libraryActions;
+  final LibraryTrashAction? libraryTrash;
   final List<String> libraryMessages;
   final Map<LibraryFilter, LibraryFolderSource> libraryFolders;
   final Future<void> Function(VaultNote, {required bool editing}) onOpen;

@@ -180,7 +180,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             _links = null;
           }
         }),
-        builder: (context, items, actions, messages, folders) {
+        builder: (context, items, actions, trash, messages, folders) {
           final gallery = ScrollConfiguration(
             behavior: const AppScrollBehavior(
               fadeExtent: 56,
@@ -196,6 +196,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 libraryItems: items,
                 libraryFolders: folders,
                 libraryActions: actions,
+                libraryTrash: trash,
                 libraryMessages: messages,
                 onRename: model.canRenameMarkdown ? _renameNote : null,
                 onDelete: model.canDeleteMarkdown ? _deleteNote : null,

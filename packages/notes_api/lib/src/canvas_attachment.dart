@@ -66,6 +66,35 @@ abstract interface class CanvasAttachmentMoveApi {
   );
 }
 
+abstract interface class CanvasAttachmentDeleteApi {
+  /// Removes a library entry and returns the path of its recovery copy.
+  Future<String> deleteAttachment(CanvasAttachment file);
+}
+
+class TrashedCanvasAttachment {
+  const TrashedCanvasAttachment({
+    required this.id,
+    required this.name,
+    required this.linked,
+    this.originalRelativePath,
+    this.deletedAt,
+  });
+
+  final String id;
+  final String name;
+  final bool linked;
+  final String? originalRelativePath;
+  final DateTime? deletedAt;
+}
+
+abstract interface class CanvasAttachmentTrashApi {
+  Future<bool> hasTrashedAttachments();
+  Future<List<TrashedCanvasAttachment>> listTrashedAttachments();
+  Future<void> restoreTrashedAttachment(String id);
+  Future<void> purgeTrashedAttachment(String id);
+  Future<void> purgeTrashedAttachments(List<String> ids);
+}
+
 enum ResourceFolderKind { notes, links, attachments }
 
 abstract interface class ResourceFolderManagementApi {

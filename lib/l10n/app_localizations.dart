@@ -2516,6 +2516,12 @@ abstract class AppLocalizations {
   /// **'Канвас удалён при синхронизации.'**
   String get canvasDeletedDuringSync;
 
+  /// No description provided for @canvasClipboardRestart.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чтобы вставлять файлы, перезапустите Pulse из свежей сборки Windows.'**
+  String get canvasClipboardRestart;
+
   /// No description provided for @goBack.
   ///
   /// In ru, this message translates to:
@@ -7621,6 +7627,96 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Удалить папку'**
   String get resourceDeleteFolder;
+
+  /// No description provided for @resourceDeleteFilePrompt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл «{name}» будет перемещён в корзину. Его можно восстановить из меню «Ресурсы».'**
+  String resourceDeleteFilePrompt(String name);
+
+  /// No description provided for @resourceTrash.
+  ///
+  /// In ru, this message translates to:
+  /// **'Корзина'**
+  String get resourceTrash;
+
+  /// No description provided for @resourceTrashEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Корзина пуста'**
+  String get resourceTrashEmpty;
+
+  /// No description provided for @resourceTrashClear.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить корзину'**
+  String get resourceTrashClear;
+
+  /// No description provided for @resourceTrashClearPrompt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить все вложения и записи о ссылках из корзины навсегда?'**
+  String get resourceTrashClearPrompt;
+
+  /// No description provided for @resourceTrashRestore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Восстановить'**
+  String get resourceTrashRestore;
+
+  /// No description provided for @resourceTrashPurge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить навсегда'**
+  String get resourceTrashPurge;
+
+  /// No description provided for @resourceTrashPurgePrompt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить «{name}» с диска без возможности восстановления из корзины?'**
+  String resourceTrashPurgePrompt(String name);
+
+  /// No description provided for @resourceTrashPurgeLinkPrompt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить ссылку на «{name}» из корзины навсегда? Будет удалена только запись о ссылке.'**
+  String resourceTrashPurgeLinkPrompt(String name);
+
+  /// No description provided for @resourceTrashUnknownFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исходная папка неизвестна. Восстановление в корень вложений.'**
+  String get resourceTrashUnknownFolder;
+
+  /// No description provided for @resourceTrashConflict.
+  ///
+  /// In ru, this message translates to:
+  /// **'В папке уже есть файл с таким именем. Переименуйте его перед восстановлением.'**
+  String get resourceTrashConflict;
+
+  /// No description provided for @resourceTrashError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось выполнить операцию с корзиной: {details}'**
+  String resourceTrashError(String details);
+
+  /// No description provided for @resourceDeleteFileLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить ссылку на файл'**
+  String get resourceDeleteFileLink;
+
+  /// No description provided for @resourceDeleteFileLinkPrompt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать ссылку на «{name}» из библиотеки?'**
+  String resourceDeleteFileLinkPrompt(String name);
+
+  /// No description provided for @resourceDeleteFileError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось удалить файл: {details}'**
+  String resourceDeleteFileError(String details);
 
   /// No description provided for @resourceDeleteFolderPrompt.
   ///

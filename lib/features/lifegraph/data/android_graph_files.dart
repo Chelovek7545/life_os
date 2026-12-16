@@ -13,6 +13,20 @@ class AndroidGraphFiles extends LocalVaultFiles {
   final String? Function()? languageCode;
 
   @override
+  Future<void> moveFile(String previous, String next) async {
+    if (!_isShared(previous) && !_isShared(next)) {
+      return super.moveFile(previous, next);
+    }
+    final bytes = await readBytes(previous);
+    await writeNewBytes(next, bytes);
+    if (!listEquals(bytes, await readBytes(next)) ||
+        !listEquals(bytes, await readBytes(previous))) {
+      throw FileSystemException('File changed during move', previous);
+    }
+    await delete(previous);
+  }
+
+  @override
   Future<void> deleteEmptyDirectory(String path) async {
     if (!_isShared(path)) return super.deleteEmptyDirectory(path);
     if ((await list(path)).isNotEmpty) {

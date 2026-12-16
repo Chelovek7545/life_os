@@ -328,6 +328,34 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
             onSelected: (_) => _navigate(kind, null),
           ),
         ),
+      if (widget.libraryTrash case final trash?)
+        HeaderGlass(
+          child: StreamBuilder<bool>(
+            stream: trash.nonempty,
+            builder: (context, snapshot) {
+              final nonempty = snapshot.data ?? false;
+              return ActionChip(
+                key: const ValueKey('resource-trash-open'),
+                tooltip: context.l10n.resourceTrash,
+                label: const Text('Trash'),
+                avatar: Icon(
+                  nonempty
+                      ? Icons.delete_rounded
+                      : Icons.delete_outline_rounded,
+                  size: 18,
+                  color: nonempty ? _accent : _muted,
+                ),
+                labelStyle: const TextStyle(color: _ink),
+                shape: const StadiumBorder(),
+                side: BorderSide(color: AppColors.borderGlass),
+                backgroundColor: AppColors.surfaceContainerLow.withValues(
+                  alpha: .72,
+                ),
+                onPressed: trash.onOpen,
+              );
+            },
+          ),
+        ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
