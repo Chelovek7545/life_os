@@ -297,21 +297,28 @@ class _PulseBoardState extends State<PulseBoard> {
               ),
             ),
           Expanded(
-            child: _BoardCanvas(
-              key: ValueKey(size),
-              grid: PulseGrid(size, active.forSize(size)),
-              rowHeight: widget.header != null && size == PulseBoardSize.wide
-                  ? ((constraints.maxHeight - 106) / size.rows).clamp(
-                      44.0,
-                      62.0,
-                    )
-                  : 58,
-              catalog: catalog,
-              editing: editing && !_saving,
-              onChange: (placements) => setState(
-                () => _draft = active.withSize(
-                  size,
-                  List.unmodifiable(placements),
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                physics: const ClampingScrollPhysics(
+                  parent: RangeMaintainingScrollPhysics(),
+                ),
+              ),
+              child: _BoardCanvas(
+                key: ValueKey(size),
+                grid: PulseGrid(size, active.forSize(size)),
+                rowHeight: widget.header != null && size == PulseBoardSize.wide
+                    ? ((constraints.maxHeight - 106) / size.rows).clamp(
+                        44.0,
+                        62.0,
+                      )
+                    : 58,
+                catalog: catalog,
+                editing: editing && !_saving,
+                onChange: (placements) => setState(
+                  () => _draft = active.withSize(
+                    size,
+                    List.unmodifiable(placements),
+                  ),
                 ),
               ),
             ),

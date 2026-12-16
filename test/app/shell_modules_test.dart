@@ -7,6 +7,8 @@ import 'package:life_os/main_screen.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart' show PulsePanelSlots;
 import 'package:life_os/features/habits/presentation/todays_habits_panel.dart';
 import 'package:life_os/features/habits/presentation/habits_calendar_panel.dart';
+import 'package:life_os/features/settings/settings_screen.dart';
+import 'package:life_os/features/tasks/presentation/tasks_screen.dart';
 import '../support/test_app.dart';
 
 Future<void> pumpShell(WidgetTester tester) async {
@@ -71,6 +73,50 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     await disposeTestApp(tester, app);
+  });
+
+  testWidgets('settings move from Tasks to the rail in landscape', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = (await tester.runAsync(createTestApp))!;
+    final railButton = find.byKey(const ValueKey('navigation-rail:settings'));
+    final settings = find.byType(SettingsButton);
+
+    try {
+      await tester.pumpWidget(MyApp(diContainer: app));
+      await pumpShell(tester);
+      final center = tester.getCenter(railButton);
+      expect(center.dx, lessThan(80));
+      expect(center.dy, greaterThan(840));
+      await tester.tap(railButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      await tester.pageBack();
+      await pumpShell(tester);
+      expect(app.navigation.selectedId, 'pulse');
+
+      app.navigation.open('tasks');
+      await pumpShell(tester);
+      expect(settings, findsOneWidget);
+      expect(tester.getCenter(railButton), center);
+
+      tester.view.physicalSize = const Size(390, 844);
+      await pumpShell(tester);
+      expect(railButton, findsNothing);
+      final tasksButton = find.descendant(
+        of: find.byType(TasksScreen),
+        matching: settings,
+      );
+      expect(tasksButton.hitTestable(), findsOneWidget);
+      await tester.tap(tasksButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    } finally {
+      await disposeTestApp(tester, app);
+    }
   });
 
   testWidgets('Pulse shows Canvases instead of Hierarchy at every width', (

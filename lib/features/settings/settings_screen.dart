@@ -4,6 +4,22 @@ import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+class SettingsButton extends StatelessWidget {
+  const SettingsButton({super.key, this.visualDensity});
+
+  final VisualDensity? visualDensity;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    visualDensity: visualDensity,
+    tooltip: context.l10n.settings,
+    icon: const Icon(Icons.settings_outlined),
+    onPressed: () => Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+  );
+}
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 

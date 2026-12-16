@@ -91,6 +91,7 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
               }
               if (showWeek) return _habitWeek(context, todayItems);
               return ListView.separated(
+                primary: widget.dashboard ? false : null,
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 itemCount: todayItems.length,
                 shrinkWrap: !widget.expand,
@@ -191,6 +192,7 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
     ];
     final formatter = context.dateFormat('E');
     return ListView.separated(
+      primary: false,
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
       itemCount: items.length + 1,
       separatorBuilder: (_, _) => const SizedBox(height: 4),

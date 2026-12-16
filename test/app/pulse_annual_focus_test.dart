@@ -9,6 +9,7 @@ import 'package:life_os/features/lifegraph/presentation/widgets/annual_focus_pan
 import 'package:life_os/features/lifegraph/presentation/widgets/pulse_dashboard_cards.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/pulse_dashboard_header.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spheres_api/spheres_api.dart';
@@ -28,6 +29,67 @@ Finder _inEditor(String text) => find.descendant(
 );
 
 void main() {
+  testWidgets('Pulse tiles scroll only when their content overflows', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = (await tester.runAsync(createTestApp))!;
+    final annual = find.byKey(const ValueKey('pulse.board.tile.annual-goals'));
+    final today = find.byKey(const ValueKey('pulse.board.tile.today'));
+    final scrollables = find.byType(Scrollable);
+    final boardScroll = find.ancestor(of: annual, matching: scrollables);
+
+    ScrollPosition position(Finder finder) =>
+        tester.state<ScrollableState>(finder).position;
+
+    try {
+      final date = DateUtils.dateOnly(DateTime.now());
+      final tomorrow = DateUtils.addDaysToDate(date, 1);
+      await tester.runAsync(() async {
+        for (var index = 0; index < 13; index++) {
+          await app.tasksRepository.addTask(
+            Task.blank().copyWith(
+              title: 'Task $index',
+              startsAt: Wrapped(index == 0 ? date : tomorrow),
+            ),
+          );
+        }
+      });
+      await tester.pumpWidget(MyApp(diContainer: app));
+      app.navigation.open('pulse');
+      await pumpStorage(tester);
+
+      final annualScroll = find.descendant(of: annual, matching: scrollables);
+      final todayScroll = find.descendant(of: today, matching: scrollables);
+      for (final finder in [annualScroll, todayScroll]) {
+        final shortList = position(finder);
+        expect(shortList.maxScrollExtent, 0);
+        expect(shortList.physics.shouldAcceptUserOffset(shortList), isFalse);
+      }
+
+      final board = position(boardScroll);
+      await tester.drag(annualScroll, const Offset(0, -180));
+      await tester.pumpAndSettle();
+      expect(board.pixels, greaterThan(0));
+      expect(position(annualScroll).pixels, 0);
+
+      final header = tester.element(find.byType(PulseDashboardHeader));
+      await tester.tap(find.byTooltip(header.l10n.nextDay));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(today);
+      await tester.pumpAndSettle();
+      final boardOffset = board.pixels;
+      await tester.drag(todayScroll, const Offset(0, -110));
+      await tester.pumpAndSettle();
+      expect(position(todayScroll).pixels, greaterThan(0));
+      expect(board.pixels, boardOffset);
+    } finally {
+      await disposeTestApp(tester, app);
+    }
+  });
+
   testWidgets('Pulse remembers ordered goals by year and follows live goals', (
     tester,
   ) async {

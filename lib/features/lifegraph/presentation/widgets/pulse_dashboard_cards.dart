@@ -93,6 +93,7 @@ class PulseTodayCard extends StatelessWidget {
                           p.id: p,
                       };
                       return ListView.builder(
+                        primary: false,
                         padding: const EdgeInsets.fromLTRB(8, 0, 10, 10),
                         itemCount: tasks.length,
                         itemBuilder: (context, index) {

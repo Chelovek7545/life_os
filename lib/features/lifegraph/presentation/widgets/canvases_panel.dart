@@ -135,6 +135,8 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
             shrinkWrap: widget.embedded,
             physics: widget.embedded
                 ? const NeverScrollableScrollPhysics()
+                : widget.dashboard
+                ? null
                 : const AlwaysScrollableScrollPhysics(),
             slivers: [
               if (!widget.embedded)

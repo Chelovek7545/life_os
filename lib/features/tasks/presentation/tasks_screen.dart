@@ -1486,17 +1486,8 @@ class _TasksHeader extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // Внутри TasksScreen (в AppBar или любой кнопке)
-          IconButton(
-            visualDensity: density,
-            tooltip: l10n.settings,
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const SettingsScreen()),
-              );
-            },
-          ),
+          if (MediaQuery.orientationOf(context) == Orientation.portrait)
+            SettingsButton(visualDensity: density),
           Badge(
             label: StreamBuilder<TaskScreenState>(
               stream: vm.state,
