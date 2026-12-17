@@ -2,7 +2,7 @@
 
 Pulse is a local-first planner for tasks, projects, goals, habits and notes. Plan your day on a dashboard, map a project on a canvas and keep its research alongside the work. Your data stays in SQLite and local files. No account or backend is required.
 
-[Downloads](https://github.com/Chelovek7545/life_os/releases) · [What's new in 0.2.0 (Русский)](docs/releases/v0.2.0.md) · [Builds and signing](docs/release-builds.md)
+[Downloads](https://github.com/Chelovek7545/life_os/releases) · [What's new in 0.2.0](docs/releases/v0.2.0.md) · [Builds and signing](docs/release-builds.md)
 
 ![Pulse dashboard with annual goals, today's tasks, habits and project canvases](docs/releases/v0.2.0/pulse.png)
 
