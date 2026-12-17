@@ -588,6 +588,9 @@ void main() {
       testWidgets('shows settings icon, mode switcher, and add button', (
         tester,
       ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.reset);
         viewModel._stateController.add(const TasksEmpty());
         await tester.pumpWidget(createWidgetUnderTest());
         await tester.pump();

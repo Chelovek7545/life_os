@@ -67,6 +67,7 @@ import 'package:life_os/features/sync/data/sync_annual_focus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/features/settings/settings_screen.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/features/projects/data/projects_dao.dart';
@@ -498,6 +499,19 @@ class DependencyContainer {
       ?mcpPlugin,
       if (syncPlugin != null) registerSyncUi(syncPlugin!, syncPlugin!, ui),
       ?assistantPlugin,
+      registerUiModule(
+        UiModuleSpec(
+          id: 'settings.navigation',
+          actions: [
+            PluginActionContribution(
+              id: 'navigation-rail:settings',
+              locations: {PluginActionLocation.navigationRail},
+              builder: (_, _) => const SettingsButton(),
+            ),
+          ],
+        ),
+        ui,
+      ),
     ]);
   }
 

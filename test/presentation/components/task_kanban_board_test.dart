@@ -7,7 +7,7 @@ import 'package:life_os/features/tasks/presentation/components/task_kanban_board
 import '../../test_helpers.dart';
 
 void main() {
-  testWidgets('short column stretches only tasks and keeps its header fixed', (
+  testWidgets('short column scales only tasks and keeps its header fixed', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1400, 700);
@@ -52,7 +52,10 @@ void main() {
       await gesture.moveBy(delta);
       await tester.pump(const Duration(milliseconds: 100));
       expect(scroll.position.pixels, 0);
-      expect(cardRect().height, greaterThan(original.height));
+      expect(
+        cardRect().height,
+        delta.dy > 0 ? greaterThan(original.height) : lessThan(original.height),
+      );
       expect(tester.getRect(header), headerRect);
       expect(tester.getRect(title), titleRect);
       await gesture.up();

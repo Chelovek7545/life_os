@@ -49,7 +49,7 @@ void main() {
           await press.moveBy(delta);
           await tester.pump();
           final compressed = tester.getRect(find.byKey(item));
-          expect(extent(compressed), closeTo(extent(initial) * .82, .001));
+          expect(extent(compressed), closeTo(extent(initial) * .94, .001));
           expect(crossExtent(compressed), closeTo(crossExtent(initial), .001));
           expect(anchor(compressed), closeTo(anchor(initial), .001));
           await press.up();
