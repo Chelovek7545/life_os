@@ -706,7 +706,10 @@ void main() {
         await brokenWorkbook.writeAsBytes([1, 2]);
         const channel = MethodChannel('desktop_drop');
         final messenger = tester.binding.defaultBinaryMessenger;
-        final nativePoint = dropPoint * tester.view.devicePixelRatio;
+        // desktop_drop converts physical pixels only on Windows and Android.
+        final nativePoint = Platform.isWindows || Platform.isAndroid
+            ? dropPoint * tester.view.devicePixelRatio
+            : dropPoint;
         await messenger.handlePlatformMessage(
           channel.name,
           channel.codec.encodeMethodCall(
