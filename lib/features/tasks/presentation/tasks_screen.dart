@@ -1,5 +1,6 @@
 import 'package:tasks_plugin/tasks_logic.dart';
-import 'package:tasks_api/tasks_api.dart' show WorkLogsApi, Task;
+import 'package:tasks_api/tasks_api.dart'
+    show WorkLogsApi, Task, TaskCreationRequest;
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:flutter/gestures.dart';
@@ -491,6 +492,11 @@ class TasksScreenState extends State<TasksScreen> {
     overlayHeight: overlayHeight,
     anchorDate: widget.viewModel.currentFilterValue.anchorDate,
     horizontal: _weekHorizontal,
+    onAddTask: widget.viewModel.currentUiFlags.isFormVisible
+        ? null
+        : (date) => widget.viewModel.openNewTaskInEditor(
+            TaskCreationRequest(startsAt: date.startOfDay),
+          ),
     onMove: (drag, target) => _runTaskDrop(() {
       final source = drag.sourceDay ?? drag.task.startsAt;
       return source == null
@@ -1131,6 +1137,7 @@ class _WeekTasksList extends StatefulWidget {
     required this.overlayHeight,
     required this.anchorDate,
     required this.horizontal,
+    required this.onAddTask,
     required this.onMove,
     required this.onToggleTask,
     required this.onEditTask,
@@ -1144,6 +1151,7 @@ class _WeekTasksList extends StatefulWidget {
   final double overlayHeight;
   final DateTime anchorDate;
   final bool horizontal;
+  final ValueChanged<DateTime>? onAddTask;
   final void Function(TaskDrag, DateTime) onMove;
   final ValueChanged<Task> onToggleTask;
   final ValueChanged<TaskWithProject> onEditTask;
@@ -1170,6 +1178,7 @@ class _WeekTasksListState extends State<_WeekTasksList> {
     final onToggleSelection = widget.onToggleSelection;
     final onDeleteTask = widget.onDeleteTask;
     final workLogs = widget.workLogs;
+    final onAddTask = widget.onAddTask;
     final days = getDatesForWeek(anchorDate);
     final today = DateUtils.dateOnly(DateTime.now());
     final grouped = <DateTime, List<TaskWithProject>>{};
@@ -1192,6 +1201,7 @@ class _WeekTasksListState extends State<_WeekTasksList> {
       horizontal: horizontal,
       items: grouped[DateUtils.dateOnly(day)] ?? const [],
       selectedIds: selectedIds,
+      onAddTask: onAddTask == null ? null : () => onAddTask(day),
       onMove: onMove,
       onToggleTask: onToggleTask,
       onEditTask: onEditTask,
@@ -1255,6 +1265,7 @@ class _WeekDaySection extends StatelessWidget {
     required this.horizontal,
     required this.items,
     required this.selectedIds,
+    required this.onAddTask,
     required this.onMove,
     required this.onToggleTask,
     required this.onEditTask,
@@ -1267,6 +1278,7 @@ class _WeekDaySection extends StatelessWidget {
   final bool horizontal;
   final List<TaskWithProject> items;
   final Set<String> selectedIds;
+  final VoidCallback? onAddTask;
   final void Function(TaskDrag, DateTime) onMove;
   final ValueChanged<Task> onToggleTask;
   final ValueChanged<TaskWithProject> onEditTask;
@@ -1378,6 +1390,19 @@ class _WeekDaySection extends StatelessWidget {
                 ),
               ),
             ),
+            if (horizontal)
+              SizedBox(
+                width: 28,
+                height: 22,
+                child: IconButton(
+                  key: ValueKey(('week.add-task', date)),
+                  tooltip: '${context.l10n.addTask} · $dateLabel',
+                  onPressed: onAddTask,
+                  padding: EdgeInsets.zero,
+                  iconSize: 16,
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              ),
           ],
         ),
       );

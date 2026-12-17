@@ -15,7 +15,7 @@ import 'today_composition_test.dart' show pumpStorage;
 
 void main() {
   testWidgets(
-    'week list headings capitalize Russian weekdays in both layouts',
+    'week columns capitalize weekdays and create a task on the chosen date',
     (tester) async {
       tester.view.physicalSize = const Size(1440, 1000);
       tester.view.devicePixelRatio = 1;
@@ -41,7 +41,11 @@ void main() {
           of: monday,
           matching: find.textContaining(RegExp(r'^Пн')),
         );
+        Finder addOn(DateTime date) =>
+            find.byKey(ValueKey(('week.add-task', date)));
+        final sunday = DateTime(2026, 11, 15);
         expect(headings(), findsOneWidget);
+        expect(addOn(sunday), findsNothing);
         await tester.tap(find.byKey(const ValueKey('tasks.week-layout')));
         await tester.pumpAndSettle();
         expect(headings(), findsOneWidget);
@@ -54,9 +58,8 @@ void main() {
           'Сб',
           'Вс',
         ].indexed) {
-          final day = find.byKey(
-            ValueKey(('week.day', DateTime(2026, 11, 9 + index))),
-          );
+          final date = DateTime(2026, 11, 9 + index);
+          final day = find.byKey(ValueKey(('week.day', date)));
           expect(
             find.descendant(
               of: day,
@@ -64,7 +67,49 @@ void main() {
             ),
             findsOneWidget,
           );
+          expect(
+            find.descendant(of: day, matching: addOn(date)).hitTestable(),
+            findsOneWidget,
+          );
         }
+
+        await tester.tap(addOn(sunday));
+        await pumpStorage(tester);
+        final editor = find.byKey(const ValueKey('task-editor.surface'));
+        expect(tester.getTopRight(editor).dx, 1440);
+        expect(app.tasksViewModel.draftTask.startsAt, sunday.startOfDay);
+        final dateLabel = MaterialLocalizations.of(
+          tester.element(editor),
+        ).formatCompactDate(sunday);
+        expect(
+          find
+              .descendant(of: editor, matching: find.text(dateLabel))
+              .hitTestable(),
+          findsOneWidget,
+        );
+        expect(
+          app.tasksViewModel.currentFilterValue.anchorDate,
+          DateTime(2026, 11, 9),
+        );
+        expect(
+          tester.widget<IconButton>(addOn(DateTime(2026, 11, 9))).onPressed,
+          isNull,
+        );
+
+        await tester.enterText(
+          find.descendant(of: editor, matching: find.byType(TextField)).first,
+          'Задача на воскресенье',
+        );
+        await tester.tap(find.byKey(const ValueKey('task-editor.save')));
+        await pumpStorage(tester);
+        final saved = (await tester.runAsync(
+          app.tasksRepository.getAllTasks,
+        ))!.single;
+        expect(saved.startsAt, sunday.startOfDay);
+        expect(
+          find.byKey(ValueKey(('week.task', sunday, saved.id))),
+          findsOneWidget,
+        );
       } finally {
         await SettingsService.setLocale(null);
         await disposeTestApp(tester, app);
