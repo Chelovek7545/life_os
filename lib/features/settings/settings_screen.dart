@@ -132,7 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               showAboutDialog(
                 context: context,
                 applicationName: 'Pulse',
-                applicationVersion: '0.1.0',
+                applicationVersion: '0.2.0',
                 applicationLegalese: '© 2026 Developer',
                 children: [
                   const SizedBox(height: 16),

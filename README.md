@@ -1,165 +1,76 @@
-# Life OS
+# Pulse · Life OS
 
-A personal life management app built with Flutter. Life OS brings your tasks, projects, goals, habits, and life spheres together in one place — with a local-first architecture and no backend required.
+Pulse is a local-first planner for tasks, projects, goals, habits and notes. Plan your day on a dashboard, map a project on a canvas and keep its research alongside the work. Your data stays in SQLite and local files. No account or backend is required.
 
-## Features
+[Downloads](https://github.com/Chelovek7545/life_os/releases) · [What's new in 0.2.0 (Русский)](docs/releases/v0.2.0.md) · [Builds and signing](docs/release-builds.md)
 
-- **Pulse** — a life graph dashboard that visualizes your current state across life spheres
-- **Today** — a date-based dashboard composed of independent task, habit, and project panels
-- **Tasks** — fast task management with quick completion from anywhere in the app
-- **Projects** — group related work into projects and track their progress
-- **Resources** — a personal library of notes, links, and reference material
-- **Goals & Habits** — long-term goals and daily habit tracking
-- **Timer** — focused work sessions
-- **Life Spheres** — organize everything by areas of your life
-- **Dark theme** — carefully crafted dark UI with custom typography (Inter, Space Grotesk, JetBrains Mono)
+![Pulse dashboard with annual goals, today's tasks, habits and project canvases](docs/releases/v0.2.0/pulse.png)
 
-### Task drag and drop
+## Plan your work
 
-Long-press a task and drag it to a highlighted day, time slot, status column,
-parent task, or the Unscheduled panel. The destination determines what changes.
-[Task drag-and-drop guide (Russian)](docs/task-drag-and-drop.md).
+- **Pulse** — choose up to three goals for the year, track progress and arrange widgets in saved layouts for wide and narrow screens.
+- **Workspace** — combine panels into a custom workspace.
+- **Tasks** — plan work on a timeline, in a weekly view or on a Kanban board. [Drag and drop](docs/task-drag-and-drop.md) to reschedule tasks, change status or move a task under another one.
+- **Projects** — organize tasks and subprojects, track progress and [link files, notes and canvases](docs/project-resources.md) without duplicating them.
+- **Library** — browse Markdown notes, [saved links](docs/link-library.md), images, spreadsheets and other files. Filter by tag or project, then open a note beside the results or in full screen.
 
-### Graph view
+## Map a project
 
-- Move/collapse business cards and edit them through registered module forms.
-- Use text stickers or Markdown files, rename files inline, and select existing notes from Notes or Obsidian.
-- Store sphere boards as Canvas in a vault or a local Pulse folder, with conflict copies and exports.
-- [Full Graph/Pulse guide: features, settings, API and limitations](docs/lifegraph-plugin.md).
-- [Canvas format and Obsidian integration](docs/obsidian-canvas.md).
+Create a canvas from a project or start with an empty board. Use **+** on a card to create a child, or drag from it to connect existing cards. Group cards to show just the milestones, search with **Ctrl+F** or **⌘F** and save the view in the `.canvas` file. On Windows, paste files and images with **Ctrl+V**.
 
-### SQLite location
+![Project canvas with filter groups](docs/releases/v0.2.0/filters.png)
 
-In **Настройки → База данных**, you can see the active SQLite file and choose a
-folder. If the destination already contains `tasks.sqlite`, choose whether to
-replace it with your current database, save the current database beside it under
-the displayed filename, or open the existing database. Pulse applies the choice
-on the next full restart. The source database stays available.
-On mobile, the chooser lists app-accessible storage directories.
+[Canvas guide](docs/lifegraph-plugin.md) · [Canvas format and Obsidian](docs/obsidian-canvas.md)
 
-## Tech Stack
+## Data and sync
 
-| Category | Technology |
-|---|---|
-| Framework | Flutter (Dart SDK ^3.12) |
-| Database | [Drift](https://drift.simonbinder.eu/) (SQLite), local-first storage |
-| Reactive | [rxdart](https://pub.dev/packages/rxdart) |
-| Preferences | shared_preferences |
-| Testing | flutter_test, mockito |
+The app stores structured data in SQLite. Markdown files, links, canvases and attachments live in the Pulse folder or a configured vault. Back up **both** the database and your files before upgrading.
 
-## Architecture
+To change the SQLite folder, open **Settings → Database**. If the destination already contains `tasks.sqlite`, you can replace it, save a copy alongside it or open that database. Restart Pulse to apply the choice. The original source stays available. Mobile devices offer app-accessible folders.
 
-The modular migration introduces a Pub workspace with shared contracts, pure Dart task/note/sphere/goal/project/habits APIs, spheres, goals, projects, habits, tasks, LifeGraph/Pulse and resources plugins with explicit storage and UI adapters, a reusable graph canvas and generic graph cards/forms, public task/habit/project panels and a composed Today plugin, optional Telegram/Obsidian plugins, registered screens/panels/actions/settings, and extensible graph contributions. See [the migration guide](docs/modular-architecture.md) for current boundaries, validation, and remaining steps.
+For optional [local device sync](docs/local-sync.md), install the same release on both devices, pair them from Pulse and choose the categories to exchange. Version 0.2.0 uses sync format 17. When Markdown edits overlap, compare lines and keep either version or both.
 
-### Application adapters
+## Run from source
 
-The Pub workspace owns public contracts and module logic. The application keeps storage and presentation adapters in `lib/features` and connects them in `lib/app`. Consumers import the public package entry points directly; retired paths are checked by architecture tests.
+Use Flutter 3.44.0 with Dart 3.12 and the toolchain for your target platform. The release workflow builds Windows x64, Android and macOS.
 
-```
-lib/
-├── core/               # Database, DI container, theme, UI primitives, utils
-├── features/
-│   ├── goals/
-│   ├── habits/
-│   ├── lifegraph/      # Pulse dashboard
-│   ├── projects/
-│   ├── resources/
-│   ├── settings/
-│   ├── spheres/
-│   ├── tasks/
-│   └── timer/
-├── navigation/         # Route names & navigation setup
-├── app.dart            # Root widget & theming
-└── main_screen.dart    # Bottom navigation shell
-```
-
-For example, task contracts and logic are separate from their application adapters:
-
-```
-packages/tasks_api/       # Models and query/command contracts
-packages/tasks_plugin/    # Logic, graph contributions, public panels
-lib/features/tasks/
-├── data/                 # Drift adapters
-└── presentation/         # Application screens, forms and visual adapters
-```
-
-## Getting Started
-
-### Prerequisites
-
-- [Flutter SDK](https://docs.flutter.dev/get-started/install) 3.x (Dart ^3.12)
-- An enabled platform target: `android`, `ios`, `windows`, `macos`, `linux`, or `web`
-
-### Installation
-
-```bash
-# Clone the repository
-git clone <repo-url>
+```sh
+git clone https://github.com/Chelovek7545/life_os.git
 cd life_os
-
-# Install dependencies
-flutter pub get
-
-# Run code generation (Drift database)
-dart run build_runner build --delete-conflicting-outputs
-
-# Run the app
+flutter pub get --enforce-lockfile
+dart run build_runner build
 flutter run
 ```
 
-### Build an Android APK with optional modules
+### Optional modules
 
-Run the build from the repository root. Pass one `--dart-define=FLAG=true` or
-`--dart-define=FLAG=false` per module you want to configure. Omitted flags use
-the defaults below. Changing a flag requires a rebuild.
+Pass a `--dart-define` for each module you want to change, then rebuild.
 
 | Module | Build flag | Default |
 | --- | --- | --- |
-| Telegram bot | `ENABLE_TELEGRAM` | `false` |
 | [Local device sync](docs/local-sync.md) | `ENABLE_SYNC` | `true` |
-| [Obsidian integration](docs/obsidian-canvas.md) | `ENABLE_OBSIDIAN` | `true` |
+| [Obsidian](docs/obsidian-canvas.md) | `ENABLE_OBSIDIAN` | `true` |
+| Telegram bot | `ENABLE_TELEGRAM` | `false` |
 | [Local MCP server](docs/agent-access.md) | `ENABLE_MCP` | `false` |
 | [Local OpenVINO assistant](docs/local-assistant.md) | `ENABLE_ASSISTANT` | `false` |
 
-```bash
-# Default APK: local sync and Obsidian enabled, Telegram disabled
+```sh
+flutter build windows --release
 flutter build apk --release
-
-# Also enable Telegram
 flutter build apk --release --dart-define=ENABLE_TELEGRAM=true
-
-# Disable local sync
-flutter build apk --release --dart-define=ENABLE_SYNC=false
 ```
 
-Each command writes to `build/app/outputs/flutter-apk/app-release.apk`.
-To start the Telegram bot, build with `--dart-define=ENABLE_TELEGRAM=true`,
-then enter its token and the allowed Telegram user IDs
-in the app's Telegram settings, then press **TG**.
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. For Telegram, enter the bot token and allowed user IDs in settings, then press **TG**. The MCP and OpenVINO guides cover their additional runtime requirements.
 
-For Windows ↔ Android sync, local sync is enabled by default in both builds. Build the
-Windows app with `flutter build windows --release`,
-then pair the devices from **Pulse → Локальная синхронизация → Настройки**. See the
-[local sync setup guide](docs/local-sync.md#подключение-двух-устройств).
+## Development
 
-The MCP server and OpenVINO assistant have separate Windows runtime setup guides
-linked in the table.
+The [Pub workspace](docs/modular-architecture.md) separates public contracts, module logic and UI registrations in `packages/`. The app provides Drift storage and screen adapters in `lib/features/`. The [dependency container](lib/app/dependency_container.dart) wires them together. [Architecture tests](test/architecture/) check the module boundaries.
 
-## Testing
-
-```bash
-# Run all unit & widget tests
-flutter test
+```sh
+flutter analyze --no-pub
+flutter test --no-pub
 ```
-
-## Roadmap
-
-- [ ] Goals & habits deep integration with the Pulse screen
-- [ ] Focus timer with session history
-- [ ] Settings: themes, backups, data export
-- [ ] Cloud sync (optional)
 
 ## License
 
 All rights reserved. Not licensed for distribution without permission.
-

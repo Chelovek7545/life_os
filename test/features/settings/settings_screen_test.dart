@@ -178,7 +178,7 @@ void main() {
       expect(find.byIcon(Icons.info_outline), findsOneWidget);
       await tester.tap(find.text('О программе'));
       await tester.pumpAndSettle();
-      expect(find.text('0.1.0'), findsOneWidget);
+      expect(find.text('0.2.0'), findsOneWidget);
       expect(
         find.text('https://github.com/Chelovek7545/life_os'),
         findsOneWidget,

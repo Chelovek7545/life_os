@@ -195,6 +195,10 @@ jobs:
       RELEASE_TAG: ${{ github.ref_name }}
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/releases
       - uses: actions/download-artifact@v4
         with:
           pattern: pulse-*
@@ -205,7 +209,10 @@ jobs:
         shell: bash
         run: |
           test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 3
-          cat > release-notes.md <<'NOTES'
+          notes="docs/releases/${RELEASE_TAG}.md"
+          if [[ ! -s "$notes" ]]; then
+            notes=release-notes.md
+            cat > "$notes" <<'NOTES'
           Windows: unpack the ZIP and run Pulse.exe. Keep the DLL files and data folder together.
 
           Android: an APK ending in -test uses a temporary debug key. Configure the Android signing secrets before distributing updates.
@@ -214,6 +221,7 @@ jobs:
 
           Review the Flutter CI results and test the applications on real devices before publishing this draft.
           NOTES
+          fi
           if gh release view "$RELEASE_TAG" --json isDraft,assets > release.json 2>/dev/null; then
             test "$(jq -r '.isDraft' release.json)" = 'true' || {
               echo 'Refusing to replace assets of an already published release.' >&2
@@ -227,5 +235,5 @@ jobs:
             gh release upload "$RELEASE_TAG" dist/* --clobber
           else
             gh release create "$RELEASE_TAG" dist/* --verify-tag --draft \
-              --title "Pulse $RELEASE_VERSION" --notes-file release-notes.md
+              --title "Pulse $RELEASE_VERSION" --notes-file "$notes"
           fi
