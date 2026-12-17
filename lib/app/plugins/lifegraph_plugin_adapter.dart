@@ -12,6 +12,7 @@ import 'package:life_os/features/lifegraph/presentation/pulse_screen.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/graph_folders_form.dart';
 import 'package:life_os/features/lifegraph/data/graph_storage_settings_adapter.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
+import 'package:life_os/features/lifegraph/data/pulse_board_layout_store.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/graph_storage_settings.dart';
@@ -33,6 +34,7 @@ LifeGraphPlugin createLifeGraphPlugin({
   required PluginUiRegistry ui,
   required Future<void> Function(Task) completeTask,
   required Set<String> dependencies,
+  PulseBoardLayoutStore? layoutStore,
   CanvasCatalogStore? canvasStore,
   VaultNotesApi? vault,
   Future<void> Function(GraphStorageTarget)? selectStorageTarget,
@@ -104,5 +106,6 @@ LifeGraphPlugin createLifeGraphPlugin({
     registry: registry,
     onOpenTask: openTask,
     onCompleteTask: completeTask,
+    layoutStore: layoutStore,
   ),
 );

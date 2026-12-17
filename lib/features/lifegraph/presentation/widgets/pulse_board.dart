@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -8,8 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/scroll_tooltip_guard.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/pulse_board_layout_store.dart';
 import '../pulse_board_layout.dart';
 import 'package:life_os/core/ui/pulse_style.dart';
 
@@ -34,10 +33,16 @@ class PulseBoardWidget {
 }
 
 class PulseBoard extends StatefulWidget {
-  const PulseBoard({super.key, required this.widgets, this.header});
+  const PulseBoard({
+    super.key,
+    required this.widgets,
+    this.header,
+    this.layoutStore,
+  });
 
   final List<PulseBoardWidget> widgets;
   final Widget Function(BuildContext, Widget)? header;
+  final PulseBoardLayoutStore? layoutStore;
 
   @override
   State<PulseBoard> createState() => _PulseBoardState();
@@ -46,9 +51,10 @@ class PulseBoard extends StatefulWidget {
 enum _LayoutAction { overview, daily, save }
 
 class _PulseBoardState extends State<PulseBoard> {
-  static const _preference = 'pulse_board_layouts_v1';
+  late final _layouts = widget.layoutStore ?? PulseBoardLayoutStore();
   PulseBoardLayout _active = PulseBoardLayout.overview;
   PulseBoardLayout? _draft;
+  PulseBoardLayout? _draftBase;
   Map<String, PulseBoardLayout> _saved = {};
   bool _ready = false;
   bool _saving = false;
@@ -56,63 +62,71 @@ class _PulseBoardState extends State<PulseBoard> {
   @override
   void initState() {
     super.initState();
+    _layouts.changes.addListener(_reloadLayouts);
     unawaited(_restore());
   }
 
   Future<void> _restore() async {
-    var active = PulseBoardLayout.overview;
-    final saved = <String, PulseBoardLayout>{};
+    PulseBoardLayouts? stored;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_preference);
-      final decoded = raw == null ? null : jsonDecode(raw);
-      if (decoded case {'active': final current, 'saved': final Map layouts}) {
-        active = PulseBoardLayout.decode(current) ?? active;
-        for (final entry in layouts.entries) {
-          final layout = PulseBoardLayout.decode(entry.value);
-          if (entry.key case final String name
-              when name.isNotEmpty && layout != null) {
-            saved[name] = layout;
-          }
-        }
-      }
-    } on FormatException {
-      // Old or incomplete preferences start with the overview.
-    } on TypeError {
-      // Preferences written with another type are treated as absent.
+      stored = await _layouts.runExclusive(_layouts.read);
     } on PlatformException {
       // The board still opens when the preferences service is unavailable.
     }
     if (!mounted) return;
     setState(() {
-      _active = active;
-      _saved = saved;
+      final layouts = _layouts.changes.value ?? stored;
+      _active = layouts?.active ?? PulseBoardLayout.overview;
+      _saved = layouts?.saved ?? {};
       _ready = true;
     });
+  }
+
+  void _reloadLayouts() {
+    final layouts = _layouts.changes.value!;
+    setState(() {
+      _active = layouts.active;
+      _saved = layouts.saved;
+    });
+  }
+
+  @override
+  void dispose() {
+    _layouts.changes.removeListener(_reloadLayouts);
+    super.dispose();
   }
 
   Future<void> _save(PulseBoardLayout layout, {String? name}) async {
     if (_saving) return;
     setState(() => _saving = true);
-    final saved = {..._saved, ?name: layout};
+    final base = identical(layout, _draft) ? _draftBase : null;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString(
-        _preference,
-        jsonEncode({
-          'active': layout.toJson(),
-          'saved': {
-            for (final entry in saved.entries) entry.key: entry.value.toJson(),
-          },
-        }),
-      )) {
-        throw StateError('Could not write Pulse layouts');
-      }
+      await _layouts.runExclusive(() async {
+        final latest = await _layouts.read();
+        final active = latest?.active ?? _active;
+        final saved = latest?.saved ?? _saved;
+        if (name != null &&
+            saved.keys.any((key) => key.toLowerCase() == name.toLowerCase())) {
+          throw StateError('Pulse layout name already exists');
+        }
+        final result = base == null
+            ? layout
+            : PulseBoardLayout(
+                wide: identical(base.wide, layout.wide)
+                    ? active.wide
+                    : layout.wide,
+                narrow: identical(base.narrow, layout.narrow)
+                    ? active.narrow
+                    : layout.narrow,
+              );
+        await _layouts.write(
+          PulseBoardLayouts(result, {...saved, ?name: result}),
+        );
+      });
       if (!mounted) return;
       setState(() {
-        _active = layout;
-        _saved = saved;
         _draft = null;
+        _draftBase = null;
       });
     } catch (_) {
       if (mounted) {
@@ -193,6 +207,7 @@ class _PulseBoardState extends State<PulseBoard> {
     );
     if (!mounted || placement == null) return;
     setState(() {
+      _draftBase ??= layout;
       _draft = layout.withSize(
         size,
         List.unmodifiable([...grid.placements, placement]),
@@ -250,7 +265,12 @@ class _PulseBoardState extends State<PulseBoard> {
           ),
           if (editing)
             TextButton(
-              onPressed: _saving ? null : () => setState(() => _draft = null),
+              onPressed: _saving
+                  ? null
+                  : () => setState(() {
+                      _draft = null;
+                      _draftBase = null;
+                    }),
               child: Text(l10n.cancel),
             ),
           FilledButton.tonalIcon(
@@ -268,7 +288,10 @@ class _PulseBoardState extends State<PulseBoard> {
                     if (draft != null) {
                       unawaited(_save(draft));
                     } else {
-                      setState(() => _draft = _active);
+                      setState(() {
+                        _draftBase = _active;
+                        _draft = _active;
+                      });
                     }
                   },
           ),

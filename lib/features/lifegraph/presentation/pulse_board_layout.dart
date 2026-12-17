@@ -73,8 +73,8 @@ class PulseGrid {
       cells.y >= 0 &&
       cells.w >= minWidth &&
       cells.h >= minHeight &&
-      cells.right <= PulseBoardSize.columns &&
-      cells.bottom <= size.rows;
+      cells.x <= PulseBoardSize.columns - cells.w &&
+      cells.y <= size.rows - cells.h;
 
   List<PulsePlacement>? _replace(Map<String, PulseCells> changes) {
     final result = <PulsePlacement>[];

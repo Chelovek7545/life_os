@@ -33,6 +33,8 @@ String syncEntityKind(AppLocalizations l10n, String type) => switch (type) {
   'sticker' => l10n.syncSticker,
   'canvasNode' => l10n.syncNodePosition,
   'canvasBoard' => l10n.syncCanvasBoard,
+  'pulseLayout' => l10n.pulseBoardLayouts,
+  'annualFocus' => l10n.annualFocus,
   'resourcePin' => l10n.resourcePinned,
   _ => l10n.syncRecord,
 };
@@ -45,6 +47,7 @@ String syncRevisionTitle(
   final data = _payload(revision);
   if (data == null) return names[revision.key] ?? l10n.syncDeletion;
   return switch (revision.entityType) {
+    'annualFocus' => '${l10n.annualFocus} · ${revision.entityId}',
     'resourcePin' =>
       names['project/${data['projectId']}'] ?? l10n.resourcePinned,
     'canvasBoard' =>
@@ -284,6 +287,7 @@ String _fieldLabel(AppLocalizations l10n, String key) => switch (key) {
   'projectId' => l10n.graphProject,
   'parentProjectId' => l10n.syncFieldParentProject,
   'goalId' => l10n.graphGoal,
+  'goalIds' => l10n.annualFocus,
   'sphereId' => l10n.graphSphere,
   'habitId' => l10n.syncHabit,
   'type' => l10n.syncFieldType,
@@ -461,6 +465,11 @@ String? _display(
   }
   if (key == 'tagIds' && value is List) {
     return value.map((id) => names['tag/$id'] ?? id).join(', ');
+  }
+  if (key == 'goalIds' && value is List) {
+    return value.isEmpty
+        ? l10n.noGoals
+        : value.map((id) => names['goal/$id'] ?? id).join(' → ');
   }
   if (key == 'predecessorTaskIds' && value is List) {
     return value.map((id) => names[id] ?? id).join(', ');

@@ -417,6 +417,13 @@ class LanSyncService
       final counts = await data.issueCounts();
       _conflictCount = counts.conflicts;
       _pendingCount = counts.pending;
+      if (_conflictCount > 0 &&
+          SyncPayload.preferenceTypes.any((type) => !_showsConflict(type))) {
+        final conflicts = await data.conflicts();
+        _conflictCount -= conflicts.keys
+            .where((key) => !_showsConflict(SyncPayload.typeOf(key)))
+            .length;
+      }
     }
     _emit();
   }
@@ -1408,7 +1415,18 @@ class LanSyncService
   }
 
   @override
-  Future<Map<String, List<SyncRevision>>> conflicts() => data.conflicts();
+  Future<Map<String, List<SyncRevision>>> conflicts() async {
+    final conflicts = await data.conflicts();
+    return {
+      for (final entry in conflicts.entries)
+        if (_showsConflict(SyncPayload.typeOf(entry.key)))
+          entry.key: entry.value,
+    };
+  }
+
+  bool _showsConflict(String type) =>
+      !SyncPayload.preferenceTypes.contains(type) ||
+      _sections.contains(SyncSection.forEntity(type));
 
   @override
   Future<SyncRevision?> noteMergeBase(Set<String> revisionIds) async {
@@ -1440,6 +1458,11 @@ class LanSyncService
     String? mergedPayload,
   }) => _accept((g) async {
     _live(g);
+    if (!_showsConflict(chosen.entityType)) {
+      throw const LocalSyncException.forReason(
+        LocalSyncFailure.conflictChanged,
+      );
+    }
     final owner = _conflictSession.owner;
     if (owner != null && owner.deviceId != _material?.deviceId) {
       throw const LocalSyncException.forReason(
@@ -1481,7 +1504,7 @@ class LanSyncService
     final next = Set<SyncSection>.unmodifiable(sections);
     await sectionSettings?.writeSections(next);
     _sections = next;
-    _emit();
+    await _refresh();
   });
 
   @override

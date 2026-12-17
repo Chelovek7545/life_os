@@ -173,6 +173,11 @@ class SyncProgress extends StatelessWidget {
   SyncSection.projects => (context.l10n.projects, Icons.layers_outlined),
   SyncSection.graph => (context.l10n.graphSettings, Icons.hub_outlined),
   SyncSection.habits => (context.l10n.habits, Icons.event_repeat_outlined),
+  SyncSection.pulseLayout => (
+    context.l10n.pulseBoardLayouts,
+    Icons.dashboard_outlined,
+  ),
+  SyncSection.annualFocus => (context.l10n.annualFocus, Icons.track_changes),
   SyncSection.attachments => (
     context.l10n.canvasFiles,
     Icons.perm_media_outlined,
@@ -198,7 +203,10 @@ class _SyncStageRow extends StatelessWidget {
     final total = run?.transfer?.planned[section] ?? 0;
     final done = run?.transfer?.transferred[section] ?? 0;
     final isFileSection =
-        section == SyncSection.notes || section == SyncSection.graph;
+        section == SyncSection.notes ||
+        section == SyncSection.graph ||
+        section == SyncSection.pulseLayout ||
+        section == SyncSection.annualFocus;
     final wasPlanned = run?.transfer != null;
     final active =
         phase == LocalSyncPhase.applying && isFileSection ||

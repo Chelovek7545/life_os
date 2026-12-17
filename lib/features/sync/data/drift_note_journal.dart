@@ -80,7 +80,9 @@ extension DriftNoteJournal on DriftSyncStore {
             entityType: type,
             parents: [
               ?baseline?.id,
-              if (SyncPayload.canvasTypes.contains(type) && baseline != null)
+              if ((SyncPayload.canvasTypes.contains(type) ||
+                      SyncPayload.preferenceTypes.contains(type)) &&
+                  baseline != null)
                 ...heads
                     .where(
                       (head) =>
@@ -109,10 +111,7 @@ extension DriftNoteJournal on DriftSyncStore {
     return [
       for (final snapshot in snapshots)
         for (final id in idsByScope[snapshot.scope]!)
-          if ((SyncPayload.canvasTypes.contains(type)
-                  ? after.winner(SyncPayload.key(type, id))
-                  : after.heads[SyncPayload.key(type, id)]?.singleOrNull)
-              case final target?
+          if (_externalTarget(after, type, id) case final target?
               when !pendingKeys.contains(target.key) &&
                   (uncheckedBoards[snapshot.scope]?.contains(id) == true ||
                       !_matchesNote(
@@ -124,6 +123,17 @@ extension DriftNoteJournal on DriftSyncStore {
     ];
   });
 
+  SyncRevision? _externalTarget(SyncGraph graph, String type, String id) {
+    final key = SyncPayload.key(type, id);
+    final heads = graph.heads[key];
+    if (SyncPayload.canvasTypes.contains(type) ||
+        (SyncPayload.preferenceTypes.contains(type) &&
+            heads?.map((head) => head.payload).toSet().length == 1)) {
+      return graph.winner(key);
+    }
+    return heads?.singleOrNull;
+  }
+
   // Path spelling can differ on case-insensitive file systems.
   bool _matchesNote(String type, String? current, String? payload) {
     if (current == payload) return true;
@@ -133,7 +143,8 @@ extension DriftNoteJournal on DriftSyncStore {
           MarkdownSyncNote.decode(payload).text;
     }
     if (type == 'linkNote') {
-      return SyncLinkFile.decode(current).text == SyncLinkFile.decode(payload).text;
+      return SyncLinkFile.decode(current).text ==
+          SyncLinkFile.decode(payload).text;
     }
     if (type != 'sticker') return false;
     final a = SyncSticker.decode(current);

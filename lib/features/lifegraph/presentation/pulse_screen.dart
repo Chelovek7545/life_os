@@ -18,6 +18,7 @@ import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:goals_api/goals_api.dart' show Goal;
 import 'pulse_board_layout.dart';
+import '../data/pulse_board_layout_store.dart';
 import 'widgets/annual_focus_panel.dart';
 import 'widgets/pulse_board.dart';
 import 'widgets/canvases_panel.dart';
@@ -59,6 +60,7 @@ class PulseScreen extends StatefulWidget {
   final PluginUiRegistry registry;
   final ValueChanged<Task>? onOpenTask;
   final ValueChanged<Task>? onCompleteTask;
+  final PulseBoardLayoutStore? layoutStore;
 
   const PulseScreen({
     super.key,
@@ -66,6 +68,7 @@ class PulseScreen extends StatefulWidget {
     required this.registry,
     this.onOpenTask,
     this.onCompleteTask,
+    this.layoutStore,
   });
 
   @override
@@ -151,6 +154,7 @@ class _PulseScreenState extends State<PulseScreen> {
         children: [
           PulseBoard(
             widgets: _boardWidgets(context),
+            layoutStore: widget.layoutStore,
             header: (_, tools) => PulseDashboardHeader(
               date: _date,
               onDate: (date) => setState(

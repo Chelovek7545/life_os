@@ -179,6 +179,8 @@ class DriftSyncStore
         );
 
   static int _version(String type, String? payload, {bool grouped = false}) {
+    if (type == 'annualFocus') return 17;
+    if (type == 'pulseLayout') return 16;
     if (type == 'linkNote') return 15;
     if (type == 'resourcePin') return 14;
     if (type == 'resourceFile' || type == 'resourceLink') return 13;
@@ -456,6 +458,9 @@ class DriftSyncStore
 
   bool _hasConflict(List<SyncRevision> versions) {
     if (versions.length < 2) return false;
+    if (SyncPayload.preferenceTypes.contains(versions.first.entityType)) {
+      return versions.map((revision) => revision.payload).toSet().length > 1;
+    }
     if (versions.first.entityType != 'task') return true;
     String? content(SyncRevision revision) {
       if (revision.deleted) return null;

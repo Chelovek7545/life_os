@@ -61,6 +61,9 @@ import 'package:life_os/features/lifegraph/presentation/widgets/canvases_panel.d
 import 'package:life_os/features/lifegraph/data/canvas_graph_data.dart';
 import 'package:life_os/features/lifegraph/data/memory_canvas_catalog.dart';
 import 'package:life_os/features/lifegraph/data/graph_preferences_migration.dart';
+import 'package:life_os/features/lifegraph/data/pulse_board_layout_store.dart';
+import 'package:life_os/features/sync/data/sync_pulse_layouts.dart';
+import 'package:life_os/features/sync/data/sync_annual_focus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'package:life_os/features/settings/settings_service.dart';
@@ -238,6 +241,7 @@ class DependencyContainer {
             keepChildren: request.keepChildren,
           ),
     );
+    final pulseLayouts = PulseBoardLayoutStore();
     lifeGraphPlugin = createLifeGraphPlugin(
       spheres: spheresRepository,
       goals: goalsRepository,
@@ -252,6 +256,7 @@ class DependencyContainer {
       ui: ui,
       vault: graphStorageRepository,
       canvasStore: graphStorageRepository,
+      layoutStore: pulseLayouts,
       currentStorageTarget: () => graphStorageRepository.effectiveTarget,
       selectStorageTarget: graphStorageRepository.selectTarget,
       completeTask: (task) => tasksPlugin.viewModel.toggleTask(task),
@@ -302,6 +307,15 @@ class DependencyContainer {
       Set<SyncSection> sections, {
       required bool afterReceive,
     }) async {
+      if (sections.contains(SyncSection.pulseLayout)) {
+        await SyncPulseLayouts(taskSyncStore, pulseLayouts).reconcile();
+      }
+      if (sections.contains(SyncSection.annualFocus)) {
+        await SyncAnnualFocusSelections(
+          taskSyncStore,
+          SettingsService.annualFocusStore,
+        ).reconcile();
+      }
       final pulse = lifeGraphPlugin.viewModel;
       final notes = sections.contains(SyncSection.notes);
       final boards = sections.contains(SyncSection.graph);

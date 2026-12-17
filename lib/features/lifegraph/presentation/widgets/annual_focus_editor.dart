@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:goals_api/goals_api.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
@@ -31,6 +32,10 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
 
   Future<void> _save(List<String> ids) async {
     if (_saving) return;
+    if (listEquals(_draft, widget.goalIds)) {
+      Navigator.of(context).pop();
+      return;
+    }
     setState(() {
       _saving = true;
       _saveFailed = false;

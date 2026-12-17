@@ -1342,15 +1342,26 @@ void main() {
       )!;
       await tester.tap(find.text(l10n.syncChooseSections));
       await tester.pumpAndSettle();
-      final attachments = find.widgetWithText(
+      final layouts = find.widgetWithText(
         CheckboxListTile,
-        l10n.canvasFiles,
+        l10n.pulseBoardLayouts,
       );
-      await tester.ensureVisible(attachments);
+      await tester.ensureVisible(layouts);
       await tester.pumpAndSettle();
-      await tester.tap(attachments);
+      await tester.tap(layouts);
       await tester.pumpAndSettle();
-      expect(config.state.sections, isNot(contains(SyncSection.attachments)));
+      expect(config.state.sections, isNot(contains(SyncSection.pulseLayout)));
+      expect(config.state.sections, contains(SyncSection.attachments));
+      final annualFocus = find.widgetWithText(
+        CheckboxListTile,
+        l10n.annualFocus,
+      );
+      await tester.ensureVisible(annualFocus);
+      await tester.pumpAndSettle();
+      await tester.tap(annualFocus);
+      await tester.pumpAndSettle();
+      expect(config.state.sections, isNot(contains(SyncSection.annualFocus)));
+      expect(config.state.sections, contains(SyncSection.graph));
       final separate = find.widgetWithText(
         SwitchListTile,
         l10n.syncResolveIndependently,
@@ -1360,8 +1371,9 @@ void main() {
       await tester.tap(separate);
       await tester.pumpAndSettle();
       expect(config.state.separateConflicts, isTrue);
-      expect(config.state.sections, isNot(contains(SyncSection.attachments)));
-      expect(config.calls, ['sections', 'conflict-mode']);
+      expect(config.state.sections, isNot(contains(SyncSection.pulseLayout)));
+      expect(config.state.sections, isNot(contains(SyncSection.annualFocus)));
+      expect(config.calls, ['sections', 'sections', 'conflict-mode']);
       await tester.binding.setSurfaceSize(const Size(320, 700));
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       await tester.pumpAndSettle();

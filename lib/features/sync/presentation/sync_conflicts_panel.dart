@@ -958,6 +958,9 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
           if (field.changed) field.label,
     };
     final canMerge =
+        !SyncPayload.preferenceTypes.contains(
+          versions.firstOrNull?.entityType,
+        ) &&
         !_hasDeletion &&
         _differences.any(
           (section) => section.fields.any(
@@ -1091,6 +1094,8 @@ IconData _entityIcon(String type) => switch (type) {
   'note' => Icons.description_outlined,
   'linkNote' => Icons.link_rounded,
   'canvasNode' || 'canvasBoard' => Icons.hub_outlined,
+  'pulseLayout' => Icons.dashboard_outlined,
+  'annualFocus' => Icons.track_changes,
   'sticker' => Icons.sticky_note_2_outlined,
   'resourcePin' => Icons.push_pin_outlined,
   _ => Icons.article_outlined,

@@ -300,6 +300,23 @@ void main() {
       await tester.tap(_inEditor('Отмена'));
       await tester.pumpAndSettle();
       expect(_inFocus(reading.name), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Редактировать'));
+      await tester.pumpAndSettle();
+      final selections = SettingsService.annualFocusStore;
+      await tester.runAsync(
+        () => selections.runExclusive(
+          () => selections.write(year, [reading.id, renamed.id]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(_inEditor('Сохранить'));
+      await tester.pumpAndSettle();
+      expect(SettingsService.annualFocus.value[year], [reading.id, renamed.id]);
+      expect(
+        tester.getTopLeft(_inFocus(reading.name)).dy,
+        lessThan(tester.getTopLeft(_inFocus(renamed.name)).dy),
+      );
       expect(tester.takeException(), isNull);
     } finally {
       await disposeTestApp(tester, app);

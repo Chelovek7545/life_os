@@ -7,7 +7,7 @@ import 'sync_payload.dart';
 import 'sticker_sync_codec.dart';
 
 class SyncRevision {
-  static const supportedSchema = 15;
+  static const supportedSchema = 17;
   static const maxPayloadBytes = 1024 * 1024;
 
   SyncRevision({
@@ -49,6 +49,10 @@ class SyncRevision {
             (entityType == 'resourceFile' || entityType == 'resourceLink')) ||
         (schemaVersion < 14 && entityType == 'resourcePin') ||
         (schemaVersion < 15 && entityType == 'linkNote') ||
+        (entityType == 'pulseLayout' &&
+            (schemaVersion < 16 || payload == null)) ||
+        (entityType == 'annualFocus' &&
+            (schemaVersion < 17 || payload == null)) ||
         (entityType == 'canvasNode' &&
             (schemaVersion < 8 || payload == null)) ||
         (entityType == 'canvasBoard' &&
@@ -405,9 +409,19 @@ enum SyncSection {
   projects,
   graph,
   habits,
+  pulseLayout,
+  annualFocus,
   attachments;
 
-  static const revisions = {notes, tasks, projects, graph, habits};
+  static const revisions = {
+    notes,
+    tasks,
+    projects,
+    graph,
+    habits,
+    pulseLayout,
+    annualFocus,
+  };
 
   List<String> get entityTypes => switch (this) {
     notes => ['note', 'linkNote'],
@@ -415,6 +429,8 @@ enum SyncSection {
     projects => ['project', 'resourceFile', 'resourceLink', 'resourcePin'],
     graph => ['goal', 'sphere', 'sticker', 'canvasNode', 'canvasBoard'],
     habits => ['habit', 'habitEntry'],
+    pulseLayout => ['pulseLayout'],
+    annualFocus => ['annualFocus'],
     attachments => [],
   };
 
@@ -424,6 +440,8 @@ enum SyncSection {
     'project' || 'resourceFile' || 'resourceLink' || 'resourcePin' => projects,
     'goal' || 'sphere' || 'sticker' || 'canvasNode' || 'canvasBoard' => graph,
     'habit' || 'habitEntry' => habits,
+    'pulseLayout' => pulseLayout,
+    'annualFocus' => annualFocus,
     _ => throw const FormatException('Unknown sync section.'),
   };
 }

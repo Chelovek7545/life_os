@@ -8,6 +8,8 @@ import 'task_sync_codec.dart';
 import 'work_log_sync_codec.dart';
 import 'resource_sync_codec.dart';
 import 'link_sync_codec.dart';
+import 'pulse_layout_sync_codec.dart';
+import 'annual_focus_sync_codec.dart';
 
 class SyncPayload {
   static const types = [
@@ -27,9 +29,12 @@ class SyncPayload {
     'resourceLink',
     'resourcePin',
     'linkNote',
+    'pulseLayout',
+    'annualFocus',
   ];
   static const schema5Types = {'habit', 'habitEntry', 'note'};
   static const externalNotes = {'note', 'sticker', 'linkNote'};
+  static const preferenceTypes = {'pulseLayout', 'annualFocus'};
   static bool canRestoreDeleted(String type) =>
       externalNotes.contains(type) ||
       type == 'canvasBoard' ||
@@ -43,6 +48,7 @@ class SyncPayload {
     'resourceFile',
     'resourceLink',
     'resourcePin',
+    ...preferenceTypes,
   };
   static const canvasTypes = {'canvasNode', 'canvasBoard'};
   static String key(String type, String id) {
@@ -72,6 +78,8 @@ class SyncPayload {
     'habitEntry' => HabitSyncCodec.decodeEntry(text).id,
     'note' => MarkdownSyncNote.decode(text).id,
     'linkNote' => SyncLinkFile.decode(text).id,
+    'pulseLayout' => _pulseLayoutId(text),
+    'annualFocus' => SyncAnnualFocus.decode(text).id,
     'sticker' => SyncSticker.decode(text).id,
     'canvasNode' => SyncCanvasPlacement.decode(text).id,
     'canvasBoard' => SyncCanvasBoard.decode(text).id,
@@ -80,6 +88,12 @@ class SyncPayload {
     'resourcePin' => SyncResourcePin.decode(text).id,
     _ => throw const FormatException('Unsupported entity type.'),
   };
+
+  static String _pulseLayoutId(String text) {
+    SyncPulseLayout.decode(text);
+    return SyncPulseLayout.id;
+  }
+
   static List<String> dependencies(String type, String text) {
     if (type == 'resourcePin') {
       return [key('project', SyncResourcePin.decode(text).projectId)];

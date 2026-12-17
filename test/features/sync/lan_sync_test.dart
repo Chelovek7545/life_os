@@ -11,12 +11,17 @@ import 'package:life_os/features/habits/data/habits_dao.dart';
 import 'package:life_os/features/lifegraph/data/graph_notes_repository.dart';
 import 'package:life_os/features/lifegraph/data/canvas_graph_data.dart';
 import 'package:life_os/features/lifegraph/data/graph_storage_repository.dart';
+import 'package:life_os/features/lifegraph/data/pulse_board_layout_store.dart';
+import 'package:life_os/features/lifegraph/presentation/pulse_board_layout.dart';
+import 'package:life_os/features/settings/annual_focus_store.dart';
 import 'package:life_os/features/sync/data/drift_sync_store.dart';
 import 'package:life_os/features/sync/data/drift_conflict_sessions.dart';
 import 'package:life_os/features/sync/data/sync_canvas_boards.dart';
 import 'package:life_os/features/sync/data/sync_canvas_attachments.dart';
 import 'package:life_os/features/sync/data/sync_markdown_files.dart';
 import 'package:life_os/features/sync/data/sync_link_files.dart';
+import 'package:life_os/features/sync/data/sync_pulse_layouts.dart';
+import 'package:life_os/features/sync/data/sync_annual_focus.dart';
 import 'package:life_os/features/tasks/data/tasks_dao.dart';
 import 'package:life_os/features/tasks/data/tasks_repository.dart';
 import 'package:lifegraph_plugin/graph_storage_settings.dart';
@@ -907,6 +912,198 @@ void main() {
       expect(await b.conflicts(), isEmpty);
       await a.synchronize(a.state.peers.single.id);
       expect(a.state.run!.transfer!.total, 0);
+    },
+  );
+
+  test(
+    'Pulse layouts sync in both directions only when both peers opt in',
+    () async {
+      final desktop = PulseBoardLayoutStore();
+      final phone = PulseBoardLayoutStore(preferenceKey: 'phone_pulse_layouts');
+      final initial = PulseBoardLayouts(PulseBoardLayout.daily, {
+        'Personal overview': PulseBoardLayout.overview,
+      });
+      SharedPreferences.setMockInitialValues({
+        desktop.preferenceKey: jsonEncode(initial.toJson()),
+      });
+      LanSyncService withLayouts(
+        DriftSyncStore data,
+        MemorySyncSecrets secrets,
+        SyncTlsMaterial cert,
+        PulseBoardLayoutStore layouts,
+      ) => LanSyncService(
+        data: data,
+        secrets: secrets,
+        deviceName: cert.deviceId,
+        options: options(cert),
+        reconcileSelectedFiles: (sections, {required afterReceive}) async {
+          if (sections.contains(SyncSection.pulseLayout)) {
+            await SyncPulseLayouts(data, layouts).reconcile();
+          }
+          return true;
+        },
+      );
+
+      await a.stop();
+      await b.stop();
+      a = withLayouts(aData, aSecrets, certA, desktop);
+      b = withLayouts(bData, bSecrets, certB, phone);
+      await a.start();
+      await b.start();
+      await pair();
+      final peerId = b.state.peers.single.id;
+      final all = SyncSection.values.toSet();
+      final withoutLayouts = all.difference({SyncSection.pulseLayout});
+
+      await b.setSyncSections(withoutLayouts);
+      final task = Task.blank().copyWith(title: 'Bring the charger');
+      await TasksRepository(TasksDao(aDb, journal: aData)).addTask(task);
+      await b.synchronize(peerId);
+      expect(await phone.read(), isNull);
+      expect(await bDb.select(bDb.tasks).get(), hasLength(1));
+
+      await b.setSyncSections(all);
+      await b.synchronize(peerId);
+      expect(phone.changes.value?.toJson(), initial.toJson());
+      expect((await phone.read())?.toJson(), initial.toJson());
+
+      final edited = PulseBoardLayouts(PulseBoardLayout.overview, {});
+      await a.setSyncSections(withoutLayouts);
+      await phone.runExclusive(() => phone.write(edited));
+      await b.synchronize(peerId);
+      expect((await desktop.read())?.toJson(), initial.toJson());
+
+      await a.setSyncSections(all);
+      await b.synchronize(peerId);
+      expect(desktop.changes.value?.toJson(), edited.toJson());
+      expect((await desktop.read())?.toJson(), edited.toJson());
+      expect(await a.conflicts(), isEmpty);
+      expect(await b.conflicts(), isEmpty);
+
+      final desktopEdit = PulseBoardLayouts(PulseBoardLayout.overview, {
+        'Desktop': PulseBoardLayout.daily,
+      });
+      final phoneEdit = PulseBoardLayouts(PulseBoardLayout.daily, {
+        'Phone': PulseBoardLayout.overview,
+      });
+      await desktop.runExclusive(() => desktop.write(desktopEdit));
+      await phone.runExclusive(() => phone.write(phoneEdit));
+      await b.synchronize(peerId);
+      expect((await desktop.read())?.toJson(), desktopEdit.toJson());
+      expect((await phone.read())?.toJson(), phoneEdit.toJson());
+      final versions = (await b.conflicts()).values.single;
+      expect(versions, hasLength(2));
+      final selected = versions.singleWhere(
+        (version) =>
+            version.payload == SyncPulseLayout.encode(phoneEdit.toJson()),
+      );
+      final basis = versions.map((version) => version.id).toSet();
+      await b.setSyncSections(withoutLayouts);
+      expect(await b.conflicts(), isEmpty);
+      expect(b.state.conflictCount, 0);
+      await expectLater(
+        b.resolve(selected, basis),
+        throwsA(isA<LocalSyncException>()),
+      );
+      await b.setSyncSections(all);
+      await b.resolve(selected, basis);
+      await b.synchronize(peerId);
+      expect((await desktop.read())?.toJson(), phoneEdit.toJson());
+      expect(await a.conflicts(), isEmpty);
+      expect(await b.conflicts(), isEmpty);
+    },
+  );
+
+  test(
+    'annual focus sync preserves order, isolates years and respects both switches',
+    () async {
+      final desktop = AnnualFocusStore();
+      final phone = AnnualFocusStore(keyPrefix: 'phone_annual_focus_');
+      const current = ['writing', 'training', 'reading'];
+      const next = ['design'];
+      SharedPreferences.setMockInitialValues({
+        '${desktop.keyPrefix}2026': current,
+        '${desktop.keyPrefix}2027': next,
+      });
+      await desktop.load();
+
+      LanSyncService withAnnualFocus(
+        DriftSyncStore data,
+        MemorySyncSecrets secrets,
+        SyncTlsMaterial cert,
+        AnnualFocusStore selections,
+      ) => LanSyncService(
+        data: data,
+        secrets: secrets,
+        deviceName: cert.deviceId,
+        options: options(cert),
+        reconcileSelectedFiles: (sections, {required afterReceive}) async {
+          if (sections.contains(SyncSection.annualFocus)) {
+            await SyncAnnualFocusSelections(data, selections).reconcile();
+          }
+          return true;
+        },
+      );
+
+      await a.stop();
+      await b.stop();
+      a = withAnnualFocus(aData, aSecrets, certA, desktop);
+      b = withAnnualFocus(bData, bSecrets, certB, phone);
+      await a.start();
+      await b.start();
+      await pair();
+      final peerId = b.state.peers.single.id;
+      const enabled = {SyncSection.tasks, SyncSection.annualFocus};
+      const paused = {SyncSection.tasks};
+      await a.setSyncSections(enabled);
+      await b.setSyncSections(paused);
+      await TasksRepository(
+        TasksDao(aDb, journal: aData),
+      ).addTask(Task.blank().copyWith(title: 'Bring the charger'));
+      await b.synchronize(peerId);
+      expect(await phone.read(), isEmpty);
+      expect(await bDb.select(bDb.tasks).get(), hasLength(1));
+
+      await b.setSyncSections(enabled);
+      await b.synchronize(peerId);
+      expect(phone.selection.value, {2026: current, 2027: next});
+
+      final reordered = current.reversed.toList();
+      await phone.save(2026, reordered);
+      await a.setSyncSections(paused);
+      await b.synchronize(peerId);
+      expect(desktop.selection.value[2026], current);
+      await a.setSyncSections(enabled);
+      await b.synchronize(peerId);
+      expect(desktop.selection.value, {2026: reordered, 2027: next});
+
+      await desktop.save(2026, []);
+      await phone.save(2027, ['design', 'music']);
+      await b.synchronize(peerId);
+      expect(phone.selection.value, {
+        2027: ['design', 'music'],
+      });
+      expect(await desktop.read(), await phone.read());
+      expect((await phone.read())[2026], isEmpty);
+
+      await desktop.save(2027, ['music', 'design']);
+      await phone.save(2027, ['design']);
+      await b.synchronize(peerId);
+      final conflicts = await b.conflicts();
+      expect(conflicts.keys, ['annualFocus/2027']);
+      final versions = conflicts.values.single;
+      final chosen = versions.singleWhere(
+        (version) =>
+            SyncAnnualFocus.decode(version.payload!).goalIds.length == 1,
+      );
+      await b.setSyncSections(paused);
+      expect(await b.conflicts(), isEmpty);
+      expect(b.state.conflictCount, 0);
+      await b.setSyncSections(enabled);
+      await b.resolve(chosen, versions.map((version) => version.id).toSet());
+      await b.synchronize(peerId);
+      expect(desktop.selection.value, {2027: next});
+      expect(await b.conflicts(), isEmpty);
     },
   );
 

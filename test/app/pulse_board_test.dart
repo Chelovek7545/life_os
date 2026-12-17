@@ -2,6 +2,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:life_os/features/lifegraph/data/pulse_board_layout_store.dart';
 import 'package:life_os/features/lifegraph/presentation/pulse_board_layout.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/pulse_board.dart';
 import 'package:life_os/l10n/app_localizations.dart';
@@ -45,6 +46,7 @@ void main() {
     'resize, save a named layout, restore it, and add from the library',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
+      final store = PulseBoardLayoutStore();
       tester.view.physicalSize = const Size(1280, 860);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -70,7 +72,9 @@ void main() {
         locale: const Locale('ru'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: PulseBoard(widgets: widgets)),
+        home: Scaffold(
+          body: PulseBoard(widgets: widgets, layoutStore: store),
+        ),
       );
       final canvases = find.byKey(const ValueKey('pulse.board.tile.canvases'));
       final statistics = find.byKey(
@@ -164,6 +168,20 @@ void main() {
       expect(canvases, findsOneWidget);
       await tester.tap(find.text('Готово'));
       await tester.pumpAndSettle();
+      await store.runExclusive(
+        () => store.write(
+          PulseBoardLayouts(PulseBoardLayout.overview, {
+            'Макет с телефона': PulseBoardLayout.daily,
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getSize(statistics).height, statsBefore);
+      expect(tester.getSize(habits).height, before);
+      await tester.tap(find.byTooltip('Макеты Pulse'));
+      await tester.pumpAndSettle();
+      expect(find.text('Макет с телефона'), findsOneWidget);
+      expect(find.text('Мой обзор'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
