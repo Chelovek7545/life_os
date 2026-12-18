@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/app.dart';
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
@@ -37,6 +39,15 @@ void main() {
         final model = tester.widget<LifeGraphScreen>(screen).viewModel;
 
         await tester.tap(find.byTooltip('Add card'));
+        await tester.pumpAndSettle();
+        expect(find.text('Create task'), findsNothing);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        await tester.tapAt(
+          tester.getCenter(screen),
+          kind: PointerDeviceKind.mouse,
+          buttons: kSecondaryMouseButton,
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Create task'));
         await tester.pumpAndSettle();

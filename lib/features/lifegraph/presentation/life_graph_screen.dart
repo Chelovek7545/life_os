@@ -23,6 +23,7 @@ import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
+import 'package:life_os/core/ui/scroll/header_glass.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
@@ -114,6 +115,8 @@ enum _CanvasFileMenuAction { open, delete, addToFilterGroup }
 
 enum _CanvasTool { pointer, hand, frame }
 
+enum _InsertionPanel { add, note }
+
 class _PendingCanvasChild {
   _PendingCanvasChild({
     required this.parentId,
@@ -155,6 +158,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   late final _canvasSearch = CanvasSearchController();
   final _editorBoundsKey = GlobalKey();
   final _toolsBoundsKey = GlobalKey();
+  final _insertionTapGroup = Object();
+  final _insertionFocus = FocusNode(debugLabel: 'Canvas insertion panel');
+  _InsertionPanel? _insertionPanel;
   String? _syncedSphereId;
   bool _allowPop = false;
   bool _closing = false;
@@ -381,6 +387,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   @override
   void dispose() {
+    _insertionFocus.dispose();
     _saveCurrentCamera();
     widget.viewModel.canvasDisplayOptions.removeListener(
       _onSavedDisplayChanged,
@@ -986,39 +993,181 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             left: 14,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: GlassPanel(
-                key: _toolsBoundsKey,
-                padding: const EdgeInsets.all(4),
-                child: SingleChildScrollView(
-                  key: const ValueKey('canvas-tools'),
-                  primary: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      tool(
-                        Icons.sticky_note_2_outlined,
-                        context.l10n.canvasNotes,
-                        () => _searchCanvas(notesOnly: true),
+              child: TapRegion(
+                groupId: _insertionTapGroup,
+                child: Stack(
+                  key: _toolsBoundsKey,
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Positioned.fill(
+                      child: IgnorePointer(
+                        child: GlassPanel(child: SizedBox.expand()),
                       ),
-                      tool(
-                        Icons.pan_tool_outlined,
-                        context.l10n.handTool,
-                        () => _toggleCanvasTool(_CanvasTool.hand),
-                        active: _canvasTool == _CanvasTool.hand,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Column(
+                          key: const ValueKey('canvas-tools'),
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            tool(
+                              Icons.find_in_page_outlined,
+                              context.l10n.canvasNotes,
+                              () => _searchCanvas(notesOnly: true),
+                            ),
+                            tool(
+                              Icons.pan_tool_outlined,
+                              context.l10n.handTool,
+                              () => _toggleCanvasTool(_CanvasTool.hand),
+                              active: _canvasTool == _CanvasTool.hand,
+                            ),
+                            tool(
+                              Icons.select_all,
+                              context.l10n.boxSelection,
+                              () => _toggleCanvasTool(_CanvasTool.frame),
+                              active: _canvasTool == _CanvasTool.frame,
+                            ),
+                            tool(
+                              Icons.note_add_outlined,
+                              context.l10n.addGraphNote,
+                              () => _toggleInsertionPanel(_InsertionPanel.note),
+                              active: _insertionPanel == _InsertionPanel.note,
+                            ),
+                            tool(
+                              Icons.add,
+                              context.l10n.addCard,
+                              _showAddCanvasObjects,
+                              active: _insertionPanel == _InsertionPanel.add,
+                            ),
+                          ],
+                        ),
                       ),
-                      tool(
-                        Icons.select_all,
-                        context.l10n.boxSelection,
-                        () => _toggleCanvasTool(_CanvasTool.frame),
-                        active: _canvasTool == _CanvasTool.frame,
-                      ),
-                      tool(
-                        Icons.add,
-                        context.l10n.addCard,
-                        _showAddCanvasObjects,
-                      ),
-                    ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 14 + toolSize + 8 + 8,
+            top: toolInset,
+            bottom: toolInset,
+            width: math.min(
+              360,
+              math.max(0, constraints.maxWidth - toolSize - 58),
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TapRegion(
+                groupId: _insertionTapGroup,
+                onTapOutside: (_) => _closeInsertionPanel(),
+                child: Focus(
+                  focusNode: _insertionFocus,
+                  canRequestFocus: _insertionPanel != null,
+                  onKeyEvent: (_, event) {
+                    if (event is KeyDownEvent &&
+                        event.logicalKey == LogicalKeyboardKey.escape) {
+                      _closeInsertionPanel();
+                      return KeyEventResult.handled;
+                    }
+                    return KeyEventResult.ignored;
+                  },
+                  child: AnimatedSwitcher(
+                    key: const ValueKey('canvas-insertion-motion'),
+                    duration:
+                        _display.animations &&
+                            !MediaQuery.disableAnimationsOf(context)
+                        ? const Duration(milliseconds: 220)
+                        : Duration.zero,
+                    reverseDuration:
+                        _display.animations &&
+                            !MediaQuery.disableAnimationsOf(context)
+                        ? const Duration(milliseconds: 160)
+                        : Duration.zero,
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.centerLeft,
+                      clipBehavior: Clip.none,
+                      children: [...previous, ?current],
+                    ),
+                    transitionBuilder: (child, animation) {
+                      final inactive = child.key != ValueKey(_insertionPanel);
+                      return IgnorePointer(
+                        ignoring: inactive,
+                        child: ExcludeSemantics(
+                          excluding: inactive,
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(-.04, 0),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: ScaleTransition(
+                                alignment: Alignment.centerLeft,
+                                scale: Tween<double>(
+                                  begin: .96,
+                                  end: 1,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    child: _insertionPanel == null
+                        ? null
+                        : KeyedSubtree(
+                            key: ValueKey(_insertionPanel),
+                            child: BackdropGroup(
+                              child: HeaderGlass(
+                                child: Material(
+                                  key: const ValueKey('canvas-insertion-panel'),
+                                  color: AppColors.surfaceContainer.withValues(
+                                    alpha: .94,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(24),
+                                    side: BorderSide(
+                                      color: AppColors.borderGlass,
+                                    ),
+                                  ),
+                                  child: _insertionPanel == _InsertionPanel.note
+                                      ? GraphNoteCreationOptions(
+                                          twoColumnGrid: true,
+                                          canCreateMarkdown: widget
+                                              .viewModel
+                                              .canCreateMarkdown,
+                                          onClose: _closeInsertionPanel,
+                                          onSelected: (choice) {
+                                            _closeInsertionPanel();
+                                            unawaited(
+                                              _createNoteFromChoice(choice),
+                                            );
+                                          },
+                                        )
+                                      : CanvasAddPanel(
+                                          editors: GraphNodeDialogs(
+                                            registry:
+                                                widget.viewModel.nodeEditors,
+                                            commands: widget.viewModel.commands,
+                                          ).standaloneEditors,
+                                          onClose: _closeInsertionPanel,
+                                          onSelected: (choice) {
+                                            _closeInsertionPanel();
+                                            unawaited(_selectCanvasAdd(choice));
+                                          },
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -1095,6 +1244,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   }
 
   void _closeCanvasMenus() {
+    _closeInsertionPanel();
     if (_canvasSwitchMenu.isOpen) _canvasSwitchMenu.close();
     if (_displayMenu.isOpen) _displayMenu.close();
     if (_filterMenu.isOpen) _filterMenu.close();
@@ -1107,6 +1257,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   }
 
   void _searchCanvas({bool notesOnly = false}) {
+    _closeInsertionPanel();
     if (_canvasSwitchMenu.isOpen) _canvasSwitchMenu.close();
     if (_displayMenu.isOpen) _displayMenu.close();
     if (_filterMenu.isOpen) _filterMenu.close();
@@ -1325,7 +1476,29 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     }
   }
 
-  Future<void> _showAddCanvasObjects() async {
+  void _closeInsertionPanel() {
+    if (_insertionPanel != null && mounted) {
+      _insertionFocus.unfocus();
+      setState(() => _insertionPanel = null);
+    }
+  }
+
+  void _toggleInsertionPanel(_InsertionPanel panel) {
+    final next = _insertionPanel == panel ? null : panel;
+    _closeCanvasMenus();
+    setState(() => _insertionPanel = next);
+    if (next != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _insertionPanel == next) {
+          _insertionFocus.requestFocus();
+        }
+      });
+    }
+  }
+
+  void _showAddCanvasObjects() => _toggleInsertionPanel(_InsertionPanel.add);
+
+  Future<void> _selectCanvasAdd(Object action) async {
     final model = widget.viewModel;
     if (model.isClosing) return;
     final point =
@@ -1338,26 +1511,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       registry: model.nodeEditors,
       commands: model.commands,
     );
-    final action = await showCanvasAddDialog(
-      context,
-      editors: dialogs.standaloneEditors,
-    );
-    if (!mounted || widget.viewModel != model || model.isClosing) return;
-    if (action == CanvasAddAction.note) {
-      await _showCreateNoteOptions(context);
-    } else if (action == CanvasAddAction.existingObject) {
+    if (action == CanvasAddAction.existingObject) {
       await _pickCanvasEntity(point);
     } else if (action == CanvasAddAction.frame) {
       await _changeBoardPlacement(
         () => model.createCanvasFrame(point, centered: true),
-      );
-    } else if (action == CanvasAddAction.image ||
-        action == CanvasAddAction.spreadsheet) {
-      await _importCanvasFiles(
-        action == CanvasAddAction.image
-            ? CanvasAttachmentKind.image
-            : CanvasAttachmentKind.spreadsheet,
-        point,
       );
     } else if (action == CanvasAddAction.fileLibrary) {
       await _placeLibraryFile(point);
@@ -1365,27 +1523,6 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       await _showStandaloneCanvasForm(dialogs, action, point);
     }
   }
-
-  Future<void> _importCanvasFiles(CanvasAttachmentKind kind, Offset point) =>
-      _changeBoardPlacement(() async {
-        final model = widget.viewModel;
-        final selected =
-            await (widget.pickAttachments?.call(kind) ??
-                openFiles(
-                  acceptedTypeGroups: [
-                    XTypeGroup(
-                      label: kind == CanvasAttachmentKind.image
-                          ? 'Images'
-                          : 'Excel / CSV',
-                      extensions: kind == CanvasAttachmentKind.image
-                          ? ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']
-                          : ['xlsx', 'xls', 'csv'],
-                    ),
-                  ],
-                ));
-        if (!mounted || widget.viewModel != model || model.isClosing) return;
-        await _addCanvasFiles(selected, point);
-      });
 
   Future<void> _addCanvasFiles(Iterable<XFile> files, Offset point) async {
     final model = widget.viewModel;
@@ -2099,6 +2236,10 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   }
 
   Future<void> _showCreateNoteOptions(BuildContext context) async {
+    if (widget.viewModel.isIndependentCanvas) {
+      _toggleInsertionPanel(_InsertionPanel.note);
+      return;
+    }
     final choice = await showGraphNoteCreationDialog(
       context,
       canCreateMarkdown: widget.viewModel.canCreateMarkdown,
@@ -2106,7 +2247,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
     if (choice == null) return;
     if (!context.mounted) return;
+    await _createNoteFromChoice(choice);
+  }
 
+  Future<void> _createNoteFromChoice(GraphNoteCreation choice) async {
+    if (!mounted || widget.viewModel.isClosing) return;
     if (choice == GraphNoteCreation.sticker) {
       widget.viewModel.createNote(
         position: widget.viewModel.isIndependentCanvas
@@ -2126,10 +2271,10 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
             model.createMarkdownNote(title: value.title, text: value.text),
       );
       if (path != null && mounted) {
-        ScaffoldMessenger.of(this.context).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              this.context.l10n.graphNoteCreated(
+              context.l10n.graphNoteCreated(
                 AndroidGraphFiles.displayPath(path),
               ),
             ),

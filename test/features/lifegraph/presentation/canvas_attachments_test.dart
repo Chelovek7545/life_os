@@ -1028,7 +1028,38 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Добавить карточку'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() => tester.tap(find.text('Добавить фото')));
+    expect(find.text('Добавить фото'), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
+    await tester.tap(find.byTooltip('Закрыть'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final photo = File(p.join(temporary.path, 'Фото.png'));
+      await photo.writeAsBytes(_image);
+      final point = tester
+          .widget<graph.GraphView>(find.byType(graph.GraphView))
+          .camera!
+          .screenViewport!
+          .center;
+      final native = Platform.isWindows || Platform.isAndroid
+          ? point * tester.view.devicePixelRatio
+          : point;
+      const channel = MethodChannel('desktop_drop');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(
+          MethodCall('entered', [native.dx, native.dy]),
+        ),
+        null,
+      );
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(
+          MethodCall('performOperation', [photo.path]),
+        ),
+        null,
+      );
+    });
     await _until(tester, find.byType(CanvasAttachmentPreview));
     await _until(tester, find.byType(Image));
     await tester.pumpAndSettle();

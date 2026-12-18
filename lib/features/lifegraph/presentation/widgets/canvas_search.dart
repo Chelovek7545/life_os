@@ -224,10 +224,12 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                     maxWidth: width,
                     child: Row(
                       children: [
-                        const SizedBox(
+                        SizedBox(
                           width: 38,
                           child: Icon(
-                            Icons.search,
+                            widget.controller.notesOnly
+                                ? Icons.find_in_page_outlined
+                                : Icons.search,
                             size: 19,
                             color: AppColors.primary,
                           ),

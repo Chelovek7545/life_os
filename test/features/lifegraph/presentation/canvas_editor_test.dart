@@ -10,7 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:goals_api/goals_api.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
-import 'package:graph_components/graph_components.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/pill_switcher.dart';
@@ -615,6 +614,190 @@ void main() {
     await disposeTestApp(tester, app);
   });
 
+  testWidgets('note creation opens beside the tools and inserts a sticker', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1100, 740);
+    addTearDown(tester.view.reset);
+    final oldBlur = SettingsService.hasBlur.value;
+    SettingsService.hasBlur.value = true;
+    addTearDown(() => SettingsService.hasBlur.value = oldBlur);
+    final oldShadows = debugDisableShadows;
+    debugDisableShadows = false;
+    addTearDown(() => debugDisableShadows = oldShadows);
+    final (app, editor) = (await tester.runAsync(() async {
+      final app = await createTestApp(enableObsidian: false);
+      final board = await app.pulseScreenViewModel.createCanvas(
+        title: 'Заметки',
+      );
+      return (app, await app.pulseScreenViewModel.openCanvas(board));
+    }))!;
+    addTearDown(() => disposeTestApp(tester, app));
+    final capture = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: RepaintBoundary(
+          key: capture,
+          child: LifeGraphScreen(viewModel: editor),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const ValueKey('canvas-insertion-panel'));
+    final note = find.byTooltip('Добавить заметку');
+    final add = find.byTooltip('Добавить карточку');
+    expect(
+      find.ancestor(of: note, matching: find.byType(SingleChildScrollView)),
+      findsNothing,
+    );
+    final motion = find.byKey(const ValueKey('canvas-insertion-motion'));
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find
+              .descendant(of: motion, matching: find.byType(FadeTransition))
+              .first,
+        )
+        .opacity
+        .value;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    // Sample beyond the glass surface, not just beyond the scroll viewport.
+    final edge = tester.getRect(note).centerRight + const Offset(5, 0);
+    Future<List<int>?> edgePixel() => tester.runAsync(() async {
+      final boundary =
+          capture.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage();
+      final bytes = (await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      ))!.buffer.asUint8List();
+      final pixel = <int>[
+        for (var y = edge.dy.floor() - 20; y <= edge.dy.floor() + 5; y++)
+          for (var x = edge.dx.floor(); x < edge.dx.floor() + 12; x++)
+            ...bytes.sublist(
+              (y * image.width + x) * 4,
+              (y * image.width + x) * 4 + 4,
+            ),
+      ];
+      image.dispose();
+      return pixel;
+    });
+    final beforeHover = await edgePixel();
+    await mouse.moveTo(tester.getCenter(note));
+    await tester.pumpAndSettle();
+    expect(await edgePixel(), isNot(equals(beforeHover)));
+    debugDisableShadows = oldShadows;
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(note).top,
+      greaterThan(tester.getRect(find.byTooltip('Выделение рамкой')).bottom),
+    );
+    expect(tester.getRect(note).bottom, lessThan(tester.getRect(add).top));
+    await tester.tap(note);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(
+      tester.getRect(panel).left,
+      greaterThan(
+        tester.getRect(find.byKey(const ValueKey('canvas-tools'))).right,
+      ),
+    );
+    for (final title in [
+      'Пустой стикер',
+      'Из Obsidian',
+      'Из Markdown-хранилища',
+      'Создать .md',
+    ]) {
+      expect(find.text(title), findsOneWidget);
+    }
+    Rect tile(String title) => tester.getRect(
+      find
+          .ancestor(
+            of: find.text(title),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
+    );
+    final stickerTile = tile('Пустой стикер');
+    final obsidianTile = tile('Из Obsidian');
+    final libraryTile = tile('Из Markdown-хранилища');
+    final markdownTile = tile('Создать .md');
+    expect(stickerTile.top, closeTo(obsidianTile.top, .01));
+    expect(libraryTile.top, closeTo(markdownTile.top, .01));
+    expect(libraryTile.top, greaterThan(stickerTile.bottom));
+    expect(stickerTile.left, closeTo(libraryTile.left, .01));
+    expect(obsidianTile.left, closeTo(markdownTile.left, .01));
+    await tester.tap(note);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(panel, findsOneWidget);
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    await tester.tap(add);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(opacity(), inExclusiveRange(0, 1));
+    // Interrupt the opening animation by switching directly to notes.
+    await tester.tap(note);
+    await tester.pumpAndSettle();
+    expect(find.text('Добавить из списка'), findsNothing);
+    await tester.tap(note);
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    await tester.tap(note);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(1000, 500));
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    await tester.tap(find.byTooltip('Заметки канваса'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.find_in_page_outlined), findsNWidgets(2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(360, 460);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpAndSettle();
+    await tester.tap(note);
+    await tester.pump();
+    expect(opacity(), 1);
+    await tester.tap(note);
+    await tester.pump();
+    expect(panel, findsNothing);
+    await tester.tap(note);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(panel).right, lessThanOrEqualTo(360));
+    expect(tester.getRect(panel).bottom, lessThanOrEqualTo(460));
+    await tester.ensureVisible(find.text('Пустой стикер'));
+    await tester.tap(find.text('Пустой стикер'));
+    await _until(tester, find.byType(graph.DefaultNoteCard));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(editor.notes, hasLength(1));
+    expect(panel, findsNothing);
+    tester.view.physicalSize = const Size(360, 220);
+    await tester.pumpAndSettle();
+    final toolBounds = tester.getRect(
+      find.byKey(const ValueKey('canvas-tools')),
+    );
+    expect(toolBounds.top, greaterThanOrEqualTo(0));
+    expect(toolBounds.bottom, lessThanOrEqualTo(220));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('creates tasks and projects directly on a canvas', (
     tester,
   ) async {
@@ -651,12 +834,30 @@ void main() {
     await tester.tap(find.byTooltip('Добавить карточку'));
     await tester.pumpAndSettle();
     expect(canvasText('Добавить из списка'), findsOneWidget);
+    expect(canvasText('Создать задачу'), findsNothing);
+    expect(canvasText('Создать проект'), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
+    final insertion = find.byKey(const ValueKey('canvas-insertion-panel'));
+    final tools = find.byKey(const ValueKey('canvas-tools'));
+    expect(
+      tester.getRect(insertion).left,
+      greaterThan(tester.getRect(tools).right),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(insertion, findsNothing);
+    await tester.tapAt(
+      const Offset(250, 200),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(canvasText('Создать задачу'));
     await tester.pumpAndSettle();
     await submit('Задача с канваса');
 
     await tester.tapAt(
-      const Offset(250, 200),
+      const Offset(750, 200),
       kind: PointerDeviceKind.mouse,
       buttons: kSecondaryMouseButton,
     );
@@ -1564,8 +1765,10 @@ void main() {
       matching: find.byElementPredicate((element) {
         final w = element.widget;
         return w is GraphTaskProgress ||
-            (w is Semantics && w.properties.value == '50%' &&
-             element.findAncestorWidgetOfExactType<GraphTaskProgress>() == null);
+            (w is Semantics &&
+                w.properties.value == '50%' &&
+                element.findAncestorWidgetOfExactType<GraphTaskProgress>() ==
+                    null);
       }),
     );
     final goalProgress = find.descendant(
@@ -1577,8 +1780,10 @@ void main() {
       matching: find.byElementPredicate((element) {
         final w = element.widget;
         return w is GraphTaskProgress ||
-            (w is Semantics && w.properties.value == '50%' &&
-             element.findAncestorWidgetOfExactType<GraphTaskProgress>() == null);
+            (w is Semantics &&
+                w.properties.value == '50%' &&
+                element.findAncestorWidgetOfExactType<GraphTaskProgress>() ==
+                    null);
       }),
     );
     final deadline = find.byWidgetPredicate(
@@ -1589,8 +1794,12 @@ void main() {
     expect(projectProgress, findsOneWidget);
     expect(projectScale, findsOneWidget);
     final projectValue = tester.widget(projectScale);
-    expect(projectValue is GraphTaskProgress ? projectValue.graphPaintProgress :
-        (projectValue as Semantics).properties.value, projectValue is GraphTaskProgress ? .5 : '50%');
+    expect(
+      projectValue is GraphTaskProgress
+          ? projectValue.graphPaintProgress
+          : (projectValue as Semantics).properties.value,
+      projectValue is GraphTaskProgress ? .5 : '50%',
+    );
     expect(goalProgress, findsNothing);
     expect(goalScale, findsNothing);
     expect(deadline, findsOneWidget);
@@ -1614,8 +1823,12 @@ void main() {
     expect(goalProgress, findsOneWidget);
     expect(goalScale, findsOneWidget);
     final goalValue = tester.widget(goalScale);
-    expect(goalValue is GraphTaskProgress ? goalValue.graphPaintProgress :
-        (goalValue as Semantics).properties.value, goalValue is GraphTaskProgress ? .5 : '50%');
+    expect(
+      goalValue is GraphTaskProgress
+          ? goalValue.graphPaintProgress
+          : (goalValue as Semantics).properties.value,
+      goalValue is GraphTaskProgress ? .5 : '50%',
+    );
     expect(deadline, findsOneWidget);
   });
 

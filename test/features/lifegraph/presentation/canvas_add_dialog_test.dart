@@ -26,66 +26,55 @@ void main() {
           child: child!,
         ),
         home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () async => onSelect(
-                await showCanvasAddDialog(
-                  context,
+          body: Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 68, top: 24, bottom: 24),
+              child: SizedBox(
+                width: 360,
+                child: CanvasAddPanel(
                   editors: [taskEditor, projectEditor],
+                  onSelected: onSelect,
+                  onClose: () {},
                 ),
               ),
-              child: const Text('Открыть'),
             ),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('Открыть'));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('lays out paired actions on a wide canvas', (tester) async {
-    Object? selected;
-    await open(
+  for (final (size, scale) in [
+    (const Size(1000, 720), 1.0),
+    (const Size(360, 460), 1.5),
+  ]) {
+    testWidgets('insertion panel keeps remaining actions reachable at $size', (
       tester,
-      viewport: const Size(1000, 720),
-      onSelect: (value) => selected = value,
-    );
-
-    final task = tester.getTopLeft(find.text('Создать задачу'));
-    final project = tester.getTopLeft(find.text('Создать проект'));
-    expect(task.dy, project.dy);
-    expect(task.dx, lessThan(project.dx));
-    await tester.tap(find.text('Создать проект'));
-    await tester.pumpAndSettle();
-    expect(selected, same(projectEditor));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('keeps actions reachable with large text on a narrow canvas', (
-    tester,
-  ) async {
-    Object? selected;
-    await open(
-      tester,
-      viewport: const Size(360, 460),
-      textScale: 1.5,
-      onSelect: (value) => selected = value,
-    );
-
-    final task = tester.getTopLeft(find.text('Создать задачу'));
-    final project = tester.getTopLeft(find.text('Создать проект'));
-    expect(task.dx, project.dx);
-    expect(task.dy, lessThan(project.dy));
-    final note = find.text('Добавить заметку');
-    await tester.ensureVisible(note);
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Закрыть').hitTestable(), findsOneWidget);
-    await tester.tap(note);
-    await tester.pumpAndSettle();
-    expect(selected, CanvasAddAction.note);
-    expect(tester.takeException(), isNull);
-  });
+    ) async {
+      Object? selected;
+      await open(
+        tester,
+        viewport: size,
+        textScale: scale,
+        onSelect: (value) => selected = value,
+      );
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.text('Создать задачу'), findsNothing);
+      expect(find.text('Создать проект'), findsNothing);
+      expect(find.text('Добавить заметку'), findsNothing);
+      expect(find.text('Добавить фото'), findsNothing);
+      expect(find.byIcon(Icons.table_chart_outlined), findsNothing);
+      expect(find.text('Добавить из списка'), findsOneWidget);
+      final frame = find.text('Создать рамку');
+      await tester.ensureVisible(frame);
+      await tester.pumpAndSettle();
+      await tester.tap(frame);
+      expect(selected, CanvasAddAction.frame);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
 
 GraphNodeEditor _editor(String kind, String label) => GraphNodeEditor(

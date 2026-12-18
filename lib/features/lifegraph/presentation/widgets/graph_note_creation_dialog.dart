@@ -11,234 +11,235 @@ Future<GraphNoteCreation?> showGraphNoteCreationDialog(
   required bool canCreateMarkdown,
 }) => showDialog<GraphNoteCreation>(
   context: context,
-  builder: (_) =>
-      _GraphNoteCreationDialog(canCreateMarkdown: canCreateMarkdown),
+  builder: (context) => Dialog(
+    backgroundColor: Colors.transparent,
+    surfaceTintColor: Colors.transparent,
+    elevation: 0,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 740),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF242123), Color(0xFF171619), Color(0xFF211B1B)],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: .15)),
+          boxShadow: [
+            BoxShadow(
+              color: AppGraphThemes.dark.shadow,
+              blurRadius: 34,
+              offset: const Offset(0, 14),
+            ),
+          ],
+        ),
+        child: GraphNoteCreationOptions(
+          canCreateMarkdown: canCreateMarkdown,
+          onClose: () => Navigator.pop(context),
+          onSelected: (choice) => Navigator.pop(context, choice),
+        ),
+      ),
+    ),
+  ),
 );
 
-class _GraphNoteCreationDialog extends StatelessWidget {
-  const _GraphNoteCreationDialog({required this.canCreateMarkdown});
+class GraphNoteCreationOptions extends StatelessWidget {
+  const GraphNoteCreationOptions({
+    super.key,
+    required this.canCreateMarkdown,
+    required this.onClose,
+    required this.onSelected,
+    this.twoColumnGrid = false,
+  });
   final bool canCreateMarkdown;
+  final VoidCallback onClose;
+  final ValueChanged<GraphNoteCreation> onSelected;
+  final bool twoColumnGrid;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppGraphThemes.dark;
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 740),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF242123), Color(0xFF171619), Color(0xFF211B1B)],
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(18),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final narrow = width < 480;
+          final scaler = MediaQuery.textScalerOf(context);
+          final wide =
+              !twoColumnGrid &&
+              width >= math.max(600, scaler.scale(150) * 4 + 30);
+          final twoColumns =
+              twoColumnGrid ||
+              width >= math.max(420, scaler.scale(150) * 2 + 10);
+          final height = math.max(104.0, scaler.scale(72) + 32);
+          final heading = Text(
+            context.l10n.addGraphNote,
+            style: AppTypography.bodyMd.copyWith(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: palette.text,
+              height: 1.25,
             ),
-            border: Border.all(color: Colors.white.withValues(alpha: .15)),
-            boxShadow: [
-              BoxShadow(
-                color: palette.shadow,
-                blurRadius: 34,
-                offset: const Offset(0, 14),
+          );
+          final subtitle = Text(
+            context.l10n.chooseNoteSource,
+            style: AppTypography.bodySm.copyWith(
+              color: const Color(0xFFB8B5BE),
+              fontSize: 12,
+            ),
+          );
+          final close = IconButton(
+            tooltip: context.l10n.close,
+            onPressed: onClose,
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white.withValues(alpha: .05),
+              foregroundColor: const Color(0xFFB8B5BE),
+            ),
+            icon: const Icon(Icons.close_rounded, size: 18),
+          );
+          final emblem = Container(
+            width: narrow ? 38 : 46,
+            height: narrow ? 38 : 46,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              color: palette.accentFor(0).withValues(alpha: .10),
+              border: Border.all(
+                color: palette.accentFor(0).withValues(alpha: .13),
               ),
-            ],
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(18),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                final narrow = width < 480;
-                final scaler = MediaQuery.textScalerOf(context);
-                final wide = width >= math.max(600, scaler.scale(150) * 4 + 30);
-                final twoColumns =
-                    width >= math.max(420, scaler.scale(150) * 2 + 10);
-                final height = math.max(104.0, scaler.scale(72) + 32);
-                final heading = Text(
-                  context.l10n.addGraphNote,
-                  style: AppTypography.bodyMd.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: palette.text,
-                    height: 1.25,
-                  ),
-                );
-                final subtitle = Text(
-                  context.l10n.chooseNoteSource,
-                  style: AppTypography.bodySm.copyWith(
-                    color: const Color(0xFFB8B5BE),
-                    fontSize: 12,
-                  ),
-                );
-                final close = IconButton(
-                  tooltip: context.l10n.close,
-                  onPressed: () => Navigator.pop(context),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.white.withValues(alpha: .05),
-                    foregroundColor: const Color(0xFFB8B5BE),
-                  ),
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                );
-                final emblem = Container(
-                  width: narrow ? 38 : 46,
-                  height: narrow ? 38 : 46,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: palette.accentFor(0).withValues(alpha: .10),
-                    border: Border.all(
-                      color: palette.accentFor(0).withValues(alpha: .13),
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.note_alt_outlined,
-                    size: narrow ? 22 : 26,
-                    color: const Color(0xFFFF9753),
-                  ),
-                );
-                Widget tile(
-                  String label,
-                  Widget icon,
-                  GraphNoteCreation choice, {
-                  bool primary = false,
-                  bool enabled = true,
-                }) => _CreationTile(
-                  label: label,
-                  icon: icon,
-                  primary: primary,
-                  enabled: enabled,
-                  compact: !wide && !twoColumns,
-                  onTap: () => Navigator.pop(context, choice),
-                );
-                const iconColor = Color(0xFFAAA8BA);
-                final tiles = [
-                  tile(
-                    context.l10n.blankSticker,
-                    const Icon(
-                      Icons.crop_free_rounded,
-                      size: 26,
-                      color: iconColor,
-                    ),
-                    GraphNoteCreation.sticker,
-                    primary: true,
-                  ),
-                  tile(
-                    context.l10n.fromObsidian,
-                    const SizedBox(
-                      width: 28,
-                      height: 32,
-                      child: CustomPaint(painter: _ObsidianGlyph()),
-                    ),
-                    GraphNoteCreation.obsidian,
-                  ),
-                  tile(
-                    context.l10n.fromMarkdownLibrary,
-                    const Icon(
-                      Icons.file_download_outlined,
-                      size: 28,
-                      color: iconColor,
-                    ),
-                    GraphNoteCreation.markdownLibrary,
-                  ),
-                  tile(
-                    context.l10n.createMarkdown,
-                    const Icon(
-                      Icons.note_add_outlined,
-                      size: 28,
-                      color: iconColor,
-                    ),
-                    GraphNoteCreation.markdownFile,
-                    enabled: canCreateMarkdown,
-                  ),
-                ];
-                return FocusTraversalGroup(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+            ),
+            child: Icon(
+              Icons.note_alt_outlined,
+              size: narrow ? 22 : 26,
+              color: const Color(0xFFFF9753),
+            ),
+          );
+          Widget tile(
+            String label,
+            Widget icon,
+            GraphNoteCreation choice, {
+            bool primary = false,
+            bool enabled = true,
+          }) => _CreationTile(
+            label: label,
+            icon: icon,
+            primary: primary,
+            enabled: enabled,
+            compact: !wide && !twoColumns,
+            onTap: () => onSelected(choice),
+          );
+          const iconColor = Color(0xFFAAA8BA);
+          final tiles = [
+            tile(
+              context.l10n.blankSticker,
+              const Icon(Icons.crop_free_rounded, size: 26, color: iconColor),
+              GraphNoteCreation.sticker,
+              primary: true,
+            ),
+            tile(
+              context.l10n.fromObsidian,
+              const SizedBox(
+                width: 28,
+                height: 32,
+                child: CustomPaint(painter: _ObsidianGlyph()),
+              ),
+              GraphNoteCreation.obsidian,
+            ),
+            tile(
+              context.l10n.fromMarkdownLibrary,
+              const Icon(
+                Icons.file_download_outlined,
+                size: 28,
+                color: iconColor,
+              ),
+              GraphNoteCreation.markdownLibrary,
+            ),
+            tile(
+              context.l10n.createMarkdown,
+              const Icon(Icons.note_add_outlined, size: 28, color: iconColor),
+              GraphNoteCreation.markdownFile,
+              enabled: canCreateMarkdown,
+            ),
+          ];
+          return FocusTraversalGroup(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    emblem,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          emblem,
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                heading,
-                                if (!narrow) ...[
-                                  const SizedBox(height: 8),
-                                  subtitle,
-                                ],
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          close,
+                          heading,
+                          if (!narrow) ...[const SizedBox(height: 8), subtitle],
                         ],
                       ),
-                      if (narrow) ...[const SizedBox(height: 12), subtitle],
-                      const SizedBox(height: 20),
-                      if (wide)
+                    ),
+                    const SizedBox(width: 8),
+                    close,
+                  ],
+                ),
+                if (narrow) ...[const SizedBox(height: 12), subtitle],
+                const SizedBox(height: 20),
+                if (wide)
+                  IntrinsicHeight(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: height),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < tiles.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 10),
+                            Expanded(child: tiles[i]),
+                          ],
+                        ],
+                      ),
+                    ),
+                  )
+                else if (twoColumns)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var row = 0; row < 2; row++) ...[
+                        if (row > 0) const SizedBox(height: 10),
                         IntrinsicHeight(
                           child: ConstrainedBox(
                             constraints: BoxConstraints(minHeight: height),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                for (var i = 0; i < tiles.length; i++) ...[
-                                  if (i > 0) const SizedBox(width: 10),
-                                  Expanded(child: tiles[i]),
-                                ],
+                                Expanded(child: tiles[row * 2]),
+                                const SizedBox(width: 10),
+                                Expanded(child: tiles[row * 2 + 1]),
                               ],
                             ),
                           ),
-                        )
-                      else if (twoColumns)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var row = 0; row < 2; row++) ...[
-                              if (row > 0) const SizedBox(height: 10),
-                              IntrinsicHeight(
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minHeight: height,
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Expanded(child: tiles[row * 2]),
-                                      const SizedBox(width: 10),
-                                      Expanded(child: tiles[row * 2 + 1]),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        )
-                      else
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var i = 0; i < tiles.length; i++) ...[
-                              if (i > 0) const SizedBox(height: 8),
-                              tiles[i],
-                            ],
-                          ],
                         ),
+                      ],
+                    ],
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < tiles.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        tiles[i],
+                      ],
                     ],
                   ),
-                );
-              },
+              ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

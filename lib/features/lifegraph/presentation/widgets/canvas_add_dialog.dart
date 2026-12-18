@@ -7,179 +7,134 @@ import 'package:life_os/core/theme/app_text_styles.dart';
 
 import 'canvas_visuals.dart';
 
-enum CanvasAddAction {
-  existingObject,
-  note,
-  frame,
-  image,
-  spreadsheet,
-  fileLibrary,
-}
+enum CanvasAddAction { existingObject, frame, fileLibrary }
 
-Future<Object?> showCanvasAddDialog(
-  BuildContext context, {
-  required List<GraphNodeEditor> editors,
-}) => showDialog<Object>(
-  context: context,
-  builder: (_) => _CanvasAddDialog(editors: editors),
-);
-
-class _CanvasAddDialog extends StatelessWidget {
-  const _CanvasAddDialog({required this.editors});
-
+class CanvasAddPanel extends StatelessWidget {
+  const CanvasAddPanel({
+    super.key,
+    required this.editors,
+    required this.onSelected,
+    required this.onClose,
+  });
   final List<GraphNodeEditor> editors;
+  final ValueChanged<Object> onSelected;
+  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
-    final margin = MediaQuery.sizeOf(context).width >= 640
-        ? AppMargins.xl
-        : AppMargins.lg;
     final options = <_CanvasAddOption>[
-      for (final editor in editors)
+      for (final editor in editors.where(
+        (editor) => editor.kind != 'task' && editor.kind != 'project',
+      ))
         _CanvasAddOption(
+          onSelected: onSelected,
           value: editor,
           icon: canvasKindIcon(editor.kind),
           title: editor.standaloneForm!.labelFor(context),
-          detail: switch (editor.kind) {
-            'task' => context.l10n.appearsInTasks,
-            'project' => context.l10n.appearsInProjects,
-            _ => null,
-          },
           accented: true,
         ),
       _CanvasAddOption(
+        onSelected: onSelected,
         value: CanvasAddAction.existingObject,
         icon: Icons.dashboard_customize_outlined,
         title: context.l10n.addFromList,
         detail: context.l10n.existingCanvasKinds,
       ),
       _CanvasAddOption(
-        value: CanvasAddAction.note,
-        icon: Icons.note_add_outlined,
-        title: context.l10n.addGraphNote,
-        detail: context.l10n.stickerOrMarkdown,
-      ),
-      _CanvasAddOption(
-        value: CanvasAddAction.image,
-        icon: Icons.add_photo_alternate_outlined,
-        title: context.l10n.addCanvasImage,
-      ),
-      _CanvasAddOption(
-        value: CanvasAddAction.spreadsheet,
-        icon: Icons.table_chart_outlined,
-        title: context.l10n.addCanvasSpreadsheet,
-      ),
-      _CanvasAddOption(
+        onSelected: onSelected,
         value: CanvasAddAction.fileLibrary,
         icon: Icons.perm_media_outlined,
         title: context.l10n.filesFromLibrary,
       ),
       _CanvasAddOption(
+        onSelected: onSelected,
         value: CanvasAddAction.frame,
         icon: Icons.crop_square_rounded,
         title: context.l10n.createFrame,
       ),
     ];
-    return Dialog(
-      backgroundColor: AppColors.surface,
-      surfaceTintColor: Colors.transparent,
-      elevation: 16,
-      shadowColor: Colors.black54,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: AppColors.borderGlass),
-      ),
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: margin,
-        vertical: AppMargins.lg,
-      ),
-      child: SizedBox(
-        width: 640,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact =
-                constraints.maxWidth < 540 ||
-                MediaQuery.textScalerOf(context).scale(16) > 20;
-            final padding = compact ? AppSpacing.lg : AppSpacing.xl;
-            return FocusTraversalGroup(
-              child: Padding(
-                padding: EdgeInsets.all(padding),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            constraints.maxWidth < 540 ||
+            MediaQuery.textScalerOf(context).scale(16) > 20;
+        final padding = compact ? AppSpacing.lg : AppSpacing.xl;
+        return FocusTraversalGroup(
+          child: Padding(
+            padding: EdgeInsets.all(padding),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        const _OptionIcon(
-                          Icons.add_rounded,
-                          accented: true,
-                          size: 44,
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              context.l10n.addToCanvas,
-                              style: AppTypography.headlineLgMobile.copyWith(
-                                color: AppColors.onSurface,
-                                fontFamilyFallback: const ['Inter'],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        IconButton(
-                          tooltip: context.l10n.close,
-                          onPressed: () => Navigator.of(context).pop(),
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.surfaceBright,
-                            foregroundColor: AppColors.onSurfaceVariant,
-                            minimumSize: const Size.square(44),
-                            tapTargetSize: MaterialTapTargetSize.padded,
-                            shape: const CircleBorder(),
-                          ),
-                          icon: const Icon(Icons.close_rounded, size: 20),
-                        ),
-                      ],
+                    const _OptionIcon(
+                      Icons.add_rounded,
+                      accented: true,
+                      size: 44,
                     ),
-                    SizedBox(height: padding),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: compact ? AppSpacing.sm : AppSpacing.md,
-                          children: compact
-                              ? options
-                              : [
-                                  for (var i = 0; i < options.length; i += 2)
-                                    IntrinsicHeight(
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Expanded(child: options[i]),
-                                          const SizedBox(width: AppSpacing.md),
-                                          Expanded(
-                                            child: i + 1 < options.length
-                                                ? options[i + 1]
-                                                : const SizedBox(),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          context.l10n.addToCanvas,
+                          style: AppTypography.headlineLgMobile.copyWith(
+                            color: AppColors.onSurface,
+                            fontFamilyFallback: const ['Inter'],
+                          ),
                         ),
                       ),
                     ),
+                    const SizedBox(width: AppSpacing.sm),
+                    IconButton(
+                      tooltip: context.l10n.close,
+                      onPressed: onClose,
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.surfaceBright,
+                        foregroundColor: AppColors.onSurfaceVariant,
+                        minimumSize: const Size.square(44),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        shape: const CircleBorder(),
+                      ),
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                    ),
                   ],
                 ),
-              ),
-            );
-          },
-        ),
-      ),
+                SizedBox(height: padding),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: compact ? AppSpacing.sm : AppSpacing.md,
+                      children: compact
+                          ? options
+                          : [
+                              for (var i = 0; i < options.length; i += 2)
+                                IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(child: options[i]),
+                                      const SizedBox(width: AppSpacing.md),
+                                      Expanded(
+                                        child: i + 1 < options.length
+                                            ? options[i + 1]
+                                            : const SizedBox(),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -187,6 +142,7 @@ class _CanvasAddDialog extends StatelessWidget {
 class _CanvasAddOption extends StatelessWidget {
   const _CanvasAddOption({
     required this.value,
+    required this.onSelected,
     required this.icon,
     required this.title,
     this.detail,
@@ -194,6 +150,7 @@ class _CanvasAddOption extends StatelessWidget {
   });
 
   final Object value;
+  final ValueChanged<Object> onSelected;
   final IconData icon;
   final String title;
   final String? detail;
@@ -201,7 +158,7 @@ class _CanvasAddOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
-    onPressed: () => Navigator.of(context).pop(value),
+    onPressed: () => onSelected(value),
     style: ButtonStyle(
       alignment: Alignment.centerLeft,
       padding: const WidgetStatePropertyAll(EdgeInsets.all(AppSpacing.lg)),
