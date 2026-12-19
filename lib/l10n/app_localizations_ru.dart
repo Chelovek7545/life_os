@@ -9,6 +9,37 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get noteLinkSavedTab => 'Saved';
+
+  @override
+  String get noteLinkQuick => 'Quick';
+
+  @override
+  String get noteLinkOpenError => 'Не удалось открыть ссылку';
+
+  @override
+  String get noteSavedLinkUnavailable => 'Сохранённая ссылка недоступна';
+
+  @override
+  String get noteSharedLinkHint =>
+      'Название и адрес общие. Изменения появятся во всех заметках с этой ссылкой.';
+
+  @override
+  String get noteSavedLinks => 'Сохранённые ссылки';
+
+  @override
+  String get noteSaveLinkToLibrary => 'Сохранить в Links';
+
+  @override
+  String get noteLinkAlreadySaved => 'Уже в сохранённых ссылках';
+
+  @override
+  String get noteLinkSaved => 'Ссылка сохранена в Links';
+
+  @override
+  String get noteNoMatchingLinks => 'Подходящих ссылок нет';
+
+  @override
   String get noteInvalidAddress => 'Введите адрес ссылки или путь к файлу';
 
   @override

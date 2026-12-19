@@ -98,6 +98,66 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @noteLinkSavedTab.
+  ///
+  /// In ru, this message translates to:
+  /// **'Saved'**
+  String get noteLinkSavedTab;
+
+  /// No description provided for @noteLinkQuick.
+  ///
+  /// In ru, this message translates to:
+  /// **'Quick'**
+  String get noteLinkQuick;
+
+  /// No description provided for @noteLinkOpenError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть ссылку'**
+  String get noteLinkOpenError;
+
+  /// No description provided for @noteSavedLinkUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранённая ссылка недоступна'**
+  String get noteSavedLinkUnavailable;
+
+  /// No description provided for @noteSharedLinkHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название и адрес общие. Изменения появятся во всех заметках с этой ссылкой.'**
+  String get noteSharedLinkHint;
+
+  /// No description provided for @noteSavedLinks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранённые ссылки'**
+  String get noteSavedLinks;
+
+  /// No description provided for @noteSaveLinkToLibrary.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить в Links'**
+  String get noteSaveLinkToLibrary;
+
+  /// No description provided for @noteLinkAlreadySaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уже в сохранённых ссылках'**
+  String get noteLinkAlreadySaved;
+
+  /// No description provided for @noteLinkSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка сохранена в Links'**
+  String get noteLinkSaved;
+
+  /// No description provided for @noteNoMatchingLinks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подходящих ссылок нет'**
+  String get noteNoMatchingLinks;
+
   /// No description provided for @noteInvalidAddress.
   ///
   /// In ru, this message translates to:

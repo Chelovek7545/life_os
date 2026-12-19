@@ -5,6 +5,9 @@ import 'package:flutter/rendering.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'markdown_live_document.dart';
+import 'markdown_link_target.dart';
+import 'package:notes_api/notes_api.dart';
+import 'markdown_saved_reference.dart';
 
 const _fieldPadding = EdgeInsets.all(16);
 const _sourceStyle = TextStyle(
@@ -32,6 +35,19 @@ class MarkdownSourceController extends TextEditingController {
   final _redo = <TextEditingValue>[];
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
+
+  void rebasePresentation(
+    TextEditingValue Function(TextEditingValue) transform,
+  ) {
+    for (var index = 0; index < _undo.length; index++) {
+      _undo[index] = transform(_undo[index]);
+    }
+    for (var index = 0; index < _redo.length; index++) {
+      _redo[index] = transform(_redo[index]);
+    }
+    final next = transform(value);
+    if (next != value) super.value = next;
+  }
 
   @override
   set value(TextEditingValue next) {
@@ -128,6 +144,7 @@ class MarkdownSourceField extends StatefulWidget {
     required this.onChanged,
     this.livePreview = false,
     this.headerInset = 0,
+    this.onSaveLink,
   });
 
   final MarkdownSourceController controller;
@@ -137,6 +154,7 @@ class MarkdownSourceField extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final bool livePreview;
   final double headerInset;
+  final ValueChanged<MarkdownLinkTarget>? onSaveLink;
 
   @override
   State<MarkdownSourceField> createState() => _MarkdownSourceFieldState();
@@ -271,6 +289,29 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
               scrollController: _scroll,
               enabled: widget.enabled,
               onChanged: widget.onChanged,
+              contextMenuBuilder: (context, editable) {
+                final target = widget.onSaveLink == null
+                    ? null
+                    : markdownLinkAt(widget.controller.value);
+                return AdaptiveTextSelectionToolbar.buttonItems(
+                  anchors: editable.contextMenuAnchors,
+                  buttonItems: [
+                    ...editable.contextMenuButtonItems,
+                    if (target != null &&
+                        (LinkMetadata.validUrl(target.address) ||
+                            savedLinkId(target.address) != null))
+                      ContextMenuButtonItem(
+                        label: savedLinkId(target.address) == null
+                            ? context.l10n.noteSaveLinkToLibrary
+                            : context.l10n.linkEdit,
+                        onPressed: () {
+                          editable.hideToolbar();
+                          widget.onSaveLink!(target);
+                        },
+                      ),
+                  ],
+                );
+              },
               inputFormatters: widget.livePreview
                   ? [const MarkdownListInputFormatter()]
                   : null,

@@ -9,6 +9,37 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get noteLinkSavedTab => 'Saved';
+
+  @override
+  String get noteLinkQuick => 'Quick';
+
+  @override
+  String get noteLinkOpenError => 'Could not open the link';
+
+  @override
+  String get noteSavedLinkUnavailable => 'Saved link unavailable';
+
+  @override
+  String get noteSharedLinkHint =>
+      'The title and URL are shared. Changes appear in every note referencing this link.';
+
+  @override
+  String get noteSavedLinks => 'Saved links';
+
+  @override
+  String get noteSaveLinkToLibrary => 'Save to Links';
+
+  @override
+  String get noteLinkAlreadySaved => 'Already in saved links';
+
+  @override
+  String get noteLinkSaved => 'Link saved to Links';
+
+  @override
+  String get noteNoMatchingLinks => 'No matching links';
+
+  @override
   String get noteInvalidAddress => 'Enter a link address or file path';
 
   @override

@@ -13,6 +13,7 @@ Future<T?> showMarkdownNoteDialog<T extends Object>(
   String initialTitle = '',
   bool converting = false,
   bool savingCopy = false,
+  LinksLibraryApi? links,
 }) => showDialog<T>(
   context: context,
   barrierDismissible: false,
@@ -21,6 +22,7 @@ Future<T?> showMarkdownNoteDialog<T extends Object>(
           onSave: onSave,
           titleExists: titleExists,
           initialTitle: initialTitle,
+          links: links,
         )
       : _MarkdownNoteDialog<T>(
           onSave: onSave,
@@ -36,10 +38,12 @@ class _CreateMarkdownEditor<T extends Object> extends StatefulWidget {
     required this.onSave,
     required this.titleExists,
     required this.initialTitle,
+    required this.links,
   });
   final Future<T> Function(MarkdownNoteInput) onSave;
   final Future<bool> Function(String)? titleExists;
   final String initialTitle;
+  final LinksLibraryApi? links;
   @override
   State<_CreateMarkdownEditor<T>> createState() =>
       _CreateMarkdownEditorState<T>();
@@ -54,6 +58,7 @@ class _CreateMarkdownEditorState<T extends Object>
     path: '.new-note.md',
     initialContent: '',
     startEditing: true,
+    links: widget.links,
     onCreate: (title, text) async {
       if (await widget.titleExists?.call(title) ?? false) {
         throw const MarkdownNoteNameConflict();

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,8 @@ import 'note_properties_panel.dart';
 import 'markdown_formatting.dart';
 import 'markdown_formatting_toolbar.dart';
 import 'markdown_link_dialog.dart';
+import 'markdown_link_target.dart';
+import 'markdown_saved_reference.dart';
 
 import 'markdown_note_rename_dialog.dart';
 import 'markdown_source_field.dart';
@@ -32,6 +35,7 @@ class MarkdownNoteEditor extends StatefulWidget {
     this.onCreate,
     this.createTitleExists,
     this.projects,
+    this.links,
     this.modifiedAt,
     this.tagSuggestions,
     this.embedded = false,
@@ -49,6 +53,7 @@ class MarkdownNoteEditor extends StatefulWidget {
   final Future<String> Function(String title, String text)? onCreate;
   final Future<bool> Function(String title)? createTitleExists;
   final ProjectsQueries? projects;
+  final LinksLibraryApi? links;
   final DateTime? modifiedAt;
   final List<String> Function()? tagSuggestions;
   final bool embedded;
@@ -133,13 +138,62 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   NoteProperties? _previewProperties;
   String? _lastText;
   late String _savedContent = widget.initialContent;
+  StreamSubscription<LinksState>? _linksSubscription;
+  LinksState _linksState = LinksState();
+  String _unavailableLink = 'Saved link unavailable';
 
   @override
   void initState() {
     super.initState();
     _lastText = _controller.text;
     _controller.addListener(_documentChanged);
+    _bindLinks();
     if (_newDocument && widget.title.isNotEmpty) _titleChanged(widget.title);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _unavailableLink = context.l10n.noteSavedLinkUnavailable;
+    _applyLinks(widget.links?.linksState ?? LinksState());
+  }
+
+  @override
+  void didUpdateWidget(covariant MarkdownNoteEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.links != widget.links) {
+      _bindLinks();
+      _applyLinks(_linksState);
+    }
+  }
+
+  void _bindLinks() {
+    unawaited(_linksSubscription?.cancel());
+    _linksState = widget.links?.linksState ?? LinksState();
+    final api = widget.links;
+    _linksSubscription = api?.watchLinks().listen(
+      (state) {
+        if (identical(widget.links, api)) _applyLinks(state);
+      },
+      onError: (Object _) {
+        /* Keep the last successfully indexed snapshot. */
+      },
+    );
+  }
+
+  TextEditingValue _refreshCaptions(TextEditingValue value) =>
+      refreshSavedLinkCaptions(value, _linksState, _unavailableLink);
+
+  void _applyLinks(LinksState state) {
+    if (!mounted) return;
+    _linksState = state;
+    // Both the baseline and history use the same presentation. A library rename
+    // must not mark an otherwise unchanged note dirty or consume undo steps.
+    _savedContent = _refreshCaptions(
+      TextEditingValue(text: _savedContent),
+    ).text;
+    _controller.rebasePresentation(_refreshCaptions);
+    setState(() {});
   }
 
   void _documentChanged() {
@@ -259,6 +313,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
 
   @override
   void dispose() {
+    unawaited(_linksSubscription?.cancel());
     _controller.removeListener(_documentChanged);
     _controller.dispose();
     _draftTitle.dispose();
@@ -310,7 +365,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       }
       if (!mounted) return false;
       setState(() {
-        _savedContent = content;
+        _savedContent = _refreshCaptions(TextEditingValue(text: content)).text;
         _saving = false;
       });
       if (closeAfterSave) {
@@ -623,6 +678,9 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                                 focus: _sourceFocus,
                                 enabled: !_saving,
                                 onChanged: (_) {},
+                                onSaveLink: widget.links == null
+                                    ? null
+                                    : _bookmarkLink,
                               ),
                             ),
                           ),
@@ -967,6 +1025,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       livePreview: true,
       headerInset: headerInset,
       onChanged: (_) {},
+      onSaveLink: widget.links == null ? null : _bookmarkLink,
     ),
   );
 
@@ -1043,7 +1102,8 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   });
 
   void _commitFormat(TextEditingValue result) {
-    _controller.value = result;
+    _linksState = widget.links?.linksState ?? _linksState;
+    _controller.value = _refreshCaptions(result);
     _focusSource();
   }
 
@@ -1064,8 +1124,17 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       }
       return;
     }
-    final value = _formattingValue();
+    var value = _formattingValue();
     if (value == null) return;
+    final target = action == MarkdownFormat.link ? markdownLinkAt(value) : null;
+    if (target != null) {
+      value = value.copyWith(
+        selection: TextSelection(
+          baseOffset: target.start,
+          extentOffset: target.end,
+        ),
+      );
+    }
     final sourceSnapshot = _controller.text;
     final selected = value.selection.textInside(value.text);
     final TextEditingValue result;
@@ -1110,14 +1179,22 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
         final link = await showMarkdownLinkDialog(
           context,
           image: action == MarkdownFormat.image,
-          initialLabel: selected,
+          initialLabel: target?.label ?? selected,
+          initialAddress: target?.address ?? '',
+          links: widget.links,
+          initialReferenceId: target == null
+              ? null
+              : savedLinkId(target.address),
         );
         if (link == null || !mounted || _controller.text != sourceSnapshot) {
           return;
         }
-        final uri = p.isAbsolute(link.address)
-            ? Uri.file(link.address)
-            : Uri.parse(link.address);
+        final destination = link.referenceId == null
+            ? link.address
+            : savedLinkAddress(link.referenceId!);
+        final uri = p.isAbsolute(destination)
+            ? Uri.file(destination)
+            : Uri.parse(destination);
         final address = uri
             .toString()
             .replaceAll('(', '%28')
@@ -1154,6 +1231,37 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     _commitFormat(result);
   }
 
+  Future<void> _bookmarkLink(MarkdownLinkTarget target) async {
+    final snapshot = _controller.text;
+    final result = await showMarkdownLinkDialog(
+      context,
+      image: false,
+      initialLabel: target.label,
+      initialAddress: target.address,
+      links: widget.links,
+      saveOnly: true,
+      initialReferenceId: savedLinkId(target.address),
+    );
+    if (result != null && mounted) {
+      if (result.referenceId != null && _controller.text == snapshot) {
+        final replacement =
+            '[${markdownLinkLabel(result.label)}](${savedLinkAddress(result.referenceId!)})';
+        _commitFormat(
+          replaceMarkdown(
+            _controller.value,
+            target.start,
+            target.end,
+            replacement,
+            TextSelection.collapsed(offset: target.start + replacement.length),
+          ),
+        );
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.noteLinkSaved)));
+    }
+  }
+
   Widget _preview(
     BuildContext context, {
     required bool roomy,
@@ -1162,7 +1270,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     key: const ValueKey('note-preview-document'),
     controller: _previewScroll,
     inlineSyntaxes: [MarkdownUnderlineSyntax()],
-    data: _properties.body,
+    data: renderSavedLinks(_properties.body, _linksState, _unavailableLink),
     imageDirectory: Uri.directory(p.dirname(_path)).toString(),
     padding: EdgeInsets.only(
       top: headerInset + (roomy ? 32 : 24),

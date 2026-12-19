@@ -297,6 +297,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                                 modifiedAt: document.modifiedAt,
                                 tagSuggestions: () => document.model.noteTags,
                                 projects: widget.projects,
+                                links: document.model.linksApi,
                                 onClosed: () =>
                                     setState(() => _document = null),
                                 onRename:
@@ -393,6 +394,7 @@ Future<void> openFileNoteEditor(
       startEditing: startEditing,
       tagSuggestions: () => viewModel.noteTags,
       projects: projects,
+      links: viewModel.linksApi,
       onRename: readOnly || !viewModel.canRenameMarkdown
           ? null
           : viewModel.renameMarkdownNote,

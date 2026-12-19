@@ -11,6 +11,44 @@ opens the Links browser in that sidebar. Related notes replace the link details
 with the note editor; switching from a dirty note checks unsaved changes first.
 New links can also be created directly from the shared gallery.
 
+The Markdown link dialog searches the saved Links collection by title, URL,
+tags and relative path, including nested folders. Choosing a saved link inserts
+`[title](pulse-link:<id>)`. The destination is the stable YAML ID of its `.link`
+record. The caption is a cached title, refreshed from the library when the note
+opens or the Links index changes. Reading mode resolves the current external URL.
+Moving or renaming the `.link` file keeps the association. Missing or ambiguous
+IDs display an unavailable message and are never rebound to a different URL.
+
+Editing a bound link through the note's link button updates that same `.link`
+record, preserving its other properties and optimistic concurrency check. The
+dialog explains that title and URL changes affect all referencing notes. These
+record edits are saved immediately through the existing Links repository and
+sync. External title refreshes rebase the note's saved baseline, cursor and undo
+history without creating text-edit undo steps or marking a clean note dirty.
+Closed Markdown files retain their cached captions until a later note save, but
+the ID resolves to the current record whenever opened in Pulse.
+
+The selection menu also offers Save to Links for ordinary web addresses. Saving
+creates or reuses a record and replaces that occurrence with its ID reference;
+the note must then be saved normally. Legacy `.link` files without IDs receive
+one when insertion is confirmed. Cancel leaves the record unchanged. Old plain
+HTTP(S) Markdown remains unchanged until explicitly bound through the dialog.
+Notes and Links use their existing file synchronization, with no protocol change.
+External Markdown viewers can show the cached caption, but need Pulse to resolve
+the `pulse-link` destination.
+
+The insertion panel follows the dark framed reference design with Saved and Quick
+tabs and an orange underline. Quick has icon fields, URL copy/open actions, a
+Save to Links switch and a Tags dropdown. Saved contains the searchable link
+list; choosing a record immediately inserts its ID reference and closes the panel.
+There is no intermediate Quick step or Save confirmation. An ID is assigned to a
+legacy record if needed; a failed write leaves Saved open for retry. There is no Recent tab.
+Tags selected in Quick belong to the shared Links record. Adding a tag to a new
+URL enables Save to Links. Existing metadata is preserved when only title or URL
+changes. The panel scrolls within the available window and keyboard bounds,
+keeps text and focus across resize, and supports enlarged text.
+The panel is 560 dp wide at most, with compact 14 dp controls and smaller spacing.
+
 The resource browser uses the app's existing dark surfaces and orange accent,
 the original note/file card designs, compact horizontal folder tiles, category
 pills, breadcrumbs, back/forward/up history, sorting and
