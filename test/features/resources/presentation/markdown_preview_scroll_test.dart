@@ -99,6 +99,13 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
         await tester.pumpWidget(editor(split: split));
         await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(
+            TextButton,
+            split ? 'Две панели' : 'Предпросмотр',
+          ),
+        );
+        await tester.pumpAndSettle();
         final scroll = previewScroll(tester);
         final properties = find.byKey(const ValueKey('note-properties'));
         final propertiesBefore = tester.getRect(properties);
@@ -131,6 +138,8 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(600, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(editor());
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
     await tester.pumpAndSettle();
     final pane = find.byKey(const ValueKey('note-preview-pane'));
     final properties = find.byKey(const ValueKey('note-properties'));
@@ -171,6 +180,8 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(editor());
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
+    await tester.pumpAndSettle();
     final state = previewScroll(tester);
     final properties = find.byKey(const ValueKey('note-properties'));
     final propertiesBefore = tester.getRect(properties);
@@ -198,6 +209,8 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(600, 700));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(editor(content: 'Short note'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
       await tester.pumpAndSettle();
       final position = previewScroll(tester).position;
       expect(position.maxScrollExtent, 0);
@@ -228,6 +241,8 @@ void main() {
     await tester.pumpWidget(
       editor(content: List.generate(120, (i) => '- Task $i').join('\n')),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
     await tester.pumpAndSettle();
     final style = tester.widget<Markdown>(preview).styleSheet;
     final toggle = find.byKey(const ValueKey('note-properties-toggle'));
@@ -272,6 +287,8 @@ void main() {
       editor(content: '# First\n\nSecond **paragraph**.'),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
+    await tester.pumpAndSettle();
     final selection = tester.state<SelectableRegionState>(
       find.descendant(of: preview, matching: find.byType(SelectableRegion)),
     );
@@ -294,6 +311,8 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(editor());
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
+    await tester.pumpAndSettle();
     previewScroll(tester).position.jumpTo(300);
     await tester.pumpAndSettle();
     for (final height in [420.0, 700.0]) {
@@ -310,6 +329,8 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1200, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(editor());
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
       await tester.pumpAndSettle();
       final state = previewScroll(tester);
       final center = tester.getCenter(preview);

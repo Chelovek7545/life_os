@@ -59,6 +59,121 @@ class _MeasuredItem extends LibraryItem {
 }
 
 void main() {
+  for (final kind in [
+    LibraryFilter.notes,
+    LibraryFilter.links,
+    LibraryFilter.photo,
+  ]) {
+    testWidgets('system Back follows folder history in ${kind.name}', (
+      tester,
+    ) async {
+      final root = p.normalize('/${kind.name}');
+      final parent = p.join(root, 'Parent');
+      final nested = p.join(parent, 'Nested');
+      final browser = MarkdownNotesPanel(
+        state: VaultState(vaultPath: root, directories: [parent, nested]),
+        libraryItems: const [],
+        libraryFolders: {
+          kind: LibraryFolderSource(root: root, directories: [parent, nested]),
+        },
+        onOpen: (_, {required editing}) async {},
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(body: browser),
+                  ),
+                ),
+                child: const Text('Open resources'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open resources'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('library-filter-${kind.name}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(parent)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(nested)));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey(nested)), findsOneWidget);
+      expect(find.text('Open resources'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('library-forward')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey(nested)), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey(parent)), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const ValueKey('library-back')))
+            .onPressed,
+        isNull,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Open resources'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('inactive resource browser does not consume system Back', (
+    tester,
+  ) async {
+    final active = ValueNotifier(true);
+    addTearDown(active.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => Scaffold(
+                    body: ValueListenableBuilder(
+                      valueListenable: active,
+                      builder: (_, enabled, _) => TickerMode(
+                        enabled: enabled,
+                        child: MarkdownNotesPanel(
+                          state: VaultState(vaultPath: '/Notes'),
+                          libraryItems: const [],
+                          onOpen: (_, {required editing}) async {},
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              child: const Text('Root'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Root'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-filter-notes')));
+    await tester.pumpAndSettle();
+    active.value = false;
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Root'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('scrolling folder tiles does not rescan all material paths', (
     tester,
   ) async {

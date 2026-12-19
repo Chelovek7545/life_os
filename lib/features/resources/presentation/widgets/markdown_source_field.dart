@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
+import 'markdown_live_document.dart';
 
 const _fieldPadding = EdgeInsets.all(16);
 const _sourceStyle = TextStyle(
@@ -22,6 +24,10 @@ final _sourceStrut = StrutStyle.fromTextStyle(
 class MarkdownSourceController extends TextEditingController {
   MarkdownSourceController({super.text});
 
+  bool livePreview = false;
+  bool liveFocused = false;
+  final _liveDocument = MarkdownLiveDocument();
+
   final _undo = <TextEditingValue>[];
   final _redo = <TextEditingValue>[];
   bool get canUndo => _undo.isNotEmpty;
@@ -30,6 +36,23 @@ class MarkdownSourceController extends TextEditingController {
   @override
   set value(TextEditingValue next) {
     final previous = super.value;
+    if (livePreview && next.text == previous.text && next.selection.isValid) {
+      final start = markdownBodyStart(next.text);
+      if (next.selection.start < start) {
+        next = next.copyWith(
+          selection: TextSelection(
+            baseOffset: next.selection.baseOffset.clamp(
+              start,
+              next.text.length,
+            ),
+            extentOffset: next.selection.extentOffset.clamp(
+              start,
+              next.text.length,
+            ),
+          ),
+        );
+      }
+    }
     if (previous.text != next.text) {
       _undo.add(previous.copyWith(composing: TextRange.empty));
       if (_undo.length > 100) _undo.removeAt(0);
@@ -61,6 +84,9 @@ class MarkdownSourceController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
+    if (livePreview) {
+      return _liveDocument.build(text, selection, style, focused: liveFocused);
+    }
     if (withComposing &&
         value.isComposingRangeValid &&
         !value.composing.isCollapsed) {
@@ -100,6 +126,8 @@ class MarkdownSourceField extends StatefulWidget {
     required this.focus,
     required this.enabled,
     required this.onChanged,
+    this.livePreview = false,
+    this.headerInset = 0,
   });
 
   final MarkdownSourceController controller;
@@ -107,6 +135,8 @@ class MarkdownSourceField extends StatefulWidget {
   final FocusNode focus;
   final bool enabled;
   final ValueChanged<String> onChanged;
+  final bool livePreview;
+  final double headerInset;
 
   @override
   State<MarkdownSourceField> createState() => _MarkdownSourceFieldState();
@@ -114,51 +144,163 @@ class MarkdownSourceField extends StatefulWidget {
 
 class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
   ScrollController get _scroll => widget.scrollController;
+  final _surface = GlobalKey();
+  Offset? _pointerDown;
+  int? _checkbox;
+
+  void _down(PointerDownEvent event) {
+    _pointerDown = event.position;
+    _checkbox = null;
+    if (!widget.livePreview || !widget.enabled) return;
+    RenderEditable? editable;
+    void visit(RenderObject object) {
+      if (object is RenderEditable) {
+        editable = object;
+      } else {
+        object.visitChildren(visit);
+      }
+    }
+
+    final render = _surface.currentContext?.findRenderObject();
+    if (render == null) return;
+    visit(render);
+    final offset = editable?.getPositionForPoint(event.position).offset;
+    if (offset == null) return;
+    final text = widget.controller.text;
+    if (offset < markdownBodyStart(text) || markdownInsideCode(text, offset)) {
+      return;
+    }
+    for (final match in RegExp(
+      r'^\s*[-+*] \[([ xX])\]',
+      multiLine: true,
+    ).allMatches(text)) {
+      final box = match.end - 3;
+      if (offset >= box && offset <= box + 2) {
+        _checkbox = box + 1;
+        break;
+      }
+    }
+  }
+
+  void _up(PointerUpEvent event) {
+    final index = _checkbox;
+    final down = _pointerDown;
+    _checkbox = null;
+    if (index == null || down == null || (event.position - down).distance > 4) {
+      return;
+    }
+    final controller = widget.controller;
+    if (index >= controller.text.length) return;
+    controller.value = controller.value.copyWith(
+      text: controller.text.replaceRange(
+        index,
+        index + 1,
+        controller.text[index] == ' ' ? 'x' : ' ',
+      ),
+      composing: TextRange.empty,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focus.addListener(_focusChanged);
+    _configure();
+  }
+
+  void _configure() {
+    widget.controller.livePreview = widget.livePreview;
+    widget.controller.liveFocused = widget.focus.hasFocus;
+  }
+
+  void _focusChanged() {
+    _configure();
+    // EditableText already listens to focus, and needs the presentation flags
+    // before its next build. No source mutation or undo entry is required.
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(covariant MarkdownSourceField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focus != widget.focus) {
+      oldWidget.focus.removeListener(_focusChanged);
+      widget.focus.addListener(_focusChanged);
+    }
+    _configure();
+  }
+
+  @override
+  void dispose() {
+    widget.focus.removeListener(_focusChanged);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
-    final gutterWidth = (scaler.scale(12) * 2.6 + 13).clamp(48.0, 112.0);
+    final gutterWidth = widget.livePreview
+        ? 0.0
+        : (scaler.scale(12) * 2.6 + 13).clamp(48.0, 112.0);
     return ClipRect(
       child: CustomPaint(
-        painter: _LineGutter(
-          controller: widget.controller,
-          focus: widget.focus,
-          scroll: _scroll,
-          scaler: scaler,
-          gutterWidth: gutterWidth,
-          textDirection: Directionality.of(context),
-          locale: Localizations.maybeLocaleOf(context),
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(left: gutterWidth),
-          child: TextField(
-            key: const ValueKey('resource-note-body'),
-            controller: widget.controller,
-            focusNode: widget.focus,
-            scrollController: _scroll,
-            enabled: widget.enabled,
-            onChanged: widget.onChanged,
-            expands: true,
-            maxLines: null,
-            minLines: null,
-            keyboardType: TextInputType.multiline,
-            textAlignVertical: TextAlignVertical.top,
-            style: _sourceStyle,
-            strutStyle: _sourceStrut,
-            cursorColor: AppColors.primaryContainer,
-            cursorWidth: 2,
-            decoration: InputDecoration(
-              labelText: null,
-              hintText: context.l10n.markdownSourceHint,
-              hintStyle: const TextStyle(color: AppColors.onSurfaceVariant),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              filled: false,
-              isDense: true,
-              contentPadding: _fieldPadding,
+        painter: widget.livePreview
+            ? null
+            : _LineGutter(
+                controller: widget.controller,
+                focus: widget.focus,
+                scroll: _scroll,
+                scaler: scaler,
+                gutterWidth: gutterWidth,
+                textDirection: Directionality.of(context),
+                locale: Localizations.maybeLocaleOf(context),
+              ),
+        child: Listener(
+          key: _surface,
+          onPointerDown: _down,
+          onPointerUp: _up,
+          onPointerCancel: (_) {
+            _checkbox = null;
+          },
+          child: Padding(
+            padding: EdgeInsets.only(left: gutterWidth),
+            child: TextField(
+              key: const ValueKey('resource-note-body'),
+              controller: widget.controller,
+              focusNode: widget.focus,
+              scrollController: _scroll,
+              enabled: widget.enabled,
+              onChanged: widget.onChanged,
+              inputFormatters: widget.livePreview
+                  ? [const MarkdownListInputFormatter()]
+                  : null,
+              expands: true,
+              maxLines: null,
+              minLines: null,
+              keyboardType: TextInputType.multiline,
+              textAlignVertical: TextAlignVertical.top,
+              style: widget.livePreview
+                  ? _sourceStyle.copyWith(fontFamily: 'Inter', height: 1.8)
+                  : _sourceStyle,
+              strutStyle: widget.livePreview
+                  ? StrutStyle.disabled
+                  : _sourceStrut,
+              cursorColor: AppColors.primaryContainer,
+              cursorWidth: 2,
+              decoration: InputDecoration(
+                labelText: null,
+                hintText: context.l10n.markdownSourceHint,
+                hintStyle: const TextStyle(color: AppColors.onSurfaceVariant),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+                contentPadding: widget.livePreview
+                    ? EdgeInsets.fromLTRB(24, widget.headerInset + 24, 24, 24)
+                    : _fieldPadding,
+              ),
             ),
           ),
         ),

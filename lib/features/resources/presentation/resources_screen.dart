@@ -191,6 +191,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: MarkdownNotesPanel(
+                handleSystemBack: _document == null && _links == null,
                 projects: widget.projects,
                 state: model.graphMarkdownState,
                 libraryItems: items,

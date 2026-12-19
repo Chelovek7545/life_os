@@ -18,6 +18,13 @@ grid/list views. All is a flat recursive collection with no folder tiles. Indivi
 categories show immediate folders and files; search and metadata filters recurse
 within the current folder. Search is retained when changing categories.
 
+System Back, including the Android back gesture, follows the same location
+history as the browser's Back button. It returns through folders and category
+changes before allowing the application route to close. An open note or link
+editor owns Back first, including its unsaved-change check, so closing the editor
+does not also navigate the gallery. An inactive Resources tab does not intercept
+Back from another screen. Folder history is kept when an editor closes.
+
 The header stays pinned while cards scroll beneath its bottom gradient. Refresh,
 sort, grid/list and tag/project filters share one toolbar with outlined surfaces.
 On narrow screens categories scroll horizontally and sorting uses a compact icon.

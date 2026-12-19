@@ -96,6 +96,8 @@ void main() {
       await tester.pumpWidget(editor(text));
       await tester.pumpAndSettle();
       final pane = find.byKey(const ValueKey('note-preview-pane'));
+      await tester.tap(find.widgetWithText(TextButton, 'Две панели'));
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('note-formatting-toolbar')),
         findsOneWidget,
@@ -138,6 +140,8 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       const yaml = '---\ntags: [Pulse]\n---\n';
       await tester.pumpWidget(editor('${yaml}Title\nNext'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Редактирование'));
       await tester.pumpAndSettle();
       final controller = source(tester);
       controller.selection = const TextSelection.collapsed(offset: 4);
@@ -229,6 +233,8 @@ void main() {
       await tester.pumpWidget(
         editor('---\ntags: [Pulse]\n---', editing: false),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
       await tester.pumpAndSettle();
       final toggle = find.byKey(const ValueKey('note-properties-toggle'));
       final pane = find.byKey(const ValueKey('note-preview-pane'));

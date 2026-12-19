@@ -230,6 +230,63 @@ VaultNote _note(String path, String title) => VaultNote(
 );
 
 void main() {
+  for (final width in [400.0, 1100.0]) {
+    testWidgets('Back closes note before returning through folders at $width', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 900);
+      addTearDown(tester.view.reset);
+      final root = p.normalize('/Pulse/Notes');
+      final parent = p.join(root, 'Parent');
+      final nested = p.join(parent, 'Nested');
+      final note = _note(p.join(nested, 'Draft.md'), 'Draft');
+      final files = _Library()
+        ..graphMarkdownState = VaultState(vaultPath: root, notes: [note])
+        ..files[note.absolutePath] = 'Saved body';
+      final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ResourcesScreen(viewModel: vm)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('library-filter-notes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(parent)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(nested)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Draft'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Редактирование'));
+      await tester.pumpAndSettle();
+      final body = find.byKey(const ValueKey('resource-note-body'));
+      await tester.enterText(body, 'Unsaved body');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('unsaved-changes-dialog')),
+        findsOneWidget,
+      );
+      expect(find.byType(MarkdownNoteEditor), findsOneWidget);
+      await tester.tap(find.text('Не сохранять'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MarkdownNoteEditor), findsNothing);
+      expect(find.text('Draft'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey(nested)), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey(parent)), findsOneWidget);
+      expect(files.files[note.absolutePath], 'Saved body');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await vm.close();
+    });
+  }
+
   for (final fullScreen in [false, true]) {
     testWidgets(
       'saving keeps the note open and resets its dirty state in full screen $fullScreen',
@@ -1548,6 +1605,8 @@ void main() {
 
       final field = find.byKey(const ValueKey('resource-note-body'));
       final preview = find.byWidgetPredicate((widget) => widget is Markdown);
+      await tester.tap(find.text('Две панели'));
+      await tester.pumpAndSettle();
       expect(
         tester.getRect(field).right,
         lessThan(tester.getRect(preview).left),
@@ -2057,6 +2116,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Graph file'));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('note-live-pane')), findsOneWidget);
+      await tester.tap(find.text('Предпросмотр'));
+      await tester.pumpAndSettle();
       final preview = find.byWidgetPredicate((widget) => widget is Markdown);
       final field = find.byKey(const ValueKey('resource-note-body'));
       expect(field, findsNothing);
@@ -2100,6 +2162,9 @@ void main() {
       await tester.ensureVisible(find.text('Obsidian original'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Obsidian original'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('note-live-pane')), findsOneWidget);
+      await tester.tap(find.text('Предпросмотр'));
       await tester.pumpAndSettle();
       expect(preview, findsOneWidget);
       expect(find.text('Vault body', findRichText: true), findsWidgets);

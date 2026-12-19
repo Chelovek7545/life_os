@@ -31,6 +31,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 
 part 'src/render_graph_scene.dart';
 part 'src/scene_cards.dart';
+part 'src/touch_navigation.dart';
 
 // Leave trackpad pan and zoom gestures to InteractiveViewer.
 const _objectDragDevices = {
@@ -779,6 +780,7 @@ class _GraphViewState extends State<GraphView>
   final _CanvasTransformationController _ctrl =
       _CanvasTransformationController();
   final GlobalKey _viewerKey = GlobalKey();
+  bool _touchCameraActive = false;
   final _zoom = ValueNotifier<double>(1);
   final _motion = ValueNotifier<int>(0);
   final _tooltipsVisible = ValueNotifier(true);
@@ -1681,6 +1683,7 @@ class _GraphViewState extends State<GraphView>
       widget.canStartConnection?.call(id) == true;
 
   Drag? _startConnection(String sourceId, Offset globalPosition) {
+    if (_touchCameraActive) return null;
     if (_connection != null || _selectionAnchor != null) return null;
     _commitNoteEdit();
     _selectionFocus.requestFocus();
@@ -1841,6 +1844,7 @@ class _GraphViewState extends State<GraphView>
   }
 
   void _startGroup(String id, DragStartDetails details, {bool note = false}) {
+    if (_touchCameraActive) return;
     _selectObject(id, note: note, preserveGroup: true);
     _groupStart = _sceneFromGlobal(details.globalPosition);
     _groupNodes
@@ -1863,6 +1867,7 @@ class _GraphViewState extends State<GraphView>
   }
 
   void _updateGroup(DragUpdateDetails details) {
+    if (_touchCameraActive) return;
     if (_groupNodes.isEmpty && _groupNotes.isEmpty) return;
     final requested = _sceneFromGlobal(details.globalPosition) - _groupStart;
     final delta = widget.unbounded ? requested : _boundedDrag(requested);
@@ -2372,7 +2377,13 @@ class _GraphViewState extends State<GraphView>
     }
   }
 
-  Widget _buildViewer(BuildContext context, bool frameEnabled) {
+  Widget _buildViewer(BuildContext context, bool frameEnabled) =>
+      _CanvasTouchNavigation(
+        view: this,
+        child: _buildInteractiveViewer(context, frameEnabled),
+      );
+
+  Widget _buildInteractiveViewer(BuildContext context, bool frameEnabled) {
     final connection = _connection;
     final panEnabled =
         _editingNoteId == null && !frameEnabled && connection == null;

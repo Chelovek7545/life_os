@@ -75,6 +75,7 @@ class MarkdownNotesPanel extends StatefulWidget {
     this.libraryTrash,
     this.libraryMessages = const [],
     this.libraryFolders = const {},
+    this.handleSystemBack = true,
   });
   final VaultState state;
   final ProjectsQueries? projects;
@@ -83,6 +84,9 @@ class MarkdownNotesPanel extends StatefulWidget {
   final LibraryTrashAction? libraryTrash;
   final List<String> libraryMessages;
   final Map<LibraryFilter, LibraryFolderSource> libraryFolders;
+
+  /// Disabled by a host while an embedded editor owns system Back.
+  final bool handleSystemBack;
   final Future<void> Function(VaultNote, {required bool editing}) onOpen;
   final Future<VaultNote?> Function(String directory)? onCreate;
   final Future<String> Function(String directory, String name)? onCreateFolder;
@@ -468,7 +472,17 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.libraryItems != null) return _buildLibraryBrowser(context);
+    if (widget.libraryItems != null) {
+      final active =
+          widget.handleSystemBack && TickerMode.valuesOf(context).enabled;
+      return PopScope<void>(
+        canPop: !active || _back.isEmpty,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && active && _back.isNotEmpty) _history(true);
+        },
+        child: _buildLibraryBrowser(context),
+      );
+    }
     final query = _search.text.trim().toLowerCase();
     final files = <String, VaultNote>{
       for (final note in widget.state.notes) note.absolutePath: note,

@@ -17,6 +17,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
     required this.onHeading,
     required this.onEdit,
     required this.onPreview,
+    this.trailing,
+    this.showModeControls = true,
   });
 
   final bool enabled;
@@ -28,6 +30,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
   final ValueChanged<int> onHeading;
   final VoidCallback? onEdit;
   final VoidCallback onPreview;
+  final Widget? trailing;
+  final bool showModeControls;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -185,25 +189,28 @@ class MarkdownFormattingToolbar extends StatelessWidget {
                       ? () => onAction(MarkdownFormat.redo)
                       : null,
                 ),
-                _divider(),
-                _action(
-                  key: const ValueKey('note-toolbar-edit'),
-                  tooltip: context.l10n.noteEditMode,
-                  icon: Icons.edit_outlined,
-                  selected: editing,
-                  onPressed: onEdit,
-                ),
-                _action(
-                  key: const ValueKey('note-toolbar-preview'),
-                  tooltip: context.l10n.preview,
-                  icon: Icons.visibility_outlined,
-                  selected: preview,
-                  onPressed: onPreview,
-                ),
+                if (showModeControls) _divider(),
+                if (showModeControls)
+                  _action(
+                    key: const ValueKey('note-toolbar-edit'),
+                    tooltip: context.l10n.noteEditMode,
+                    icon: Icons.edit_outlined,
+                    selected: editing,
+                    onPressed: onEdit,
+                  ),
+                if (showModeControls)
+                  _action(
+                    key: const ValueKey('note-toolbar-preview'),
+                    tooltip: context.l10n.preview,
+                    icon: Icons.visibility_outlined,
+                    selected: preview,
+                    onPressed: onPreview,
+                  ),
               ],
             ),
           ),
         ),
+        ?trailing,
       ],
     ),
   );

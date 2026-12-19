@@ -53,6 +53,7 @@ class MarkdownNoteEditor extends StatefulWidget {
 }
 
 enum _NoteMode {
+  live(Icons.edit_note),
   edit(Icons.code),
   preview(Icons.visibility_outlined),
   split(Icons.vertical_split_outlined);
@@ -61,6 +62,7 @@ enum _NoteMode {
   final IconData icon;
 
   String label(BuildContext context) => switch (this) {
+    live => 'Live Preview',
     edit => context.l10n.noteEditMode,
     preview => context.l10n.preview,
     split => context.l10n.noteSplitMode,
@@ -73,6 +75,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   );
   final _sourceFocus = FocusNode();
   var _sourceScroll = ScrollController();
+  var _liveScroll = ScrollController();
   final _fullScreenOverlay = OverlayPortalController();
   bool _fullScreen = false;
   bool _movingSurface = false;
@@ -82,9 +85,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   MarkdownStyleSheet? _previewStyle;
   late String _path = widget.path;
   late String _title = widget.title;
-  late var _mode = widget.startEditing && widget.onSave != null
-      ? _NoteMode.split
-      : _NoteMode.preview;
+  late var _mode = widget.onSave != null ? _NoteMode.live : _NoteMode.preview;
   bool _saving = false;
   bool _renaming = false;
   bool _confirmingClose = false;
@@ -102,10 +103,9 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   void _documentChanged() {
-    if (_lastText != _controller.text) {
-      _lastText = _controller.text;
-      _error = null;
-    }
+    if (_lastText == _controller.text) return;
+    _lastText = _controller.text;
+    _error = null;
     if (mounted) setState(() {});
   }
 
@@ -129,12 +129,13 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   void startEditing() {
-    if (widget.onSave != null) setState(() => _mode = _NoteMode.split);
+    if (widget.onSave != null) setState(() => _mode = _NoteMode.live);
   }
 
   void _toggleFullScreen() {
     if (_movingSurface) return;
     final sourceOffset = _sourceScroll.hasClients ? _sourceScroll.offset : 0.0;
+    final liveOffset = _liveScroll.hasClients ? _liveScroll.offset : 0.0;
     final previewOffset = _previewScroll.hasClients
         ? _previewScroll.offset
         : 0.0;
@@ -154,8 +155,10 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _sourceScroll.dispose();
+      _liveScroll.dispose();
       _previewScroll.dispose();
       _sourceScroll = ScrollController(initialScrollOffset: sourceOffset);
+      _liveScroll = ScrollController(initialScrollOffset: liveOffset);
       _previewScroll = ScrollController(initialScrollOffset: previewOffset);
       setState(() => _movingSurface = false);
       if (restoreFocus) {
@@ -214,6 +217,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     _controller.dispose();
     _sourceFocus.dispose();
     _sourceScroll.dispose();
+    _liveScroll.dispose();
     _previewScroll.dispose();
     super.dispose();
   }
@@ -443,7 +447,10 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
           Row(
             children: [
               Expanded(child: _titleBar(roomy: roomy)),
-              if (roomy && canEdit) ...[const SizedBox(width: 16), modes],
+              if (roomy && canEdit) ...[
+                const SizedBox(width: 16),
+                Flexible(child: modes),
+              ],
               const SizedBox(width: 8),
               IconButton(
                 key: const ValueKey('resource-note-fullscreen'),
@@ -476,7 +483,24 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (mode != _NoteMode.preview)
+                if (mode == _NoteMode.live)
+                  Expanded(
+                    child: _NotePane(
+                      key: const ValueKey('note-live-pane'),
+                      icon: Icons.edit_note,
+                      label: null,
+                      overlayContent: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _optionsPanel(live: true),
+                          if (_propertiesExpanded) const SizedBox(height: 8),
+                          _propertiesOverlay(live: true),
+                        ],
+                      ),
+                      overlayBuilder: (headerInset) => _liveEditor(headerInset),
+                    ),
+                  ),
+                if (mode == _NoteMode.edit || mode == _NoteMode.split)
                   Expanded(
                     flex: 11,
                     child: ListenableBuilder(
@@ -549,7 +573,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                     ),
                   ),
                 if (mode == _NoteMode.split) const SizedBox(width: 16),
-                if (mode != _NoteMode.edit)
+                if (mode == _NoteMode.preview || mode == _NoteMode.split)
                   Expanded(
                     flex: 10,
                     child: _NotePane(
@@ -711,18 +735,19 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     );
   }
 
-  Widget _propertiesOverlay() => Listener(
+  Widget _propertiesOverlay({bool live = false}) => Listener(
     onPointerSignal: (event) {
-      if (event is! PointerScrollEvent || !_previewScroll.hasClients) return;
-      final position = _previewScroll.position;
+      final scroll = live ? _liveScroll : _previewScroll;
+      if (event is! PointerScrollEvent || !scroll.hasClients) return;
+      final position = scroll.position;
       final target = (position.pixels + event.scrollDelta.dy).clamp(
         position.minScrollExtent,
         position.maxScrollExtent,
       );
       if (target == position.pixels) return;
       GestureBinding.instance.pointerSignalResolver.register(event, (_) {
-        if (mounted && _previewScroll.hasClients) {
-          _previewScroll.position.pointerScroll(event.scrollDelta.dy);
+        if (mounted && scroll.hasClients) {
+          scroll.position.pointerScroll(event.scrollDelta.dy);
         }
       });
     },
@@ -767,7 +792,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     },
   );
 
-  Widget _optionsPanel() {
+  Widget _optionsPanel({bool live = false}) {
     final canEdit = widget.onSave != null && !_saving;
     return Container(
       decoration: BoxDecoration(
@@ -786,11 +811,114 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
         preview: false,
         onAction: _format,
         onHeading: _heading,
+        trailing: live ? _propertiesToggle() : null,
+        showModeControls: !live,
         onEdit: canEdit ? () => setState(() => _mode = _NoteMode.edit) : null,
         onPreview: () {
           _sourceFocus.unfocus();
           setState(() => _mode = _NoteMode.preview);
         },
+      ),
+    );
+  }
+
+  Widget _liveEditor(double headerInset) => CallbackShortcuts(
+    bindings: {
+      for (final meta in [false, true]) ...{
+        SingleActivator(
+          LogicalKeyboardKey.keyB,
+          control: !meta,
+          meta: meta,
+        ): () =>
+            _format(MarkdownFormat.bold),
+        SingleActivator(
+          LogicalKeyboardKey.keyI,
+          control: !meta,
+          meta: meta,
+        ): () =>
+            _format(MarkdownFormat.italic),
+        SingleActivator(
+          LogicalKeyboardKey.keyU,
+          control: !meta,
+          meta: meta,
+        ): () =>
+            _format(MarkdownFormat.underline),
+        SingleActivator(
+          LogicalKeyboardKey.keyK,
+          control: !meta,
+          meta: meta,
+        ): () =>
+            _format(MarkdownFormat.link),
+        SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          control: !meta,
+          meta: meta,
+        ): () =>
+            _format(MarkdownFormat.undo),
+        SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          control: !meta,
+          meta: meta,
+          shift: true,
+        ): () =>
+            _format(MarkdownFormat.redo),
+        SingleActivator(
+          LogicalKeyboardKey.keyY,
+          control: !meta,
+          meta: meta,
+        ): () =>
+            _format(MarkdownFormat.redo),
+        const SingleActivator(LogicalKeyboardKey.tab): () => _indentLive(false),
+        const SingleActivator(LogicalKeyboardKey.tab, shift: true): () =>
+            _indentLive(true),
+      },
+    },
+    child: MarkdownSourceField(
+      controller: _controller,
+      scrollController: _liveScroll,
+      focus: _sourceFocus,
+      enabled: !_saving,
+      livePreview: true,
+      headerInset: headerInset,
+      onChanged: (_) {},
+    ),
+  );
+
+  void _indentLive(bool outdent) {
+    final value = _formattingValue();
+    if (value == null) return;
+    final start = value.selection.start == 0
+        ? 0
+        : value.text.lastIndexOf('\n', value.selection.start - 1) + 1;
+    final newline = value.text.indexOf('\n', value.selection.end);
+    final end = newline < 0 ? value.text.length : newline;
+    final lines = value.text.substring(start, end).split('\n');
+    if (!lines.every(
+      (line) => RegExp(r'^\s*(?:[-+*] |\d+[.)] |> )').hasMatch(line),
+    )) {
+      return;
+    }
+    final replacement = lines
+        .map(
+          (line) => outdent
+              ? line.replaceFirst(RegExp(r'^(?: {1,2}|\t)'), '')
+              : '  $line',
+        )
+        .join('\n');
+    final delta = replacement.length - (end - start);
+    final firstDelta = outdent
+        ? -(RegExp(r'^(?: {1,2}|\t)').stringMatch(lines.first)?.length ?? 0)
+        : 2;
+    _commitFormat(
+      value.copyWith(
+        text: value.text.replaceRange(start, end, replacement),
+        selection: TextSelection(
+          baseOffset: (value.selection.start + firstDelta).clamp(
+            start,
+            end + delta,
+          ),
+          extentOffset: (value.selection.end + delta).clamp(start, end + delta),
+        ),
       ),
     );
   }
