@@ -2,6 +2,7 @@ import 'package:tasks_plugin/tasks_logic.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -9,9 +10,10 @@ import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/empty_placeholder.dart';
 import 'package:life_os/core/ui/pill_switcher.dart';
+import 'package:life_os/core/ui/task_drag.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:projects_api/projects_api.dart' show Project;
-import 'package:tasks_api/tasks_api.dart' show Task;
+import 'package:tasks_api/tasks_api.dart' show Task, Wrapped;
 import 'package:life_os/features/tasks/presentation/components/collapsible_task_form.dart';
 import 'package:life_os/features/tasks/presentation/components/day_calendar.dart';
 import 'package:life_os/features/tasks/presentation/components/task_calendar.dart';
@@ -31,6 +33,11 @@ class FakeTasksViewModel extends Fake implements TasksViewModel {
   final List<Task> _allTasks;
   final List<Project> projects;
   int refreshCalls = 0;
+  Future<void> Function(String, DateTime?, DateTime?)? schedule;
+
+  @override
+  Future<void> scheduleTask(String id, DateTime? start, DateTime? end) =>
+      schedule!(id, start, end);
 
   FakeTasksViewModel({
     TaskScreenState? initialState,
@@ -196,7 +203,7 @@ void main() {
       viewModel.dispose();
     });
 
-    Widget createWidgetUnderTest() {
+    Widget createWidgetUnderTest({bool withScaffold = false}) {
       return MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -210,9 +217,106 @@ void main() {
             onSurface: Colors.white,
           ),
         ),
-        home: TasksScreen(viewModel: viewModel),
+        home: withScaffold
+            ? Scaffold(body: TasksScreen(viewModel: viewModel))
+            : TasksScreen(viewModel: viewModel),
       );
     }
+
+    testWidgets('week drops move immediately and roll back failed saves', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final monday = DateTime(2026, 11, 9);
+      final tuesday = DateTime(2026, 11, 10);
+      final wednesday = DateTime(2026, 11, 11);
+      final original = Task.blank().copyWith(
+        title: 'Move immediately',
+        startsAt: Wrapped(monday.copyWith(hour: 9)),
+        endsAt: Wrapped(monday.copyWith(hour: 10)),
+      );
+      void publish(Task task) => viewModel._stateController.add(
+        TasksLoaded(
+          tasks: [TaskWithProject(task: task)],
+          selectedTasks: [],
+        ),
+      );
+      viewModel.updateFilter(
+        (filter) =>
+            filter.copyWith(period: DatePeriod.week, anchorDate: monday),
+      );
+      publish(original);
+      var gate = Completer<void>();
+      final schedules = <(DateTime?, DateTime?)>[];
+      viewModel.schedule = (_, start, end) {
+        schedules.add((start, end));
+        return gate.future;
+      };
+      await tester.pumpWidget(createWidgetUnderTest(withScaffold: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('tasks.week-layout')));
+      await tester.pumpAndSettle();
+      Finder card(DateTime day) =>
+          find.byKey(ValueKey(('week.task', day, original.id)));
+      Future<void> drop(DateTime source, DateTime target) async {
+        final gesture = await tester.startGesture(
+          tester.getCenter(card(source)),
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveTo(
+          tester.getCenter(find.byKey(ValueKey(('week.day', target)))),
+        );
+        await tester.pump();
+        await gesture.up();
+        await tester.pump();
+      }
+
+      await drop(monday, tuesday);
+      expect(gate.isCompleted, isFalse);
+      expect(card(monday), findsNothing);
+      expect(card(tuesday), findsOneWidget);
+      publish(original);
+      await tester.pump();
+      expect(card(monday), findsNothing);
+      expect(card(tuesday), findsOneWidget);
+      expect(tester.widget<TaskDraggable>(card(tuesday)).enabled, isTrue);
+      final firstSave = gate;
+      gate = Completer<void>();
+      await drop(tuesday, wednesday);
+      expect(firstSave.isCompleted, isFalse);
+      expect(card(tuesday), findsNothing);
+      expect(card(wednesday), findsOneWidget);
+      expect(schedules, [
+        (tuesday.copyWith(hour: 9), tuesday.copyWith(hour: 10)),
+        (wednesday.copyWith(hour: 9), wednesday.copyWith(hour: 10)),
+      ]);
+      firstSave.completeError(StateError('Earlier save failed'));
+      await tester.pump();
+      expect(card(wednesday), findsOneWidget);
+      publish(original);
+      await tester.pump();
+      expect(card(wednesday), findsOneWidget);
+      gate.complete();
+      await tester.pump();
+      expect(card(wednesday), findsOneWidget);
+      final moved = moveTaskScheduleToDay(original, monday, wednesday);
+      publish(moved);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TaskDraggable>(card(wednesday)).enabled, isTrue);
+
+      gate = Completer<void>();
+      await drop(wednesday, tuesday);
+      expect(card(wednesday), findsNothing);
+      expect(card(tuesday), findsOneWidget);
+      gate.completeError(StateError('Save failed'));
+      await tester.pumpAndSettle();
+      expect(card(wednesday), findsOneWidget);
+      expect(card(tuesday), findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     for (final width in [360.0, 1100.0]) {
       testWidgets(

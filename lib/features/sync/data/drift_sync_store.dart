@@ -763,6 +763,20 @@ class DriftSyncStore
     String type,
     String id,
     Future<void> Function() write,
+  ) => _trackFields(type, id, write, {
+    'status',
+    if (type == 'task') 'updatedAt',
+  });
+
+  @override
+  Future<void> trackTaskSchedule(String id, Future<void> Function() write) =>
+      _trackFields('task', id, write, {'startsAt', 'endsAt', 'updatedAt'});
+
+  Future<void> _trackFields(
+    String type,
+    String id,
+    Future<void> Function() write,
+    Set<String> changedFields,
   ) => db.transaction(() async {
     if (type != 'task' && type != 'workLog') {
       throw ArgumentError.value(type, 'type');
@@ -787,15 +801,14 @@ class DriftSyncStore
     await write();
     final after = await _statusPayload(type, id);
     if (after == before) return;
-    String withoutStatus(String payload) {
+    String unchangedFields(String payload) {
       final fields = jsonDecode(payload) as Map<String, dynamic>;
-      fields.remove('status');
-      if (type == 'task') fields.remove('updatedAt');
+      fields.removeWhere((key, _) => changedFields.contains(key));
       return jsonEncode(fields);
     }
 
-    if (after == null || withoutStatus(before) != withoutStatus(after)) {
-      throw StateError('Status command changed other fields of $key.');
+    if (after == null || unchangedFields(before) != unchangedFields(after)) {
+      throw StateError('Command changed other fields of $key.');
     }
     final revision = SyncRevision(
       id: const Uuid().v4(),

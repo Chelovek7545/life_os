@@ -56,6 +56,46 @@ void main() {
   );
 
   test(
+    'schedule changes preserve task fields and journal consecutive dates',
+    () async {
+      final original = Task.blank().copyWith(
+        title: 'Keep task data',
+        description: 'Keep description',
+        tags: [const Tag(id: 0, name: 'Keep tag', colorHex: 0xff123456)],
+        dueDate: Wrapped(DateTime(2026, 12, 31)),
+      );
+      await repo.addTask(original);
+      final tagged = (await repo.getById(original.id))!;
+      await repo.setTaskStatus(original.id, TaskStatus.inProgress);
+      final monday = DateTime(2026, 11, 9, 9);
+      final tuesday = DateTime(2026, 11, 10, 9);
+      await repo.setTaskSchedule(
+        original.id,
+        monday,
+        monday.add(const Duration(hours: 1)),
+      );
+      await repo.setTaskSchedule(
+        original.id,
+        tuesday,
+        tuesday.add(const Duration(hours: 1)),
+      );
+      final saved = (await repo.getById(original.id))!;
+      expect(saved.startsAt, tuesday);
+      expect(saved.endsAt, tuesday.add(const Duration(hours: 1)));
+      expect(saved.title, original.title);
+      expect(saved.description, original.description);
+      expect(saved.dueDate, original.dueDate);
+      expect(saved.status, TaskStatus.inProgress);
+      expect(saved.tags, tagged.tags);
+      final count = (await store.readFeed()).entries.length;
+      await repo.setTaskSchedule(original.id, saved.startsAt, saved.endsAt);
+      expect((await store.readFeed()).entries, hasLength(count));
+      final latest = (await store.heads(original.id)).single;
+      expect(TaskSyncCodec.decode(latest.payload!).startsAt, tuesday);
+    },
+  );
+
+  test(
     'stale or missing read token rejects even when updatedAt is unchanged',
     () async {
       final original = Task.blank();
@@ -148,12 +188,33 @@ void main() {
       () => repo.updateTask(conflicted),
       () => repo.completeTask(original.id),
       () => repo.setTaskStatus(original.id, TaskStatus.inProgress),
+      () => repo.setTaskSchedule(original.id, DateTime(2026, 11, 10), null),
       () => repo.deleteTask(original.id),
     ]) {
       await expectLater(action(), throwsA(isA<StorageException>()));
     }
     expect((await store.readConflicts())[original.id], hasLength(2));
   });
+
+  test(
+    'failed schedule journal rolls back dates and preserves its head',
+    () async {
+      final original = Task.blank().copyWith(
+        startsAt: Wrapped(DateTime(2026, 11, 9)),
+      );
+      await repo.addTask(original);
+      final head = (await store.heads(original.id)).single.id;
+      await db.customStatement(
+        "CREATE TRIGGER reject_schedule_revision BEFORE INSERT ON sync_revisions BEGIN SELECT RAISE(ABORT, 'test failure'); END",
+      );
+      await expectLater(
+        repo.setTaskSchedule(original.id, DateTime(2026, 11, 10), null),
+        throwsA(isA<StorageException>()),
+      );
+      expect((await repo.getById(original.id))!.startsAt, original.startsAt);
+      expect((await store.heads(original.id)).single.id, head);
+    },
+  );
 
   test(
     'failed journal rolls back task write and never publishes committed edit',

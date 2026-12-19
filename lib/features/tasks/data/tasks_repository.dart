@@ -5,14 +5,29 @@ import 'package:tasks_api/tasks_api.dart'
         Task,
         TaskStatus,
         TaskCompletionCommands,
+        TaskScheduleCommands,
         TaskSequenceDirection;
 import 'package:life_os/features/tasks/data/tasks_dao.dart';
 import 'package:life_os/features/tasks/data/extensions/task_model_extension.dart';
 
-class TasksRepository implements TasksApi, TaskCompletionCommands {
+class TasksRepository
+    implements TasksApi, TaskCompletionCommands, TaskScheduleCommands {
   TasksRepository(this._dao);
 
   final TasksDao _dao;
+
+  @override
+  Future<void> setTaskSchedule(
+    String id,
+    DateTime? startsAt,
+    DateTime? endsAt,
+  ) async {
+    try {
+      await _dao.setTaskSchedule(id, startsAt, endsAt);
+    } catch (error) {
+      throw StorageException('Failed to change task schedule.', error);
+    }
+  }
 
   @override
   Future<void> setTaskStatus(String id, TaskStatus status) async {

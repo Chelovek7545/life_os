@@ -5,6 +5,7 @@ import 'package:rxdart/rxdart.dart';
 import 'get_tasks_with_projects_use_case.dart';
 import 'task_filter_config.dart';
 import 'task_state.dart';
+import 'task_day_schedule.dart';
 import 'package:plugin_runtime/owned_streams.dart';
 
 class TasksUiFlags {
@@ -334,6 +335,15 @@ class TasksViewModel {
   });
   Future<void> scheduleTask(String id, DateTime? startsAt, DateTime? endsAt) =>
       _enqueue(() async {
+        final commands = _repository;
+        if (commands is TaskScheduleCommands) {
+          await (commands as TaskScheduleCommands).setTaskSchedule(
+            id,
+            startsAt,
+            endsAt,
+          );
+          return;
+        }
         final current = await _repository.getById(id);
         if (current == null ||
             (current.startsAt == startsAt && current.endsAt == endsAt)) {
@@ -356,40 +366,9 @@ class TasksViewModel {
     final current = await _repository.getById(id);
     final start = current?.startsAt;
     if (current == null || start == null) return;
-    final days = DateTime.utc(targetDay.year, targetDay.month, targetDay.day)
-        .difference(
-          DateTime.utc(sourceDay.year, sourceDay.month, sourceDay.day),
-        )
-        .inDays;
-    if (days == 0) return;
-    DateTime shift(DateTime date) => date.isUtc
-        ? DateTime.utc(
-            date.year,
-            date.month,
-            date.day + days,
-            date.hour,
-            date.minute,
-            date.second,
-            date.millisecond,
-            date.microsecond,
-          )
-        : DateTime(
-            date.year,
-            date.month,
-            date.day + days,
-            date.hour,
-            date.minute,
-            date.second,
-            date.millisecond,
-            date.microsecond,
-          );
-    await _repository.updateTask(
-      current.copyWith(
-        startsAt: Wrapped(shift(start)),
-        endsAt: Wrapped(current.endsAt == null ? null : shift(current.endsAt!)),
-        updatedAt: DateTime.now(),
-      ),
-    );
+    final moved = moveTaskScheduleToDay(current, sourceDay, targetDay);
+    if (moved.startsAt == current.startsAt) return;
+    await _repository.updateTask(moved.copyWith(updatedAt: DateTime.now()));
   });
 
   Future<void> makeTaskDateOnly(String id, DateTime day) => _enqueue(() async {

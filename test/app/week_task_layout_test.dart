@@ -349,7 +349,10 @@ void main() {
       await tester.tap(logsToggle);
       await tester.pumpAndSettle();
       expect(find.text('История задачи'), findsOneWidget);
+      final expandedHeight = tester.getSize(card(dated, mon)).height;
       await move(dated, mon, wed);
+      expect(find.text('История задачи'), findsOneWidget);
+      expect(tester.getSize(card(dated, wed)).height, expandedHeight);
       expect(
         (await tester.runAsync(
           () => app.tasksRepository.getById(dated.id),

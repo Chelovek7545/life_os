@@ -31,6 +31,10 @@ abstract interface class TaskCompletionCommands {
   Future<Task?> completeTask(String id);
 }
 
+abstract interface class TaskScheduleCommands {
+  Future<void> setTaskSchedule(String id, DateTime? startsAt, DateTime? endsAt);
+}
+
 abstract interface class WorkLogsApi {
   Future<List<WorkLog>> getWorkLogsForTask(String taskId);
   Future<List<WorkLog>> getPageForTask(

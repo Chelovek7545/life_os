@@ -1,6 +1,6 @@
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:tasks_api/tasks_api.dart'
-    show WorkLogsApi, Task, TaskCreationRequest;
+    show WorkLogsApi, Task, TaskCreationRequest, Wrapped;
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:flutter/gestures.dart';
@@ -497,12 +497,18 @@ class TasksScreenState extends State<TasksScreen> {
         : (date) => widget.viewModel.openNewTaskInEditor(
             TaskCreationRequest(startsAt: date.startOfDay),
           ),
-    onMove: (drag, target) => _runTaskDrop(() {
+    onMove: (drag, target) {
       final source = drag.sourceDay ?? drag.task.startsAt;
-      return source == null
-          ? widget.viewModel.makeTaskDateOnly(drag.task.id, target)
-          : widget.viewModel.moveTaskToDay(drag.task.id, source, target);
-    }),
+      if (source == null) {
+        return widget.viewModel.makeTaskDateOnly(drag.task.id, target);
+      }
+      final moved = moveTaskScheduleToDay(drag.task, source, target);
+      return widget.viewModel.scheduleTask(
+        moved.id,
+        moved.startsAt,
+        moved.endsAt,
+      );
+    },
     onToggleTask: widget.viewModel.toggleTask,
     onEditTask: _openTaskEditor,
     onToggleSelection: widget.viewModel.toggleTaskSelection,
@@ -1152,7 +1158,7 @@ class _WeekTasksList extends StatefulWidget {
   final DateTime anchorDate;
   final bool horizontal;
   final ValueChanged<DateTime>? onAddTask;
-  final void Function(TaskDrag, DateTime) onMove;
+  final Future<void> Function(TaskDrag, DateTime) onMove;
   final ValueChanged<Task> onToggleTask;
   final ValueChanged<TaskWithProject> onEditTask;
   final ValueChanged<Task> onToggleSelection;
@@ -1164,7 +1170,70 @@ class _WeekTasksList extends StatefulWidget {
   State<_WeekTasksList> createState() => _WeekTasksListState();
 }
 
+class _WeekTaskMove {
+  _WeekTaskMove(this.task);
+
+  final Task task;
+  bool saving = true;
+
+  bool matches(Task task) =>
+      task.startsAt == this.task.startsAt && task.endsAt == this.task.endsAt;
+}
+
 class _WeekTasksListState extends State<_WeekTasksList> {
+  final _pendingMoves = <String, _WeekTaskMove>{};
+  final _cardKeys = <(String, int), GlobalKey>{};
+
+  Key _cardKey(Task task, DateTime day) {
+    final start = task.startsAt!;
+    final offset = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+    ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+    return _cardKeys.putIfAbsent((task.id, offset), GlobalKey.new);
+  }
+
+  @override
+  void didUpdateWidget(covariant _WeekTasksList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final tasks = {for (final item in widget.items) item.task.id: item.task};
+    _pendingMoves.removeWhere((id, moved) {
+      final saved = tasks[id];
+      return saved == null || (!moved.saving && moved.matches(saved));
+    });
+    _cardKeys.removeWhere((key, _) => !tasks.containsKey(key.$1));
+  }
+
+  Future<void> _move(TaskDrag drag, DateTime target) async {
+    final id = drag.task.id;
+    final source = drag.sourceDay ?? drag.task.startsAt;
+    final preview =
+        source != null && widget.items.any((item) => item.task.id == id)
+        ? _WeekTaskMove(moveTaskScheduleToDay(drag.task, source, target))
+        : null;
+    if (preview != null) setState(() => _pendingMoves[id] = preview);
+    try {
+      await widget.onMove(drag, target);
+      if (!mounted || !identical(_pendingMoves[id], preview)) return;
+      preview?.saving = false;
+      if (preview != null &&
+          widget.items.any(
+            (item) => item.task.id == id && preview.matches(item.task),
+          )) {
+        setState(() => _pendingMoves.remove(id));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      if (identical(_pendingMoves[id], preview)) {
+        setState(() => _pendingMoves.remove(id));
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.taskMoveError)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final anchorDate = widget.anchorDate;
@@ -1172,7 +1241,6 @@ class _WeekTasksListState extends State<_WeekTasksList> {
     final horizontal = widget.horizontal;
     final selectedIds = widget.selectedIds;
     final overlayHeight = widget.overlayHeight;
-    final onMove = widget.onMove;
     final onToggleTask = widget.onToggleTask;
     final onEditTask = widget.onEditTask;
     final onToggleSelection = widget.onToggleSelection;
@@ -1182,7 +1250,17 @@ class _WeekTasksListState extends State<_WeekTasksList> {
     final days = getDatesForWeek(anchorDate);
     final today = DateUtils.dateOnly(DateTime.now());
     final grouped = <DateTime, List<TaskWithProject>>{};
-    for (final item in items) {
+    for (final stored in items) {
+      final pending = _pendingMoves[stored.task.id];
+      final item = pending == null
+          ? stored
+          : TaskWithProject(
+              task: stored.task.copyWith(
+                startsAt: Wrapped(pending.task.startsAt),
+                endsAt: Wrapped(pending.task.endsAt),
+              ),
+              project: stored.project,
+            );
       final start = item.task.startsAt;
       if (start == null) continue;
       final end = item.task.endsAt;
@@ -1202,7 +1280,8 @@ class _WeekTasksListState extends State<_WeekTasksList> {
       items: grouped[DateUtils.dateOnly(day)] ?? const [],
       selectedIds: selectedIds,
       onAddTask: onAddTask == null ? null : () => onAddTask(day),
-      onMove: onMove,
+      onMove: _move,
+      cardKey: (task) => _cardKey(task, day),
       onToggleTask: onToggleTask,
       onEditTask: onEditTask,
       onToggleSelection: onToggleSelection,
@@ -1267,6 +1346,7 @@ class _WeekDaySection extends StatelessWidget {
     required this.selectedIds,
     required this.onAddTask,
     required this.onMove,
+    required this.cardKey,
     required this.onToggleTask,
     required this.onEditTask,
     required this.onToggleSelection,
@@ -1280,66 +1360,70 @@ class _WeekDaySection extends StatelessWidget {
   final Set<String> selectedIds;
   final VoidCallback? onAddTask;
   final void Function(TaskDrag, DateTime) onMove;
+  final Key Function(Task) cardKey;
   final ValueChanged<Task> onToggleTask;
   final ValueChanged<TaskWithProject> onEditTask;
   final ValueChanged<Task> onToggleSelection;
   final ValueChanged<String> onDeleteTask;
   final WorkLogsApi? workLogs;
 
-  Widget _card(TaskWithProject item) => LayoutBuilder(
-    builder: (context, constraints) => TaskWorkLogsBuilder(
-      taskId: item.task.id,
-      repository: workLogs,
-      compact: horizontal,
-      builder: (footer) {
-        Widget card() => TaskCard(
-          key: ValueKey(item.task.id),
-          compact: horizontal,
-          footer: footer,
-          task: item.task,
-          indicator: _taskRangeIndicator(
-            context,
-            item.task,
-            size: horizontal ? 13 : 18,
-          ),
-          leftBorderColor: item.project == null
-              ? null
-              : parseHexColor(item.project!.color),
-          onCheckChanged: () => onToggleTask(item.task),
-          onTap: () => onEditTask(item),
-          onDelete: horizontal ? null : () => onDeleteTask(item.task.id),
-          swipeToDelete: false,
-          projectTitle: item.project?.name,
-          isSelected: selectedIds.contains(item.task.id),
-          onSelected: () => onToggleSelection(item.task),
-        );
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: horizontal ? _horizontalTaskSpacing : AppSpacing.sm,
-          ),
-          child: TaskDraggable(
-            key: ValueKey(('week.task', date, item.task.id)),
+  Widget _card(TaskWithProject item) => RepaintBoundary(
+    key: cardKey(item.task),
+    child: LayoutBuilder(
+      builder: (context, constraints) => TaskWorkLogsBuilder(
+        taskId: item.task.id,
+        repository: workLogs,
+        compact: horizontal,
+        builder: (footer) {
+          Widget card() => TaskCard(
+            key: ValueKey(item.task.id),
+            compact: horizontal,
+            footer: footer,
             task: item.task,
-            sourceDay: date,
-            feedback: Material(
-              key: ValueKey(('week.feedback', date, item.task.id)),
-              color: Colors.transparent,
-              child: SizedBox(
-                width: constraints.maxWidth,
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    border: Border.all(color: AppColors.primary, width: 1.2),
+            indicator: _taskRangeIndicator(
+              context,
+              item.task,
+              size: horizontal ? 13 : 18,
+            ),
+            leftBorderColor: item.project == null
+                ? null
+                : parseHexColor(item.project!.color),
+            onCheckChanged: () => onToggleTask(item.task),
+            onTap: () => onEditTask(item),
+            onDelete: horizontal ? null : () => onDeleteTask(item.task.id),
+            swipeToDelete: false,
+            projectTitle: item.project?.name,
+            isSelected: selectedIds.contains(item.task.id),
+            onSelected: () => onToggleSelection(item.task),
+          );
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: horizontal ? _horizontalTaskSpacing : AppSpacing.sm,
+            ),
+            child: TaskDraggable(
+              key: ValueKey(('week.task', date, item.task.id)),
+              task: item.task,
+              sourceDay: date,
+              feedback: Material(
+                key: ValueKey(('week.feedback', date, item.task.id)),
+                color: Colors.transparent,
+                child: SizedBox(
+                  width: constraints.maxWidth,
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: AppColors.primary, width: 1.2),
+                    ),
+                    child: card(),
                   ),
-                  child: card(),
                 ),
               ),
+              child: card(),
             ),
-            child: card(),
-          ),
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 

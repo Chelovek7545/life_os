@@ -54,6 +54,29 @@ class TasksDao extends DatabaseAccessor<AppDatabase> with _$TasksDaoMixin {
     return journal?.trackStatus('task', id, write) ?? transaction(write);
   }
 
+  Future<void> setTaskSchedule(
+    String id,
+    DateTime? startsAt,
+    DateTime? endsAt,
+  ) {
+    Future<void> write() async {
+      final current = await getById(id);
+      if (current == null ||
+          (current.startsAt == startsAt && current.endsAt == endsAt)) {
+        return;
+      }
+      await (update(tasks)..where((row) => row.id.equals(id))).write(
+        TasksCompanion(
+          startsAt: Value(startsAt),
+          endsAt: Value(endsAt),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+    }
+
+    return journal?.trackTaskSchedule(id, write) ?? transaction(write);
+  }
+
   Future<Task?> completeTask(String id) => transaction(() async {
     await setTaskStatus(id, TaskStatus.done);
     return getTaskWithTags(id);

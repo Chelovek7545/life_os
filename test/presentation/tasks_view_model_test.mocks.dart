@@ -37,6 +37,19 @@ class MockTasksRepository extends _i1.Mock implements _i2.TasksRepository {
   }
 
   @override
+  _i3.Future<void> setTaskSchedule(
+    String? id,
+    DateTime? startsAt,
+    DateTime? endsAt,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#setTaskSchedule, [id, startsAt, endsAt]),
+            returnValue: _i3.Future<void>.value(),
+            returnValueForMissingStub: _i3.Future<void>.value(),
+          )
+          as _i3.Future<void>);
+
+  @override
   _i3.Future<void> setTaskStatus(String? id, _i4.TaskStatus? status) =>
       (super.noSuchMethod(
             Invocation.method(#setTaskStatus, [id, status]),

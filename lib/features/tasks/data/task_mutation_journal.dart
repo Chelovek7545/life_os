@@ -26,6 +26,7 @@ abstract interface class TaskMutationJournal {
     Future<void> Function() write,
   );
   Future<Task> observe(Task task);
+  Future<void> trackTaskSchedule(String id, Future<void> Function() write);
   Future<List<Task>> observeTasks(List<Task> tasks);
   Future<WorkLog> observeWorkLog(WorkLog log);
   Future<List<WorkLog>> observeWorkLogs(List<WorkLog> logs);
