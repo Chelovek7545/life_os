@@ -1019,8 +1019,8 @@ void main() {
     await tester.tap(canvasText('Создать .md'));
     await tester.pumpAndSettle();
     final title = find.byKey(const ValueKey('markdown-note-title'));
-    final body = find.byKey(const ValueKey('markdown-note-text'));
-    final create = find.widgetWithText(FilledButton, 'Создать .md');
+    final body = find.byKey(const ValueKey('resource-note-body'));
+    final create = find.byKey(const ValueKey('resource-note-save'));
     await tester.enterText(body, 'body from dialog');
     await tester.enterText(title, 'Renamed UI.md');
     final conflict = canvasText(const MarkdownNoteNameConflict().toString());

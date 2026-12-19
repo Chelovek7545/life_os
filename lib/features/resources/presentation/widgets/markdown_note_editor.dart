@@ -29,6 +29,8 @@ class MarkdownNoteEditor extends StatefulWidget {
     required this.startEditing,
     this.onRename,
     this.onSave,
+    this.onCreate,
+    this.createTitleExists,
     this.projects,
     this.modifiedAt,
     this.tagSuggestions,
@@ -42,6 +44,10 @@ class MarkdownNoteEditor extends StatefulWidget {
   final bool startEditing;
   final Future<String> Function(String path, String title)? onRename;
   final Future<void> Function(String path, String text)? onSave;
+
+  /// Creates the file on the first save and returns its real path.
+  final Future<String> Function(String title, String text)? onCreate;
+  final Future<bool> Function(String title)? createTitleExists;
   final ProjectsQueries? projects;
   final DateTime? modifiedAt;
   final List<String> Function()? tagSuggestions;
@@ -70,6 +76,39 @@ enum _NoteMode {
 }
 
 class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
+  late bool _newDocument = widget.onCreate != null;
+  late final _draftTitle = TextEditingController(text: widget.title);
+  bool get _editable => widget.onSave != null || widget.onCreate != null;
+  bool _checkingTitle = false;
+  bool _nameTaken = false;
+  int _titleRequest = 0;
+  bool get _validTitle =>
+      !_newDocument ||
+      (_draftTitle.text.trim().isNotEmpty && !_checkingTitle && !_nameTaken);
+
+  Future<void> _titleChanged(String value) async {
+    final request = ++_titleRequest;
+    final check = widget.createTitleExists;
+    final title = value.trim();
+    setState(() {
+      _checkingTitle = check != null && title.isNotEmpty;
+      _nameTaken = false;
+      _error = null;
+    });
+    if (check == null || title.isEmpty) return;
+    var taken = false;
+    try {
+      taken = await check(title);
+    } catch (_) {
+      // Saving reports storage errors; a failed check must not lose the draft.
+    }
+    if (!mounted || request != _titleRequest) return;
+    setState(() {
+      _checkingTitle = false;
+      _nameTaken = taken;
+    });
+  }
+
   late final _controller = MarkdownSourceController(
     text: widget.initialContent,
   );
@@ -85,7 +124,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   MarkdownStyleSheet? _previewStyle;
   late String _path = widget.path;
   late String _title = widget.title;
-  late var _mode = widget.onSave != null ? _NoteMode.live : _NoteMode.preview;
+  late var _mode = _editable ? _NoteMode.live : _NoteMode.preview;
   bool _saving = false;
   bool _renaming = false;
   bool _confirmingClose = false;
@@ -100,6 +139,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     super.initState();
     _lastText = _controller.text;
     _controller.addListener(_documentChanged);
+    if (_newDocument && widget.title.isNotEmpty) _titleChanged(widget.title);
   }
 
   void _documentChanged() {
@@ -117,7 +157,10 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     return _previewProperties = NoteProperties.parse(_controller.text);
   }
 
-  bool get _dirty => widget.onSave != null && _controller.text != _savedContent;
+  bool get _dirty =>
+      _editable &&
+      (_controller.text != _savedContent ||
+          (_newDocument && _draftTitle.text != widget.title));
 
   String get path => _path;
 
@@ -129,7 +172,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   void startEditing() {
-    if (widget.onSave != null) setState(() => _mode = _NoteMode.live);
+    if (_editable) setState(() => _mode = _NoteMode.live);
   }
 
   void _toggleFullScreen() {
@@ -194,7 +237,10 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     }
     _confirmingClose = true;
     try {
-      final decision = await showUnsavedChangesDialog(context);
+      final decision = await showUnsavedChangesDialog(
+        context,
+        saveEnabled: _validTitle,
+      );
       if (!mounted) return false;
       switch (decision) {
         case UnsavedChangesDecision.save:
@@ -215,6 +261,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   void dispose() {
     _controller.removeListener(_documentChanged);
     _controller.dispose();
+    _draftTitle.dispose();
     _sourceFocus.dispose();
     _sourceScroll.dispose();
     _liveScroll.dispose();
@@ -244,14 +291,23 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
 
   Future<bool> _save({bool closeAfterSave = false}) async {
     final save = widget.onSave;
-    if (_saving || save == null) return false;
+    if (_saving || !_editable || !_validTitle) return false;
     final content = _controller.text;
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      await save(_path, content);
+      if (_newDocument) {
+        final path = await widget.onCreate!(_draftTitle.text.trim(), content);
+        if (!mounted) return false;
+        _path = path;
+        _title = p.basenameWithoutExtension(path);
+        _newDocument = false;
+      } else {
+        if (save == null) return false;
+        await save(_path, content);
+      }
       if (!mounted) return false;
       setState(() {
         _savedContent = content;
@@ -266,7 +322,9 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       if (!mounted) return false;
       setState(() {
         _saving = false;
-        _error = error.toString();
+        _error = error is MarkdownNoteNameConflict
+            ? context.l10n.noteNameConflict
+            : error.toString();
       });
       return false;
     }
@@ -408,7 +466,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     required bool roomy,
     required bool canSplit,
   }) {
-    final canEdit = widget.onSave != null;
+    final canEdit = _editable;
     final mode = switch (_mode) {
       _NoteMode.split when !canSplit => _NoteMode.edit,
       _ => _mode,
@@ -634,7 +692,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                   const SizedBox(width: 8),
                   FilledButton.icon(
                     key: const ValueKey('resource-note-save'),
-                    onPressed: _saving || !dirty
+                    onPressed: _saving || !dirty || !_validTitle
                         ? null
                         : () => _save(closeAfterSave: !widget.embedded),
                     style: FilledButton.styleFrom(
@@ -667,7 +725,9 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
 
   Widget _titleBar({required bool roomy}) {
     final parent = p.basename(p.dirname(_path));
-    final location = parent.isEmpty
+    final location = _newDocument
+        ? p.dirname(_path)
+        : parent.isEmpty
         ? p.basename(_path)
         : '$parent / ${p.basename(_path)}';
     return Row(
@@ -698,19 +758,45 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
               Row(
                 children: [
                   Flexible(
-                    child: Text(
-                      _title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.headlineLgMobile.copyWith(
-                        color: AppColors.onSurface,
-                        fontFamilyFallback: const ['Inter'],
-                        fontSize: roomy ? 24 : 20,
-                        letterSpacing: -.48,
-                      ),
-                    ),
+                    child: _newDocument
+                        ? TextField(
+                            key: const ValueKey('markdown-note-title'),
+                            controller: _draftTitle,
+                            autofocus: true,
+                            enabled: !_saving,
+                            style: AppTypography.headlineLgMobile.copyWith(
+                              fontSize: roomy ? 24 : 20,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: context.l10n.newMarkdownNote,
+                              errorText: _nameTaken
+                                  ? context.l10n.noteNameConflict
+                                  : null,
+                              errorMaxLines: 2,
+                              isDense: true,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                              ),
+                            ),
+                            onChanged: _titleChanged,
+                          )
+                        : Text(
+                            _title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.headlineLgMobile.copyWith(
+                              color: AppColors.onSurface,
+                              fontFamilyFallback: const ['Inter'],
+                              fontSize: roomy ? 24 : 20,
+                              letterSpacing: -.48,
+                            ),
+                          ),
                   ),
-                  if (widget.onRename != null)
+                  if (!_newDocument && widget.onRename != null)
                     IconButton(
                       tooltip: context.l10n.renameNote,
                       icon: const Icon(Icons.edit_outlined, size: 18),
@@ -761,7 +847,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
           tagSuggestions: widget.tagSuggestions,
           modifiedAt: widget.modifiedAt,
           scrollable: false,
-          onChanged: widget.onSave != null && !_saving
+          onChanged: _editable && !_saving
               ? (text) => _controller.text = text
               : null,
         ),
@@ -793,7 +879,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   );
 
   Widget _optionsPanel({bool live = false}) {
-    final canEdit = widget.onSave != null && !_saving;
+    final canEdit = _editable && !_saving;
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -924,7 +1010,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   TextEditingValue? _formattingValue() {
-    if (widget.onSave == null || _saving || _properties.error != null) {
+    if (!_editable || _saving || _properties.error != null) {
       return null;
     }
     var value = _controller.value;
@@ -969,7 +1055,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   Future<void> _format(MarkdownFormat action) async {
-    if (widget.onSave == null || _saving) return;
+    if (!_editable || _saving) return;
     if (action == MarkdownFormat.undo || action == MarkdownFormat.redo) {
       if (action == MarkdownFormat.undo) {
         _controller.undo();

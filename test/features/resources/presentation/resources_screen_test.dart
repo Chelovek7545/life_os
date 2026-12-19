@@ -1511,12 +1511,12 @@ void main() {
     await tester.tap(create);
     await tester.pumpAndSettle();
     final title = find.byKey(const ValueKey('markdown-note-title'));
-    final body = find.byKey(const ValueKey('markdown-note-text'));
+    final body = find.byKey(const ValueKey('resource-note-body'));
     final confirmation = find.byKey(const ValueKey('unsaved-changes-dialog'));
     await tester.tapAt(const Offset(2, 2));
     await tester.pumpAndSettle();
     expect(title, findsOneWidget);
-    await tester.tap(find.text('Отмена'));
+    await tester.tap(find.byTooltip('Закрыть'));
     await tester.pumpAndSettle();
     expect(title, findsNothing);
     expect(confirmation, findsNothing);
@@ -1543,7 +1543,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(confirmation, findsNothing);
     expect(tester.widget<TextField>(body).controller!.text, 'New draft');
-    await tester.tap(find.text('Отмена'));
+    await tester.tap(find.byTooltip('Закрыть'));
     await tester.pumpAndSettle();
     await tester.tap(save);
     await tester.pumpAndSettle();
@@ -1554,7 +1554,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(title, 'Discarded');
     await tester.enterText(body, 'Discard me');
-    await tester.tap(find.text('Отмена'));
+    await tester.tap(find.byTooltip('Закрыть'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Не сохранять'));
     await tester.pumpAndSettle();
@@ -1841,9 +1841,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('markdown-create')));
       await tester.pumpAndSettle();
       final title = find.byKey(const ValueKey('markdown-note-title'));
-      final body = find.byKey(const ValueKey('markdown-note-text'));
-      final create = find.widgetWithText(FilledButton, 'Создать .md');
-      final conflict = find.text(const MarkdownNoteNameConflict().toString());
+      final body = find.byKey(const ValueKey('resource-note-body'));
+      final create = find.byKey(const ValueKey('resource-note-save'));
+      final conflict = find.textContaining(
+        const MarkdownNoteNameConflict().toString(),
+      );
 
       await tester.enterText(body, '# Body');
       await tester.enterText(title, 'Existing');
@@ -1875,7 +1877,13 @@ void main() {
         'created elsewhere',
       );
       expect(files.files['/Pulse/Notes/Another name.md'], '# Body');
-      expect(find.text('Another name'), findsOneWidget);
+      expect(find.text('Another name'), findsWidgets);
+      expect(find.byType(MarkdownNoteEditor), findsOneWidget);
+      await tester.enterText(body, '# Updated body');
+      await tester.pumpAndSettle();
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(files.files['/Pulse/Notes/Another name.md'], '# Updated body');
       expect(vm.getAllNotes(), isEmpty);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

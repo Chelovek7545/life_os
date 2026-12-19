@@ -240,7 +240,7 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
     );
     final search = HeaderGlass(
       key: const ValueKey('library-search-glass'),
-      radius: 28,
+      radius: 0,
       child: TextField(
         key: const ValueKey('markdown-search'),
         controller: _search,
@@ -267,6 +267,10 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
             borderSide: BorderSide(color: AppColors.borderGlass),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(28),
+            borderSide: BorderSide(color: AppColors.primaryContainer),
           ),
         ),
       ),

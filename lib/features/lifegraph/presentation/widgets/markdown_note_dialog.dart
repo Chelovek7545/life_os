@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:life_os/core/ui/unsaved_changes_dialog.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:notes_api/notes_api.dart';
+import 'package:life_os/features/resources/presentation/widgets/markdown_note_editor.dart';
 
 typedef MarkdownNoteInput = ({String title, String text});
 
@@ -15,14 +16,60 @@ Future<T?> showMarkdownNoteDialog<T extends Object>(
 }) => showDialog<T>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => _MarkdownNoteDialog<T>(
-    onSave: onSave,
-    titleExists: titleExists,
-    initialTitle: initialTitle,
-    converting: converting,
-    savingCopy: savingCopy,
-  ),
+  builder: (_) => !converting && !savingCopy
+      ? _CreateMarkdownEditor<T>(
+          onSave: onSave,
+          titleExists: titleExists,
+          initialTitle: initialTitle,
+        )
+      : _MarkdownNoteDialog<T>(
+          onSave: onSave,
+          titleExists: titleExists,
+          initialTitle: initialTitle,
+          converting: converting,
+          savingCopy: savingCopy,
+        ),
 );
+
+class _CreateMarkdownEditor<T extends Object> extends StatefulWidget {
+  const _CreateMarkdownEditor({
+    required this.onSave,
+    required this.titleExists,
+    required this.initialTitle,
+  });
+  final Future<T> Function(MarkdownNoteInput) onSave;
+  final Future<bool> Function(String)? titleExists;
+  final String initialTitle;
+  @override
+  State<_CreateMarkdownEditor<T>> createState() =>
+      _CreateMarkdownEditorState<T>();
+}
+
+class _CreateMarkdownEditorState<T extends Object>
+    extends State<_CreateMarkdownEditor<T>> {
+  T? _result;
+  @override
+  Widget build(BuildContext context) => MarkdownNoteEditor(
+    title: widget.initialTitle,
+    path: '.new-note.md',
+    initialContent: '',
+    startEditing: true,
+    onCreate: (title, text) async {
+      if (await widget.titleExists?.call(title) ?? false) {
+        throw const MarkdownNoteNameConflict();
+      }
+      final result = await widget.onSave((title: title, text: text));
+      _result = result;
+      return switch (result) {
+        VaultNote note => note.absolutePath,
+        String path => path,
+        _ => '$title.md',
+      };
+    },
+    onClosed: () => Navigator.pop(context, _result),
+    createTitleExists: widget.titleExists,
+  );
+}
 
 class _MarkdownNoteDialog<T extends Object> extends StatefulWidget {
   const _MarkdownNoteDialog({

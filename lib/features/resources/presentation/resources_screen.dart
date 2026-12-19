@@ -12,7 +12,6 @@ import 'widgets/markdown_notes_panel.dart';
 import 'widgets/resource_library_items.dart';
 import 'widgets/links_panel.dart';
 import 'widgets/resource_panel_resize_handle.dart';
-import 'package:life_os/features/lifegraph/presentation/widgets/markdown_note_dialog.dart';
 import 'package:resources_plugin/resources_plugin.dart' show ResourcesViewModel;
 
 class ResourcesScreen extends StatefulWidget {
@@ -34,6 +33,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     bool readOnly,
     DateTime? modifiedAt,
     ResourcesViewModel model,
+    Future<String> Function(String title, String text)? create,
   })?
   _document;
   ({LinksLibraryApi api, String? path})? _links;
@@ -121,11 +121,45 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
           readOnly: readOnly,
           modifiedAt: note.modifiedAt,
           model: model,
+          create: null,
         );
       });
     } finally {
       _opening = false;
     }
+  }
+
+  Future<VaultNote?> _createNote(String? directory) async {
+    if (_opening) return null;
+    _opening = true;
+    final model = widget.viewModel;
+    try {
+      final current = _editorKey.currentState;
+      if (current != null && !await current.requestClose()) return null;
+      if (!mounted) return null;
+      final folder = directory ?? model.graphMarkdownState.vaultPath;
+      setState(() {
+        _editorKey = GlobalKey();
+        _links = null;
+        _document = (
+          title: '',
+          path: p.join(folder, '.new-note.md'),
+          content: '',
+          editing: true,
+          readOnly: false,
+          modifiedAt: null,
+          model: model,
+          create: (title, text) async => (await model.createMarkdownNote(
+            title,
+            text,
+            directory: folder,
+          )).absolutePath,
+        );
+      });
+    } finally {
+      _opening = false;
+    }
+    return null;
   }
 
   @override
@@ -209,18 +243,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                     : null,
                 onOpen: (note, {required editing}) =>
                     _openNote(note, editing: editing),
-                onCreate: model.canCreateMarkdown
-                    ? (directory) => showMarkdownNoteDialog(
-                        context,
-                        titleExists: (title) => model
-                            .markdownNoteTitleExistsInFolder(directory, title),
-                        onSave: (value) => model.createMarkdownNote(
-                          value.title,
-                          value.text,
-                          directory: directory,
-                        ),
-                      )
-                    : null,
+                onCreate: model.canCreateMarkdown ? _createNote : null,
               ),
             ),
           );
@@ -284,6 +307,14 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                                 onSave: document.readOnly
                                     ? null
                                     : document.model.updateNoteContent,
+                                onCreate: document.create,
+                                createTitleExists: document.create == null
+                                    ? null
+                                    : (title) => document.model
+                                          .markdownNoteTitleExistsInFolder(
+                                            p.dirname(document.path),
+                                            title,
+                                          ),
                               )
                             : LinksPanel(
                                 key: ValueKey((links!.api, links.path)),
