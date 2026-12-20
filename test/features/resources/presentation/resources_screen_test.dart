@@ -221,6 +221,30 @@ class _LinksOnlyLibrary extends _MixedLibrary {
   Future<List<CanvasAttachment>> listAttachments() async => [];
 }
 
+class _LazyLibrary extends _Library implements ObsidianLibraryApi {
+  final ready = Completer<void>();
+  int loads = 0;
+  bool loaded = false;
+  @override
+  Future<void> loadObsidianLibrary() async {
+    if (loaded) return;
+    loads++;
+    obsidianState = VaultState(vaultPath: '/Vault', isLoading: true);
+    source.emit(state);
+    await ready.future;
+    loaded = true;
+    obsidianState = VaultState(
+      vaultPath: '/Vault',
+      directories: ['/Vault/Research'],
+      notes: [
+        _note('/Vault/External.md', 'External note'),
+        _note('/Vault/Research/Nested.md', 'Nested note'),
+      ],
+    );
+    source.emit(state);
+  }
+}
+
 VaultNote _note(String path, String title) => VaultNote(
   absolutePath: path,
   relativePath: '$title.md',
@@ -230,6 +254,65 @@ VaultNote _note(String path, String title) => VaultNote(
 );
 
 void main() {
+  testWidgets(
+    'Obsidian loads on selection, stays outside All and browses its folders',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1100, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final oldVisible = SettingsService.showLibraryObsidianVault.value;
+      SettingsService.showLibraryObsidianVault.value = true;
+      addTearDown(
+        () => SettingsService.showLibraryObsidianVault.value = oldVisible,
+      );
+      final files = _LazyLibrary()
+        ..obsidianState = VaultState(vaultPath: '/Vault')
+        ..graphMarkdownState = VaultState(
+          vaultPath: '/Pulse/Notes',
+          notes: [_note('/Pulse/Notes/Local note.md', 'Local note')],
+        );
+      final vm = ResourcesViewModel(notes: MemoryCanvasNotes(), vault: files);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ResourcesScreen(viewModel: vm)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(files.loads, 0);
+      expect(find.text('Local note'), findsOneWidget);
+      Future<void> select(String kind) async {
+        final chip = find.byKey(ValueKey('library-filter-$kind'));
+        await tester.ensureVisible(chip);
+        await tester.tap(chip);
+        await tester.pump();
+      }
+
+      await select('obsidian');
+      expect(files.loads, 1);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      await select('all');
+      files.ready.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('External note'), findsNothing);
+      expect(find.text('Local note'), findsOneWidget);
+      await select('obsidian');
+      await tester.pumpAndSettle();
+      expect(files.loads, 1);
+      expect(find.text('External note'), findsOneWidget);
+      expect(find.text('Local note'), findsNothing);
+      await tester.ensureVisible(find.byKey(const ValueKey('library-list')));
+      await tester.tap(find.byKey(const ValueKey('library-list')));
+      await tester.pumpAndSettle();
+      final folder = find.byKey(const ValueKey('/Vault/Research'));
+      await tester.ensureVisible(folder);
+      await tester.tap(folder);
+      await tester.pumpAndSettle();
+      expect(find.text('Nested note'), findsOneWidget);
+      expect(find.text('External note'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await vm.close();
+    },
+  );
   for (final width in [400.0, 1100.0]) {
     testWidgets('Back closes note before returning through folders at $width', (
       tester,
@@ -1234,7 +1317,7 @@ void main() {
       expect(find.byType(MarkdownNotesPanel), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
       expect(find.byType(LinksPanel), findsNothing);
-      expect(find.byType(ChoiceChip), findsNWidgets(6));
+      expect(find.byType(ChoiceChip), findsNWidgets(7));
       await tester.ensureVisible(find.byKey(const ValueKey('library-list')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('library-list')));
@@ -1276,8 +1359,9 @@ void main() {
       expect(find.text('Archive.bin'), findsNothing);
       expect(find.text('Local note'), findsOneWidget);
       expect(find.text('Local sticker'), findsOneWidget);
-      expect(find.text('Vault note'), findsOneWidget);
+      expect(find.text('Vault note'), findsNothing);
       expect(find.text('Reference site'), findsNothing);
+      await filter('obsidian');
       final search = find.byKey(const ValueKey('markdown-search'));
       await tester.enterText(search, 'Vault');
       await tester.pumpAndSettle();
@@ -1286,7 +1370,7 @@ void main() {
       expect(find.text('Local sticker'), findsNothing);
       await filter('all');
       expect(tester.widget<TextField>(search).controller!.text, 'Vault');
-      expect(find.text('Vault note'), findsOneWidget);
+      expect(find.text('Vault note'), findsNothing);
       await tester.enterText(search, '');
       await tester.pumpAndSettle();
       await filter('links');
@@ -1736,6 +1820,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('library-filter-obsidian')),
+    );
+    await tester.tap(find.byKey(const ValueKey('library-filter-obsidian')));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Vault note'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Vault note'));
@@ -2023,8 +2112,15 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('library-list')));
         await tester.pumpAndSettle();
-        expect(find.text('Vault original'), findsOneWidget);
+        expect(find.text('Vault original'), findsNothing);
         expect(find.text('Local note'), findsOneWidget);
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('library-filter-obsidian')),
+        );
+        await tester.tap(find.byKey(const ValueKey('library-filter-obsidian')));
+        await tester.pumpAndSettle();
+        expect(find.text('Vault original'), findsOneWidget);
+        expect(find.text('Local note'), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },
@@ -2106,17 +2202,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('library-list')));
       await tester.pumpAndSettle();
-      for (final title in [
-        'Obsidian original',
-        'Graph file',
-        'Unlinked sticker',
-      ]) {
+      for (final title in ['Graph file', 'Unlinked sticker']) {
         expect(
           find.descendant(of: gallery, matching: find.text(title)),
           findsOneWidget,
         );
       }
-      expect(find.text('Obsidian original'), findsOneWidget);
+      expect(find.text('Obsidian original'), findsNothing);
       expect(find.text('Elsewhere'), findsNothing);
       expect(find.text('Graph file'), findsOneWidget);
       expect(find.text('Cached markdown body'), findsNothing);
@@ -2167,6 +2259,11 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.tap(find.byTooltip('Закрыть'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('library-filter-obsidian')),
+      );
+      await tester.tap(find.byKey(const ValueKey('library-filter-obsidian')));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Obsidian original'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Obsidian original'));
@@ -2202,7 +2299,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.textContaining('Vault unavailable'), findsNothing);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('library-filter-obsidian')),
+      );
+      await tester.tap(find.byKey(const ValueKey('library-filter-obsidian')));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Vault unavailable'), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('library-filter-all')),
+      );
+      await tester.tap(find.byKey(const ValueKey('library-filter-all')));
+      await tester.pumpAndSettle();
       final added = _note('/Pulse/Notes/New markdown.md', 'New markdown');
       files.graphMarkdownState = VaultState(
         vaultPath: '/Pulse/Notes',
@@ -2211,7 +2319,7 @@ void main() {
       files.source.emit(VaultState(vaultPath: '/Pulse', notes: [added]));
       await tester.pumpAndSettle();
       expect(find.text('New markdown'), findsOneWidget);
-      expect(find.textContaining('Vault unavailable'), findsOneWidget);
+      expect(find.textContaining('Vault unavailable'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await vm.close();
     },

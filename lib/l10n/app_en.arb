@@ -647,7 +647,7 @@
   "emptyVault": "The vault is empty",
   "obsidianVault": "Obsidian Vault",
   "showObsidianVaultPanel": "Show Obsidian Vault",
-  "showObsidianVaultPanelHelp": "Show the vault's note tree in Library.",
+  "showObsidianVaultPanelHelp": "A separate Library category. Notes load when opened and are excluded from All.",
   "libraryPanelsSaveError": "Could not save panel visibility.",
   "obsidianReadError": "Could not read the Obsidian vault: {details}",
   "noteOpenError": "Could not open the note: {details}",

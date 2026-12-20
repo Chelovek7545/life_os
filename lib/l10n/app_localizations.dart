@@ -3965,7 +3965,7 @@ abstract class AppLocalizations {
   /// No description provided for @showObsidianVaultPanelHelp.
   ///
   /// In ru, this message translates to:
-  /// **'Панель с деревом заметок во вкладке Library.'**
+  /// **'Отдельная категория в Library. Заметки загружаются при её открытии и не входят в All.'**
   String get showObsidianVaultPanelHelp;
 
   /// No description provided for @libraryPanelsSaveError.

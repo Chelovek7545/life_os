@@ -542,7 +542,8 @@ class _ResourceLibraryItemsState extends State<ResourceLibraryItems> {
               title: note.title,
               searchText: '${note.title} ${note.relativePath} ${note.content}',
               modifiedAt: note.modifiedAt,
-              kind: LibraryFilter.notes,
+              kind: LibraryFilter.obsidian,
+              directory: p.dirname(note.absolutePath),
               tags: properties.properties(note).tags,
               projects: properties.properties(note).projects,
               builder: (context) => _LibraryCard(
@@ -608,6 +609,7 @@ class _ResourceLibraryItemsState extends State<ResourceLibraryItems> {
     initialData: model.linksApi?.linksState,
     builder: (context, snapshot) {
       final showObsidian = SettingsService.showLibraryObsidianVault.value;
+      final obsidian = model.obsidianState;
       return widget.builder(
         context,
         _items(snapshot.data, showObsidian),
@@ -643,13 +645,18 @@ class _ResourceLibraryItemsState extends State<ResourceLibraryItems> {
             ),
         ],
         _trashAction(),
-        [
-          if (showObsidian && model.obsidianState?.error != null)
-            context.l10n.obsidianReadError(model.obsidianState!.error!),
-          ?model.attachmentError,
-          ?snapshot.data?.error,
-        ],
-        _folders(snapshot.data),
+        [?model.attachmentError, ?snapshot.data?.error],
+        {
+          ..._folders(snapshot.data),
+          if (showObsidian && obsidian != null)
+            LibraryFilter.obsidian: LibraryFolderSource(
+              root: obsidian.vaultPath,
+              directories: obsidian.directories,
+              isLoading: obsidian.isLoading,
+              error: obsidian.error,
+              onOpen: model.loadObsidianLibrary,
+            ),
+        },
       );
     },
   );

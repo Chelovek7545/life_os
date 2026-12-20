@@ -11,7 +11,7 @@ AppPlugin registerObsidianUi(
   VaultSettings settings,
   PluginUiRegistry registry,
 ) => UiPluginRegistration(
-  plugin: ObsidianPlugin(vault: vault, settings: settings),
+  plugin: ObsidianPlugin(vault: vault, settings: settings, lazyLibrary: true),
   registry: registry,
   settings: [
     PluginSettingsContribution(

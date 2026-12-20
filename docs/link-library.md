@@ -2,7 +2,40 @@
 
 Library combines links, Markdown, optional Obsidian notes, stickers and attachments
 in one gallery with shared search and All / Notes / Tables / Photo / Other / Links filters.
-Notes includes Markdown, Obsidian notes and stickers; Other includes unsupported files.
+Notes includes Pulse Markdown and stickers; Other includes unsupported files.
+Obsidian has a separate category after Other, with its own vault folders and the
+same list/grid views. Its notes never enter All or Notes, even after loading.
+The existing settings switch controls the visibility of this category.
+
+The app's Obsidian plugin starts with only Pulse's managed Notes indexed; it does
+not traverse the rest of the vault or subscribe to its directories. Selecting
+Obsidian activates the optional `ObsidianLibraryApi` via ResourcesViewModel and
+GraphStorageRepository. The category shows loading/errors, preserves navigation
+away during loading and reuses the loaded catalog on return. Explicit Obsidian
+import from a Canvas also activates the same catalog. Refresh before activation
+still reads only managed Pulse data. Selecting Obsidian as Pulse's storage keeps
+its Boards and managed Notes available at startup.
+
+Loading and explicit refresh of the Obsidian category build an independent
+read-only snapshot outside the file-operation queue. The snapshot excludes
+managed Notes and merges their current state on publication, so edits, creates
+and moves during loading are preserved. Requests coalesce; changing the vault
+or stopping cancels stale work. Temporary scanning has no native directory
+watch handles. Watchers are installed before a validation pass; external
+changes invalidate the snapshot before it is committed.
+
+The deferred reference journal is replayed one file at a time, yielding between
+replacements so foreground operations can run. The journal is cleared only when
+its complete replay and snapshot are still current; new moves are retained and
+processed before publication. Managed-file loading indicators are independent
+from Obsidian loading. Slow catalog reads never hold the shared mutation queue.
+
+While the external catalog is inactive, moves rewrite managed Pulse references
+immediately and append external Markdown remaps to the vault's hidden
+`Backups/.reference-remaps.json` (inside the configured Pulse backups folder).
+Opening Obsidian replays this journal against external notes, then clears it.
+Managed Notes are excluded from replay so their outgoing paths are not rebased
+twice. The journal survives a restart and does not use SharedPreferences or Drift.
 Tags and projects filter all
 resource types. Links are searchable by title, URL, description, path and tags,
 including links in nested folders. Selecting a link opens its details in the same
@@ -77,7 +110,11 @@ reference update fails. Overlapping storage roots process each file once.
 Reference updates use the existing file catalog and a per-note cache of parsed
 local targets. Normal moves read only moved notes, referrers and externally
 changed files, rather than traversing the entire vault. Notes loaded by the
-catalog populate this cache immediately; other Obsidian sources are loaded lazily.
+catalog populate this cache immediately; other Obsidian sources are indexed in
+the explicitly opened Obsidian catalog with at most eight concurrent reads. This preparation
+finishes before the catalog becomes ready, rather than holding the write queue
+inside the first move after launch. Unchanged external sources reuse the cache
+on later refreshes. Plain text without Markdown destination markers skips parsing.
 File events invalidate the affected paths before a move, even during the watcher
 debounce. Markdown-only watcher updates reread individual files instead of doing
 another full scan. Explicit refresh and directory changes still rebuild the

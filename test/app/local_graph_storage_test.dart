@@ -538,6 +538,8 @@ void main() {
       SettingsService.obsidianVaultPath.value = vault.parent.path;
       try {
         app = await createTestApp();
+        expect(app!.obsidianRepository!.state.notes, isEmpty);
+        await app!.resourcesViewModel.loadObsidianLibrary();
         final sphere = Sphere.create(name: 'Mixed sources');
         await app!.spheresRepository.addSphere(sphere);
         final vm = await app!.pulseScreenViewModel.openGraph(sphere.id);

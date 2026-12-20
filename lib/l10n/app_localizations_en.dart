@@ -2163,7 +2163,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get showObsidianVaultPanelHelp =>
-      'Show the vault\'s note tree in Library.';
+      'A separate Library category. Notes load when opened and are excluded from All.';
 
   @override
   String get libraryPanelsSaveError => 'Could not save panel visibility.';

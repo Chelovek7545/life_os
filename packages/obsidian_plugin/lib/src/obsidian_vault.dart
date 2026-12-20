@@ -22,6 +22,7 @@ class ObsidianVault
     implements
         VaultNotesApi,
         NotesLibrarySourcesApi,
+        ObsidianLibraryApi,
         VaultCanvasApi,
         VaultCanvasBoardsApi,
         CanvasStorageFoldersApi,
@@ -63,7 +64,7 @@ class ObsidianVault
         for (final note in state.notes)
           if (p.isWithin(directory, note.absolutePath)) note,
       ],
-      isLoading: state.isLoading,
+      isLoading: state.isLoading && !_libraryBusy,
       error: state.error,
     );
   }
@@ -74,6 +75,32 @@ class ObsidianVault
   final _dirtyMarkdownPaths = <String>{};
   bool _markdownTreeDirty = false;
   int _fileEventVersion = 0;
+  bool _scanLibrary = true;
+  bool _backgroundLibrary = false;
+  bool _externalSnapshot = false;
+  bool _libraryBusy = false;
+  Object? _libraryRequest;
+  Future<void>? _libraryLoad;
+  ObsidianVault? _libraryScanner;
+  final _libraryWatchDirectories = <String>{};
+  final _libraryEdits = <String, _MarkdownReferences>{};
+  int _libraryExternalVersion = 0;
+
+  bool _managedPath(String path) {
+    final managed = _folderPath(state.vaultPath, folders.notes);
+    return p.equals(path, managed) || p.isWithin(managed, path);
+  }
+
+  void _cancelLibraryLoading() {
+    _libraryRequest = null;
+    _libraryLoad = null;
+    _libraryBusy = false;
+    _libraryWatchDirectories.clear();
+    _libraryEdits.clear();
+    final scanner = _libraryScanner;
+    _libraryScanner = null;
+    if (scanner != null) unawaited(scanner.stop());
+  }
 
   String _pathKey(String path) {
     final normalized = p.normalize(path);
@@ -90,6 +117,10 @@ class ObsidianVault
       modifiedAt,
       targets: cached?.source == content ? cached!.targets : null,
     );
+    if (_libraryBusy && !_managedPath(path)) {
+      _libraryEdits[key] = _markdownReferences[key]!;
+      _libraryExternalVersion++;
+    }
   }
 
   @override
@@ -117,6 +148,7 @@ class ObsidianVault
   bool _folderWatchPaused = false;
 
   Future<void> suspendFolderWatching() => _enqueue(() async {
+    if (_libraryBusy) _libraryExternalVersion++;
     _folderWatchPaused = true;
     _debounce?.cancel();
     await _cancelWatchers();
@@ -218,6 +250,9 @@ class ObsidianVault
         }
       }
       final notesChanged = next.notes != _folders.notes;
+      if (_libraryBusy && (notesChanged || next.backups != _folders.backups)) {
+        _cancelLibraryLoading();
+      }
       _folders = next;
       if (notesChanged && _active && root.isNotEmpty) {
         await _scan(root, _generation);
@@ -265,6 +300,15 @@ class ObsidianVault
 
   void _publish(VaultState state) {
     if (_disposed) return;
+    if (_libraryBusy && !state.isLoading) {
+      state = VaultState(
+        vaultPath: state.vaultPath,
+        notes: state.notes,
+        directories: state.directories,
+        error: state.error,
+        isLoading: true,
+      );
+    }
     _state = state;
     _changes.add(state);
   }
@@ -275,11 +319,12 @@ class ObsidianVault
     return result;
   }
 
-  Future<void> openVault(String path) {
+  Future<void> openVault(String path, {bool scanLibrary = true}) {
     if (_disposed || _disposal != null) {
       return Future.error(StateError('Vault is disposed.'));
     }
     _active = true;
+    _cancelLibraryLoading();
     _vaultSelectionGeneration++;
     final generation = ++_generation;
     _debounce?.cancel();
@@ -289,6 +334,8 @@ class ObsidianVault
       _markdownReferences.clear();
       _dirtyMarkdownPaths.clear();
       _markdownTreeDirty = false;
+      _scanLibrary = scanLibrary;
+      _backgroundLibrary = !scanLibrary;
       final vaultPath = path.trim().isEmpty
           ? ''
           : p.normalize(p.absolute(path.trim()));
@@ -303,6 +350,13 @@ class ObsidianVault
   @override
   Future<void> refresh() {
     if (!_active || _disposed) return Future.value();
+    if (_backgroundLibrary && (_scanLibrary || _libraryBusy)) {
+      unawaited(
+        _startLibraryLoad(force: true).catchError((Object _) {
+          // The category exposes loading errors through VaultState.
+        }),
+      );
+    }
     final generation = _generation;
     final vaultPath = state.vaultPath;
     return _enqueue(() async {
@@ -327,17 +381,44 @@ class ObsidianVault
       }
       final notes = <VaultNote>[];
       final directories = <String>[];
-      await _scanDirectory(vaultPath, vaultPath, notes, directories);
+      Future<void> scan() async {
+        if (_scanLibrary) {
+          await _scanDirectory(vaultPath, vaultPath, notes, directories);
+        } else {
+          directories.add(vaultPath);
+          final managed = _folderPath(vaultPath, folders.notes);
+          if (await _files.type(managed) == FileSystemEntityType.directory) {
+            await _scanDirectory(managed, vaultPath, notes, directories);
+          }
+        }
+      }
+
+      await scan();
       final added = await _syncWatchers(directories, vaultPath, generation);
       if (added && _active && generation == _generation) {
         // Capture changes that happened before a newly indexed directory was watched.
         notes.clear();
         directories.clear();
-        await _scanDirectory(vaultPath, vaultPath, notes, directories);
+        await scan();
         await _syncWatchers(directories, vaultPath, generation);
       }
       notes.sort((a, b) => a.relativePath.compareTo(b.relativePath));
+      await _primeMarkdownReferences(notes, vaultPath, generation);
       if (_active && generation == _generation) {
+        // A managed refresh must not remove the last visible external catalog
+        // while its replacement is still being built in the background.
+        if (_libraryBusy && !_scanLibrary) {
+          notes.addAll(
+            state.notes.where((note) => !_managedPath(note.absolutePath)),
+          );
+          notes.sort((a, b) => a.relativePath.compareTo(b.relativePath));
+          final known = directories.toSet();
+          directories.addAll(
+            state.directories.where(
+              (path) => !_managedPath(path) && known.add(path),
+            ),
+          );
+        }
         final paths = notes.map((note) => _pathKey(note.absolutePath)).toSet();
         _markdownReferences.removeWhere((path, _) => !paths.contains(path));
         if (eventVersion == _fileEventVersion) {
@@ -372,8 +453,11 @@ class ObsidianVault
     List<VaultNote> notes,
     List<String> directories,
   ) async {
+    if (!_active || _disposed) return;
+    if (_externalSnapshot && _managedPath(directory)) return;
     directories.add(directory);
     for (final entity in await _files.list(directory)) {
+      if (!_active || _disposed) return;
       if (entity.name.startsWith('.')) continue;
       final path = p.join(directory, entity.name);
       if (entity.type == FileSystemEntityType.directory) {
@@ -405,6 +489,327 @@ class ObsidianVault
     }
   }
 
+  @override
+  Future<void> loadObsidianLibrary() => _startLibraryLoad();
+
+  Future<void> _startLibraryLoad({bool force = false}) {
+    _checkActive();
+    if (_libraryLoad case final loading?) return loading;
+    if ((_scanLibrary && !force) || state.vaultPath.isEmpty) {
+      return Future.value();
+    }
+    _scanLibrary = false;
+    _libraryBusy = true;
+    final root = state.vaultPath;
+    final generation = _generation;
+    final request = Object();
+    _libraryRequest = request;
+    late final Future<void> operation;
+    operation = _loadLibrarySnapshot(root, generation, request).whenComplete(
+      () {
+        if (identical(_libraryLoad, operation)) _libraryLoad = null;
+      },
+    );
+    _libraryLoad = operation;
+    return operation;
+  }
+
+  Future<void> _loadLibrarySnapshot(
+    String root,
+    int generation,
+    Object request,
+  ) async {
+    bool current() =>
+        _active &&
+        !_disposed &&
+        generation == _generation &&
+        identical(_libraryRequest, request) &&
+        root == state.vaultPath;
+    final scanner =
+        ObsidianVault(
+            files: _files,
+            watchDirectory: (_) => const Stream.empty(),
+          )
+          .._folders = folders
+          .._externalSnapshot = true;
+    _libraryScanner = scanner;
+    Future<void> readSnapshot({bool open = false}) async {
+      while (current()) {
+        if (_folderWatchPaused) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+          continue;
+        }
+        final version = _libraryExternalVersion;
+        if (open) {
+          await scanner.openVault(root);
+          open = false;
+        } else {
+          await scanner.refresh();
+        }
+        if (!current() || scanner.state.error == null) return;
+        if (version == _libraryExternalVersion && !_folderWatchPaused) {
+          throw FileSystemException(scanner.state.error!);
+        }
+      }
+    }
+
+    try {
+      await _enqueue(() async {
+        if (!current()) return;
+        _libraryBusy = true;
+        _libraryEdits.clear();
+        _publish(
+          VaultState(
+            vaultPath: root,
+            notes: state.notes,
+            directories: state.directories,
+            isLoading: true,
+          ),
+        );
+      });
+      if (!current()) return;
+      await readSnapshot(open: true);
+      while (current()) {
+        if (_folderWatchPaused) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+          continue;
+        }
+        final version = await _enqueue(() async {
+          if (!current()) return -1;
+          _libraryWatchDirectories
+            ..clear()
+            ..addAll(scanner.state.directories);
+          await _syncWatchers(state.directories, root, generation);
+          return _libraryExternalVersion;
+        });
+        if (!current()) return;
+        // Watchers are installed before validation, so changes during this read
+        // invalidate the snapshot. All slow reads stay outside the write queue.
+        await readSnapshot();
+        if (!current()) return;
+        final replayed = await _replayLibraryReferences(scanner, current);
+        if (!current()) return;
+        final committed = await _enqueue(() async {
+          if (!current() ||
+              _folderWatchPaused ||
+              version != _libraryExternalVersion) {
+            return false;
+          }
+          final journalPath = _deferredReferencePath;
+          final journal = await _files.read(journalPath);
+          final pending = journal == null
+              ? <dynamic>[]
+              : jsonDecode(journal) as List;
+          if (jsonEncode(pending) != jsonEncode(replayed)) {
+            return false;
+          }
+          final managedNotes = state.notes
+              .where((note) => _managedPath(note.absolutePath))
+              .toList();
+          final managedDirectories = state.directories
+              .where((path) => _managedPath(path))
+              .toList();
+          final directories = {
+            ...scanner.state.directories,
+            ...managedDirectories,
+          }.toList()..sort();
+          final added = await _syncWatchers(directories, root, generation);
+          if (!current() || added || version != _libraryExternalVersion) {
+            return false;
+          }
+          if (journal != null && pending.isNotEmpty) {
+            if (!await _files.replace(journalPath, '[]', expected: journal)) {
+              throw FileSystemException(
+                'Журнал обновления ссылок изменился.',
+                journalPath,
+              );
+            }
+            if (!current() || version != _libraryExternalVersion) {
+              if (!await _files.replace(journalPath, journal, expected: '[]')) {
+                throw FileSystemException(
+                  'Не удалось восстановить журнал ссылок.',
+                  journalPath,
+                );
+              }
+              return false;
+            }
+          }
+          for (final entry in scanner._markdownReferences.entries) {
+            _markdownReferences[entry.key] =
+                _libraryEdits[entry.key] ?? entry.value;
+          }
+          final notes = [...scanner.state.notes, ...managedNotes]
+            ..sort((a, b) => a.relativePath.compareTo(b.relativePath));
+          _scanLibrary = true;
+          _libraryBusy = false;
+          _libraryWatchDirectories.clear();
+          _libraryEdits.clear();
+          _publish(
+            VaultState(vaultPath: root, notes: notes, directories: directories),
+          );
+          return true;
+        });
+        if (committed || !current()) return;
+        await Future<void>.delayed(Duration.zero);
+      }
+    } catch (error) {
+      if (!current()) return;
+      await _enqueue(() async {
+        if (!current()) return;
+        _libraryBusy = false;
+        _libraryWatchDirectories.clear();
+        _libraryEdits.clear();
+        _publish(
+          VaultState(
+            vaultPath: root,
+            notes: state.notes,
+            directories: state.directories,
+            error: error.toString(),
+          ),
+        );
+      });
+      rethrow;
+    } finally {
+      await scanner.dispose();
+      if (identical(_libraryScanner, scanner)) _libraryScanner = null;
+    }
+  }
+
+  Future<List<dynamic>> _replayLibraryReferences(
+    ObsidianVault scanner,
+    bool Function() current,
+  ) async {
+    final journal = await _enqueue(
+      () async => current() ? await _files.read(_deferredReferencePath) : null,
+    );
+    if (journal == null || !current()) return [];
+    final records = jsonDecode(journal) as List;
+    if (records.isEmpty) return records;
+    for (final note in scanner.state.notes) {
+      if (!current()) return records;
+      final cached = scanner._markdownReferences[_pathKey(note.absolutePath)];
+      if (cached == null ||
+          !records.any(
+            (record) => cached.targets.any(
+              (target) =>
+                  p.equals(target, record['previous'] as String) ||
+                  p.isWithin(record['previous'] as String, target),
+            ),
+          )) {
+        continue;
+      }
+      await _enqueue(() async {
+        if (!current()) return;
+        final before = await _files.read(note.absolutePath);
+        if (before == null || !current()) return;
+        var after = before;
+        for (final record in records) {
+          final managed = record['managed'] as String;
+          if (p.equals(note.absolutePath, managed) ||
+              p.isWithin(managed, note.absolutePath)) {
+            continue;
+          }
+          after = rewriteLocalMarkdownLinks(
+            after,
+            notePath: note.absolutePath,
+            previousPath: record['previous'] as String,
+            path: record['next'] as String,
+          ).text;
+        }
+        if (after != before &&
+            !await _files.replace(note.absolutePath, after, expected: before)) {
+          throw FileSystemException(
+            'Заметка изменилась во время обновления ссылок.',
+            note.absolutePath,
+          );
+        }
+        _cacheMarkdown(note.absolutePath, after);
+        scanner._cacheMarkdown(note.absolutePath, after);
+      });
+      // Permit input and queued file operations between individual replacements.
+      await Future<void>.delayed(Duration.zero);
+    }
+    return records;
+  }
+
+  String get _deferredReferencePath => p.join(
+    _folderPath(state.vaultPath, folders.backups),
+    '.reference-remaps.json',
+  );
+
+  Future<void> _deferReferences(String previous, String next) async {
+    if (state.vaultPath.isEmpty) return;
+    if (await _files.type(state.vaultPath) != FileSystemEntityType.directory) {
+      return;
+    }
+    final file = _deferredReferencePath;
+    final raw = await _files.read(file);
+    final records = raw == null ? <dynamic>[] : jsonDecode(raw) as List;
+    records.add({
+      'previous': previous,
+      'next': next,
+      'managed': _folderPath(state.vaultPath, folders.notes),
+    });
+    await _files.createDirectory(p.dirname(file));
+    if (!await _files.replace(file, jsonEncode(records), expected: raw)) {
+      throw FileSystemException(
+        'Не удалось сохранить отложенное обновление ссылок.',
+        file,
+      );
+    }
+  }
+
+  // Obsidian notes outside Notes deliberately have no preview content in the
+  // catalog. Prepare their link index during initial loading, rather than doing
+  // a serial cold read of the entire vault inside the first move transaction.
+  Future<void> _primeMarkdownReferences(
+    List<VaultNote> notes,
+    String root,
+    int generation,
+  ) async {
+    final pending = notes
+        .where(
+          (note) =>
+              _isLiveMarkdownPath(note.absolutePath) &&
+              !_markdownReferences.containsKey(_pathKey(note.absolutePath)),
+        )
+        .toList();
+    var cursor = 0;
+    Future<void> worker() async {
+      while (_active && generation == _generation && cursor < pending.length) {
+        final note = pending[cursor++];
+        try {
+          final content = await _files.read(note.absolutePath);
+          if (!_active ||
+              generation != _generation ||
+              state.vaultPath != root) {
+            return;
+          }
+          if (content != null &&
+              !_dirtyMarkdownPaths.any(
+                (path) => p.equals(path, note.absolutePath),
+              )) {
+            _cacheMarkdown(
+              note.absolutePath,
+              content,
+              modifiedAt: note.modifiedAt,
+            );
+          }
+        } on FileSystemException {
+          // A failed optional warm-up must not hide an otherwise readable vault.
+          // A later move still verifies any source that could not be indexed.
+        } on FormatException {
+          // Non-UTF8 external Markdown remains available as an invalid source.
+        }
+      }
+    }
+
+    await Future.wait([
+      for (var index = 0; index < 8 && index < pending.length; index++)
+        worker(),
+    ]);
+  }
+
   Future<bool> _syncWatchers(
     List<String> directories,
     String root,
@@ -413,19 +818,31 @@ class ObsidianVault
     if (!_active || generation != _generation || _folderWatchPaused) {
       return false;
     }
-    final paths = directories.toSet();
+    final paths = {
+      ...directories,
+      if (_libraryBusy) ..._libraryWatchDirectories,
+    };
     for (final old
         in _watchers.keys.where((path) => !paths.contains(path)).toList()) {
       await _watchers.remove(old)!.cancel();
     }
     var added = false;
-    for (final directory in directories) {
+    for (final directory in paths) {
       if (!_active || generation != _generation) break;
       if (_watchers.containsKey(directory)) continue;
       _watchers[directory] = _watchDirectory(directory).listen(
         (event) {
           final relative = p.relative(event.path, from: root);
           if (p.split(relative).any((part) => part.startsWith('.'))) return;
+          if (!_scanLibrary) {
+            final managed = _folderPath(root, folders.notes);
+            if (!p.equals(managed, event.path) &&
+                !p.isWithin(managed, event.path) &&
+                !(event.isDirectory && p.isWithin(event.path, managed))) {
+              if (_libraryBusy) _libraryExternalVersion++;
+              return;
+            }
+          }
           if (event.isDirectory ||
               p.extension(event.path).toLowerCase() == '.md' ||
               event.type == FileSystemEvent.move) {
@@ -470,80 +887,88 @@ class ObsidianVault
     await Future.wait(watchers.map((watcher) => watcher.cancel()));
   }
 
-  Future<void> _refreshFileEvents(String root, int generation) =>
-      _enqueue(() async {
-        if (!_active || generation != _generation || _folderWatchPaused) return;
-        if (_markdownTreeDirty) {
-          await _scan(root, generation);
-          return;
+  Future<void> _refreshFileEvents(String root, int generation) => _enqueue(
+    () async {
+      if (!_active || generation != _generation || _folderWatchPaused) return;
+      if (_markdownTreeDirty) {
+        if (_backgroundLibrary && _scanLibrary) {
+          unawaited(
+            _startLibraryLoad(force: true).catchError((Object _) {
+              // Keep filesystem-triggered catalog rebuilds off the file queue.
+            }),
+          );
         }
-        final dirty = Set<String>.of(_dirtyMarkdownPaths);
-        _dirtyMarkdownPaths.removeAll(dirty);
-        if (dirty.isEmpty) return;
-        try {
-          final notes = {
-            for (final note in state.notes) _pathKey(note.absolutePath): note,
-          };
-          var changed = false;
-          for (final path in dirty) {
-            final key = _pathKey(path);
-            if (p.extension(path).toLowerCase() != '.md' ||
-                !p.isWithin(root, path)) {
-              continue;
-            }
-            final content =
-                await _files.type(path, followLinks: false) ==
-                    FileSystemEntityType.file
-                ? await _files.read(path)
-                : null;
-            final old = notes[key];
-            final cached = _markdownReferences[key];
-            if (content == null) {
-              changed = notes.remove(key) != null || changed;
-              _markdownReferences.remove(key);
-              continue;
-            }
-            final inNotes = p.isWithin(_folderPath(root, folders.notes), path);
-            final same =
-                old != null &&
-                (inNotes ? old.content == content : cached?.source == content);
-            if (!same) {
-              notes[key] = VaultNote(
-                absolutePath: old?.absolutePath ?? path,
-                relativePath: p.relative(path, from: root),
-                title: p.basenameWithoutExtension(path),
-                modifiedAt: DateTime.now(),
-                content: inNotes ? content : '',
-              );
-              changed = true;
-            }
-            _cacheMarkdown(path, content, modifiedAt: notes[key]!.modifiedAt);
+        await _scan(root, generation);
+        return;
+      }
+      final dirty = Set<String>.of(_dirtyMarkdownPaths);
+      _dirtyMarkdownPaths.removeAll(dirty);
+      if (dirty.isEmpty) return;
+      try {
+        final notes = {
+          for (final note in state.notes) _pathKey(note.absolutePath): note,
+        };
+        var changed = false;
+        for (final path in dirty) {
+          final key = _pathKey(path);
+          if (p.extension(path).toLowerCase() != '.md' ||
+              !p.isWithin(root, path)) {
+            continue;
           }
-          if (changed && _active && generation == _generation) {
-            final sorted = notes.values.toList()
-              ..sort((a, b) => a.relativePath.compareTo(b.relativePath));
-            _publish(
-              VaultState(
-                vaultPath: root,
-                notes: sorted,
-                directories: state.directories,
-              ),
+          final content =
+              await _files.type(path, followLinks: false) ==
+                  FileSystemEntityType.file
+              ? await _files.read(path)
+              : null;
+          final old = notes[key];
+          final cached = _markdownReferences[key];
+          if (content == null) {
+            changed = notes.remove(key) != null || changed;
+            _markdownReferences.remove(key);
+            continue;
+          }
+          final inNotes = p.isWithin(_folderPath(root, folders.notes), path);
+          final same =
+              old != null &&
+              (inNotes ? old.content == content : cached?.source == content);
+          if (!same) {
+            notes[key] = VaultNote(
+              absolutePath: old?.absolutePath ?? path,
+              relativePath: p.relative(path, from: root),
+              title: p.basenameWithoutExtension(path),
+              modifiedAt: DateTime.now(),
+              content: inNotes ? content : '',
             );
+            changed = true;
           }
-        } catch (error) {
-          _dirtyMarkdownPaths.addAll(dirty);
-          if (_active && generation == _generation) {
-            _publish(
-              VaultState(
-                vaultPath: root,
-                notes: state.notes,
-                directories: state.directories,
-                error: error.toString(),
-              ),
-            );
-          }
+          _cacheMarkdown(path, content, modifiedAt: notes[key]!.modifiedAt);
         }
-      });
+        if (changed && _active && generation == _generation) {
+          final sorted = notes.values.toList()
+            ..sort((a, b) => a.relativePath.compareTo(b.relativePath));
+          _publish(
+            VaultState(
+              vaultPath: root,
+              notes: sorted,
+              directories: state.directories,
+            ),
+          );
+        }
+      } catch (error) {
+        _dirtyMarkdownPaths.addAll(dirty);
+        if (_active && generation == _generation) {
+          _publish(
+            VaultState(
+              vaultPath: root,
+              notes: state.notes,
+              directories: state.directories,
+              error: error.toString(),
+            ),
+          );
+        }
+      }
+    },
+  );
 
   void _checkActive() {
     if (!_active || _disposed) throw StateError('Vault plugin is stopped.');
@@ -1071,6 +1496,7 @@ class ObsidianVault
       }
       final original = remapLocalPath(current, next, previous);
       final moved = !p.equals(original, current);
+      if (_libraryBusy && !moved && !_managedPath(current)) continue;
       var cached = _markdownReferences[key];
       String? fresh;
       if (cached == null ||
@@ -1239,6 +1665,7 @@ class ObsidianVault
           : <({String path, String before, String after})>[];
       try {
         await _remapBoardReferences(previous, next);
+        if (!_scanLibrary) await _deferReferences(previous, next);
       } catch (_) {
         await _rollbackMarkdownReferences(edits);
         rethrow;
@@ -1362,6 +1789,7 @@ class ObsidianVault
             'Исходная заметка изменилась во время переименования.',
           );
         }
+        if (!_scanLibrary) await _deferReferences(previous, next);
         await _files.delete(previous);
         _registerRenamedPath(
           previous,
@@ -1407,6 +1835,7 @@ class ObsidianVault
 
   Future<void> stop() async {
     _active = false;
+    _cancelLibraryLoading();
     _generation++;
     _debounce?.cancel();
     _debounce = null;

@@ -2184,7 +2184,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get showObsidianVaultPanelHelp =>
-      'Панель с деревом заметок во вкладке Library.';
+      'Отдельная категория в Library. Заметки загружаются при её открытии и не входят в All.';
 
   @override
   String get libraryPanelsSaveError => 'Не удалось сохранить видимость панели.';

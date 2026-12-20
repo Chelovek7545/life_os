@@ -45,6 +45,8 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
           : p.normalize(directory);
       _selectedPath = null;
     });
+    final open = widget.libraryFolders[kind]?.onOpen;
+    if (open != null) unawaited(open().catchError((Object _) {}));
   }
 
   void _history(bool back) {
@@ -112,6 +114,7 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
     LibraryFilter.photo => 'Photo',
     LibraryFilter.links => 'Links',
     LibraryFilter.other => 'Other',
+    LibraryFilter.obsidian => 'Obsidian',
   };
   IconData _icon(LibraryFilter kind) => switch (kind) {
     LibraryFilter.all => Icons.done_all_rounded,
@@ -120,6 +123,7 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
     LibraryFilter.photo => Icons.image_outlined,
     LibraryFilter.links => Icons.link_rounded,
     LibraryFilter.other => Icons.layers_outlined,
+    LibraryFilter.obsidian => Icons.account_tree_outlined,
   };
 
   Future<void> _addResource(LibraryFilter kind) async {
@@ -308,17 +312,29 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
         LibraryFilter.photo,
         LibraryFilter.links,
         LibraryFilter.other,
+        if (widget.libraryFolders.containsKey(LibraryFilter.obsidian))
+          LibraryFilter.obsidian,
       ])
         HeaderGlass(
           child: ChoiceChip(
             key: ValueKey('library-filter-${kind.name}'),
             selected: _kind == kind,
             label: Text(_label(kind)),
-            avatar: Icon(
-              _icon(kind),
-              size: 18,
-              color: _kind == kind ? _accent : _muted,
-            ),
+            avatar: kind == LibraryFilter.obsidian
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.asset(
+                      'assets/icons/obsidian.png',
+                      width: 18,
+                      height: 18,
+                      excludeFromSemantics: true,
+                    ),
+                  )
+                : Icon(
+                    _icon(kind),
+                    size: 18,
+                    color: _kind == kind ? _accent : _muted,
+                  ),
             labelStyle: const TextStyle(color: _ink),
             showCheckmark: false,
             shape: const StadiumBorder(),
@@ -654,7 +670,9 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
           ))
             (note: note, item: null),
       for (final item in widget.libraryItems!)
-        if ((_kind == LibraryFilter.all || item.kind == _kind) &&
+        if (((_kind == LibraryFilter.all &&
+                    item.kind != LibraryFilter.obsidian) ||
+                item.kind == _kind) &&
             matches(item.searchText, item.tags, item.projects, item.directory))
           (note: null, item: item),
     ];
@@ -785,10 +803,11 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
                   ],
                 ),
               ),
-              if (widget.state.isLoading)
+              if (widget.state.isLoading || _source?.isLoading == true)
                 const SliverToBoxAdapter(child: LinearProgressIndicator()),
               for (final error in [
                 ...widget.libraryMessages,
+                ?_source?.error,
                 if (widget.state.error != null) widget.state.error!,
               ])
                 SliverToBoxAdapter(

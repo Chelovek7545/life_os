@@ -20,6 +20,7 @@ class GraphStorageRepository
         AppPlugin,
         VaultNotesApi,
         NotesLibrarySourcesApi,
+        ObsidianLibraryApi,
         VaultCanvasApi,
         VaultCanvasBoardsApi,
         CanvasCatalogStore,
@@ -642,6 +643,8 @@ class GraphStorageRepository
   Set<String> get dependencies => {if (obsidian != null) 'obsidian'};
   @override
   VaultState? get obsidianState => obsidian?.state;
+  @override
+  Future<void> loadObsidianLibrary() => obsidian?.loadObsidianLibrary() ?? Future.value();
   @override
   VaultState get graphMarkdownState =>
       _active?.graphMarkdownState ?? VaultState();

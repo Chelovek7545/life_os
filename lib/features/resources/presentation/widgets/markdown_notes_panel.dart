@@ -223,6 +223,27 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
   @override
   void didUpdateWidget(covariant MarkdownNotesPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_kind == LibraryFilter.obsidian &&
+        !widget.libraryFolders.containsKey(LibraryFilter.obsidian)) {
+      _kind = LibraryFilter.all;
+      _directory = null;
+      _selectedPath = null;
+    }
+    final obsidian = widget.libraryFolders[LibraryFilter.obsidian];
+    if (_kind == LibraryFilter.obsidian &&
+        obsidian != null &&
+        oldWidget.libraryFolders[LibraryFilter.obsidian]?.root !=
+            obsidian.root) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            _kind == LibraryFilter.obsidian &&
+            widget.libraryFolders[LibraryFilter.obsidian]?.root ==
+                obsidian.root) {
+          final open = obsidian.onOpen;
+          if (open != null) unawaited(open().catchError((Object _) {}));
+        }
+      });
+    }
     if (!listEquals(oldWidget.state.notes, widget.state.notes)) {
       _properties.replace(widget.state.notes);
     }
@@ -533,7 +554,9 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
     final extraItems = (widget.libraryItems ?? const <LibraryItem>[]).where(
       (item) =>
           _directory == null &&
-          (_kind == LibraryFilter.all || item.kind == _kind) &&
+          ((_kind == LibraryFilter.all &&
+                  item.kind != LibraryFilter.obsidian) ||
+              item.kind == _kind) &&
           (_tagFilter == null || item.tags.contains(_tagFilter)) &&
           (_projectFilter == null || item.projects.contains(_projectFilter)) &&
           item.searchText.toLowerCase().contains(query),

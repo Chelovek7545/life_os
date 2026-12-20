@@ -128,6 +128,13 @@ class ResourcesViewModel extends ChangeNotifier {
         : vault?.state;
   }
 
+  Future<void> loadObsidianLibrary() {
+    final vault = _vault;
+    return vault is ObsidianLibraryApi
+        ? (vault as ObsidianLibraryApi).loadObsidianLibrary()
+        : vault?.refresh() ?? Future.value();
+  }
+
   VaultState get graphMarkdownState {
     final vault = _vault;
     return vault is NotesLibrarySourcesApi

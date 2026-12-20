@@ -160,6 +160,11 @@ Set<String> localMarkdownTargets(String source, String notePath) {
 }
 
 void _visitMarkdownDestinations(String source, void Function(int, int) visit) {
+  if (!source.contains('](') &&
+      !source.contains(']:') &&
+      !source.contains('<file:')) {
+    return;
+  }
   // Return the destination bounds without consuming optional link titles.
   ({int start, int end})? readDestination(int index, {required bool inline}) {
     while (index < source.length &&

@@ -86,6 +86,11 @@ abstract interface class NotesLibrarySourcesApi {
   VaultState? get obsidianState;
 }
 
+/// Optional activation of the external Obsidian catalog, separate from Pulse data.
+abstract interface class ObsidianLibraryApi {
+  Future<void> loadObsidianLibrary();
+}
+
 /// File operations restricted to the currently configured graph Notes folder.
 abstract interface class MarkdownNoteFoldersApi {
   Future<String> createNotesFolder(String parentPath, String name);

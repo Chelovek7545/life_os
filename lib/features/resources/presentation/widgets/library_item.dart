@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-enum LibraryFilter { all, notes, tables, photo, other, links }
+enum LibraryFilter { all, notes, tables, photo, other, links, obsidian }
 
 typedef LibraryTrashAction = ({Stream<bool> nonempty, VoidCallback onOpen});
 
@@ -38,6 +38,9 @@ class LibraryFolderSource {
     this.createItem,
     this.renameFolder,
     this.deleteFolder,
+    this.onOpen,
+    this.isLoading = false,
+    this.error,
   });
   final String root;
   final List<String> directories;
@@ -45,4 +48,7 @@ class LibraryFolderSource {
   final Future<void> Function(String directory)? createItem;
   final Future<String> Function(String path, String name)? renameFolder;
   final Future<bool> Function(String path)? deleteFolder;
+  final Future<void> Function()? onOpen;
+  final bool isLoading;
+  final String? error;
 }

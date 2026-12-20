@@ -3124,6 +3124,19 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     BuildContext context, {
     required bool markdown,
   }) async {
+    final source = widget.viewModel.obsidianRepository;
+    if (!markdown && source is ObsidianLibraryApi) {
+      try {
+        await (source as ObsidianLibraryApi).loadObsidianLibrary();
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(context.l10n.obsidianReadError(error.toString()))));
+        }
+        return;
+      }
+      if (!context.mounted) return;
+    }
     final treeNodes = buildVaultHierarchy(
       markdown
           ? widget.viewModel.markdownLibraryNotes

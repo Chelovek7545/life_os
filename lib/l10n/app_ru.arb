@@ -711,7 +711,7 @@
   "emptyVault": "Хранилище пусто",
   "obsidianVault": "Obsidian Vault",
   "showObsidianVaultPanel": "Показывать Obsidian Vault",
-  "showObsidianVaultPanelHelp": "Панель с деревом заметок во вкладке Library.",
+  "showObsidianVaultPanelHelp": "Отдельная категория в Library. Заметки загружаются при её открытии и не входят в All.",
   "libraryPanelsSaveError": "Не удалось сохранить видимость панели.",
   "obsidianReadError": "Не удалось прочитать хранилище Obsidian: {details}",
   "@obsidianReadError": {"placeholders":{"details":{"type":"String"}}},
