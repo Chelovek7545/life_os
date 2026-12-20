@@ -98,6 +98,30 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @noteChooseNoteLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка на заметку'**
+  String get noteChooseNoteLink;
+
+  /// No description provided for @noteChooseFileLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка на файл'**
+  String get noteChooseFileLink;
+
+  /// No description provided for @notePickDeviceFile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать с устройства'**
+  String get notePickDeviceFile;
+
+  /// No description provided for @noteLocalLinksEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ничего не найдено'**
+  String get noteLocalLinksEmpty;
+
   /// No description provided for @noteLinkSavedTab.
   ///
   /// In ru, this message translates to:

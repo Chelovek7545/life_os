@@ -2266,8 +2266,15 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       final model = widget.viewModel;
       final path = await showMarkdownNoteDialog(
         context,
+        noteSuggestions: model.notesRepository is NotesLibrarySourcesApi
+            ? () => (model.notesRepository as NotesLibrarySourcesApi).graphMarkdownState.notes : null,
+        fileSuggestions: model.notesRepository is CanvasAttachmentsApi
+            ? () => (model.notesRepository as CanvasAttachmentsApi).listAttachments() : null,
         links: model.notesRepository is LinksLibraryApi
             ? model.notesRepository as LinksLibraryApi
+            : null,
+        pathChanges: model.notesRepository is MarkdownNoteRenameApi
+            ? (model.notesRepository as MarkdownNoteRenameApi).watchNoteRenames()
             : null,
         titleExists: model.markdownNoteTitleExists,
         onSave: (value) =>

@@ -3,6 +3,7 @@ export 'src/canvas_attachment.dart';
 export 'src/note_properties.dart';
 export 'src/project_resource.dart';
 export 'src/link_note.dart';
+export 'src/markdown_local_links.dart';
 
 class NoteReference {
   const NoteReference({required this.sourceId, required this.path});

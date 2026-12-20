@@ -109,12 +109,19 @@ extension _ResourceFolderOperations on GraphStorageRepository {
         await owner.suspendFolderWatching();
       }
       await _links.suspendFolderWatching();
+      final remappedOwners = <ObsidianVault>{};
       try {
         await directoryOps.moveDirectory(path, next);
         try {
           if (name != null) {
+            final processed = <String>{};
             for (final owner in {?_active, ?obsidian}) {
-              await owner.remapNoteReferences(path, next);
+              await owner.remapNoteReferences(
+                path,
+                next,
+                processedMarkdownPaths: processed,
+              );
+              remappedOwners.add(owner);
             }
             await onNoteRenamed?.call(path, next);
             await onResourceFolderMoved?.call(path, next);
@@ -123,8 +130,14 @@ extension _ResourceFolderOperations on GraphStorageRepository {
         } catch (_) {
           // A failed reference update restores the physical tree and redirects.
           await directoryOps.moveDirectory(next, path);
+          final processed = <String>{};
           for (final owner in {?_active, ?obsidian}) {
-            await owner.remapNoteReferences(next, path);
+            await owner.remapNoteReferences(
+              next,
+              path,
+              processedMarkdownPaths: processed,
+              remapMarkdown: remappedOwners.contains(owner),
+            );
           }
           await onNoteRenamed?.call(next, path);
           try {

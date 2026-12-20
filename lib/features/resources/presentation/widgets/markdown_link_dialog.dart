@@ -10,6 +10,7 @@ import 'package:notes_api/notes_api.dart';
 import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'markdown_saved_reference.dart';
+import 'markdown_local_link_picker.dart';
 
 typedef MarkdownLinkInput = ({
   String label,
@@ -25,6 +26,9 @@ Future<MarkdownLinkInput?> showMarkdownLinkDialog(
   LinksLibraryApi? links,
   bool saveOnly = false,
   String? initialReferenceId,
+  List<VaultNote> Function()? noteSuggestions,
+  Future<List<CanvasAttachment>> Function()? fileSuggestions,
+  String notePath = '',
 }) => showDialog<MarkdownLinkInput>(
   context: context,
   barrierDismissible: false,
@@ -41,6 +45,9 @@ Future<MarkdownLinkInput?> showMarkdownLinkDialog(
       links: links,
       saveOnly: saveOnly,
       initialReferenceId: initialReferenceId,
+      noteSuggestions: noteSuggestions,
+      fileSuggestions: fileSuggestions,
+      notePath: notePath,
     ),
   ),
 );
@@ -53,6 +60,9 @@ class _MarkdownLinkDialog extends StatefulWidget {
     required this.links,
     required this.saveOnly,
     required this.initialReferenceId,
+    required this.noteSuggestions,
+    required this.fileSuggestions,
+    required this.notePath,
   });
   final bool image;
   final String initialLabel;
@@ -60,6 +70,9 @@ class _MarkdownLinkDialog extends StatefulWidget {
   final LinksLibraryApi? links;
   final bool saveOnly;
   final String? initialReferenceId;
+  final List<VaultNote> Function()? noteSuggestions;
+  final Future<List<CanvasAttachment>> Function()? fileSuggestions;
+  final String notePath;
   @override
   State<_MarkdownLinkDialog> createState() => _MarkdownLinkDialogState();
 }
@@ -140,6 +153,21 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
       _error = null;
     });
     await _save();
+  }
+
+  Future<void> _insertLocal(bool notes) async {
+    final selected = await showMarkdownLocalLinkPicker(
+      context,
+      notes: notes,
+      noteSuggestions: widget.noteSuggestions,
+      fileSuggestions: widget.fileSuggestions,
+    );
+    if (selected == null || !mounted) return;
+    Navigator.pop(context, (
+      label: _label.text.trim().isEmpty ? selected.label : _label.text,
+      address: localMarkdownAddress(selected.path, widget.notePath),
+      referenceId: null,
+    ));
   }
 
   Future<void> _save() async {
@@ -505,6 +533,31 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
         style: _bodyText,
         decoration: _field(context.l10n.noteLinkLabel, Icons.sell_outlined),
       ),
+      if (!widget.image && !widget.saveOnly)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (widget.noteSuggestions != null)
+                OutlinedButton.icon(
+                  key: const ValueKey('note-link-choose-note'),
+                  onPressed: _saving ? null : () => _insertLocal(true),
+                  style: _neutralButton,
+                  icon: const Icon(Icons.description_outlined, size: 18),
+                  label: Text(context.l10n.noteChooseNoteLink),
+                ),
+              OutlinedButton.icon(
+                key: const ValueKey('note-link-choose-file'),
+                onPressed: _saving ? null : () => _insertLocal(false),
+                style: _neutralButton,
+                icon: const Icon(Icons.attach_file, size: 18),
+                label: Text(context.l10n.noteChooseFileLink),
+              ),
+            ],
+          ),
+        ),
       const SizedBox(height: 20),
       TextField(
         key: const ValueKey('note-link-address'),

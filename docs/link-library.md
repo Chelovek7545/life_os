@@ -49,6 +49,49 @@ changes. The panel scrolls within the available window and keyboard bounds,
 keeps text and focus across resize, and supports enlarged text.
 The panel is 560 dp wide at most, with compact 14 dp controls and smaller spacing.
 
+Quick also offers Link to note and Link to file. The note chooser searches the
+current Notes catalog and optional Obsidian catalog. The file chooser loads the
+attachment catalog once and can use the native device picker. Selecting an item
+inserts a normal Markdown destination with an encoded relative path from the
+source note. Different filesystem volumes and drafts without a known absolute
+directory use a file URI. No attachment is copied by this action. Saved web links
+continue to use their separate ID reference format.
+
+Preview clicks, the selection menu and Ctrl/Cmd-click in Live Preview open local
+destinations. Library opens known notes in its editor after checking unsaved
+changes, while other files use the platform file opener. The project note dialog
+opens another known note above the current draft. Unsupported or unavailable
+destinations report an error. External device file paths are local to that
+device, and a native picker cache path may depend on the platform's persistence
+behavior.
+
+Renaming or moving notes, attachments and resource folders through Pulse updates
+local Markdown destinations on disk in both configured Notes/Obsidian stores.
+Moving the source note also rebases its outgoing relative paths. Inline links,
+images, reference definitions and file URIs retain their labels, optional titles,
+query strings and fragments. YAML, code, web URLs and `pulse-link` IDs are left
+alone. Files in Backups and hidden directories are excluded. Writes compare the
+original content before replacement and restore earlier Markdown edits if the
+reference update fails. Overlapping storage roots process each file once.
+
+Reference updates use the existing file catalog and a per-note cache of parsed
+local targets. Normal moves read only moved notes, referrers and externally
+changed files, rather than traversing the entire vault. Notes loaded by the
+catalog populate this cache immediately; other Obsidian sources are loaded lazily.
+File events invalidate the affected paths before a move, even during the watcher
+debounce. Markdown-only watcher updates reread individual files instead of doing
+another full scan. Explicit refresh and directory changes still rebuild the
+catalog. Replacements retain their compare-and-swap and rollback checks.
+
+Open editors rebase the draft, saved baseline, cursor and undo/redo history
+without losing edits or adding an undo step. Saves queued during a rename also
+receive the new paths. Open Canvas Markdown cards follow the same changes.
+The result is persisted in ordinary Markdown, works after reopening and travels
+through existing note sync, with no new database table or sync protocol.
+Moves performed externally in Explorer or another editor are not inferred from
+delete/create filesystem notifications. Use Pulse's move/rename actions for
+automatic reference updates.
+
 The resource browser uses the app's existing dark surfaces and orange accent,
 the original note/file card designs, compact horizontal folder tiles, category
 pills, breadcrumbs, back/forward/up history, sorting and

@@ -294,6 +294,29 @@ void main() {
       expect(controller.livePreview, isTrue);
       final properties = find.byKey(const ValueKey('note-properties'));
       final rect = tester.getRect(properties);
+      ScrollController liveScroll() => tester
+          .widget<SingleChildScrollView>(
+            find.byKey(const ValueKey('note-live-scroll')),
+          )
+          .controller!;
+      final pane = find.byKey(const ValueKey('note-live-pane'));
+      final viewport = find.byKey(const ValueKey('note-live-scroll'));
+      expect(
+        tester.getTopLeft(viewport).dy,
+        closeTo(tester.getTopLeft(pane).dy, 1),
+      );
+      final render = tester
+          .state<EditableTextState>(find.byType(EditableText).last)
+          .renderEditable;
+      double firstLineY() => render
+          .localToGlobal(
+            render
+                .getLocalRectForCaret(TextPosition(offset: yaml.length + 2))
+                .topLeft,
+          )
+          .dy;
+      final firstBefore = firstLineY();
+      expect(firstBefore - rect.bottom, lessThan(32));
       await tester.sendEventToBinding(
         PointerScrollEvent(
           position: rect.center,
@@ -301,11 +324,29 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<TextField>(fieldFinder).scrollController!.offset,
-        greaterThan(0),
-      );
+      expect(liveScroll().offset, greaterThan(0));
       expect(tester.getRect(properties), rect);
+      expect(firstLineY(), lessThan(rect.bottom));
+      expect(firstBefore - firstLineY(), closeTo(liveScroll().offset, 1));
+      final beforeDrag = liveScroll().offset;
+      await tester.dragFrom(
+        Offset(rect.left + 60, rect.bottom + 70),
+        const Offset(0, -80),
+      );
+      await tester.pumpAndSettle();
+      expect(liveScroll().offset, greaterThan(beforeDrag));
+      expect(tester.getRect(properties), rect);
+      tester.widget<TextField>(fieldFinder).focusNode!.requestFocus();
+      controller.selection = TextSelection.collapsed(
+        offset: controller.text.length,
+      );
+      await tester.pumpAndSettle();
+      final tail = render.localToGlobal(
+        render
+            .getLocalRectForCaret(TextPosition(offset: controller.text.length))
+            .bottomLeft,
+      );
+      expect(tail.dy, lessThanOrEqualTo(tester.getBottomLeft(pane).dy));
       controller.selection = TextSelection(
         baseOffset: yaml.length + 2,
         extentOffset: yaml.length + 7,
@@ -321,10 +362,10 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
       expect(controller.text, text);
-      final liveOffset = tester
-          .widget<TextField>(fieldFinder)
-          .scrollController!
-          .offset;
+      // Use a position that fits both the dialog and fullscreen viewport.
+      liveScroll().jumpTo(140);
+      await tester.pumpAndSettle();
+      final liveOffset = liveScroll().offset;
       final maximize = find.byKey(const ValueKey('resource-note-fullscreen'));
       await tester.tap(maximize);
       await tester.pumpAndSettle();
@@ -332,16 +373,10 @@ void main() {
         tester.widget<TextField>(fieldFinder).controller,
         same(controller),
       );
-      expect(
-        tester.widget<TextField>(fieldFinder).scrollController!.offset,
-        liveOffset,
-      );
+      expect(liveScroll().offset, liveOffset);
       await tester.tap(maximize);
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<TextField>(fieldFinder).scrollController!.offset,
-        liveOffset,
-      );
+      expect(liveScroll().offset, liveOffset);
       await tester.tap(find.widgetWithText(TextButton, 'Редактирование'));
       await tester.pumpAndSettle();
       expect(controller.livePreview, isFalse);

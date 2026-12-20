@@ -531,8 +531,13 @@ class GraphStorageRepository
     final epoch = _rootEpoch;
     final operation = _renames.then((_) async {
       if (epoch != _rootEpoch) throw StateError('Папка Pulse изменилась.');
+      final processed = <String>{};
       for (final owner in {?_active, ?obsidian}) {
-        await owner.remapNoteReferences(previous, next);
+        await owner.remapNoteReferences(
+          previous,
+          next,
+          processedMarkdownPaths: processed,
+        );
       }
       await onNoteRenamed?.call(previous, next);
       return next;
@@ -555,16 +560,24 @@ class GraphStorageRepository
   Future<String> renameMarkdownNote(String path, String title) =>
       _changeMarkdownPath(
         path,
-        (owner, update) =>
-            owner.renameMarkdownNote(path, title, updateReferences: update),
+        (owner, update, processed) => owner.renameMarkdownNote(
+          path,
+          title,
+          updateReferences: update,
+          processedMarkdownPaths: processed,
+        ),
       );
 
   @override
   Future<String> moveMarkdownNote(String path, String directory) =>
       _changeMarkdownPath(
         path,
-        (owner, update) =>
-            owner.moveMarkdownNote(path, directory, updateReferences: update),
+        (owner, update, processed) => owner.moveMarkdownNote(
+          path,
+          directory,
+          updateReferences: update,
+          processedMarkdownPaths: processed,
+        ),
       );
 
   Future<String> _changeMarkdownPath(
@@ -572,6 +585,7 @@ class GraphStorageRepository
     Future<String> Function(
       ObsidianVault owner,
       Future<void> Function(String, String) update,
+      Set<String> processed,
     )
     change,
   ) {
@@ -582,15 +596,20 @@ class GraphStorageRepository
       if (owner.state.vaultPath != root) {
         throw StateError('Хранилище заметок изменилось.');
       }
+      final processed = <String>{};
       return change(owner, (previous, next) async {
         for (final files in {?_active, ?obsidian}) {
           if (!identical(files, owner)) {
-            await files.remapNoteReferences(previous, next);
+            await files.remapNoteReferences(
+              previous,
+              next,
+              processedMarkdownPaths: processed,
+            );
           }
         }
         await _links.remapNote(previous, next, graphMarkdownState.vaultPath);
         await onNoteRenamed?.call(previous, next);
-      });
+      }, processed);
     });
     _copies.add(operation);
     _renames = operation.then<void>(

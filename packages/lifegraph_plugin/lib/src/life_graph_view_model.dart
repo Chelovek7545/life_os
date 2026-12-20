@@ -53,10 +53,10 @@ class LifeGraphViewModel {
     final files = obsidianRepository;
     if (files is MarkdownNoteRenameApi) {
       _noteRenames = (files as MarkdownNoteRenameApi).watchNoteRenames().listen(
-        (_) {
+        (change) {
           if (_accepting) {
             unawaited(
-              _enqueue(_applyRenamedNotePaths).catchError((
+              _enqueue(() => _applyRenamedNotePaths(change)).catchError((
                 Object error,
                 StackTrace stack,
               ) {
@@ -1243,7 +1243,7 @@ class LifeGraphViewModel {
       note.source?.sourceId == 'obsidian' &&
       !note.isReadOnly;
 
-  Future<void> _applyRenamedNotePaths() async {
+  Future<void> _applyRenamedNotePaths([NotePathChange? change]) async {
     final files = obsidianRepository;
     if (files is! MarkdownNoteRenameApi) return;
     final renamer = files as MarkdownNoteRenameApi;
@@ -1261,10 +1261,21 @@ class LifeGraphViewModel {
               }.contains(source.sourceId)) {
             return note;
           }
-          final path = renamer.resolveNotePath(source.path);
-          if (path == source.path) return note;
+          final path = change == null
+              ? renamer.resolveNotePath(source.path)
+              : remapLocalPath(source.path, change.previousPath, change.path);
+          final text = change != null && source.sourceId == 'obsidian'
+              ? rewriteLocalMarkdownLinks(
+                  note.text,
+                  notePath: source.path,
+                  previousPath: change.previousPath,
+                  path: change.path,
+                ).text
+              : note.text;
+          if (path == source.path && text == note.text) return note;
           changed = true;
           return note.clone()
+            ..text = text
             ..source = NoteReference(sourceId: source.sourceId, path: path);
         }(),
     ];
@@ -1280,9 +1291,10 @@ class LifeGraphViewModel {
       throw StateError('Переименование этой заметки недоступно.');
     }
     await _flush();
+    final previous = note.source!.path;
     final path = await (obsidianRepository as MarkdownNoteRenameApi)
-        .renameMarkdownNote(note.source!.path, title);
-    await _applyRenamedNotePaths();
+        .renameMarkdownNote(previous, title);
+    await _applyRenamedNotePaths(NotePathChange(previous, path));
     return path;
   });
   bool get canCreateMarkdown =>

@@ -53,12 +53,20 @@ void main() {
         isTrue,
       );
       final storage = app.graphStorageRepository;
+      final referringNote = await storage.createNote(
+        'Budget reference',
+        '[Budget](../Attachments/budget.csv)',
+      );
       final folder = await storage.createAttachmentFolder(
         storage.attachmentsPath,
         'Research',
       );
       final original = (await storage.listAttachments()).single;
       final moved = await storage.moveAttachment(original, folder);
+      expect(
+        await File(referringNote.absolutePath).readAsString(),
+        '[Budget](../Attachments/Research/budget.csv)',
+      );
       await model.flush();
       final current = (await api.resourcesForProject(
         project.id,
@@ -96,6 +104,10 @@ void main() {
       );
       await model.flush();
       final newPath = p.join(renamed, 'budget.csv');
+      expect(
+        await File(referringNote.absolutePath).readAsString(),
+        '[Budget](../Attachments/Renamed/budget.csv)',
+      );
       expect(
         (await api.resourcesForProject(
           project.id,

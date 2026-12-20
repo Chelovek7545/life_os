@@ -1,4 +1,8 @@
 {
+  "noteChooseNoteLink": "Link to note",
+  "noteChooseFileLink": "Link to file",
+  "notePickDeviceFile": "Choose from device",
+  "noteLocalLinksEmpty": "No matches",
   "noteLinkSavedTab": "Saved",
   "noteLinkQuick": "Quick",
   "noteLinkOpenError": "Could not open the link",

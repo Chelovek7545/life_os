@@ -1,4 +1,8 @@
 {
+  "noteChooseNoteLink": "Ссылка на заметку",
+  "noteChooseFileLink": "Ссылка на файл",
+  "notePickDeviceFile": "Выбрать с устройства",
+  "noteLocalLinksEmpty": "Ничего не найдено",
   "noteLinkSavedTab": "Saved",
   "noteLinkQuick": "Quick",
   "noteLinkOpenError": "Не удалось открыть ссылку",

@@ -14,6 +14,9 @@ Future<T?> showMarkdownNoteDialog<T extends Object>(
   bool converting = false,
   bool savingCopy = false,
   LinksLibraryApi? links,
+  List<VaultNote> Function()? noteSuggestions,
+  Future<List<CanvasAttachment>> Function()? fileSuggestions,
+  Stream<NotePathChange>? pathChanges,
 }) => showDialog<T>(
   context: context,
   barrierDismissible: false,
@@ -23,6 +26,9 @@ Future<T?> showMarkdownNoteDialog<T extends Object>(
           titleExists: titleExists,
           initialTitle: initialTitle,
           links: links,
+          noteSuggestions: noteSuggestions,
+          fileSuggestions: fileSuggestions,
+          pathChanges: pathChanges,
         )
       : _MarkdownNoteDialog<T>(
           onSave: onSave,
@@ -39,11 +45,17 @@ class _CreateMarkdownEditor<T extends Object> extends StatefulWidget {
     required this.titleExists,
     required this.initialTitle,
     required this.links,
+    this.noteSuggestions,
+    this.fileSuggestions,
+    this.pathChanges,
   });
   final Future<T> Function(MarkdownNoteInput) onSave;
   final Future<bool> Function(String)? titleExists;
   final String initialTitle;
   final LinksLibraryApi? links;
+  final List<VaultNote> Function()? noteSuggestions;
+  final Future<List<CanvasAttachment>> Function()? fileSuggestions;
+  final Stream<NotePathChange>? pathChanges;
   @override
   State<_CreateMarkdownEditor<T>> createState() =>
       _CreateMarkdownEditorState<T>();
@@ -59,6 +71,9 @@ class _CreateMarkdownEditorState<T extends Object>
     initialContent: '',
     startEditing: true,
     links: widget.links,
+    noteSuggestions: widget.noteSuggestions,
+    fileSuggestions: widget.fileSuggestions,
+    pathChanges: widget.pathChanges,
     onCreate: (title, text) async {
       if (await widget.titleExists?.call(title) ?? false) {
         throw const MarkdownNoteNameConflict();

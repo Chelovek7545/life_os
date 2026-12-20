@@ -9,6 +9,18 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get noteChooseNoteLink => 'Ссылка на заметку';
+
+  @override
+  String get noteChooseFileLink => 'Ссылка на файл';
+
+  @override
+  String get notePickDeviceFile => 'Выбрать с устройства';
+
+  @override
+  String get noteLocalLinksEmpty => 'Ничего не найдено';
+
+  @override
   String get noteLinkSavedTab => 'Saved';
 
   @override

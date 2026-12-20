@@ -9,6 +9,18 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get noteChooseNoteLink => 'Link to note';
+
+  @override
+  String get noteChooseFileLink => 'Link to file';
+
+  @override
+  String get notePickDeviceFile => 'Choose from device';
+
+  @override
+  String get noteLocalLinksEmpty => 'No matches';
+
+  @override
   String get noteLinkSavedTab => 'Saved';
 
   @override

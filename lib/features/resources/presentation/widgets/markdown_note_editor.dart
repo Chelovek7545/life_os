@@ -19,6 +19,8 @@ import 'markdown_formatting_toolbar.dart';
 import 'markdown_link_dialog.dart';
 import 'markdown_link_target.dart';
 import 'markdown_saved_reference.dart';
+import '../resource_file_opener.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'markdown_note_rename_dialog.dart';
 import 'markdown_source_field.dart';
@@ -36,6 +38,10 @@ class MarkdownNoteEditor extends StatefulWidget {
     this.createTitleExists,
     this.projects,
     this.links,
+    this.noteSuggestions,
+    this.fileSuggestions,
+    this.onOpenLocalLink,
+    this.pathChanges,
     this.modifiedAt,
     this.tagSuggestions,
     this.embedded = false,
@@ -54,6 +60,10 @@ class MarkdownNoteEditor extends StatefulWidget {
   final Future<bool> Function(String title)? createTitleExists;
   final ProjectsQueries? projects;
   final LinksLibraryApi? links;
+  final List<VaultNote> Function()? noteSuggestions;
+  final Future<List<CanvasAttachment>> Function()? fileSuggestions;
+  final Future<void> Function(String path)? onOpenLocalLink;
+  final Stream<NotePathChange>? pathChanges;
   final DateTime? modifiedAt;
   final List<String> Function()? tagSuggestions;
   final bool embedded;
@@ -139,6 +149,8 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   String? _lastText;
   late String _savedContent = widget.initialContent;
   StreamSubscription<LinksState>? _linksSubscription;
+  StreamSubscription<NotePathChange>? _pathSubscription;
+  List<NotePathChange>? _savingPathChanges;
   LinksState _linksState = LinksState();
   String _unavailableLink = 'Saved link unavailable';
 
@@ -148,6 +160,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     _lastText = _controller.text;
     _controller.addListener(_documentChanged);
     _bindLinks();
+    _bindPaths();
     if (_newDocument && widget.title.isNotEmpty) _titleChanged(widget.title);
   }
 
@@ -165,6 +178,47 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       _bindLinks();
       _applyLinks(_linksState);
     }
+    if (oldWidget.pathChanges != widget.pathChanges) _bindPaths();
+  }
+
+  void _bindPaths() {
+    unawaited(_pathSubscription?.cancel());
+    _pathSubscription = widget.pathChanges?.listen(_applyPathChange);
+  }
+
+  void _applyPathChange(NotePathChange change) {
+    if (!mounted) return;
+    _savingPathChanges?.add(change);
+    final oldPath = _path;
+    TextEditingValue rewrite(TextEditingValue value) {
+      final result = rewriteLocalMarkdownLinks(
+        value.text,
+        notePath: oldPath,
+        previousPath: change.previousPath,
+        path: change.path,
+      );
+      return value.copyWith(
+        text: result.text,
+        selection: TextSelection(
+          baseOffset: result.mapOffset(value.selection.baseOffset),
+          extentOffset: result.mapOffset(value.selection.extentOffset),
+          affinity: value.selection.affinity,
+          isDirectional: value.selection.isDirectional,
+        ),
+        composing: value.composing.isValid
+            ? TextRange(
+                start: result.mapOffset(value.composing.start),
+                end: result.mapOffset(value.composing.end),
+              )
+            : value.composing,
+      );
+    }
+
+    _savedContent = rewrite(TextEditingValue(text: _savedContent)).text;
+    _path = remapLocalPath(oldPath, change.previousPath, change.path);
+    if (_path != oldPath) _title = p.basenameWithoutExtension(_path);
+    _controller.rebasePresentation(rewrite);
+    setState(() {});
   }
 
   void _bindLinks() {
@@ -219,10 +273,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   String get path => _path;
 
   void updatePath(String path) {
-    setState(() {
-      _path = path;
-      _title = p.basenameWithoutExtension(path);
-    });
+    if (!p.equals(_path, path)) _applyPathChange(NotePathChange(_path, path));
   }
 
   void startEditing() {
@@ -259,8 +310,30 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       _previewScroll = ScrollController(initialScrollOffset: previewOffset);
       setState(() => _movingSurface = false);
       if (restoreFocus) {
+        final liveController = _liveScroll;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && !_saving) _sourceFocus.requestFocus();
+          if (!mounted || _saving) return;
+          _sourceFocus.requestFocus();
+          // EditableText reveals the caret after focus attaches. Restore the
+          // saved viewport after that request, rather than letting it move the
+          // new full-document viewport during the surface transition.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted ||
+                  !identical(_liveScroll, liveController) ||
+                  !liveController.hasClients) {
+                return;
+              }
+              final position = liveController.position;
+              liveController.jumpTo(
+                liveOffset.clamp(
+                  position.minScrollExtent,
+                  position.maxScrollExtent,
+                ),
+              );
+            });
+            WidgetsBinding.instance.scheduleFrame();
+          });
         });
       }
     });
@@ -314,6 +387,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   @override
   void dispose() {
     unawaited(_linksSubscription?.cancel());
+    unawaited(_pathSubscription?.cancel());
     _controller.removeListener(_documentChanged);
     _controller.dispose();
     _draftTitle.dispose();
@@ -335,10 +409,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
         onRename: (title) => rename(_path, title),
       );
       if (!mounted || path == null) return;
-      setState(() {
-        _path = path;
-        _title = p.basenameWithoutExtension(path);
-      });
+      updatePath(path);
     } finally {
       _renaming = false;
     }
@@ -348,6 +419,8 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     final save = widget.onSave;
     if (_saving || !_editable || !_validTitle) return false;
     final content = _controller.text;
+    final sourcePath = _path;
+    final pathChanges = _savingPathChanges = <NotePathChange>[];
     setState(() {
       _saving = true;
       _error = null;
@@ -364,8 +437,22 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
         await save(_path, content);
       }
       if (!mounted) return false;
+      var savedContent = content;
+      var savedPath = sourcePath;
+      for (final change in pathChanges) {
+        savedContent = rewriteLocalMarkdownLinks(
+          savedContent,
+          notePath: savedPath,
+          previousPath: change.previousPath,
+          path: change.path,
+        ).text;
+        savedPath = remapLocalPath(savedPath, change.previousPath, change.path);
+      }
+      _savingPathChanges = null;
       setState(() {
-        _savedContent = _refreshCaptions(TextEditingValue(text: content)).text;
+        _savedContent = _refreshCaptions(
+          TextEditingValue(text: savedContent),
+        ).text;
         _saving = false;
       });
       if (closeAfterSave) {
@@ -374,6 +461,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       }
       return true;
     } catch (error) {
+      _savingPathChanges = null;
       if (!mounted) return false;
       setState(() {
         _saving = false;
@@ -681,6 +769,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                                 onSaveLink: widget.links == null
                                     ? null
                                     : _bookmarkLink,
+                                onOpenLink: _openLink,
                               ),
                             ),
                           ),
@@ -1026,6 +1115,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       headerInset: headerInset,
       onChanged: (_) {},
       onSaveLink: widget.links == null ? null : _bookmarkLink,
+      onOpenLink: _openLink,
     ),
   );
 
@@ -1185,6 +1275,9 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
           initialReferenceId: target == null
               ? null
               : savedLinkId(target.address),
+          noteSuggestions: widget.noteSuggestions,
+          fileSuggestions: widget.fileSuggestions,
+          notePath: _path,
         );
         if (link == null || !mounted || _controller.text != sourceSnapshot) {
           return;
@@ -1262,6 +1355,44 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     }
   }
 
+  Future<void> _openLink(String address) async {
+    try {
+      final id = savedLinkId(address);
+      if (id != null) {
+        final metadata = resolveSavedLink(_linksState, id)?.metadata;
+        if (metadata == null) throw StateError(_unavailableLink);
+        address = metadata.url;
+      }
+      final local = localMarkdownPath(address, _path);
+      if (local != null) {
+        if (_fullScreen && p.extension(local).toLowerCase() == '.md') {
+          _toggleFullScreen();
+          await WidgetsBinding.instance.endOfFrame;
+          if (!mounted) return;
+        }
+        if (widget.onOpenLocalLink case final open?) {
+          await open(local);
+        } else if (!await openResourceFile(local)) {
+          throw StateError('File unavailable');
+        }
+      } else {
+        if (!LinkMetadata.validUrl(address) ||
+            !await launchUrl(
+              Uri.parse(address),
+              mode: LaunchMode.externalApplication,
+            )) {
+          throw StateError('Link unavailable');
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.noteLinkOpenError)));
+      }
+    }
+  }
+
   Widget _preview(
     BuildContext context, {
     required bool roomy,
@@ -1272,13 +1403,13 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     inlineSyntaxes: [MarkdownUnderlineSyntax()],
     data: renderSavedLinks(_properties.body, _linksState, _unavailableLink),
     imageDirectory: Uri.directory(p.dirname(_path)).toString(),
-    padding: EdgeInsets.only(
-      top: headerInset + (roomy ? 32 : 24),
-      bottom: roomy ? 32 : 16,
-    ),
+    padding: EdgeInsets.only(top: headerInset + 8, bottom: 8),
     contentInset: roomy ? 32 : 16,
     emptyChild: Text(context.l10n.emptyNote, style: AppTypography.bodySm),
     styleSheet: _previewStyleSheet(context, roomy: roomy),
+    onTapLink: (_, address, _) {
+      if (address != null) _openLink(address);
+    },
   );
 
   MarkdownStyleSheet _previewStyleSheet(
@@ -1342,6 +1473,7 @@ class _PreviewMarkdown extends Markdown {
     super.imageDirectory,
     super.styleSheet,
     super.controller,
+    super.onTapLink,
     required super.padding,
     required this.contentInset,
     required this.emptyChild,

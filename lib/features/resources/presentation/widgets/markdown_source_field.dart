@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'markdown_live_document.dart';
@@ -9,7 +10,7 @@ import 'markdown_link_target.dart';
 import 'package:notes_api/notes_api.dart';
 import 'markdown_saved_reference.dart';
 
-const _fieldPadding = EdgeInsets.all(16);
+const _fieldPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
 const _sourceStyle = TextStyle(
   fontFamily: 'JetBrainsMono',
   fontSize: 16,
@@ -145,6 +146,7 @@ class MarkdownSourceField extends StatefulWidget {
     this.livePreview = false,
     this.headerInset = 0,
     this.onSaveLink,
+    this.onOpenLink,
   });
 
   final MarkdownSourceController controller;
@@ -155,6 +157,7 @@ class MarkdownSourceField extends StatefulWidget {
   final bool livePreview;
   final double headerInset;
   final ValueChanged<MarkdownLinkTarget>? onSaveLink;
+  final ValueChanged<String>? onOpenLink;
 
   @override
   State<MarkdownSourceField> createState() => _MarkdownSourceFieldState();
@@ -162,13 +165,16 @@ class MarkdownSourceField extends StatefulWidget {
 
 class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
   ScrollController get _scroll => widget.scrollController;
+  final _liveInputScroll = ScrollController();
   final _surface = GlobalKey();
   Offset? _pointerDown;
   int? _checkbox;
+  MarkdownLinkTarget? _pointerLink;
 
   void _down(PointerDownEvent event) {
     _pointerDown = event.position;
     _checkbox = null;
+    _pointerLink = null;
     if (!widget.livePreview || !widget.enabled) return;
     RenderEditable? editable;
     void visit(RenderObject object) {
@@ -184,6 +190,11 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
     visit(render);
     final offset = editable?.getPositionForPoint(event.position).offset;
     if (offset == null) return;
+    _pointerLink = markdownLinkAt(
+      widget.controller.value.copyWith(
+        selection: TextSelection.collapsed(offset: offset),
+      ),
+    );
     final text = widget.controller.text;
     if (offset < markdownBodyStart(text) || markdownInsideCode(text, offset)) {
       return;
@@ -201,6 +212,17 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
   }
 
   void _up(PointerUpEvent event) {
+    final link = _pointerLink;
+    _pointerLink = null;
+    final keyboard = HardwareKeyboard.instance;
+    if (link != null &&
+        _pointerDown != null &&
+        (event.position - _pointerDown!).distance <= 4 &&
+        (keyboard.isControlPressed || keyboard.isMetaPressed)) {
+      widget.onOpenLink?.call(link.address);
+      _checkbox = null;
+      return;
+    }
     final index = _checkbox;
     final down = _pointerDown;
     _checkbox = null;
@@ -251,6 +273,7 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
   @override
   void dispose() {
     widget.focus.removeListener(_focusChanged);
+    _liveInputScroll.dispose();
     super.dispose();
   }
 
@@ -260,7 +283,7 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
     final gutterWidth = widget.livePreview
         ? 0.0
         : (scaler.scale(12) * 2.6 + 13).clamp(48.0, 112.0);
-    return ClipRect(
+    final field = ClipRect(
       child: CustomPaint(
         painter: widget.livePreview
             ? null
@@ -286,18 +309,31 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
               key: const ValueKey('resource-note-body'),
               controller: widget.controller,
               focusNode: widget.focus,
-              scrollController: _scroll,
+              scrollController: widget.livePreview ? _liveInputScroll : _scroll,
+              scrollPhysics: widget.livePreview
+                  ? const NeverScrollableScrollPhysics()
+                  : null,
               enabled: widget.enabled,
               onChanged: widget.onChanged,
               contextMenuBuilder: (context, editable) {
-                final target = widget.onSaveLink == null
+                final target =
+                    widget.onSaveLink == null && widget.onOpenLink == null
                     ? null
                     : markdownLinkAt(widget.controller.value);
                 return AdaptiveTextSelectionToolbar.buttonItems(
                   anchors: editable.contextMenuAnchors,
                   buttonItems: [
                     ...editable.contextMenuButtonItems,
+                    if (target != null && widget.onOpenLink != null)
+                      ContextMenuButtonItem(
+                        label: context.l10n.linkOpen,
+                        onPressed: () {
+                          editable.hideToolbar();
+                          widget.onOpenLink!(target.address);
+                        },
+                      ),
                     if (target != null &&
+                        widget.onSaveLink != null &&
                         (LinkMetadata.validUrl(target.address) ||
                             savedLinkId(target.address) != null))
                       ContextMenuButtonItem(
@@ -315,7 +351,7 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
               inputFormatters: widget.livePreview
                   ? [const MarkdownListInputFormatter()]
                   : null,
-              expands: true,
+              expands: !widget.livePreview,
               maxLines: null,
               minLines: null,
               keyboardType: TextInputType.multiline,
@@ -328,6 +364,9 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
                   : _sourceStrut,
               cursorColor: AppColors.primaryContainer,
               cursorWidth: 2,
+              scrollPadding: widget.livePreview
+                  ? EdgeInsets.fromLTRB(20, widget.headerInset + 8, 20, 8)
+                  : const EdgeInsets.all(20),
               decoration: InputDecoration(
                 labelText: null,
                 hintText: context.l10n.markdownSourceHint,
@@ -339,10 +378,26 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
                 filled: false,
                 isDense: true,
                 contentPadding: widget.livePreview
-                    ? EdgeInsets.fromLTRB(24, widget.headerInset + 24, 24, 24)
+                    ? EdgeInsets.fromLTRB(24, widget.headerInset + 8, 24, 8)
                     : _fieldPadding,
               ),
             ),
+          ),
+        ),
+      ),
+    );
+    if (!widget.livePreview) return field;
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        key: const ValueKey('note-live-scroll'),
+        controller: _scroll,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(
+              context,
+            ).copyWith(overscroll: false, scrollbars: false),
+            child: field,
           ),
         ),
       ),

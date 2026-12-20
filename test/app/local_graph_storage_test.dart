@@ -271,6 +271,46 @@ void main() {
       );
     },
   );
+
+  test(
+    'open Canvas Markdown cards follow incoming links and rebase outgoing paths on move',
+    () async {
+      app = await createTestApp(enableObsidian: false);
+      final storage = app!.graphStorageRepository;
+      final target = await storage.createNote('Target', 'body');
+      final source = await storage.createNote('Source', '[Target](Target.md)');
+      final board = await app!.pulseScreenViewModel.createCanvas(
+        title: 'Links',
+      );
+      final model = await app!.pulseScreenViewModel.openCanvas(board);
+      await model.createNoteWithText(
+        title: '',
+        text: '',
+        obsidianPath: source.absolutePath,
+      );
+      await model.flush();
+      final updated = model.notesStream.firstWhere(
+        (notes) => notes.single.text == '[Target](Renamed.md)',
+      );
+      await storage.renameMarkdownNote(target.absolutePath, 'Renamed');
+      await updated;
+      final folder = await storage.createNotesFolder(
+        p.dirname(source.absolutePath),
+        'Folder',
+      );
+      final moved = model.notesStream.firstWhere(
+        (notes) => notes.single.text == '[Target](../Renamed.md)',
+      );
+      final next = await storage.moveMarkdownNote(source.absolutePath, folder);
+      await moved;
+      await model.updateNoteText(
+        model.notes.single.id,
+        '${model.notes.single.text} edited',
+      );
+      await model.flush();
+      expect(await File(next).readAsString(), '[Target](../Renamed.md) edited');
+    },
+  );
   test(
     'Resources creates only Notes files and finishes accepted creation before shutdown',
     () async {

@@ -201,6 +201,9 @@ class ResourcesViewModel extends ChangeNotifier {
   bool get canCreateMarkdown =>
       _vault != null && graphMarkdownState.vaultPath.isNotEmpty;
   bool get canRenameMarkdown => _vault is MarkdownNoteRenameApi;
+  Stream<NotePathChange>? get notePathChanges => _vault is MarkdownNoteRenameApi
+      ? (_vault as MarkdownNoteRenameApi).watchNoteRenames()
+      : null;
   Future<String> renameMarkdownNote(String path, String title) => _enqueue(() {
     final vault = _vault;
     final isListed =

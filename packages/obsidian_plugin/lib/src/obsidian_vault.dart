@@ -6,6 +6,18 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import 'vault_files.dart';
 
+class _MarkdownReferences {
+  _MarkdownReferences(
+    this.source,
+    String path,
+    this.modifiedAt, {
+    Set<String>? targets,
+  }) : targets = targets ?? localMarkdownTargets(source, path);
+  final String source;
+  final Set<String> targets;
+  final DateTime? modifiedAt;
+}
+
 class ObsidianVault
     implements
         VaultNotesApi,
@@ -58,6 +70,28 @@ class ObsidianVault
 
   final _noteRenames = StreamController<NotePathChange>.broadcast();
   final _renamedPaths = <String, String>{};
+  final _markdownReferences = <String, _MarkdownReferences>{};
+  final _dirtyMarkdownPaths = <String>{};
+  bool _markdownTreeDirty = false;
+  int _fileEventVersion = 0;
+
+  String _pathKey(String path) {
+    final normalized = p.normalize(path);
+    return p.style == p.Style.windows ? normalized.toLowerCase() : normalized;
+  }
+
+  void _cacheMarkdown(String path, String content, {DateTime? modifiedAt}) {
+    final key = _pathKey(path);
+    final cached = _markdownReferences[key];
+    if (cached?.source == content && cached?.modifiedAt == modifiedAt) return;
+    _markdownReferences[key] = _MarkdownReferences(
+      content,
+      path,
+      modifiedAt,
+      targets: cached?.source == content ? cached!.targets : null,
+    );
+  }
+
   @override
   String resolveNotePath(String path) {
     final exact = _renamedPaths[p.normalize(path)];
@@ -252,6 +286,9 @@ class ObsidianVault
     return _enqueue(() async {
       await _cancelWatchers();
       if (!_active || generation != _generation) return;
+      _markdownReferences.clear();
+      _dirtyMarkdownPaths.clear();
+      _markdownTreeDirty = false;
       final vaultPath = path.trim().isEmpty
           ? ''
           : p.normalize(p.absolute(path.trim()));
@@ -283,6 +320,7 @@ class ObsidianVault
   }
 
   Future<void> _scan(String vaultPath, int generation) async {
+    final eventVersion = _fileEventVersion;
     try {
       if (await _files.type(vaultPath) != FileSystemEntityType.directory) {
         throw FileSystemException('Указанная папка не существует', vaultPath);
@@ -300,6 +338,12 @@ class ObsidianVault
       }
       notes.sort((a, b) => a.relativePath.compareTo(b.relativePath));
       if (_active && generation == _generation) {
+        final paths = notes.map((note) => _pathKey(note.absolutePath)).toSet();
+        _markdownReferences.removeWhere((path, _) => !paths.contains(path));
+        if (eventVersion == _fileEventVersion) {
+          _dirtyMarkdownPaths.clear();
+          _markdownTreeDirty = false;
+        }
         _publish(
           VaultState(
             vaultPath: vaultPath,
@@ -336,15 +380,21 @@ class ObsidianVault
         await _scanDirectory(path, root, notes, directories);
       } else if (p.extension(entity.name).toLowerCase() == '.md') {
         try {
+          final inNotes = p.isWithin(_folderPath(root, _folders.notes), path);
+          final content = inNotes ? await _readRequired(path) : '';
+          if (inNotes) {
+            _cacheMarkdown(path, content, modifiedAt: entity.modifiedAt);
+          } else if (_markdownReferences[_pathKey(path)]?.modifiedAt !=
+              entity.modifiedAt) {
+            _markdownReferences.remove(_pathKey(path));
+          }
           notes.add(
             VaultNote(
               absolutePath: path,
               relativePath: p.relative(path, from: root),
               title: p.basenameWithoutExtension(entity.name),
               modifiedAt: entity.modifiedAt,
-              content: p.isWithin(_folderPath(root, _folders.notes), path)
-                  ? await _readRequired(path)
-                  : '',
+              content: content,
             ),
           );
         } on FileSystemException {
@@ -379,9 +429,20 @@ class ObsidianVault
           if (event.isDirectory ||
               p.extension(event.path).toLowerCase() == '.md' ||
               event.type == FileSystemEvent.move) {
+            _fileEventVersion++;
+            if (event.isDirectory) {
+              _markdownTreeDirty = true;
+            } else {
+              _dirtyMarkdownPaths.add(p.normalize(event.path));
+              if (event is FileSystemMoveEvent && event.destination != null) {
+                _dirtyMarkdownPaths.add(p.normalize(event.destination!));
+              }
+            }
             _debounce?.cancel();
             _debounce = Timer(const Duration(milliseconds: 300), () {
-              if (_active && generation == _generation) unawaited(refresh());
+              if (_active && generation == _generation) {
+                unawaited(_refreshFileEvents(root, generation));
+              }
             });
           }
         },
@@ -408,6 +469,81 @@ class ObsidianVault
     _watchers.clear();
     await Future.wait(watchers.map((watcher) => watcher.cancel()));
   }
+
+  Future<void> _refreshFileEvents(String root, int generation) =>
+      _enqueue(() async {
+        if (!_active || generation != _generation || _folderWatchPaused) return;
+        if (_markdownTreeDirty) {
+          await _scan(root, generation);
+          return;
+        }
+        final dirty = Set<String>.of(_dirtyMarkdownPaths);
+        _dirtyMarkdownPaths.removeAll(dirty);
+        if (dirty.isEmpty) return;
+        try {
+          final notes = {
+            for (final note in state.notes) _pathKey(note.absolutePath): note,
+          };
+          var changed = false;
+          for (final path in dirty) {
+            final key = _pathKey(path);
+            if (p.extension(path).toLowerCase() != '.md' ||
+                !p.isWithin(root, path)) {
+              continue;
+            }
+            final content =
+                await _files.type(path, followLinks: false) ==
+                    FileSystemEntityType.file
+                ? await _files.read(path)
+                : null;
+            final old = notes[key];
+            final cached = _markdownReferences[key];
+            if (content == null) {
+              changed = notes.remove(key) != null || changed;
+              _markdownReferences.remove(key);
+              continue;
+            }
+            final inNotes = p.isWithin(_folderPath(root, folders.notes), path);
+            final same =
+                old != null &&
+                (inNotes ? old.content == content : cached?.source == content);
+            if (!same) {
+              notes[key] = VaultNote(
+                absolutePath: old?.absolutePath ?? path,
+                relativePath: p.relative(path, from: root),
+                title: p.basenameWithoutExtension(path),
+                modifiedAt: DateTime.now(),
+                content: inNotes ? content : '',
+              );
+              changed = true;
+            }
+            _cacheMarkdown(path, content, modifiedAt: notes[key]!.modifiedAt);
+          }
+          if (changed && _active && generation == _generation) {
+            final sorted = notes.values.toList()
+              ..sort((a, b) => a.relativePath.compareTo(b.relativePath));
+            _publish(
+              VaultState(
+                vaultPath: root,
+                notes: sorted,
+                directories: state.directories,
+              ),
+            );
+          }
+        } catch (error) {
+          _dirtyMarkdownPaths.addAll(dirty);
+          if (_active && generation == _generation) {
+            _publish(
+              VaultState(
+                vaultPath: root,
+                notes: state.notes,
+                directories: state.directories,
+                error: error.toString(),
+              ),
+            );
+          }
+        }
+      });
 
   void _checkActive() {
     if (!_active || _disposed) throw StateError('Vault plugin is stopped.');
@@ -536,7 +672,24 @@ class ObsidianVault
 
   @override
   Future<void> writeContent(String absolutePath, String content) async {
-    return _editContent(absolutePath, (_) => content);
+    final knownRenames = Map.of(_renamedPaths);
+    return _editContent(absolutePath, (_) {
+      var sourcePath = absolutePath;
+      var updated = content;
+      // A save accepted during a rename waits in this same queue. Its snapshot
+      // still uses the paths from before that rename completed.
+      for (final entry in _renamedPaths.entries) {
+        if (knownRenames[entry.key] == entry.value) continue;
+        updated = rewriteLocalMarkdownLinks(
+          updated,
+          notePath: sourcePath,
+          previousPath: entry.key,
+          path: entry.value,
+        ).text;
+        sourcePath = remapLocalPath(sourcePath, entry.key, entry.value);
+      }
+      return updated;
+    });
   }
 
   Future<void> setNoteProject(String path, String projectId, bool attached) =>
@@ -567,6 +720,7 @@ class ObsidianVault
         );
       }
       final modifiedAt = DateTime.now();
+      _cacheMarkdown(path, content, modifiedAt: modifiedAt);
       _publish(
         VaultState(
           vaultPath: state.vaultPath,
@@ -619,6 +773,7 @@ class ObsidianVault
       }
       checkSelection();
       await _files.delete(target);
+      _markdownReferences.remove(_pathKey(target));
       _publish(
         VaultState(
           vaultPath: state.vaultPath,
@@ -707,6 +862,7 @@ class ObsidianVault
         modifiedAt: DateTime.now(),
         content: content,
       );
+      _cacheMarkdown(path, content, modifiedAt: note.modifiedAt);
       _publish(
         VaultState(
           vaultPath: state.vaultPath,
@@ -864,7 +1020,159 @@ class ObsidianVault
     }
   }
 
-  void _registerRenamedPath(String previous, String next) {
+  bool _isLiveMarkdownPath(String path) {
+    final root = state.vaultPath;
+    final backups = _folderPath(root, folders.backups);
+    return p.isWithin(root, path) &&
+        p.extension(path).toLowerCase() == '.md' &&
+        !p.equals(path, backups) &&
+        !p.isWithin(backups, path) &&
+        !p
+            .split(p.relative(path, from: root))
+            .any((part) => part.startsWith('.'));
+  }
+
+  // The catalog already knows the file tree. Only moved notes, referrers and
+  // externally changed files need I/O; map catalog paths when a folder has moved
+  // physically before its filesystem notifications arrive.
+  Future<List<({String path, String before, String after})>>
+  _remapMarkdownReferences(
+    String previous,
+    String next, {
+    String? skip,
+    Set<String>? processedMarkdownPaths,
+  }) async {
+    final processed = processedMarkdownPaths ?? <String>{};
+    final edits = <({String path, String before, String after})>[];
+    if (state.vaultPath.isEmpty) return edits;
+    if (_markdownTreeDirty) {
+      _debounce?.cancel();
+      await _scan(state.vaultPath, _generation);
+      if (state.error != null) throw FileSystemException(state.error!);
+    }
+    final dirtyPaths = Set<String>.of(_dirtyMarkdownPaths);
+    final dirty = dirtyPaths.map(_pathKey).toSet();
+    final modifiedAt = {
+      for (final note in state.notes)
+        _pathKey(remapLocalPath(note.absolutePath, previous, next)):
+            note.modifiedAt,
+    };
+    final paths = <String>{
+      for (final note in state.notes)
+        remapLocalPath(note.absolutePath, previous, next),
+      for (final path in dirtyPaths) remapLocalPath(path, previous, next),
+      if (_isLiveMarkdownPath(next)) next,
+    };
+    for (final current in paths) {
+      if (!_isLiveMarkdownPath(current)) continue;
+      final key = _pathKey(current);
+      if (!processed.add(key) || (skip != null && p.equals(current, skip))) {
+        continue;
+      }
+      final original = remapLocalPath(current, next, previous);
+      final moved = !p.equals(original, current);
+      var cached = _markdownReferences[key];
+      String? fresh;
+      if (cached == null ||
+          dirty.contains(key) ||
+          dirty.contains(_pathKey(original))) {
+        fresh = await _files.read(current);
+        if (fresh == null) {
+          _markdownReferences.remove(key);
+          if (moved) {
+            throw FileSystemException(
+              'Перемещённая заметка недоступна.',
+              current,
+            );
+          }
+          continue;
+        }
+        _cacheMarkdown(current, fresh, modifiedAt: modifiedAt[key]);
+        cached = _markdownReferences[key]!;
+      }
+      if (!moved &&
+          !cached.targets.any(
+            (target) =>
+                p.equals(target, previous) || p.isWithin(previous, target),
+          )) {
+        continue;
+      }
+      // Re-read candidates before rewriting so an external edit is preserved.
+      final before = fresh ?? await _readRequired(current);
+      final after = rewriteLocalMarkdownLinks(
+        before,
+        notePath: original,
+        previousPath: previous,
+        path: next,
+      ).text;
+      _cacheMarkdown(current, before);
+      if (before != after) {
+        edits.add((path: current, before: before, after: after));
+      }
+    }
+    final applied = <({String path, String before, String after})>[];
+    try {
+      for (final edit in edits) {
+        if (!await _files.replace(
+          edit.path,
+          edit.after,
+          expected: edit.before,
+        )) {
+          _dirtyMarkdownPaths.add(edit.path);
+          throw FileSystemException(
+            'Заметка изменилась во время обновления ссылок.',
+            edit.path,
+          );
+        }
+        applied.add(edit);
+        _cacheMarkdown(edit.path, edit.after);
+      }
+    } catch (_) {
+      await _rollbackMarkdownReferences(applied);
+      rethrow;
+    }
+    return edits;
+  }
+
+  Future<void> _rollbackMarkdownReferences(
+    List<({String path, String before, String after})> edits,
+  ) async {
+    for (final edit in edits.reversed) {
+      // Never replace an external edit that arrived while rolling back.
+      if (!await _files.replace(edit.path, edit.before, expected: edit.after)) {
+        throw FileSystemException(
+          'Не удалось восстановить ссылки после внешнего изменения.',
+          edit.path,
+        );
+      }
+      _cacheMarkdown(edit.path, edit.before);
+    }
+  }
+
+  void _registerRenamedPath(
+    String previous,
+    String next, {
+    Map<String, String> contents = const {},
+  }) {
+    for (final entry in Map.of(_markdownReferences).entries) {
+      final mapped = remapLocalPath(entry.key, previous, next);
+      if (p.equals(entry.key, mapped)) continue;
+      _markdownReferences.remove(entry.key);
+      if (!_markdownReferences.containsKey(_pathKey(mapped))) {
+        _cacheMarkdown(
+          mapped,
+          rewriteLocalMarkdownLinks(
+            entry.value.source,
+            notePath: entry.key,
+            previousPath: previous,
+            path: next,
+          ).text,
+        );
+      }
+    }
+    for (final entry in contents.entries) {
+      _cacheMarkdown(entry.key, entry.value);
+    }
     final redirects = <String, String>{
       for (final entry in _renamedPaths.entries)
         entry.key: p.equals(entry.value, previous)
@@ -881,25 +1189,32 @@ class ObsidianVault
       VaultState(
         vaultPath: state.vaultPath,
         directories: state.directories,
-        notes: [
+        notes: {
           for (final note in state.notes)
-            if (p.equals(note.absolutePath, previous) ||
-                p.isWithin(previous, note.absolutePath))
-              VaultNote(
-                absolutePath: resolveNotePath(note.absolutePath),
-                relativePath: p.relative(
-                  resolveNotePath(note.absolutePath),
-                  from: state.vaultPath,
-                ),
-                title: p.basenameWithoutExtension(
-                  resolveNotePath(note.absolutePath),
-                ),
-                modifiedAt: note.modifiedAt,
-                content: note.content,
-              )
-            else
-              note,
-        ],
+            _pathKey(resolveNotePath(note.absolutePath)):
+                (p.equals(note.absolutePath, previous) ||
+                    p.isWithin(previous, note.absolutePath) ||
+                    contents.containsKey(note.absolutePath))
+                ? VaultNote(
+                    absolutePath: resolveNotePath(note.absolutePath),
+                    relativePath: p.relative(
+                      resolveNotePath(note.absolutePath),
+                      from: state.vaultPath,
+                    ),
+                    title: p.basenameWithoutExtension(
+                      resolveNotePath(note.absolutePath),
+                    ),
+                    modifiedAt: note.modifiedAt,
+                    content:
+                        contents[remapLocalPath(
+                          note.absolutePath,
+                          previous,
+                          next,
+                        )] ??
+                        note.content,
+                  )
+                : note,
+        }.values.toList(),
         isLoading: state.isLoading,
         error: state.error,
       ),
@@ -907,11 +1222,32 @@ class ObsidianVault
     _noteRenames.add(NotePathChange(previous, next));
   }
 
-  Future<void> remapNoteReferences(String previous, String next) {
+  Future<void> remapNoteReferences(
+    String previous,
+    String next, {
+    Set<String>? processedMarkdownPaths,
+    bool remapMarkdown = true,
+  }) {
     _checkActive();
     return _enqueue(() async {
-      await _remapBoardReferences(previous, next);
-      _registerRenamedPath(previous, next);
+      final edits = remapMarkdown
+          ? await _remapMarkdownReferences(
+              previous,
+              next,
+              processedMarkdownPaths: processedMarkdownPaths,
+            )
+          : <({String path, String before, String after})>[];
+      try {
+        await _remapBoardReferences(previous, next);
+      } catch (_) {
+        await _rollbackMarkdownReferences(edits);
+        rethrow;
+      }
+      _registerRenamedPath(
+        previous,
+        next,
+        contents: {for (final edit in edits) edit.path: edit.after},
+      );
     });
   }
 
@@ -920,6 +1256,7 @@ class ObsidianVault
     String path,
     String title, {
     Future<void> Function(String previous, String next)? updateReferences,
+    Set<String>? processedMarkdownPaths,
   }) {
     _checkActive();
     final name = title.trim();
@@ -941,6 +1278,7 @@ class ObsidianVault
       path,
       (previous) async => p.join(p.dirname(previous), '$stem.md'),
       updateReferences: updateReferences,
+      processedMarkdownPaths: processedMarkdownPaths,
     );
   }
 
@@ -949,6 +1287,7 @@ class ObsidianVault
     String path,
     String directory, {
     Future<void> Function(String previous, String next)? updateReferences,
+    Set<String>? processedMarkdownPaths,
   }) {
     _checkActive();
     return _changeNotePath(
@@ -959,6 +1298,7 @@ class ObsidianVault
       },
       notesOnly: true,
       updateReferences: updateReferences,
+      processedMarkdownPaths: processedMarkdownPaths,
     );
   }
 
@@ -967,6 +1307,7 @@ class ObsidianVault
     Future<String> Function(String) destination, {
     bool notesOnly = false,
     Future<void> Function(String previous, String next)? updateReferences,
+    Set<String>? processedMarkdownPaths,
   }) {
     final selection = _vaultSelectionGeneration;
     final notesFolder = _folders.notes;
@@ -1003,7 +1344,14 @@ class ObsidianVault
         content,
         onNameConflict: _MarkdownNoteRenameConflict.new,
       );
+      var edits = <({String path, String before, String after})>[];
       try {
+        edits = await _remapMarkdownReferences(
+          previous,
+          next,
+          skip: previous,
+          processedMarkdownPaths: processedMarkdownPaths,
+        );
         await _remapBoardReferences(previous, next);
         await updateReferences?.call(previous, next);
         if (selection != _vaultSelectionGeneration) {
@@ -1014,9 +1362,14 @@ class ObsidianVault
             'Исходная заметка изменилась во время переименования.',
           );
         }
-        _registerRenamedPath(previous, next);
         await _files.delete(previous);
+        _registerRenamedPath(
+          previous,
+          next,
+          contents: {for (final edit in edits) edit.path: edit.after},
+        );
       } catch (error) {
+        await _rollbackMarkdownReferences(edits);
         throw FileSystemException(
           'Переименование не завершено. Исходник сохранён, новая копия: $next. $error',
           previous,

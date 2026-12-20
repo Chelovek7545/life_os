@@ -12,6 +12,7 @@ import 'widgets/markdown_notes_panel.dart';
 import 'widgets/resource_library_items.dart';
 import 'widgets/links_panel.dart';
 import 'widgets/resource_panel_resize_handle.dart';
+import 'resource_file_opener.dart';
 import 'package:resources_plugin/resources_plugin.dart' show ResourcesViewModel;
 
 class ResourcesScreen extends StatefulWidget {
@@ -24,6 +25,22 @@ class ResourcesScreen extends StatefulWidget {
 }
 
 class _ResourcesScreenState extends State<ResourcesScreen> {
+  List<VaultNote> _linkNotes(ResourcesViewModel model) => [
+    ...model.graphMarkdownState.notes,
+    if (SettingsService.showLibraryObsidianVault.value)
+      ...?model.obsidianState?.notes,
+  ];
+  Future<void> _openLocalLink(String path) async {
+    final note = _linkNotes(
+      widget.viewModel,
+    ).where((note) => p.equals(note.absolutePath, path)).firstOrNull;
+    if (note != null) {
+      await _openNote(note);
+    } else if (!await openResourceFile(path)) {
+      throw StateError('File unavailable');
+    }
+  }
+
   GlobalKey<MarkdownNoteEditorState> _editorKey = GlobalKey();
   ({
     String title,
@@ -298,6 +315,14 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                                 tagSuggestions: () => document.model.noteTags,
                                 projects: widget.projects,
                                 links: document.model.linksApi,
+                                pathChanges: document.model.notePathChanges,
+                                noteSuggestions: () =>
+                                    _linkNotes(document.model),
+                                fileSuggestions: () async {
+                                  await document.model.refreshAttachments();
+                                  return document.model.attachments;
+                                },
+                                onOpenLocalLink: _openLocalLink,
                                 onClosed: () =>
                                     setState(() => _document = null),
                                 onRename:
@@ -395,6 +420,33 @@ Future<void> openFileNoteEditor(
       tagSuggestions: () => viewModel.noteTags,
       projects: projects,
       links: viewModel.linksApi,
+      pathChanges: viewModel.notePathChanges,
+      noteSuggestions: () => [
+        ...viewModel.graphMarkdownState.notes,
+        if (SettingsService.showLibraryObsidianVault.value)
+          ...?viewModel.obsidianState?.notes,
+      ],
+      fileSuggestions: () async {
+        await viewModel.refreshAttachments();
+        return viewModel.attachments;
+      },
+      onOpenLocalLink: (path) async {
+        final note = [
+          ...viewModel.graphMarkdownState.notes,
+          ...?viewModel.obsidianState?.notes,
+        ].where((note) => p.equals(note.absolutePath, path)).firstOrNull;
+        if (note != null && context.mounted) {
+          await openFileNoteEditor(
+            context,
+            viewModel,
+            note.title,
+            note.absolutePath,
+            projects: projects,
+          );
+        } else if (!await openResourceFile(path)) {
+          throw StateError('File unavailable');
+        }
+      },
       onRename: readOnly || !viewModel.canRenameMarkdown
           ? null
           : viewModel.renameMarkdownNote,
