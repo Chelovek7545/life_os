@@ -33,17 +33,21 @@ class GraphNodeEditLayout extends InheritedWidget {
     required this.builder,
     required this.onClose,
     required super.child,
+    this.onDraftChanged,
   });
 
   final Widget Function(BuildContext, GraphNodeEditContent) builder;
   final VoidCallback onClose;
+  final ValueChanged<GraphNodeDraft>? onDraftChanged;
 
   static GraphNodeEditLayout? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<GraphNodeEditLayout>();
 
   @override
   bool updateShouldNotify(GraphNodeEditLayout oldWidget) =>
-      builder != oldWidget.builder || onClose != oldWidget.onClose;
+      builder != oldWidget.builder ||
+      onClose != oldWidget.onClose ||
+      onDraftChanged != oldWidget.onDraftChanged;
 }
 
 class GraphNodeEditDialog extends StatefulWidget {
@@ -318,6 +322,27 @@ class _GraphChildCreateDialogState extends State<GraphChildCreateDialog> {
   Map<String, Object?> _attributes = const {};
   bool _saving = false;
   String? _error;
+
+  GraphNodeDraft get _draft => GraphNodeDraft(
+    kind: widget.spec.kind,
+    title: _title.text.trim(),
+    subtitle: _description,
+    color: _color,
+    attributes: _attributes,
+  );
+
+  void _changed() =>
+      GraphNodeEditLayout.maybeOf(context)?.onDraftChanged?.call(_draft);
+
+  void _close() {
+    final layout = GraphNodeEditLayout.maybeOf(context);
+    if (layout != null) {
+      layout.onClose();
+    } else {
+      Navigator.pop(context);
+    }
+  }
+
   @override
   void dispose() {
     _title.dispose();
@@ -325,21 +350,19 @@ class _GraphChildCreateDialogState extends State<GraphChildCreateDialog> {
   }
 
   Future<void> _submit() async {
-    if (_saving || _title.text.trim().isEmpty) return;
-    final draft = GraphNodeDraft(
-      kind: widget.spec.kind,
-      title: _title.text.trim(),
-      subtitle: _description,
-      color: _color,
-      attributes: _attributes,
-    );
+    if (_saving) return;
+    if (_title.text.trim().isEmpty) {
+      setState(() => _error = GraphUiLabel.nameRequired.text(context));
+      return;
+    }
+    final draft = _draft;
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
       await widget.onSave(draft);
-      if (mounted) Navigator.pop(context);
+      if (mounted) _close();
     } catch (_) {
       if (mounted) {
         setState(() => _error = GraphUiLabel.createError.text(context));
@@ -350,82 +373,112 @@ class _GraphChildCreateDialogState extends State<GraphChildCreateDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: GraphComponentPalette.of(context).surfaceContainer,
-    title: Text(widget.spec.createTitleFor(context)),
-    content: SizedBox(
-      width: 320,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _title,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: GraphUiLabel.name.text(context),
-                border: OutlineInputBorder(),
-              ),
-            ),
-            if (widget.spec.createDescription) ...[
-              const SizedBox(height: 12),
-              TextField(
-                decoration: InputDecoration(
-                  labelText: GraphUiLabel.description.text(context),
-                  border: OutlineInputBorder(),
-                ),
-                maxLines: 3,
-                onChanged: (value) => _description = value,
-              ),
+  Widget build(BuildContext context) {
+    final layout = GraphNodeEditLayout.maybeOf(context);
+    if (layout != null) {
+      return layout.builder(context, (
+        title: widget.spec.createTitleFor(context),
+        icon: widget.spec.icon,
+        fields: IgnorePointer(
+          ignoring: _saving,
+          child: FocusScope(
+            descendantsAreFocusable: !_saving,
+            child: _fields(context),
+          ),
+        ),
+        error: _error,
+        saving: _saving,
+        onSave: _saving ? null : _submit,
+        onClose: _saving ? null : _close,
+      ));
+    }
+    return AlertDialog(
+      backgroundColor: GraphComponentPalette.of(context).surfaceContainer,
+      title: Text(widget.spec.createTitleFor(context)),
+      content: SizedBox(
+        width: 320,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _fields(context),
+              if (_error != null)
+                Text(_error!, style: const TextStyle(color: Colors.redAccent)),
             ],
-            if (widget.spec.createColor) ...[
-              const SizedBox(height: 12),
-              Text(
-                GraphUiLabel.color.text(context),
-                style: TextStyle(
-                  color: GraphComponentPalette.of(context).onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              _ColorChoices(
-                selected: _color,
-                onSelected: (color) => setState(() => _color = color),
-              ),
-            ],
-            if (widget.spec.createFields case final fields?) ...[
-              const SizedBox(height: 12),
-              fields(context, _attributes, (patch) {
-                if (mounted && !_saving) {
-                  setState(
-                    () => _attributes = Map.unmodifiable({
-                      ..._attributes,
-                      ...patch,
-                    }),
-                  );
-                }
-              }),
-            ],
-            if (_error != null)
-              Text(_error!, style: const TextStyle(color: Colors.redAccent)),
-          ],
+          ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _saving ? null : () => Navigator.pop(context),
-        child: Text(GraphUiLabel.cancel.text(context)),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : _close,
+          child: Text(GraphUiLabel.cancel.text(context)),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(GraphUiLabel.create.text(context)),
+        ),
+      ],
+    );
+  }
+
+  Widget _fields(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      TextField(
+        controller: _title,
+        onChanged: (_) => _changed(),
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: GraphUiLabel.name.text(context),
+          border: OutlineInputBorder(),
+        ),
       ),
-      FilledButton(
-        onPressed: _saving ? null : _submit,
-        child: _saving
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Text(GraphUiLabel.create.text(context)),
-      ),
+      if (widget.spec.createDescription) ...[
+        const SizedBox(height: 12),
+        TextField(
+          decoration: InputDecoration(
+            labelText: GraphUiLabel.description.text(context),
+            border: OutlineInputBorder(),
+          ),
+          maxLines: 3,
+          onChanged: (value) {
+            _description = value;
+            _changed();
+          },
+        ),
+      ],
+      if (widget.spec.createColor) ...[
+        const SizedBox(height: 12),
+        Text(
+          GraphUiLabel.color.text(context),
+          style: TextStyle(color: GraphComponentPalette.of(context).onSurface),
+        ),
+        const SizedBox(height: 8),
+        _ColorChoices(
+          selected: _color,
+          onSelected: (color) {
+            setState(() => _color = color);
+            _changed();
+          },
+        ),
+      ],
+      if (widget.spec.createFields case final fields?) ...[
+        const SizedBox(height: 12),
+        fields(context, _attributes, (patch) {
+          if (mounted && !_saving) {
+            setState(
+              () => _attributes = Map.unmodifiable({..._attributes, ...patch}),
+            );
+            _changed();
+          }
+        }),
+      ],
     ],
   );
 }

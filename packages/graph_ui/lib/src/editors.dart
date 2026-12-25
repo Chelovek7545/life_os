@@ -249,8 +249,9 @@ class GraphNodeDialogs {
   Future<void> createStandalone(
     BuildContext context,
     GraphNodeEditor editor,
-    Future<String> Function(GraphNodeDraft, bool Function()) create,
-  ) async {
+    Future<String> Function(GraphNodeDraft, bool Function()) create, {
+    Future<void> Function(BuildContext, GraphPresentedForm)? present,
+  }) async {
     final entry = registry._editor(editor.kind);
     final form = editor.standaloneForm;
     if (entry == null ||
@@ -269,6 +270,7 @@ class GraphNodeDialogs {
         await create(draft, active);
       }),
       commands.guardFor(editor.kind),
+      present: present,
     );
   }
 

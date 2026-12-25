@@ -3,6 +3,7 @@ import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:graph_ui/graph_ui.dart' show GraphPresentedForm;
+import 'package:graph_api/graph_api.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
@@ -13,11 +14,15 @@ class CanvasEntityEditorPanel extends StatelessWidget {
     required this.form,
     required this.onClose,
     this.boundsKey,
+    this.onDraftChanged,
+    this.creating = false,
   });
 
   final GraphPresentedForm? form;
   final VoidCallback onClose;
   final Key? boundsKey;
+  final ValueChanged<GraphNodeDraft>? onDraftChanged;
+  final bool creating;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -75,9 +80,11 @@ class CanvasEntityEditorPanel extends StatelessWidget {
                           },
                           child: GraphNodeEditLayout(
                             onClose: onClose,
+                            onDraftChanged: onDraftChanged,
                             builder: (_, content) => _CanvasEntityEditor(
                               content: content,
                               compact: !wide,
+                              creating: creating,
                             ),
                             child: Builder(
                               builder: (context) => editor(context, onClose),
@@ -95,10 +102,15 @@ class CanvasEntityEditorPanel extends StatelessWidget {
 }
 
 class _CanvasEntityEditor extends StatelessWidget {
-  const _CanvasEntityEditor({required this.content, required this.compact});
+  const _CanvasEntityEditor({
+    required this.content,
+    required this.compact,
+    required this.creating,
+  });
 
   final GraphNodeEditContent content;
   final bool compact;
+  final bool creating;
 
   @override
   Widget build(BuildContext context) {
@@ -271,7 +283,11 @@ class _CanvasEntityEditor extends StatelessWidget {
                                     semanticsLabel: context.l10n.saving,
                                   ),
                                 )
-                              : Text(context.l10n.save),
+                              : Text(
+                                  creating
+                                      ? context.l10n.create
+                                      : context.l10n.save,
+                                ),
                         ),
                       ],
                     ),

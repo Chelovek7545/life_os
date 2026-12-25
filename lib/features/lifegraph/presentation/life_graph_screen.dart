@@ -19,6 +19,7 @@ import 'package:rxdart/rxdart.dart';
 import 'package:path/path.dart' as p;
 import 'package:life_os/core/ui/hierarchy/build_note_hierarchy.dart';
 import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
@@ -119,19 +120,21 @@ enum _CanvasTool { pointer, hand, frame }
 
 enum _InsertionPanel { add, note }
 
-class _PendingCanvasChild {
-  _PendingCanvasChild({
-    required this.parentId,
+class _PendingCanvasNode {
+  _PendingCanvasNode({
+    this.parentId,
     required this.kind,
     required this.position,
     required this.size,
-    required this.actions,
+    this.actions,
   });
   final String id = 'draft:${DateTime.now().microsecondsSinceEpoch}';
-  final String parentId, kind;
+  final String? parentId;
+  final String kind;
   final Offset position;
   final Size size;
-  final GraphNodeActionContext actions;
+  final GraphNodeActionContext? actions;
+  GraphNodeDraft? data;
   bool saving = false;
   String title = '';
 }
@@ -177,7 +180,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   );
   final _filters = BehaviorSubject.seeded(const CanvasFilters());
   final _nodeScale = BehaviorSubject.seeded(1.0);
-  late final _childDraft = BehaviorSubject<_PendingCanvasChild?>.seeded(null);
+  late final _childDraft = BehaviorSubject<_PendingCanvasNode?>.seeded(null);
 
   late final _visibleNodes = Rx.combineLatest4(
     widget.viewModel.graphStream,
@@ -211,15 +214,16 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       if (draft != null)
         graph.GraphNode(
           id: draft.id,
-          label: '',
+          label: draft.data?.title ?? '',
           index: 0,
-          depth:
-              (nodes
-                      .where((node) => node.id == draft.parentId)
-                      .firstOrNull
-                      ?.depth ??
-                  0) +
-              1,
+          depth: draft.parentId == null
+              ? 0
+              : (nodes
+                            .where((node) => node.id == draft.parentId)
+                            .firstOrNull
+                            ?.depth ??
+                        0) +
+                    1,
           parentId: draft.parentId,
           size: draft.size,
           position: draft.position,
@@ -631,10 +635,23 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                 child: CanvasEntityEditorPanel(
                   form: editor?.form,
                   boundsKey: _editorBoundsKey,
+                  creating:
+                      _childDraft.value?.parentId == null &&
+                      _childDraft.value != null,
+                  onDraftChanged: (data) {
+                    final draft = _childDraft.value;
+                    if (draft == null || draft.parentId != null || draft.saving) {
+                      return;
+                    }
+                    setState(() {
+                      draft.data = data;
+                      _childDraft.add(draft);
+                    });
+                  },
                   onClose: () {
                     if (mounted &&
                         identical(_entityEditor?.form, editor?.form)) {
-                      setState(() => _entityEditor = null);
+                      _closeEntityEditor();
                     }
                   },
                 ),
@@ -1645,17 +1662,58 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     GraphNodeEditor editor,
     Offset point,
   ) {
-    final create = widget.viewModel.standaloneCreationAt(point);
-    return dialogs.createStandalone(context, editor, (draft, active) async {
-      final id = await create(draft, active);
-      if (!mounted) return id;
-      if (!_includesNode(_filters.value, id))
-        _applyFilters(const CanvasFilters());
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _camera.revealNode(id);
-      });
-      return id;
-    });
+    final model = widget.viewModel;
+    final create = model.standaloneCreationAt(point);
+    final pending = _PendingCanvasNode(
+      kind: editor.kind,
+      position: point,
+      size: model.nodePresentations.sizeFor(editor.kind),
+    );
+    return dialogs.createStandalone(
+      context,
+      editor,
+      (draft, active) async {
+        if (!identical(_childDraft.value, pending) || pending.saving) {
+          throw StateError('Черновик больше недоступен.');
+        }
+        pending.saving = true;
+        try {
+          final id = await create(
+            draft,
+            () => active() && mounted && identical(_childDraft.value, pending),
+          );
+          if (!mounted) return id;
+          _childDraft.add(null);
+          if (!_includesNode(_filters.value, id)) {
+            _applyFilters(const CanvasFilters());
+          }
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _camera.focusCard(id);
+          });
+          return id;
+        } finally {
+          pending.saving = false;
+        }
+      },
+      present: (_, form) async {
+        if (_childDraft.value?.saving == true) return;
+        _closeCanvasMenus();
+        _childDraft.add(pending);
+        setState(() => _entityEditor = (id: pending.id, form: form));
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && identical(_childDraft.value, pending)) {
+            _centerTaskBesideEditor(pending.id);
+          }
+        });
+      },
+    );
+  }
+
+  void _closeEntityEditor() {
+    final draft = _childDraft.value;
+    if (draft?.saving == true) return;
+    if (draft != null && draft.parentId == null) _childDraft.add(null);
+    setState(() => _entityEditor = null);
   }
 
   Future<void> _chooseCanvasExport() async {
@@ -1761,7 +1819,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       math.max(116, defaultSize.height),
     );
     final position = model.childPositionFor(parentId, kind, footprint: size);
-    final draft = _PendingCanvasChild(
+    final draft = _PendingCanvasNode(
       parentId: parentId,
       kind: kind,
       position: position,
@@ -1780,14 +1838,18 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   void _cancelChildDraft() {
     if (_childDraft.value?.saving == true) return;
+    if (_childDraft.value?.parentId == null) {
+      _closeEntityEditor();
+      return;
+    }
     _childDraft.add(null);
   }
 
-  Future<void> _saveChildDraft(_PendingCanvasChild draft, String title) async {
+  Future<void> _saveChildDraft(_PendingCanvasNode draft, String title) async {
     if (!identical(_childDraft.value, draft) || draft.saving) return;
     draft.saving = true;
     try {
-      final id = await draft.actions.createChild(
+      final id = await draft.actions!.createChild(
         GraphNodeDraft(kind: draft.kind, title: title),
       );
       if (!mounted) return;
@@ -1954,6 +2016,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   }
 
   Object _nodeContentRevision(String id) => (
+    id == _childDraft.value?.id ? _childDraft.value?.data : null,
     widget.viewModel.nodeById(id),
     widget.viewModel.taskProgressFor(id),
     _display.labels,
@@ -1997,6 +2060,37 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   Widget _buildNode(BuildContext context, graph.NodeState state) {
     final draft = _childDraft.value;
     if (draft != null && state.node.id == draft.id) {
+      if (draft.parentId == null) {
+        final data = draft.data;
+        return GraphNodeView(
+          registry: widget.viewModel.nodePresentations,
+          node: GraphNodeData(
+            id: draft.id,
+            kind: draft.kind,
+            title: data?.title.isNotEmpty == true
+                ? data!.title
+                : context.l10n.name,
+            subtitle: data?.subtitle ?? '',
+            color: data?.color ?? canvasKindColor(draft.kind).toHex(),
+            attributes: data?.attributes ?? const {},
+          ),
+          interaction: GraphNodeInteraction(
+            size: state.size,
+            selected: true,
+            accent: canvasKindColor(draft.kind),
+            hasChildren: false,
+            collapsed: false,
+            hiddenCount: 0,
+            select: () {},
+            toggleCollapse: () {},
+            dragStart: (_) {},
+            dragUpdate: (_) {},
+            dragEnd: (_) {},
+            showLabels: true,
+            showDetails: true,
+          ),
+        );
+      }
       return CanvasChildDraftCard(
         key: ValueKey(draft.id),
         kind: draft.kind,
@@ -2661,6 +2755,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       context,
       model.actionsFor(id),
       present: (_, form) async {
+        if (_childDraft.value?.saving == true) return;
+        if (_childDraft.value?.parentId == null) _childDraft.add(null);
         setState(() => _entityEditor = (id: id, form: form));
         final kind = model.nodeById(id)?.kind;
         if (!_display.centerEditedTask ||

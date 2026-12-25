@@ -6,16 +6,217 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
 import 'package:graph_api/graph_api.dart';
+import 'package:graph_ui/graph_ui.dart';
+import 'package:lifegraph_plugin/lifegraph_plugin.dart'
+    show CanvasDisplayOptions;
+import 'package:life_os/features/lifegraph/presentation/widgets/canvas_entity_editor.dart';
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvas_child_draft.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:spheres_api/spheres_api.dart';
 
 import '../../../support/test_app.dart';
+import '../../../support/canvas_finders.dart';
 
 final titleField = find.byKey(const ValueKey('canvas-child-title'));
 
 void main() {
+  for (final options in [
+    const CanvasDisplayOptions(passiveCards: true),
+    const CanvasDisplayOptions(experimentalEngine: true),
+  ]) {
+    testWidgets(
+      'creation preview renders with passive=${options.passiveCards}, experimental=${options.experimentalEngine}',
+      (tester) async {
+        tester.view.physicalSize = const Size(1100, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final (app, model) = (await tester.runAsync(() async {
+          final app = await createTestApp(enableObsidian: false);
+          final pulse = app.pulseScreenViewModel;
+          final board = await pulse.createCanvas(title: 'Preview');
+          final model = await pulse.openCanvas(board);
+          model.setCanvasDisplayOptions(options);
+          await model.flush();
+          return (app, model);
+        }))!;
+        try {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData.dark(),
+              home: LifeGraphScreen(viewModel: model),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tapAt(
+            const Offset(300, 240),
+            kind: PointerDeviceKind.mouse,
+            buttons: kSecondaryMouseButton,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Создать проект'));
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).first, 'Предпросмотр');
+          await tester.pumpAndSettle();
+          final cardTitle = find.descendant(
+            of: find.byType(graph.GraphView),
+            matching: canvasText('Предпросмотр'),
+          );
+          List<String?> sceneLabels() => tester
+              .widgetList<CustomPaint>(
+                find.descendant(
+                  of: find.byType(graph.GraphView),
+                  matching: find.byType(CustomPaint),
+                ),
+              )
+              .expand(
+                (paint) =>
+                    paint.painter?.semanticsBuilder?.call(
+                      const Size(1100, 800),
+                    ) ??
+                    const <CustomPainterSemantics>[],
+              )
+              .map((region) => region.properties.label)
+              .toList();
+          if (options.experimentalEngine) {
+            expect(sceneLabels(), contains('Предпросмотр'));
+          } else {
+            expect(cardTitle, findsOneWidget);
+          }
+          expect(model.graph, isEmpty);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(cardTitle, findsNothing);
+          expect(sceneLabels(), isNot(contains('Предпросмотр')));
+          expect(tester.takeException(), isNull);
+        } finally {
+          await disposeTestApp(tester, app);
+        }
+      },
+    );
+  }
+
+  testWidgets('context creation previews an unsaved node beside the editor', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1100, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final (app, model, board) = (await tester.runAsync(() async {
+      final app = await createTestApp(enableObsidian: false);
+      final pulse = app.pulseScreenViewModel;
+      final board = await pulse.createCanvas(title: 'Preview');
+      return (app, await pulse.openCanvas(board), board);
+    }))!;
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: LifeGraphScreen(viewModel: model),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> open() async {
+        await tester.tapAt(
+          const Offset(300, 240),
+          kind: PointerDeviceKind.mouse,
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Создать проект'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(CanvasEntityEditorPanel), findsOneWidget);
+        expect(model.graph, isEmpty);
+      }
+
+      final canvas = find.byType(graph.GraphView);
+      final preview = find.descendant(
+        of: canvas,
+        matching: find.byType(GraphNodeView),
+      );
+      await open();
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.first, 'Несохранённый проект');
+      await tester.enterText(fields.at(1), 'Описание');
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<GraphNodeView>(preview).node.title,
+        'Несохранённый проект',
+      );
+      expect(tester.widget<GraphNodeView>(preview).node.subtitle, 'Описание');
+      tester.view.physicalSize = const Size(360, 640);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'Несохранённый проект',
+      );
+      expect(tester.takeException(), isNull);
+      tester.view.physicalSize = const Size(1100, 800);
+      await tester.pumpAndSettle();
+      final colorButton = find.descendant(
+        of: find.byType(CanvasEntityEditorPanel),
+        matching: find.byIcon(Icons.check),
+      );
+      // Selecting a registered color updates the card before any storage write.
+      final colors = find.descendant(
+        of: find.byType(CanvasEntityEditorPanel),
+        matching: find.byType(IconButton),
+      );
+      final paletteButton = tester
+          .widgetList<IconButton>(colors)
+          .firstWhere((button) => button.tooltip?.contains('#4CAF50') == true);
+      paletteButton.onPressed!();
+      await tester.pumpAndSettle();
+      expect(tester.widget<GraphNodeView>(preview).node.color, '#4CAF50');
+      expect(colorButton, findsWidgets);
+      await tester.runAsync(() async {
+        expect(await app.projectsRepository.getAllProjects(), isEmpty);
+        final session = await app.pulseScreenViewModel.canvasStore!
+            .openCatalogCanvas(board.id);
+        expect(
+          (await session.read())!.contains('Несохранённый проект'),
+          isFalse,
+        );
+      });
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(preview, findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(model.graph, isEmpty);
+      await open();
+      await tester.tap(find.byTooltip('Закрыть редактор'));
+      await tester.pumpAndSettle();
+      expect(preview, findsNothing);
+      expect(model.graph, isEmpty);
+      await open();
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Сохранённый проект',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Создать'));
+      for (var i = 0; i < 100 && model.graph.isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(model.graph, hasLength(1));
+      expect(find.byType(TextField), findsNothing);
+      expect(model.graph.single.id.startsWith('draft:'), isFalse);
+      expect(
+        (await tester.runAsync(
+          app.projectsRepository.getAllProjects,
+        ))!.single.name,
+        'Сохранённый проект',
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      await disposeTestApp(tester, app);
+    }
+  });
+
   testWidgets('side plus omits standalone goal creation', (tester) async {
     final (app, editor) = (await tester.runAsync(() async {
       final app = await createTestApp(enableObsidian: false);

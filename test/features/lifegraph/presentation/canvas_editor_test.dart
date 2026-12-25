@@ -821,6 +821,7 @@ void main() {
     Future<void> submit(String name) async {
       await tester.enterText(find.byType(TextField).first, name);
       await tester.runAsync(() => tester.tap(canvasText('Создать')));
+      await _until(tester, find.byType(TextField), exists: false);
       await _until(
         tester,
         find.descendant(
@@ -1348,6 +1349,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Новая за краем');
     await tester.runAsync(() => tester.tap(canvasText('Создать')));
+    await _until(tester, find.byType(TextField), exists: false);
     await _until(
       tester,
       find.descendant(of: graphView, matching: canvasText('Новая за краем')),
