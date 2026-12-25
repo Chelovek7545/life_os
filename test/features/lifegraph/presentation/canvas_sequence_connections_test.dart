@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../../../support/canvas_finders.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:goals_api/goals_api.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
 import 'package:tasks_api/tasks_api.dart';
@@ -11,6 +12,74 @@ import 'package:tasks_api/tasks_api.dart';
 import '../../../support/test_app.dart';
 
 void main() {
+  testWidgets('drag connects two goal cards directly with a sequence', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1100, 800);
+    addTearDown(tester.view.reset);
+    final first = Goal.create(name: 'Первая цель', sphereId: '');
+    final next = Goal.create(name: 'Следующая цель', sphereId: '');
+    final (app, model) = (await tester.runAsync(() async {
+      final app = await createTestApp(enableObsidian: false);
+      for (final goal in [first, next]) {
+        await app.goalsRepository.addGoal(goal);
+      }
+      final pulse = app.pulseScreenViewModel;
+      final board = await pulse.createCanvas(title: 'Цепочка целей');
+      final model = await pulse.openCanvas(board);
+      await model.addCanvasEntity(first.id, const Offset(1200, 1000));
+      await model.addCanvasEntity(next.id, const Offset(1580, 1000));
+      return (app, model);
+    }))!;
+    var disposed = false;
+    addTearDown(() async {
+      if (!disposed) await disposeTestApp(tester, app);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: LifeGraphScreen(viewModel: model),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final camera = tester
+        .widget<graph.GraphView>(find.byType(graph.GraphView))
+        .camera!;
+    camera.focusCard(first.id, zoom: true, zoomScale: .8);
+    await tester.pumpAndSettle();
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byKey(ValueKey('graph-connect:${first.id}'))),
+      kind: PointerDeviceKind.mouse,
+    );
+    await drag.moveBy(const Offset(-40, 0));
+    await tester.pump();
+    await drag.moveTo(camera.screenBoundsOfNode(next.id)!.center);
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 100; i++) {
+      if (model.graph
+          .singleWhere((node) => node.id == next.id)
+          .predecessorIds
+          .contains(first.id)) {
+        break;
+      }
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+    }
+    expect(
+      model.graph.singleWhere((node) => node.id == next.id).predecessorIds,
+      [first.id],
+    );
+    expect(model.nodeById(next.id)!.parentId, isNull);
+    expect(canvasText('Тип связи'), findsNothing);
+    await disposeTestApp(tester, app);
+    disposed = true;
+  });
+
   testWidgets(
     'drag and context menu create dashed task sequences without reparenting',
     (tester) async {

@@ -82,10 +82,12 @@ class LifeGraphScreen extends StatefulWidget {
     this.pickDirectory = pickGraphDirectory,
     this.canvasChoices = const [],
     this.pickAttachments,
+    this.initialFocusId,
   });
   final Future<String?> Function() pickDirectory;
   final List<CanvasSummary> canvasChoices;
   final Future<List<XFile>> Function(CanvasAttachmentKind)? pickAttachments;
+  final String? initialFocusId;
 
   @override
   State<LifeGraphScreen> createState() => _LifeGraphScreenState();
@@ -162,6 +164,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   final _insertionFocus = FocusNode(debugLabel: 'Canvas insertion panel');
   _InsertionPanel? _insertionPanel;
   String? _syncedSphereId;
+  late String? _pendingInitialFocusId = widget.initialFocusId;
   bool _allowPop = false;
   bool _closing = false;
   bool _exporting = false;
@@ -1417,6 +1420,23 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         zoom: viewport.scale,
       ),
     );
+    final id = _pendingInitialFocusId;
+    if (id == null) return;
+    final node = widget.viewModel.nodeById(id);
+    if (node == null) return;
+    _pendingInitialFocusId = null;
+    // The camera publishes its first viewport after restoring or fitting the
+    // board. Focus only then, so the initial fit cannot override the selection.
+    unawaited(
+      Future<void>.microtask(
+        () => _selectSearchResult((
+          id: id,
+          kind: node.kind,
+          title: node.title,
+          details: node.subtitle,
+        )),
+      ),
+    );
   }
 
   void _restoreSavedCamera() {
@@ -1695,6 +1715,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
   void _maybeFit(String sphereId) {
     if (_syncedSphereId == sphereId) return;
     _syncedSphereId = sphereId;
+    if (_pendingInitialFocusId != null) return;
     if (widget.viewModel.canvasCamera != null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _camera.fitView(animate: false);

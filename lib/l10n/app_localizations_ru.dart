@@ -1678,6 +1678,70 @@ class AppLocalizationsRu extends AppLocalizations {
   String get goals => 'Цели';
 
   @override
+  String get allGoals => 'Все цели';
+
+  @override
+  String get goalChains => 'Цепочки';
+
+  @override
+  String get noGoalChains =>
+      'Соедините цели пунктирными связями на канвасе, чтобы увидеть цепочку здесь.';
+
+  @override
+  String get sharedGoal => 'Общая цель';
+
+  @override
+  String get showSharedGoalChains => 'Показать все цепочки этой цели';
+
+  @override
+  String get goalChainsReload => 'Обновить список канвасов';
+
+  @override
+  String get renameGoalChain => 'Переименовать цепочку';
+
+  @override
+  String get goalChainName => 'Название цепочки';
+
+  @override
+  String get automaticGoalChainName => 'Автоматически';
+
+  @override
+  String get goalChainRenameError => 'Не удалось изменить название цепочки';
+
+  @override
+  String goalChainSource(String title) {
+    return 'Канвас «$title» ↗';
+  }
+
+  @override
+  String goalChainStage(int step, int total) {
+    return 'Этап $step из $total';
+  }
+
+  @override
+  String goalChainCompleted(int completed, int total) {
+    return '$completed из $total целей';
+  }
+
+  @override
+  String goalChainAfter(String goals) {
+    return 'После: $goals';
+  }
+
+  @override
+  String goalChainCanvasCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count канваса',
+      many: '$count канвасов',
+      few: '$count канваса',
+      one: '$count канвас',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get annualFocus => 'Цели года';
 
   @override
@@ -1856,6 +1920,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get addGoal => 'Добавить цель';
+
+  @override
+  String get createGoal => 'Создать цель';
 
   @override
   String get addProject => 'Добавить проект';

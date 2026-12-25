@@ -1668,6 +1668,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goals => 'Goals';
 
   @override
+  String get allGoals => 'All goals';
+
+  @override
+  String get goalChains => 'Chains';
+
+  @override
+  String get noGoalChains =>
+      'Connect goals with dashed links on a canvas to see a chain here.';
+
+  @override
+  String get sharedGoal => 'Shared goal';
+
+  @override
+  String get showSharedGoalChains => 'Show all chains for this goal';
+
+  @override
+  String get goalChainsReload => 'Reload canvases';
+
+  @override
+  String get renameGoalChain => 'Rename chain';
+
+  @override
+  String get goalChainName => 'Chain name';
+
+  @override
+  String get automaticGoalChainName => 'Automatic';
+
+  @override
+  String get goalChainRenameError => 'Could not rename the goal chain';
+
+  @override
+  String goalChainSource(String title) {
+    return 'Canvas «$title» ↗';
+  }
+
+  @override
+  String goalChainStage(int step, int total) {
+    return 'Stage $step of $total';
+  }
+
+  @override
+  String goalChainCompleted(int completed, int total) {
+    return '$completed of $total goals';
+  }
+
+  @override
+  String goalChainAfter(String goals) {
+    return 'After: $goals';
+  }
+
+  @override
+  String goalChainCanvasCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count canvases',
+      one: '$count canvas',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get annualFocus => 'Yearly goals';
 
   @override
@@ -1840,6 +1902,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addGoal => 'Add goal';
+
+  @override
+  String get createGoal => 'Create goal';
 
   @override
   String get addProject => 'Add project';

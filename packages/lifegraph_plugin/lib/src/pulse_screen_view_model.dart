@@ -13,6 +13,7 @@ import 'package:uuid/uuid.dart';
 import 'graph_builder.dart';
 import 'life_graph_view_model.dart';
 import 'canvas_catalog.dart';
+import 'canvas_goal_chain.dart';
 import '../canvas_document.dart';
 
 class PulseScreenViewModel {
@@ -248,6 +249,39 @@ class PulseScreenViewModel {
 
   Future<List<GraphNodeData>> canvasSources() =>
       _enqueue(() => graphBuilder.watchCanvasEntities('catalog').first);
+
+  Future<void> renameGoalChain(
+    CanvasGoalChain chain,
+    String title,
+  ) => editCanvasDocument(chain.canvas.id, (document, _) {
+    final current = CanvasSummary.read(
+      chain.canvas.id,
+      jsonEncode(document),
+      legacyTitle: chain.canvas.title,
+    );
+    final ids = chain.goalIds.toSet();
+    final exists =
+        current != null &&
+        CanvasGoalChain.collect([current], goals.map((g) => g.id).toSet()).any(
+          (candidate) =>
+              candidate.goalIds.length == ids.length &&
+              candidate.goalIds.every(ids.contains),
+        );
+    if (!exists) throw StateError('Цепочка целей изменилась.');
+    final metadata = Map<String, dynamic>.from(document['pulse'] as Map? ?? {});
+    final names = Map<String, dynamic>.from(
+      metadata['goalChainNames'] as Map? ?? {},
+    );
+    names.removeWhere((id, _) => ids.contains(id));
+    final name = title.trim();
+    if (name.isNotEmpty) names[chain.goalIds.first] = name;
+    if (names.isEmpty) {
+      metadata.remove('goalChainNames');
+    } else {
+      metadata['goalChainNames'] = names;
+    }
+    document['pulse'] = metadata;
+  });
 
   Future<void> editCanvasDocument(
     String id,

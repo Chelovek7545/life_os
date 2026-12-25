@@ -3104,6 +3104,96 @@ abstract class AppLocalizations {
   /// **'Цели'**
   String get goals;
 
+  /// No description provided for @allGoals.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все цели'**
+  String get allGoals;
+
+  /// No description provided for @goalChains.
+  ///
+  /// In ru, this message translates to:
+  /// **'Цепочки'**
+  String get goalChains;
+
+  /// No description provided for @noGoalChains.
+  ///
+  /// In ru, this message translates to:
+  /// **'Соедините цели пунктирными связями на канвасе, чтобы увидеть цепочку здесь.'**
+  String get noGoalChains;
+
+  /// No description provided for @sharedGoal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Общая цель'**
+  String get sharedGoal;
+
+  /// No description provided for @showSharedGoalChains.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать все цепочки этой цели'**
+  String get showSharedGoalChains;
+
+  /// No description provided for @goalChainsReload.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить список канвасов'**
+  String get goalChainsReload;
+
+  /// No description provided for @renameGoalChain.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переименовать цепочку'**
+  String get renameGoalChain;
+
+  /// No description provided for @goalChainName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название цепочки'**
+  String get goalChainName;
+
+  /// No description provided for @automaticGoalChainName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автоматически'**
+  String get automaticGoalChainName;
+
+  /// No description provided for @goalChainRenameError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось изменить название цепочки'**
+  String get goalChainRenameError;
+
+  /// No description provided for @goalChainSource.
+  ///
+  /// In ru, this message translates to:
+  /// **'Канвас «{title}» ↗'**
+  String goalChainSource(String title);
+
+  /// No description provided for @goalChainStage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этап {step} из {total}'**
+  String goalChainStage(int step, int total);
+
+  /// No description provided for @goalChainCompleted.
+  ///
+  /// In ru, this message translates to:
+  /// **'{completed} из {total} целей'**
+  String goalChainCompleted(int completed, int total);
+
+  /// No description provided for @goalChainAfter.
+  ///
+  /// In ru, this message translates to:
+  /// **'После: {goals}'**
+  String goalChainAfter(String goals);
+
+  /// No description provided for @goalChainCanvasCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} канвас} few{{count} канваса} many{{count} канвасов} other{{count} канваса}}'**
+  String goalChainCanvasCount(int count);
+
   /// No description provided for @annualFocus.
   ///
   /// In ru, this message translates to:
@@ -3403,6 +3493,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Добавить цель'**
   String get addGoal;
+
+  /// No description provided for @createGoal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать цель'**
+  String get createGoal;
 
   /// No description provided for @addProject.
   ///

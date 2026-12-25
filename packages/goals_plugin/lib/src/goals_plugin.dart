@@ -12,12 +12,14 @@ class GoalsUiBindings {
     required this.nodeSize,
     required this.editor,
     required this.createForm,
+    this.standaloneForm,
   });
   final Widget Function(BuildContext, GraphNodeData, GraphNodeInteraction)
   nodeCard;
   final Size nodeSize;
   final GraphFormBuilder editor;
   final GraphFormBuilder createForm;
+  final GraphStandaloneForm? standaloneForm;
 }
 
 GraphChildAction goalsChildAction(GraphFormBuilder createForm) =>
@@ -45,7 +47,13 @@ GraphModule goalsGraphModule({
       builder: visuals.nodeCard,
     ),
   ],
-  editors: [GraphNodeEditor(kind: 'goal', builder: visuals.editor)],
+  editors: [
+    GraphNodeEditor(
+      kind: 'goal',
+      builder: visuals.editor,
+      standaloneForm: visuals.standaloneForm,
+    ),
+  ],
   childActions: [goalsChildAction(visuals.createForm)],
 );
 

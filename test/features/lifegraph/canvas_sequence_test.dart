@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:goals_api/goals_api.dart';
 import 'package:graph_api/graph_api.dart';
+import 'package:lifegraph_plugin/lifegraph_plugin.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:tasks_api/tasks_api.dart';
 
@@ -9,6 +11,113 @@ import '../../support/test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('goal chains are independent per canvas and survive reload', () async {
+    final app = await createTestApp(enableObsidian: false);
+    addTearDown(app.dispose);
+    final model = app.pulseScreenViewModel;
+    final goals = [
+      for (final name in ['First', 'Shared', 'Last', 'Alternative'])
+        Goal.create(name: name, sphereId: ''),
+    ];
+    for (final goal in goals) {
+      await app.goalsRepository.addGoal(goal);
+    }
+    final [first, shared, last, alternative] = goals.map((g) => g.id).toList();
+    final project = Project.create(name: 'Work', goalId: shared);
+    await app.projectsRepository.addProject(project);
+    for (final status in [TaskStatus.done, TaskStatus.inProgress]) {
+      await app.tasksRepository.addTask(
+        Task.blank().copyWith(
+          title: status.name,
+          projectId: Wrapped(project.id),
+          status: status,
+        ),
+      );
+    }
+    final a = await model.createCanvas(title: 'A');
+    final b = await model.createCanvas(title: 'B');
+    Future<void> connect(LifeGraphViewModel graph, String from, String to) =>
+        graph.connectCanvasCards(from, to, linkType: GraphLinkType.sequence);
+    final graphA = await model.openCanvas(a);
+    for (final (index, id) in [first, shared, last, alternative].indexed) {
+      await graphA.addCanvasEntity(id, Offset(index * 300, 0));
+    }
+    expect(graphA.canvasLinkTypes(first, shared), {GraphLinkType.sequence});
+    await connect(graphA, first, shared);
+    await connect(graphA, shared, last);
+    await connect(graphA, shared, alternative);
+    expect(graphA.taskProgressFor(shared), (total: 2, completed: 1));
+    expect(
+      graphA.canConnectCanvasCards(
+        last,
+        first,
+        linkType: GraphLinkType.sequence,
+      ),
+      isFalse,
+    );
+    expect(
+      graphA.canConnectCanvasCards(
+        first,
+        shared,
+        linkType: GraphLinkType.sequence,
+      ),
+      isFalse,
+    );
+    await graphA.dispose();
+    final graphB = await model.openCanvas(b);
+    for (final (index, id) in [shared, first, last].indexed) {
+      await graphB.addCanvasEntity(id, Offset(index * 300, 0));
+    }
+    // The reverse direction on B does not form a cycle with A.
+    await connect(graphB, shared, first);
+    await connect(graphB, first, last);
+    expect(graphB.taskProgressFor(shared), (total: 2, completed: 1));
+    await graphB.dispose();
+
+    await model.reloadCanvases();
+    List<CanvasGoalChain> chains() => CanvasGoalChain.collect(
+      model.canvases,
+      goals.map((goal) => goal.id).toSet(),
+    );
+    final chainA = chains().singleWhere((c) => c.canvas.id == a.id);
+    final chainB = chains().singleWhere((c) => c.canvas.id == b.id);
+    expect(chainA.goalIds, [first, shared, last, alternative]);
+    expect(chainA.hasBranches, isTrue);
+    expect(chainA.predecessors[alternative], {shared});
+    expect(chainB.goalIds, [shared, first, last]);
+    expect(chainB.hasBranches, isFalse);
+    await model.renameGoalChain(chainB, 'Different scenario');
+    await model.reloadCanvases();
+    expect(
+      chains().singleWhere((c) => c.canvas.id == b.id).savedTitle,
+      'Different scenario',
+    );
+    expect(chains().singleWhere((c) => c.canvas.id == a.id).savedTitle, isNull);
+
+    final reopened = await model.openCanvas(a);
+    expect(reopened.nodeById(shared)!.parentId, isNull);
+    expect(reopened.graph.singleWhere((n) => n.id == shared).predecessorIds, [
+      first,
+    ]);
+    await reopened
+        .disconnectionsFor(shared)
+        .singleWhere((option) => option.link.source.id == first)
+        .apply();
+    await reopened.removeCanvasSelection([alternative], []);
+    await reopened.dispose();
+    await model.reloadCanvases();
+    expect(chains().singleWhere((c) => c.canvas.id == a.id).goalIds, [
+      shared,
+      last,
+    ]);
+    expect(chains().singleWhere((c) => c.canvas.id == b.id).goalIds, [
+      shared,
+      first,
+      last,
+    ]);
+    expect((await app.goalsRepository.getGoal(shared))!.sphereId, isEmpty);
+  });
 
   test(
     'sequence links persist in tasks and canvas, preserve parents and reject cycles',

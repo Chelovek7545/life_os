@@ -4,6 +4,7 @@ import 'package:graph_api/graph_api.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:life_os/features/goals/presentation/goals_graph_ui.dart';
+import 'package:life_os/l10n/l10n.dart';
 
 GoalsUiBindings goalsUiBindings() {
   final card = graphNodePresentation(goalGraphComponent);
@@ -12,6 +13,12 @@ GoalsUiBindings goalsUiBindings() {
     nodeSize: card.size,
     editor: graphNodeEditor(goalGraphComponent).builder,
     createForm: (_, actions) => graphChildForm(goalGraphComponent, actions),
+    standaloneForm: GraphStandaloneForm(
+      label: 'Создать цель',
+      localizedLabel: (context) => context.l10n.createGoal,
+      builder: (_, create) =>
+          GraphChildCreateDialog(spec: goalGraphComponent, onSave: create),
+    ),
   );
 }
 

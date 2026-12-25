@@ -8,12 +8,12 @@ import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart'
     show PulseScreenViewModel;
 import 'package:projects_api/projects_api.dart';
-import 'package:projects_plugin/projects_logic.dart' show ProjectTree;
 import 'package:rxdart/rxdart.dart';
 import 'package:spheres_api/spheres_api.dart';
 import 'package:tasks_api/tasks_api.dart';
 
 import 'annual_focus_editor.dart';
+import 'goal_progress.dart';
 
 const _panelColor = AppColors.surface;
 const _cardColor = AppColors.surfaceBright;
@@ -168,8 +168,6 @@ class AnnualFocusPanel extends StatelessWidget {
   );
 }
 
-typedef _GoalProgress = ({int completed, int total});
-
 class _GoalCards extends StatefulWidget {
   const _GoalCards({
     required this.viewModel,
@@ -246,22 +244,11 @@ class _GoalCardsState extends State<_GoalCards> {
 
 class _GoalCardData {
   _GoalCardData(List<Sphere> spheres, List<Project> projects, List<Task> tasks)
-    : sphereNames = {for (final sphere in spheres) sphere.id: sphere.name} {
-    final tree = ProjectTree(projects, tasks);
-    for (final root in tree.roots) {
-      final goalId = tree.projects[root]!.goalId;
-      if (goalId == null) continue;
-      final branch = tree.progress(root);
-      final previous = progress[goalId] ?? (completed: 0, total: 0);
-      progress[goalId] = (
-        completed: previous.completed + branch.completed,
-        total: previous.total + branch.total,
-      );
-    }
-  }
+    : sphereNames = {for (final sphere in spheres) sphere.id: sphere.name},
+      progress = goalProgress(projects, tasks);
 
   final Map<String, String> sphereNames;
-  final progress = <String, _GoalProgress>{};
+  final Map<String, GoalProgress> progress;
 }
 
 class _GoalCard extends StatelessWidget {
@@ -278,7 +265,7 @@ class _GoalCard extends StatelessWidget {
   final int priority;
   final int titleLines;
   final String? sphereName;
-  final _GoalProgress progress;
+  final GoalProgress progress;
 
   @override
   Widget build(BuildContext context) {

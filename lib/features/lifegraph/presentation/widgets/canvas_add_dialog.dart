@@ -24,7 +24,7 @@ class CanvasAddPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final options = <_CanvasAddOption>[
       for (final editor in editors.where(
-        (editor) => editor.kind != 'task' && editor.kind != 'project',
+        (editor) => !const {'task', 'project', 'goal'}.contains(editor.kind),
       ))
         _CanvasAddOption(
           onSelected: onSelected,

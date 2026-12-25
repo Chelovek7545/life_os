@@ -195,6 +195,7 @@ class _SyncInUse implements Exception {
 class _OutgoingSync {
   final clients = <HttpClient>{};
   final finished = Completer<void>();
+  final cancelledSignal = Completer<void>();
   bool cancelled = false;
 
   void check() {
@@ -205,6 +206,7 @@ class _OutgoingSync {
 
   void cancel() {
     cancelled = true;
+    if (!cancelledSignal.isCompleted) cancelledSignal.complete();
     for (final client in clients.toList()) {
       client.close(force: true);
     }
@@ -294,6 +296,11 @@ class LanSyncService
   Completer<bool>? _pairDecision;
   _LanDiscovery? _discovery;
   int _discoveryRevision = 0;
+  bool _discoveryVisible = false;
+  bool _resolvingPeer = false;
+  Future<void>? _openingDiscovery;
+  Timer? _networkTimer;
+  bool _checkingNetwork = false, _wantsListening = false;
   final _nearby = <String, _NearbyDevice>{};
   int _conflictCount = 0, _pendingCount = 0;
   ConflictSession _conflictSession = (
@@ -430,13 +437,37 @@ class LanSyncService
 
   @override
   Future<void> setDiscoveryVisible(bool visible) async {
+    _live(_generation);
+    _discoveryVisible = visible;
+    if (visible) await _networkStartup;
+    await _configureDiscovery();
+    if (_active) _emit();
+  }
+
+  bool get _needsDiscovery =>
+      _discoveryVisible ||
+      _resolvingPeer ||
+      (_server != null &&
+          _wantsListening &&
+          _peers.values.any((peer) => peer.verified));
+
+  Future<void> _configureDiscovery() async {
+    if (!_active || !_needsDiscovery) {
+      _closeDiscovery();
+      return;
+    }
+    if (_discovery != null) return;
+    await (_openingDiscovery ??= _openDiscovery().whenComplete(
+      () => _openingDiscovery = null,
+    ));
+  }
+
+  Future<void> _openDiscovery() async {
     final generation = _generation;
     _live(generation);
-    _closeDiscovery();
     final revision = _discoveryRevision;
-    if (visible) await _networkStartup;
     if (!_active || revision != _discoveryRevision) return;
-    if (!visible || _material == null) {
+    if (!_needsDiscovery || _material == null) {
       _emit();
       return;
     }
@@ -449,7 +480,7 @@ class LanSyncService
         options.discoveryPort,
         reuseAddress: false,
       );
-      if (!_active || revision != _discoveryRevision) {
+      if (!_active || revision != _discoveryRevision || !_needsDiscovery) {
         socket.close();
         return;
       }
@@ -469,6 +500,7 @@ class LanSyncService
   bool get _discoverable =>
       _discovery != null &&
       _server != null &&
+      _advertised != null &&
       _datasetId != null &&
       _material != null &&
       !_busy &&
@@ -489,6 +521,13 @@ class LanSyncService
   void _rememberNearby(_NearbyDevice device) {
     final localId = _material?.deviceId;
     final id = device.peer.id;
+    final paired = _peers[id];
+    if ((!_discoveryVisible && paired == null) ||
+        (paired != null &&
+            (paired.pin != device.peer.fingerprint ||
+                device.dataset != _datasetId))) {
+      return;
+    }
     if (localId == null ||
         id == localId ||
         _nearby.length >= 64 && !_nearby.containsKey(id)) {
@@ -497,6 +536,12 @@ class LanSyncService
     final old = _nearby[id];
     _nearby[id] = device;
     if (old == null || !old.sameDevice(device)) _emit();
+    if (!_busy &&
+        _incoming == null &&
+        paired?.verified == true &&
+        paired!.endpoint != device.peer.endpoint) {
+      unawaited(_reconnectNearby(id));
+    }
   }
 
   void _expireNearby() {
@@ -511,6 +556,139 @@ class LanSyncService
     _discovery?.close();
     _discovery = null;
     _nearby.clear();
+  }
+
+  Future<void> _reconnectNearby(String id) async {
+    try {
+      await _accept((g) => _adoptNearby(id, g), reportError: false);
+    } catch (_) {
+      // Discovery is a hint. Keep the saved address if authentication fails.
+    }
+  }
+
+  _NearbyDevice? _candidate(String id) {
+    final peer = _peers[id];
+    final nearby = _nearby[id];
+    return peer?.verified == true &&
+            nearby != null &&
+            nearby.expires.isAfter(DateTime.now()) &&
+            nearby.dataset == _datasetId &&
+            nearby.peer.fingerprint == peer!.pin
+        ? nearby
+        : null;
+  }
+
+  Future<void> _adoptNearby(String id, int g, {_OutgoingSync? outgoing}) async {
+    final nearby = _candidate(id);
+    final saved = _peers[id];
+    if (nearby == null ||
+        saved == null ||
+        saved.endpoint == nearby.peer.endpoint) {
+      return;
+    }
+    final candidate = saved.confirm(null, nearby.peer.endpoint);
+    final identity = await _syncIdentity();
+    final name = await _RemoteStore(
+      this,
+      candidate,
+      g,
+      identity,
+      outgoing: outgoing,
+    ).hello();
+    _trusted(saved, g);
+    await _save({..._peers, id: candidate.confirm(name)}, g);
+  }
+
+  Future<bool> _rediscover(String id, int g, _OutgoingSync outgoing) async {
+    final previous = _peers[id]?.endpoint;
+    _resolvingPeer = true;
+    StreamSubscription<LocalSyncState>? subscription;
+    Timer? timer;
+    try {
+      await _configureDiscovery();
+      if (_discovery == null) return false;
+      if (_candidate(id) == null || _candidate(id)!.peer.endpoint == previous) {
+        final ready = Completer<void>();
+        subscription = states.listen(
+          (_) {
+            final candidate = _candidate(id);
+            if (candidate != null &&
+                candidate.peer.endpoint != previous &&
+                !ready.isCompleted) {
+              ready.complete();
+            }
+          },
+          onDone: () {
+            if (!ready.isCompleted) ready.complete();
+          },
+        );
+        timer = Timer(
+          options.timeout < const Duration(seconds: 3)
+              ? options.timeout
+              : const Duration(seconds: 3),
+          () {
+            if (!ready.isCompleted) ready.complete();
+          },
+        );
+        _discovery?.probe();
+        await Future.any([ready.future, outgoing.cancelledSignal.future]);
+      }
+      _live(g);
+      outgoing.check();
+      await _adoptNearby(id, g, outgoing: outgoing);
+      return _peers[id]?.endpoint != previous;
+    } finally {
+      timer?.cancel();
+      await subscription?.cancel();
+      if (_active && g == _generation) {
+        _resolvingPeer = false;
+        await _configureDiscovery();
+      }
+    }
+  }
+
+  Future<void> _checkNetwork() async {
+    if (_checkingNetwork || !_active || _busy || _incoming != null) return;
+    final g = _generation;
+    _checkingNetwork = true;
+    try {
+      await _configureDiscovery();
+      if (options.bindAddress != '0.0.0.0' && options.addressProvider == null) {
+        return;
+      }
+      final choices = (await addresses().timeout(
+        options.timeout,
+      )).where(_isLan).toList();
+      if (!_active ||
+          g != _generation ||
+          _busy ||
+          _incoming != null ||
+          choices.contains(_localAddress)) {
+        return;
+      }
+      if (choices.isEmpty && _localAddress == null) return;
+      await _accept((generation) async {
+        // Recreate the UDP socket on the new interface and drop stale hints.
+        _closeDiscovery();
+        if (choices.isEmpty) {
+          _localAddress = null;
+          _advertised = null;
+          if (_wantsListening) _error = LocalSyncException.missingLocalIp;
+          _emit();
+        } else {
+          final address = choices.first;
+          _localAddress = address;
+          if (_wantsListening) await _listen(address, generation);
+          await _saveNetwork(listening: _wantsListening);
+          if (_error?.reason == LocalSyncFailure.missingLocalIp) _error = null;
+          _emit();
+        }
+      }, reportError: false);
+    } catch (_) {
+      // Transient network loss is retried while the application is running.
+    } finally {
+      if (g == _generation) _checkingNetwork = false;
+    }
   }
 
   Future<T> _accept<T>(
@@ -614,6 +792,14 @@ class LanSyncService
       );
       _emit();
     }
+    if (_active && generation == _generation && _material != null) {
+      _networkTimer?.cancel();
+      _networkTimer = Timer.periodic(
+        const Duration(seconds: 2),
+        (_) => unawaited(_checkNetwork()),
+      );
+      await _configureDiscovery();
+    }
   }
 
   Future<void> _load(int generation) async {
@@ -679,6 +865,7 @@ class LanSyncService
     _live(generation);
     _peers = peers;
     _emit();
+    await _configureDiscovery();
   }
 
   @override
@@ -719,6 +906,7 @@ class LanSyncService
 
   Future<void> _restoreNetwork(int generation) async {
     final preferred = await networkSettings?.read().timeout(options.timeout);
+    _wantsListening = preferred?.listening == true;
     final choices = (await addresses().timeout(
       options.timeout,
     )).where(_isLan).toList();
@@ -824,10 +1012,12 @@ class LanSyncService
   });
 
   Future<void> _saveNetwork({required bool listening}) async {
+    _wantsListening = listening;
     await networkSettings?.write((
       address: _localAddress,
       listening: listening,
     ));
+    await _configureDiscovery();
   }
 
   Future<void> _closeListener() async {
@@ -1263,7 +1453,8 @@ class LanSyncService
   }
 
   @override
-  Future<void> synchronize(String id) {
+  Future<void> synchronize(String id) async {
+    await _checkNetwork();
     return _accept((g) {
       _conflictDeliveryPaused = false;
       return _synchronize(id, g);
@@ -1303,12 +1494,20 @@ class LanSyncService
     try {
       await _load(g);
       outgoing.check();
-      final peer = _peers[id];
-      if (peer == null || !peer.verified) {
+      try {
+        await _adoptNearby(id, g, outgoing: outgoing);
+      } catch (_) {
+        // A failed discovery hint must not prevent use of the trusted address.
+      }
+      _live(g);
+      outgoing.check();
+      final savedPeer = _peers[id];
+      if (savedPeer == null || !savedPeer.verified) {
         throw const LocalSyncException.forReason(
           LocalSyncFailure.deviceNotPaired,
         );
       }
+      var peer = savedPeer;
       final identity = await _syncIdentity();
       outgoing.check();
       void check() {
@@ -1324,7 +1523,29 @@ class LanSyncService
         runId: const Uuid().v4(),
         outgoing: outgoing,
       );
-      await remote.hello(preserveConflictOwner: preserveOwner);
+      try {
+        await remote.hello(preserveConflictOwner: preserveOwner);
+      } catch (error) {
+        final retryable =
+            error is HandshakeException ||
+            error is LocalSyncException &&
+                {
+                  LocalSyncFailure.unreachable,
+                  LocalSyncFailure.timeout,
+                  LocalSyncFailure.certificateChanged,
+                }.contains(error.reason);
+        if (!retryable || !await _rediscover(id, g, outgoing)) rethrow;
+        peer = _peers[id]!;
+        remote = _RemoteStore(
+          this,
+          peer,
+          g,
+          identity,
+          runId: const Uuid().v4(),
+          outgoing: outgoing,
+        );
+        await remote.hello(preserveConflictOwner: preserveOwner);
+      }
       check();
       final sections = remote.sections ?? SyncSection.revisions;
       await _reconcileFiles(sections);
@@ -1779,7 +2000,8 @@ class LanSyncService
             _validNonce(nonce) &&
             source != null &&
             _isLan(source) &&
-            _discoverable;
+            _discoverable &&
+            _discoveryVisible;
         if (body['confirmPairing'] != true ||
             !(invited || nearby) ||
             body['datasetId'] != identity.datasetId ||
@@ -2103,6 +2325,11 @@ class LanSyncService
     _active = false;
     _generation++;
     _busy = false;
+    _networkTimer?.cancel();
+    _networkTimer = null;
+    _checkingNetwork = false;
+    _discoveryVisible = false;
+    _resolvingPeer = false;
     _conflictDelivery?.cancel();
     _conflictDelivery = null;
     _closeDiscovery();

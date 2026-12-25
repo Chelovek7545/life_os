@@ -16,6 +16,31 @@ import '../../../support/test_app.dart';
 final titleField = find.byKey(const ValueKey('canvas-child-title'));
 
 void main() {
+  testWidgets('side plus omits standalone goal creation', (tester) async {
+    final (app, editor) = (await tester.runAsync(() async {
+      final app = await createTestApp(enableObsidian: false);
+      final model = app.pulseScreenViewModel;
+      final board = await model.createCanvas(title: 'Canvas');
+      return (app, await model.openCanvas(board));
+    }))!;
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: LifeGraphScreen(viewModel: editor),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Добавить карточку'));
+      await tester.pumpAndSettle();
+      expect(find.text('Добавить на канвас'), findsOneWidget);
+      expect(find.text('Создать цель'), findsNothing);
+      expect(find.text('Добавить из списка'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await disposeTestApp(tester, app);
+    }
+  });
   testWidgets(
     'draft validates names, prevents double submission and retains failed input',
     (tester) async {

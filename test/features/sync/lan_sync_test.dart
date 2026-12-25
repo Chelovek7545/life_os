@@ -284,8 +284,218 @@ void main() {
       expect(a.state.pairingCode, isNull);
       expect(b.state.pairReview, isNull);
       await b.setDiscoveryVisible(false);
-      expect(b.state.nearby, isEmpty);
+      expect(b.state.discovering, isTrue);
+      expect(b.state.nearby.single.id, discovered.id);
       await b.synchronize(a.state.deviceId!);
+    },
+  );
+
+  test(
+    'paired devices rediscover changed endpoints with both panels closed and retain pairing after restart',
+    () async {
+      await pair();
+      final pc = a.state.deviceId!, tablet = b.state.deviceId!;
+      final oldA = a.state.endpoint, oldB = b.state.endpoint;
+      await a.stop();
+      await b.stop();
+      final reservation = await RawDatagramSocket.bind('127.0.0.1', 0);
+      final discoveryPort = reservation.port;
+      reservation.close();
+      LanSyncOptions movedOptions(
+        SyncTlsMaterial cert,
+        String host,
+        String target,
+      ) => LanSyncOptions(
+        port: 0,
+        bindAddress: host,
+        discoveryPort: discoveryPort,
+        discoveryTargets: [target],
+        timeout: const Duration(seconds: 4),
+        identityFactory: (id) async =>
+            SyncTlsMaterial(id, cert.certificatePem, cert.privateKeyPem),
+      );
+      a = LanSyncService(
+        data: aData,
+        secrets: aSecrets,
+        options: movedOptions(certA, '127.0.0.1', '127.0.0.2'),
+      );
+      b = LanSyncService(
+        data: bData,
+        secrets: bSecrets,
+        options: movedOptions(certB, '127.0.0.2', '127.0.0.1'),
+      );
+      await a.start();
+      await b.start();
+      await a.listen('127.0.0.1');
+      await b.listen('127.0.0.2');
+      expect(b.state.endpoint, isNot(oldB));
+      Future<void> waitForPeer(LanSyncService service, String endpoint) async {
+        if (service.state.peers.single.endpoint == endpoint) return;
+        await service.states
+            .firstWhere((s) => !s.busy && s.peers.single.endpoint == endpoint)
+            .timeout(const Duration(seconds: 10));
+      }
+
+      await Future.wait([
+        waitForPeer(a, b.state.endpoint!),
+        waitForPeer(b, a.state.endpoint!),
+      ]);
+      expect(a.state.deviceId, pc);
+      expect(b.state.deviceId, tablet);
+      expect(a.state.awaitingApproval, isNull);
+      expect(b.state.awaitingApproval, isNull);
+      final task = Task.blank().copyWith(title: 'New network');
+      await TasksRepository(TasksDao(aDb, journal: aData)).addTask(task);
+      await a.synchronize(tablet);
+      expect((await bDb.select(bDb.tasks).get()).single.title, 'New network');
+      expect(a.state.peers.single.endpoint, b.state.endpoint);
+      expect(b.state.peers.single.endpoint, a.state.endpoint);
+      final saved = (jsonDecode(aSecrets.value!) as Map)['peers'] as List;
+      expect(saved.single['endpoint'], b.state.endpoint);
+      expect(saved.single['verified'], isTrue);
+      expect(oldA, isNotNull);
+      // Press sync immediately after another move, before a discovery round.
+      final previousB = b.state.endpoint!;
+      await b.stop();
+      final occupied = await ServerSocket.bind(
+        '127.0.0.2',
+        Uri.parse(previousB).port,
+      );
+      addTearDown(occupied.close);
+      await b.start();
+      await b.listen('127.0.0.2');
+      await a.synchronize(tablet);
+      expect(a.state.run?.phase, LocalSyncPhase.complete);
+      expect(a.state.peers.single.endpoint, b.state.endpoint);
+      final retainedEndpoint = b.state.endpoint!;
+      await a.stop();
+      await a.start();
+      expect(a.state.peers.single.endpoint, retainedEndpoint);
+      await a.synchronize(tablet);
+      expect(a.state.run?.phase, LocalSyncPhase.complete);
+    },
+  );
+
+  test(
+    'live network changes update the advertised IP, recover from no network and preserve receiving preference',
+    () async {
+      await a.stop();
+      final settings = _MemoryNetworkSettings();
+      var addresses = ['127.0.0.1'];
+      a = LanSyncService(
+        data: aData,
+        secrets: aSecrets,
+        networkSettings: settings,
+        options: LanSyncOptions(
+          port: 0,
+          addressProvider: () async => addresses,
+          identityFactory: (id) async =>
+              SyncTlsMaterial(id, certA.certificatePem, certA.privateKeyPem),
+        ),
+      );
+      await a.start();
+      await a.createSpace();
+      await a.listen(addresses.single);
+      final port = Uri.parse(a.state.endpoint!).port;
+      Future<void> waitAddress(String? address) async {
+        await a.states
+            .firstWhere((s) => !s.busy && s.localAddress == address)
+            .timeout(const Duration(seconds: 6));
+      }
+
+      addresses = ['127.0.0.2'];
+      await waitAddress(addresses.single);
+      expect(Uri.parse(a.state.endpoint!).host, addresses.single);
+      expect(Uri.parse(a.state.endpoint!).port, port);
+      expect(settings.value, (address: addresses.single, listening: true));
+      expect(await request({}, path: '/v1/hello'), 400);
+      addresses = [];
+      await waitAddress(null);
+      expect(a.state.endpoint, isNull);
+      addresses = ['127.0.0.3'];
+      await waitAddress(addresses.single);
+      expect(Uri.parse(a.state.endpoint!).host, addresses.single);
+      expect(a.state.error, isNull);
+      await a.closeListener();
+      addresses = ['127.0.0.4'];
+      await waitAddress(addresses.single);
+      expect(a.state.listening, isFalse);
+      expect(settings.value.listening, isFalse);
+    },
+  );
+
+  test(
+    'discovery cannot replace a paired endpoint without the pinned TLS identity',
+    () async {
+      await pair();
+      final original = a.state.peers.single.endpoint;
+      final peer = (jsonDecode(aSecrets.value!) as Map)['peers'].single as Map;
+      final dataset = (await aData.identity()).datasetId;
+      await a.stop();
+      await b.stop();
+      final udp = await RawDatagramSocket.bind('127.0.0.2', 0);
+      addTearDown(udp.close);
+      final context = SecurityContext(withTrustedRoots: false)
+        ..useCertificateChainBytes(utf8.encode(certA.certificatePem))
+        ..usePrivateKeyBytes(utf8.encode(certA.privateKeyPem));
+      final wrongServer = await HttpServer.bindSecure('127.0.0.2', 0, context);
+      addTearDown(() => wrongServer.close(force: true));
+      var requests = 0;
+      wrongServer.listen((request) {
+        requests++;
+        unawaited(request.response.close());
+      }, onError: (Object _) {});
+      udp.listen((event) {
+        if (event != RawSocketEvent.read) return;
+        final packet = udp.receive();
+        if (packet == null) return;
+        final probe = jsonDecode(utf8.decode(packet.data)) as Map;
+        if (probe['probe'] == null) return;
+        udp.send(
+          utf8.encode(
+            jsonEncode({
+              'pulseSync': 1,
+              'answer': probe['probe'],
+              'id': peer['id'],
+              'pin': peer['pin'],
+              'name': 'Claimed tablet',
+              'dataset': dataset,
+              'port': wrongServer.port,
+            }),
+          ),
+          packet.address,
+          packet.port,
+        );
+      });
+      a = LanSyncService(
+        data: aData,
+        secrets: aSecrets,
+        options: LanSyncOptions(
+          port: 0,
+          bindAddress: '127.0.0.1',
+          discoveryPort: udp.port,
+          discoveryTargets: ['127.0.0.2'],
+          timeout: const Duration(seconds: 2),
+          identityFactory: (id) async =>
+              SyncTlsMaterial(id, certA.certificatePem, certA.privateKeyPem),
+        ),
+      );
+      await a.start();
+      var checked = false;
+      final rejected = a.states.firstWhere((s) {
+        if (s.nearby.isNotEmpty && s.busy) checked = true;
+        return checked && !s.busy;
+      });
+      await a.listen('127.0.0.1');
+      await rejected.timeout(const Duration(seconds: 6));
+      expect(a.state.peers.single.endpoint, original);
+      expect(
+        (jsonDecode(aSecrets.value!) as Map)['peers'].single['endpoint'],
+        original,
+      );
+      expect(requests, 0);
+      expect(a.state.error, isNull);
+      expect(a.state.awaitingApproval, isNull);
     },
   );
 

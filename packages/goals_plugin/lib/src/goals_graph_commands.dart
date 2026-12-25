@@ -29,6 +29,17 @@ GraphNodeCommands goalsGraphCommands(
     await goals.addGoal(goal);
     return goal.id;
   },
+  createStandalone: (draft) async {
+    final goal = Goal.create(
+      name: draft.title,
+      description: draft.subtitle,
+      color: draft.color ?? '#FF5C00',
+      sphereId: '',
+      dueDate: draft.attributes['dueDate'] as DateTime?,
+    );
+    await goals.addGoal(goal);
+    return goal.id;
+  },
   update: (request) async {
     final existing = await goals.getGoal(request.current.id);
     if (existing == null) return;

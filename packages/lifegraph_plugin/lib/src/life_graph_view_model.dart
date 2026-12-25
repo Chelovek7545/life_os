@@ -596,13 +596,13 @@ class LifeGraphViewModel {
         final raw = await session.read();
         if (raw == null) throw StateError('Файл канваса отсутствует.');
         final live = await graphBuilder.watchCanvasEntities(canvas.id).first;
-        _liveCanvasEntities = {for (final node in live) node.id: node};
+        _setLiveCanvasEntities(live);
         _canvas = canvas;
         _graphId = canvas.id;
         await _useCanvasBoard(canvas.id, session, raw);
         _graphSubscription = graphBuilder.watchCanvasEntities(canvas.id).listen(
           (nodes) {
-            _liveCanvasEntities = {for (final node in nodes) node.id: node};
+            _setLiveCanvasEntities(nodes);
             _projectCanvas();
           },
           onError: (Object error) => debugPrint('Canvas source error: $error'),
@@ -610,9 +610,65 @@ class LifeGraphViewModel {
       });
 
   void _projectCanvas() {
-    final nodes = _canvasCards!.project(_liveCanvasEntities);
+    final cards = _canvasCards!;
+    _chainGoalIds = {
+      for (final entry in cards.predecessors.entries)
+        for (final from in entry.value)
+          if (_isCanvasGoalSequence(from, entry.key)) ...[from, entry.key],
+    };
+    final nodes = cards.project(_liveCanvasEntities);
     _domainNodes = nodes.map(GraphNode.fromData).toList(growable: false);
     _graphSubject.add(_toViewNodes(_domainNodes));
+  }
+
+  Map<String, ({int total, int completed})>? _liveGoalProgress;
+  Set<String> _chainGoalIds = const {};
+
+  void _setLiveCanvasEntities(List<GraphNodeData> nodes) {
+    _liveCanvasEntities = {for (final node in nodes) node.id: node};
+    _liveGoalProgress = null;
+  }
+
+  Map<String, ({int total, int completed})> _calculateLiveGoalProgress() {
+    final progress = <String, ({int total, int completed})>{};
+    final goalByEntity = <String, String?>{};
+
+    String? owningGoal(GraphNodeData node) {
+      final path = <String>{};
+      GraphNodeData? current = node;
+      String? goalId;
+      while (current != null && path.add(current.id)) {
+        if (goalByEntity.containsKey(current.id)) {
+          goalId = goalByEntity[current.id];
+          break;
+        }
+        if (current.kind == 'goal') {
+          goalId = current.id;
+          break;
+        }
+        current = _liveCanvasEntities[current.parentId];
+      }
+      for (final id in path) {
+        goalByEntity[id] = goalId;
+      }
+      return goalId;
+    }
+
+    for (final node in _liveCanvasEntities.values) {
+      if (node.kind == 'goal') {
+        progress.putIfAbsent(node.id, () => (total: 0, completed: 0));
+      }
+      if (node.kind != 'task' && node.kind != 'subTask') continue;
+      final status = GraphNode.fromData(node).taskStatus;
+      final goalId = owningGoal(node);
+      if (goalId == null || status == null) continue;
+      final previous = progress[goalId] ?? (total: 0, completed: 0);
+      progress[goalId] = (
+        total: previous.total + 1,
+        completed: previous.completed + (status == TaskStatus.done ? 1 : 0),
+      );
+    }
+    return progress;
   }
 
   Future<void> addCanvasEntity(String id, Offset point) => _enqueue(() async {
@@ -809,6 +865,10 @@ class LifeGraphViewModel {
         commands.canAttachSequence(target.kind, source.kind);
   }
 
+  bool _isCanvasGoalSequence(String from, String to) =>
+      _liveCanvasEntities[from]?.kind == 'goal' &&
+      _liveCanvasEntities[to]?.kind == 'goal';
+
   Set<GraphLinkType> canvasLinkTypes(String from, String to) => {
     for (final type in GraphLinkType.values)
       if (canConnectCanvasCards(from, to, linkType: type)) type,
@@ -827,6 +887,16 @@ class LifeGraphViewModel {
       return false;
     }
     if (linkType == GraphLinkType.sequence) {
+      // Goal chains describe this board's scenario. The goal entities have
+      // no global predecessors, and another board may use a different order.
+      if (_isCanvasGoalSequence(from, to)) {
+        return !(cards.predecessors[to]?.contains(from) ?? false) &&
+            !wouldCreateSequenceCycle(
+              from,
+              to,
+              (id) => cards.predecessors[id] ?? const <String>{},
+            );
+      }
       if (!_persistsCanvasSequence(from, to)) return false;
       final actual = graphPredecessorIds(_liveCanvasEntities[to]!.attributes);
       if ((cards.predecessors[to]?.contains(from) ?? false) &&
@@ -2168,7 +2238,10 @@ class LifeGraphViewModel {
   final _taskProgress = <String, ({int total, int completed})>{};
 
   ({int total, int completed}) taskProgressFor(String id) =>
-      _taskProgress[id] ?? (total: 0, completed: 0);
+      (_chainGoalIds.contains(id)
+          ? (_liveGoalProgress ??= _calculateLiveGoalProgress())[id]
+          : _taskProgress[id]) ??
+      (total: 0, completed: 0);
 
   void _countDescendantTasks(List<GraphNode> nodes) {
     _taskProgress.clear();
@@ -2176,8 +2249,8 @@ class LifeGraphViewModel {
     for (final node in nodes.reversed) {
       final parent = node.parentId;
       if (parent == null) continue;
-      final nested = taskProgressFor(node.id);
-      final parentProgress = taskProgressFor(parent);
+      final nested = _taskProgress[node.id] ?? (total: 0, completed: 0);
+      final parentProgress = _taskProgress[parent] ?? (total: 0, completed: 0);
       final isTask = node.taskStatus != null;
       _taskProgress[parent] = (
         total: parentProgress.total + nested.total + (isTask ? 1 : 0),

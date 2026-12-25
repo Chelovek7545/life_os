@@ -22,6 +22,7 @@ import '../data/pulse_board_layout_store.dart';
 import 'widgets/annual_focus_panel.dart';
 import 'widgets/pulse_board.dart';
 import 'widgets/canvases_panel.dart';
+import 'widgets/goal_chains_panel.dart';
 import 'widgets/confirm_graph_deletion.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/create_sphere_dialog.dart';
 import 'package:spheres_api/spheres_api.dart' show Sphere;
@@ -571,8 +572,8 @@ class SpheresPanel extends StatelessWidget {
   }
 }
 
-/// Блок целей внутри панели сфер: заголовок + список целей (display-only).
-class _GoalsSection extends StatelessWidget {
+/// Панель целей Pulse с переключением между списком и цепочками канвасов.
+class _GoalsSection extends StatefulWidget {
   final PulseScreenViewModel viewModel;
   final bool expand;
   final bool dashboard;
@@ -584,51 +585,63 @@ class _GoalsSection extends StatelessWidget {
   });
 
   @override
+  State<_GoalsSection> createState() => _GoalsSectionState();
+}
+
+class _GoalsSectionState extends State<_GoalsSection> {
+  bool _showChains = false;
+  PulseScreenViewModel get viewModel => widget.viewModel;
+  bool get dashboard => widget.dashboard;
+  bool get expand => widget.expand;
+
+  @override
   Widget build(BuildContext context) {
-    final list = StreamBuilder<List<Sphere>>(
-      stream: viewModel.spheresStream,
-      initialData: viewModel.spheres,
-      builder: (context, sphereSnapshot) {
-        final spheres = sphereSnapshot.data ?? const <Sphere>[];
-        final sphereNameOf = <String, String>{
-          for (final s in spheres) s.id: s.name,
-        };
-        return StreamBuilder<List<Goal>>(
-          stream: viewModel.goalsStream,
-          initialData: viewModel.goals,
-          builder: (context, goalSnapshot) {
-            final goals = goalSnapshot.data ?? const <Goal>[];
-            if (goals.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Center(
-                  child: Text(
-                    context.l10n.noGoals,
-                    style: TextStyle(color: Colors.white38),
-                  ),
-                ),
-              );
-            }
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < goals.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 10),
-                    _GoalTile(
-                      goal: goals[i],
-                      dashboard: dashboard,
-                      sphereName: sphereNameOf[goals[i].sphereId] ?? '',
+    final list = _showChains
+        ? GoalChainsPanel(model: viewModel)
+        : StreamBuilder<List<Sphere>>(
+            stream: viewModel.spheresStream,
+            initialData: viewModel.spheres,
+            builder: (context, sphereSnapshot) {
+              final spheres = sphereSnapshot.data ?? const <Sphere>[];
+              final sphereNameOf = <String, String>{
+                for (final s in spheres) s.id: s.name,
+              };
+              return StreamBuilder<List<Goal>>(
+                stream: viewModel.goalsStream,
+                initialData: viewModel.goals,
+                builder: (context, goalSnapshot) {
+                  final goals = goalSnapshot.data ?? const <Goal>[];
+                  if (goals.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Center(
+                        child: Text(
+                          context.l10n.noGoals,
+                          style: TextStyle(color: Colors.white38),
+                        ),
+                      ),
+                    );
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < goals.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 10),
+                          _GoalTile(
+                            goal: goals[i],
+                            dashboard: dashboard,
+                            sphereName: sphereNameOf[goals[i].sphereId] ?? '',
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
+                  );
+                },
+              );
+            },
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -655,6 +668,31 @@ class _GoalsSection extends StatelessWidget {
             ],
           ),
         ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(value: false, label: Text(context.l10n.allGoals)),
+              ButtonSegment(value: true, label: Text(context.l10n.goalChains)),
+            ],
+            selected: {_showChains},
+            showSelectedIcon: false,
+            style: ButtonStyle(
+              backgroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? PulseStyle.accent
+                    : Colors.transparent,
+              ),
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? PulseStyle.panel
+                    : PulseStyle.muted,
+              ),
+            ),
+            onSelectionChanged: (value) =>
+                setState(() => _showChains = value.single),
+          ),
+        ),
         LayoutBuilder(
           builder: (context, constraints) {
             final flexible = expand && constraints.maxHeight.isFinite;

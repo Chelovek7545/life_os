@@ -549,8 +549,9 @@ Future<void> showCreateCanvas(
 Future<void> openCanvasBoard(
   BuildContext context,
   PulseScreenViewModel model,
-  CanvasSummary canvas,
-) async {
+  CanvasSummary canvas, {
+  String? focusId,
+}) async {
   final navigator = Navigator.of(context);
   try {
     CanvasSummary? next = canvas;
@@ -563,9 +564,11 @@ Future<void> openCanvasBoard(
             builder: (_) => LifeGraphScreen(
               viewModel: graph,
               canvasChoices: model.canvases,
+              initialFocusId: focusId,
             ),
           ),
         );
+        focusId = null;
       } finally {
         await graph.dispose();
       }

@@ -6,6 +6,7 @@ import 'package:life_os/features/lifegraph/presentation/widgets/canvas_add_dialo
 void main() {
   final taskEditor = _editor('task', 'Создать задачу');
   final projectEditor = _editor('project', 'Создать проект');
+  final goalEditor = _editor('goal', 'Создать цель');
 
   Future<void> open(
     WidgetTester tester, {
@@ -33,7 +34,7 @@ void main() {
               child: SizedBox(
                 width: 360,
                 child: CanvasAddPanel(
-                  editors: [taskEditor, projectEditor],
+                  editors: [taskEditor, projectEditor, goalEditor],
                   onSelected: onSelect,
                   onClose: () {},
                 ),
@@ -61,6 +62,7 @@ void main() {
         onSelect: (value) => selected = value,
       );
       expect(find.byType(Dialog), findsNothing);
+      expect(find.text('Создать цель'), findsNothing);
       expect(find.text('Создать задачу'), findsNothing);
       expect(find.text('Создать проект'), findsNothing);
       expect(find.text('Добавить заметку'), findsNothing);
