@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:life_os/core/updates/update_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:tasks_api/tasks_api.dart';
@@ -17,7 +18,13 @@ class TaskEditorOverlay extends StatelessWidget {
   final WorkLogsApi workLogs;
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<TasksUiFlags>(
+  Widget build(BuildContext context) => UpdateBlocker(
+    blocked: false,
+    canInstall: () => !viewModel.currentUiFlags.isFormVisible,
+    child: _buildOverlay(context),
+  );
+
+  Widget _buildOverlay(BuildContext context) => StreamBuilder<TasksUiFlags>(
     stream: viewModel.uiFlags,
     initialData: viewModel.currentUiFlags,
     builder: (context, snapshot) {

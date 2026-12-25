@@ -1,0 +1,2 @@
+#pragma once
+#define PULSE_UPDATE_PUBLIC_KEY "@PULSE_UPDATE_PUBLIC_KEY@"

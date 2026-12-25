@@ -28,6 +28,8 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   RegisterCanvasClipboard(flutter_controller_->engine()->messenger(),
                           GetHandle());
+  updater_ = std::make_unique<WindowsUpdater>(
+      flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -43,6 +45,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  updater_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -54,6 +57,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (updater_ && (message == WindowsUpdater::kPrepare || message == WindowsUpdater::kShutdown || message == WindowsUpdater::kError)) {
+    updater_->HandleMessage(message);
+    return 0;
+  }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

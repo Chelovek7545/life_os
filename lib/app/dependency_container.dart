@@ -612,6 +612,14 @@ class DependencyContainer {
 
   Future<void> dispose() => _disposal ??= _dispose();
 
+  /// Complete queued writes before an update installer is allowed to start.
+  Future<void> flushForUpdate() async {
+    await lifeGraphPlugin.viewModel.flushGraphs();
+    await resourcesPlugin.viewModel.flush();
+    await projectResourcesRepository.flush();
+    await database.customStatement('PRAGMA wal_checkpoint(FULL)');
+  }
+
   Future<void> _dispose() async {
     // Cleanup must also work after a partial or failed startup.
     try {

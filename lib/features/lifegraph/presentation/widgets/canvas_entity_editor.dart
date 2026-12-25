@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/updates/update_scope.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:graph_components/graph_components.dart';
@@ -25,7 +26,10 @@ class CanvasEntityEditorPanel extends StatelessWidget {
   final bool creating;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) =>
+      UpdateBlocker(blocked: form != null, child: _buildPanel(context));
+
+  Widget _buildPanel(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final wide = constraints.maxWidth >= 660;
       final short = constraints.maxHeight < 450;

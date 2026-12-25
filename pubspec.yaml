@@ -92,6 +92,8 @@ dependencies:
   teledart: ^0.6.1
   google_fonts: ^8.2.1
   url_launcher: ^6.3.3
+  http: ^1.6.0
+  xml: ^7.0.1
 
 dev_dependencies:
   flutter_test:

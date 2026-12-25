@@ -11,10 +11,16 @@
 #ifndef OutputDirectory
   #error OutputDirectory must be supplied
 #endif
+#ifndef InstallerAppId
+  #define InstallerAppId "{{E858C68F-BB7A-46D1-8CDE-C3667803EE64}"
+#endif
+#ifndef ShortcutName
+  #define ShortcutName "Pulse"
+#endif
 
 [Setup]
 ; Keep this ID unchanged across releases.
-AppId={{E858C68F-BB7A-46D1-8CDE-C3667803EE64}
+AppId={#InstallerAppId}
 AppName=Pulse
 AppVersion={#AppVersion}
 AppVerName=Pulse {#AppVersion}
@@ -51,10 +57,44 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#SourceDirectory}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Pulse"; Filename: "{app}\Pulse.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\Pulse"; Filename: "{app}\Pulse.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\{#ShortcutName}"; Filename: "{app}\Pulse.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#ShortcutName}"; Filename: "{app}\Pulse.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Pulse.exe"; Description: "{cm:LaunchProgram,Pulse}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Pulse.exe"; Description: "{cm:LaunchProgram,Pulse}"; Flags: nowait postinstall skipifsilent; Check: not IsUpdateInstall
+Filename: "{app}\Pulse.exe"; Flags: nowait; Check: IsUpdateInstall
 
 ; No deletion rules for databases, preferences, vaults or user-created files.
+
+[Code]
+function OpenProcess(Access: Cardinal; Inherit: Boolean; ProcessId: Cardinal): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Milliseconds: Cardinal): Cardinal;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function IsUpdateInstall: Boolean;
+begin
+  Result := ExpandConstant('{param:PULSEUPDATE|0}') = '1';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ProcessId: Cardinal;
+  ProcessHandle: THandle;
+begin
+  Result := '';
+  ProcessId := StrToIntDef(ExpandConstant('{param:WAITPID|0}'), 0);
+  if IsUpdateInstall and (ProcessId <> 0) then begin
+    ProcessHandle := OpenProcess($00100000, False, ProcessId);
+    if ProcessHandle <> 0 then begin
+      try
+        if WaitForSingleObject(ProcessHandle, 120000) <> 0 then
+          Result := 'Pulse is still saving data. Close Pulse and retry the update.';
+      finally
+        CloseHandle(ProcessHandle);
+      end;
+    end;
+  end;
+end;

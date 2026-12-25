@@ -4403,4 +4403,105 @@ class AppLocalizationsEn extends AppLocalizations {
   String resourceFolderError(String details) {
     return 'Could not update the folder: $details';
   }
+
+  @override
+  String get updatesShutdownError =>
+      'Pulse could not finish closing. The installer will wait. Check your data and close Pulse manually.';
+
+  @override
+  String get updatesAutomatic => 'Automatically check for updates';
+
+  @override
+  String get updatesAutomaticHelp =>
+      'Once a day. Installation requires your confirmation.';
+
+  @override
+  String get updatesWindow => 'Pulse updates';
+
+  @override
+  String get updatesChecking => 'Checking for updates…';
+
+  @override
+  String get updatesCheckingHelp =>
+      'Looking for the latest stable release on GitHub.';
+
+  @override
+  String get updatesCurrent => 'You’re up to date';
+
+  @override
+  String get updatesCurrentHelp =>
+      'There are no newer stable releases of Pulse for Windows.';
+
+  @override
+  String get updatesAvailable => 'An update is available';
+
+  @override
+  String get updatesAvailableHelp =>
+      'Pulse will verify the downloaded installer and ask before closing.';
+
+  @override
+  String get updatesManualHelp =>
+      'This release is available on GitHub. Automatic installation is not available for this version.';
+
+  @override
+  String get updatesConnection => 'Couldn’t reach GitHub';
+
+  @override
+  String get updatesOfflineHelp =>
+      'Check your internet connection and try again.';
+
+  @override
+  String get updatesUnavailable => 'Couldn’t check for updates';
+
+  @override
+  String get updatesUnavailableHelp =>
+      'GitHub didn’t return release information. Try again later.';
+
+  @override
+  String get updatesInvalidHelp =>
+      'The update information is incomplete or invalid. You can check the release on GitHub.';
+
+  @override
+  String get updatesOpen => 'Open on GitHub';
+
+  @override
+  String get updatesDownload => 'Download update';
+
+  @override
+  String get updatesLater => 'Later';
+
+  @override
+  String get updatesDone => 'Done';
+
+  @override
+  String get updatesDownloadError =>
+      'Couldn’t start the download. Please try again.';
+
+  @override
+  String get updatesCheck => 'Check for updates';
+
+  @override
+  String get updatesCurrentVersion => 'Current version';
+
+  @override
+  String get updatesError =>
+      'Could not check for updates. Please try again later.';
+
+  @override
+  String get updatesInstallTitle => 'Install Pulse update';
+
+  @override
+  String get updatesCloseEditors =>
+      'Save your changes and close open dialogs and editors, then try installing again.';
+
+  @override
+  String get updatesInstallPrompt =>
+      'Save any unfinished edits before continuing. Pulse will finish pending writes, close and start the update installer.';
+
+  @override
+  String get updatesInstall => 'Install update';
+
+  @override
+  String get updatesSaveError =>
+      'Could not finish saving your data. The update was cancelled.';
 }

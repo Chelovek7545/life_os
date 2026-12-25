@@ -8,6 +8,7 @@ project(runner LANGUAGES CXX)
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
   "canvas_clipboard.cpp"
+  "windows_updater.cpp"
   "flutter_window.cpp"
   "main.cpp"
   "utils.cpp"
@@ -40,3 +41,5 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+include(winsparkle.cmake)

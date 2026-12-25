@@ -149,6 +149,24 @@ jobs:
           -ArchivePath "dist/Pulse-$env:RELEASE_VERSION-windows-x64.zip"
           -Version $env:RELEASE_VERSION
 
+      - name: Sign Windows update and generate appcast
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        env:
+          WINSPARKLE_PRIVATE_KEY: ${{ secrets.WINSPARKLE_PRIVATE_KEY }}
+        run: |
+          if (-not $env:WINSPARKLE_PRIVATE_KEY) {
+            Write-Warning 'No WINSPARKLE_PRIVATE_KEY secret. Sign locally and attach windows-appcast.xml before publishing an update.'
+            exit 0
+          }
+          $keyPath = Join-Path $env:RUNNER_TEMP 'pulse-update-signing.pem'
+          try {
+            Set-Content -LiteralPath $keyPath -Value $env:WINSPARKLE_PRIVATE_KEY -Encoding utf8NoBOM
+            ./tool/updates/create_windows_appcast.ps1 -Version $env:RELEASE_VERSION -BuildNumber $env:RELEASE_BUILD_NUMBER -SigningKeyPath $keyPath
+          } finally {
+            Remove-Item -LiteralPath $keyPath -Force -ErrorAction SilentlyContinue
+          }
+
       - name: Upload Windows installer diagnostics
         if: failure() && matrix.platform == 'windows'
         uses: actions/upload-artifact@v4
@@ -233,7 +251,9 @@ jobs:
       - name: Create or update draft with all three applications
         shell: bash
         run: |
-          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 4
+          expected=4
+          if [[ -f dist/windows-appcast.xml ]]; then expected=5; fi
+          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq "$expected"
           test -f "dist/Pulse-${RELEASE_VERSION}-windows-x64-Setup.exe"
           test -f "dist/Pulse-${RELEASE_VERSION}-windows-x64.zip"
           test -f "dist/Pulse-${RELEASE_VERSION}-macos-adhoc.zip"
@@ -256,7 +276,7 @@ jobs:
               echo 'Refusing to replace assets of an already published release.' >&2
               exit 1
             }
-            for name in "Pulse-${RELEASE_VERSION}-android.apk" "Pulse-${RELEASE_VERSION}-android-test.apk"; do
+            for name in "Pulse-${RELEASE_VERSION}-android.apk" "Pulse-${RELEASE_VERSION}-android-test.apk" "windows-appcast.xml"; do
               if [[ ! -f "dist/$name" ]] && jq -e --arg name "$name" '.assets[] | select(.name == $name)' release.json >/dev/null; then
                 gh release delete-asset "$RELEASE_TAG" "$name" --yes
               fi

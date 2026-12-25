@@ -7909,6 +7909,180 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось изменить папку: {details}'**
   String resourceFolderError(String details);
+
+  /// No description provided for @updatesShutdownError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Pulse не удалось завершить работу. Установщик будет ждать. Проверьте данные и закройте Pulse вручную.'**
+  String get updatesShutdownError;
+
+  /// No description provided for @updatesAutomatic.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автоматически проверять обновления'**
+  String get updatesAutomatic;
+
+  /// No description provided for @updatesAutomaticHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Раз в сутки. Установка — после вашего подтверждения.'**
+  String get updatesAutomaticHelp;
+
+  /// No description provided for @updatesWindow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновления Pulse'**
+  String get updatesWindow;
+
+  /// No description provided for @updatesChecking.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверяем обновления…'**
+  String get updatesChecking;
+
+  /// No description provided for @updatesCheckingHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ищем последнюю стабильную версию на GitHub.'**
+  String get updatesCheckingHelp;
+
+  /// No description provided for @updatesCurrent.
+  ///
+  /// In ru, this message translates to:
+  /// **'У вас последняя версия'**
+  String get updatesCurrent;
+
+  /// No description provided for @updatesCurrentHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Более новых стабильных версий Pulse для Windows пока нет.'**
+  String get updatesCurrentHelp;
+
+  /// No description provided for @updatesAvailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступно обновление'**
+  String get updatesAvailable;
+
+  /// No description provided for @updatesAvailableHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Pulse проверит подпись установщика и попросит подтверждение перед закрытием.'**
+  String get updatesAvailableHelp;
+
+  /// No description provided for @updatesManualHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эту версию можно скачать на GitHub. Автоматическая установка для неё пока недоступна.'**
+  String get updatesManualHelp;
+
+  /// No description provided for @updatesConnection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет связи с GitHub'**
+  String get updatesConnection;
+
+  /// No description provided for @updatesOfflineHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверьте подключение к интернету и попробуйте снова.'**
+  String get updatesOfflineHelp;
+
+  /// No description provided for @updatesUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось проверить обновления'**
+  String get updatesUnavailable;
+
+  /// No description provided for @updatesUnavailableHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'GitHub не вернул сведения о выпуске. Попробуйте позже.'**
+  String get updatesUnavailableHelp;
+
+  /// No description provided for @updatesInvalidHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Данные обновления неполные или повреждены. Проверьте выпуск на GitHub.'**
+  String get updatesInvalidHelp;
+
+  /// No description provided for @updatesOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть на GitHub'**
+  String get updatesOpen;
+
+  /// No description provided for @updatesDownload.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скачать обновление'**
+  String get updatesDownload;
+
+  /// No description provided for @updatesLater.
+  ///
+  /// In ru, this message translates to:
+  /// **'Позже'**
+  String get updatesLater;
+
+  /// No description provided for @updatesDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово'**
+  String get updatesDone;
+
+  /// No description provided for @updatesDownloadError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось начать загрузку. Попробуйте ещё раз.'**
+  String get updatesDownloadError;
+
+  /// No description provided for @updatesCheck.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить обновления'**
+  String get updatesCheck;
+
+  /// No description provided for @updatesCurrentVersion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текущая версия'**
+  String get updatesCurrentVersion;
+
+  /// No description provided for @updatesError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось проверить обновления. Попробуйте позже.'**
+  String get updatesError;
+
+  /// No description provided for @updatesInstallTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Установить обновление Pulse'**
+  String get updatesInstallTitle;
+
+  /// No description provided for @updatesCloseEditors.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохраните изменения и закройте открытые диалоги и редакторы, затем повторите установку.'**
+  String get updatesCloseEditors;
+
+  /// No description provided for @updatesInstallPrompt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохраните незавершённые правки перед продолжением. Pulse завершит отложенные записи, закроется и запустит установщик обновления.'**
+  String get updatesInstallPrompt;
+
+  /// No description provided for @updatesInstall.
+  ///
+  /// In ru, this message translates to:
+  /// **'Установить обновление'**
+  String get updatesInstall;
+
+  /// No description provided for @updatesSaveError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось завершить сохранение данных. Обновление отменено.'**
+  String get updatesSaveError;
 }
 
 class _AppLocalizationsDelegate

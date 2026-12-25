@@ -4,13 +4,15 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$ArchivePath,
     [Parameter(Mandatory = $true)]
-    [string]$Version
+    [string]$Version,
+    [string]$RegistrationId = '{E858C68F-BB7A-46D1-8CDE-C3667803EE64}',
+    [string]$ShortcutName = 'Pulse'
 )
 
 $ErrorActionPreference = 'Stop'
 # Do not overwrite an existing installation or a manually created Pulse shortcut.
-$registryPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{E858C68F-BB7A-46D1-8CDE-C3667803EE64}_is1'
-$startShortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pulse.lnk'
+$registryPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\${RegistrationId}_is1"
+$startShortcut = Join-Path ([Environment]::GetFolderPath('Programs')) "$ShortcutName.lnk"
 if ((Test-Path -LiteralPath $registryPath) -or (Test-Path -LiteralPath $startShortcut)) {
     throw 'Pulse or its Start menu shortcut already exists. Use a disposable runner.'
 }

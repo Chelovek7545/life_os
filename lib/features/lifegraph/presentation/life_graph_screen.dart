@@ -1,4 +1,5 @@
 import 'package:graph_ui/graph_ui.dart';
+import 'package:life_os/core/updates/update_scope.dart';
 import 'package:life_os/features/resources/presentation/resource_file_opener.dart';
 import 'package:graph_api/graph_api.dart'
     show GraphLinkType, GraphNodeData, GraphNodeDraft, graphPredecessorIds;
@@ -420,6 +421,14 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return UpdateBlocker(
+      blocked: false,
+      canInstall: () => _childDraft.value == null && _entityEditor == null,
+      child: _buildScreen(context),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context) {
     return PopScope<CanvasSummary>(
       canPop: _allowPop,
       onPopInvokedWithResult: (didPop, result) async {

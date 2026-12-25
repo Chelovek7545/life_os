@@ -4427,4 +4427,105 @@ class AppLocalizationsRu extends AppLocalizations {
   String resourceFolderError(String details) {
     return 'Не удалось изменить папку: $details';
   }
+
+  @override
+  String get updatesShutdownError =>
+      'Pulse не удалось завершить работу. Установщик будет ждать. Проверьте данные и закройте Pulse вручную.';
+
+  @override
+  String get updatesAutomatic => 'Автоматически проверять обновления';
+
+  @override
+  String get updatesAutomaticHelp =>
+      'Раз в сутки. Установка — после вашего подтверждения.';
+
+  @override
+  String get updatesWindow => 'Обновления Pulse';
+
+  @override
+  String get updatesChecking => 'Проверяем обновления…';
+
+  @override
+  String get updatesCheckingHelp =>
+      'Ищем последнюю стабильную версию на GitHub.';
+
+  @override
+  String get updatesCurrent => 'У вас последняя версия';
+
+  @override
+  String get updatesCurrentHelp =>
+      'Более новых стабильных версий Pulse для Windows пока нет.';
+
+  @override
+  String get updatesAvailable => 'Доступно обновление';
+
+  @override
+  String get updatesAvailableHelp =>
+      'Pulse проверит подпись установщика и попросит подтверждение перед закрытием.';
+
+  @override
+  String get updatesManualHelp =>
+      'Эту версию можно скачать на GitHub. Автоматическая установка для неё пока недоступна.';
+
+  @override
+  String get updatesConnection => 'Нет связи с GitHub';
+
+  @override
+  String get updatesOfflineHelp =>
+      'Проверьте подключение к интернету и попробуйте снова.';
+
+  @override
+  String get updatesUnavailable => 'Не удалось проверить обновления';
+
+  @override
+  String get updatesUnavailableHelp =>
+      'GitHub не вернул сведения о выпуске. Попробуйте позже.';
+
+  @override
+  String get updatesInvalidHelp =>
+      'Данные обновления неполные или повреждены. Проверьте выпуск на GitHub.';
+
+  @override
+  String get updatesOpen => 'Открыть на GitHub';
+
+  @override
+  String get updatesDownload => 'Скачать обновление';
+
+  @override
+  String get updatesLater => 'Позже';
+
+  @override
+  String get updatesDone => 'Готово';
+
+  @override
+  String get updatesDownloadError =>
+      'Не удалось начать загрузку. Попробуйте ещё раз.';
+
+  @override
+  String get updatesCheck => 'Проверить обновления';
+
+  @override
+  String get updatesCurrentVersion => 'Текущая версия';
+
+  @override
+  String get updatesError =>
+      'Не удалось проверить обновления. Попробуйте позже.';
+
+  @override
+  String get updatesInstallTitle => 'Установить обновление Pulse';
+
+  @override
+  String get updatesCloseEditors =>
+      'Сохраните изменения и закройте открытые диалоги и редакторы, затем повторите установку.';
+
+  @override
+  String get updatesInstallPrompt =>
+      'Сохраните незавершённые правки перед продолжением. Pulse завершит отложенные записи, закроется и запустит установщик обновления.';
+
+  @override
+  String get updatesInstall => 'Установить обновление';
+
+  @override
+  String get updatesSaveError =>
+      'Не удалось завершить сохранение данных. Обновление отменено.';
 }

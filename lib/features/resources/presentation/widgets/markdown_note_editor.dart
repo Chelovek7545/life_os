@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:async';
+import 'package:life_os/core/updates/update_scope.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -474,7 +475,12 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UpdateBlocker(
+    blocked: _dirty || _saving || _renaming || _newDocument,
+    child: _buildEditor(context),
+  );
+
+  Widget _buildEditor(BuildContext context) {
     // The screen deck keeps inactive pages mounted with their tickers disabled.
     final active = !widget.embedded || TickerMode.valuesOf(context).enabled;
     final content = _movingSurface

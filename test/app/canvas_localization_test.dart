@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/app.dart';
 import 'package:life_os/features/lifegraph/presentation/life_graph_screen.dart';
+import 'package:life_os/features/lifegraph/presentation/widgets/canvas_entity_editor.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 
 import '../support/test_app.dart';
@@ -51,10 +52,11 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Create task'));
         await tester.pumpAndSettle();
-        final form = find.byType(AlertDialog);
-        final name = find
-            .descendant(of: form, matching: find.byType(TextField))
-            .first;
+        final form = find.descendant(
+          of: find.byType(CanvasEntityEditorPanel),
+          matching: find.byType(TextField),
+        );
+        final name = form.first;
         expect(find.text('Add task'), findsOneWidget);
         expect(tester.widget<TextField>(name).decoration!.labelText, 'Name');
         await tester.enterText(name, 'Мой черновик');

@@ -87,6 +87,11 @@ if(PLUGIN_BUNDLED_LIBRARIES)
     COMPONENT Runtime)
 endif()
 
+install(FILES "${WINSPARKLE_SDK}/x64/Release/WinSparkle.dll"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
+install(FILES "${WINSPARKLE_SDK}/COPYING" "${WINSPARKLE_SDK}/COPYING.expat"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/licenses/WinSparkle" COMPONENT Runtime)
+
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/windows/")
 install(DIRECTORY "${NATIVE_ASSETS_DIR}"

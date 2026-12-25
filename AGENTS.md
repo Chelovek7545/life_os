@@ -943,6 +943,21 @@ GraphStorageSettings/AppGraphStorageSettings и жизненный цикл Life
 
 Telegram по умолчанию выключен; включение — `--dart-define=ENABLE_TELEGRAM=true`. Obsidian можно отключить через `--dart-define=ENABLE_OBSIDIAN=false`, синхронизацию — через `--dart-define=ENABLE_SYNC=false`; в тестовой сборке доступны соответствующие параметры контейнера. Регистрация Telegram сама по себе не должна запускать polling. Тестовые сборки явно отключают синхронизацию, кроме сценариев с подставным хранилищем ключей.
 
+## Обновления Windows
+
+WinSparkle 0.9.4 встроен в Windows runner через `pulse/windows_updates`.
+Проверка раз в сутки и ручная проверка находятся в настройках. Ручной диалог
+Flutter при 404 ленты сравнивает тег стабильного релиза без запуска установщика.
+Загрузкой и проверкой подписи занимается WinSparkle. Перед установкой
+блокируются черновики Markdown/нод и открытые диалоги, завершаются отложенные
+записи, затем `DependencyContainer.dispose` закрывает плагины и БД. Inno Setup
+ждёт PID приложения и после обновления запускает Pulse. Подробности и выпуск
+подписанной ленты — [docs/windows-updates.md](docs/windows-updates.md).
+Публичный ключ — `tool/updates/windows-public-key.txt`. Приватный ключ хранится
+только локально в исключённом из Git `.secrets/updates/windows-ed25519.pem`.
+Владелец пока не разрешил передачу ключа в GitHub Secret. Не генерируй новую
+пару вместо существующей и не передавай ключ наружу без отдельного согласия.
+
 ## Проверка изменений
 
 Запускай команды из корня workspace. В текущей Windows-среде Flutter установлен в `C:\flutter`; если команды отсутствуют в PATH, доступны `C:\flutter\bin\flutter.bat` и `C:\flutter\bin\cache\dart-sdk\bin\dart.exe`. На другой машине проверь её окружение.

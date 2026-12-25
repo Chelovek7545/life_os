@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:life_os/core/updates/windows_update_service.dart';
+import 'windows_updates_settings.dart';
 
 class SettingsButton extends StatelessWidget {
   const SettingsButton({super.key, this.visualDensity});
@@ -123,6 +125,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // --- СЕКЦИЯ: О ПРИЛОЖЕНИИ ---
           _buildSectionHeader(context, l10n.aboutSystem),
+
+          if (WindowsUpdateService.supported) const WindowsUpdatesSettings(),
 
           ListTile(
             leading: const Icon(Icons.info_outline),

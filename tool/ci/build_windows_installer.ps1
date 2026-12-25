@@ -33,7 +33,7 @@ $stagingPath = Join-Path $stagingRoot ('pulse-installer-' + [guid]::NewGuid().To
 New-Item -ItemType Directory -Path $stagingPath | Out-Null
 try {
     Expand-Archive -LiteralPath $archive -DestinationPath $stagingPath
-    foreach ($required in @('Pulse.exe', 'flutter_windows.dll', 'data', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
+    foreach ($required in @('Pulse.exe', 'flutter_windows.dll', 'WinSparkle.dll', 'licenses/WinSparkle/COPYING', 'data', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
         if (-not (Test-Path -LiteralPath (Join-Path $stagingPath $required))) {
             throw "Missing Windows bundle component: $required"
         }
