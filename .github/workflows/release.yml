@@ -47,6 +47,7 @@ jobs:
             os: ubuntu-24.04
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -133,6 +134,30 @@ jobs:
         shell: pwsh
         run: ./tool/ci/package_windows.ps1 -Version $env:RELEASE_VERSION
 
+      - name: Build Windows installer with Inno Setup
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: ./tool/ci/build_windows_installer.ps1 -Version $env:RELEASE_VERSION -BuildNumber $env:RELEASE_BUILD_NUMBER
+
+      - name: Test Windows installation and uninstallation
+        if: matrix.platform == 'windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: >-
+          ./tool/ci/test_windows_installer.ps1
+          -InstallerPath "dist/Pulse-$env:RELEASE_VERSION-windows-x64-Setup.exe"
+          -ArchivePath "dist/Pulse-$env:RELEASE_VERSION-windows-x64.zip"
+          -Version $env:RELEASE_VERSION
+
+      - name: Upload Windows installer diagnostics
+        if: failure() && matrix.platform == 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-logs
+          path: ${{ runner.temp }}/pulse-setup-test-*/*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Build macOS
         if: matrix.platform == 'macos'
         run: flutter build macos --release --no-pub
@@ -208,12 +233,16 @@ jobs:
       - name: Create or update draft with all three applications
         shell: bash
         run: |
-          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 3
+          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 4
+          test -f "dist/Pulse-${RELEASE_VERSION}-windows-x64-Setup.exe"
+          test -f "dist/Pulse-${RELEASE_VERSION}-windows-x64.zip"
+          test -f "dist/Pulse-${RELEASE_VERSION}-macos-adhoc.zip"
+          test -f "dist/Pulse-${RELEASE_VERSION}-android.apk" || test -f "dist/Pulse-${RELEASE_VERSION}-android-test.apk"
           notes="docs/releases/${RELEASE_TAG}.md"
           if [[ ! -s "$notes" ]]; then
             notes=release-notes.md
             cat > "$notes" <<'NOTES'
-          Windows: unpack the ZIP and run Pulse.exe. Keep the DLL files and data folder together.
+          Windows: run the Setup.exe installer (no administrator rights needed). Save your work and close Pulse before upgrading. The ZIP is also available for manual extraction. User data is preserved when uninstalling. Windows binaries are not code-signed yet.
 
           Android: an APK ending in -test uses a temporary debug key. Configure the Android signing secrets before distributing updates.
 

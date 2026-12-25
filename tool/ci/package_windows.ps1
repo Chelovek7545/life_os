@@ -17,7 +17,9 @@ foreach ($required in @('Pulse.exe', 'flutter_windows.dll', 'data')) {
 $stagingRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
 $stagingPath = Join-Path $stagingRoot ('pulse-windows-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stagingPath | Out-Null
-Get-ChildItem -LiteralPath $buildPath -Force | Copy-Item -Destination $stagingPath -Recurse
+Get-ChildItem -LiteralPath $buildPath -Force |
+    Where-Object { $_.Name -notlike '*.pdb' -and $_.Name -notlike 'Pulse.previous-*.exe' } |
+    Copy-Item -Destination $stagingPath -Recurse
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 $visualStudio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
