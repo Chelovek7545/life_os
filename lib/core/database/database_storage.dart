@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart' show DriftRemoteException;
-import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import 'database.dart';
 import 'database_backups.dart';
+import 'database_platform.dart';
 
 enum DatabaseFileFailure {
   inaccessible,
@@ -227,7 +227,7 @@ class DatabaseStorage {
     await archive.stage(path, candidate, databaseSchemaVersion);
     try {
       final db = AppDatabase(
-        NativeDatabase.createInBackground(candidate),
+        openDatabaseFile(candidate),
         DatabaseBackups(
           candidate.path,
           defaultDirectory,
@@ -320,7 +320,7 @@ class DatabaseStorage {
     return AppDatabase(
       LazyDatabase(() async {
         if (mustExist) await _requireDatabase(path);
-        return NativeDatabase.createInBackground(File(path), setup: setup);
+        return openDatabaseFile(File(path), setup: setup);
       }),
       _backupsAt(path),
     );
@@ -480,7 +480,7 @@ class DatabaseStorage {
     final destination = await File(path).create(exclusive: true);
     try {
       final database = AppDatabase(
-        NativeDatabase.createInBackground(File(source)),
+        openDatabaseFile(File(source)),
         _backupsAt(source),
       );
       try {

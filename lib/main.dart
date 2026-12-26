@@ -1,7 +1,7 @@
 import 'dart:io' show FileSystemException;
 
 import 'package:drift/isolate.dart' show DriftRemoteException;
-import 'package:drift/native.dart' show SqliteException;
+import 'package:sqlite3/common.dart' show SqliteException;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
