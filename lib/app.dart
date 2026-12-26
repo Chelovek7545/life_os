@@ -9,7 +9,7 @@ import 'package:life_os/l10n/app_localizations.dart';
 import 'package:life_os/l10n/graph_ui_delegate.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/updates/update_scope.dart';
-import 'package:life_os/core/updates/windows_update_service.dart';
+import 'package:life_os/core/updates/app_update_service.dart';
 
 class MyApp extends StatefulWidget {
   final DependencyContainer diContainer;
@@ -49,7 +49,7 @@ class _MyAppState extends State<MyApp> {
   DependencyContainer get diContainer => widget.diContainer;
   final _navigator = GlobalKey<NavigatorState>();
   final _routes = _UpdateRoutes();
-  final _updates = WindowsUpdateService();
+  final _updates = AppUpdateService();
 
   @override
   void initState() {

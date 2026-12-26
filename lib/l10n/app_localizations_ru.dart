@@ -2519,6 +2519,124 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backups => 'Резервные копии';
 
   @override
+  String get archiveTitle => 'Полный архив Pulse';
+
+  @override
+  String get archiveHelp =>
+      'База, доски, заметки, ссылки, вложения и настройки. ZIP не зашифрован. Внешние файлы, ключи, пароли и токены не копируются.';
+
+  @override
+  String get archiveExport => 'Экспорт ZIP';
+
+  @override
+  String get archiveImport => 'Импорт ZIP';
+
+  @override
+  String get archiveSaved => 'Архив сохранён';
+
+  @override
+  String get archivePrompt =>
+      'Открывайте только свои архивы. После перезапуска Pulse переключится на данные из ZIP в отдельной папке. Текущие файлы и база останутся на месте. Настройки из архива заменят текущие. Приём синхронизации выключится.';
+
+  @override
+  String get archivePending =>
+      'Для завершения импорта закройте и снова запустите Pulse.';
+
+  @override
+  String get archiveCancel => 'Отменить импорт';
+
+  @override
+  String get archiveFailed =>
+      'Не удалось импортировать архив. Проверьте файл и свободное место. Предыдущая база сохранена.';
+
+  @override
+  String get archiveBusy => 'Подготовка архива…';
+
+  @override
+  String get dbMigrationFailed =>
+      'Не удалось обновить базу. Сохранена копия до миграции. Повторите запуск или выберите резервную копию. Если ошибка повторится, может понадобиться исправленная версия Pulse.';
+
+  @override
+  String get dbMigrationBlocked =>
+      'Не удалось сохранить проверенную резервную копию. Обновление базы не началось. Проверьте свободное место или выберите другую папку в разделе «Резервные копии».';
+
+  @override
+  String get dbBackupManage => 'Копии базы SQLite';
+
+  @override
+  String get dbBackupHelp =>
+      'Перед миграцией и восстановлением Pulse сохраняет копию базы. В каждой папке остаются пять последних автоматических копий. Ручные хранятся до удаления.';
+
+  @override
+  String get dbBackupScope =>
+      'Только данные SQLite. Файлы досок, заметок, вложения и настройки хранятся отдельно.';
+
+  @override
+  String get dbBackupCreate => 'Создать копию';
+
+  @override
+  String get dbBackupRestore => 'Восстановить';
+
+  @override
+  String get dbBackupPrompt =>
+      'При следующем запуске Pulse переключится на данные из этой копии. Изменения после её создания останутся в прежней базе. Приём синхронизации будет отключён. Файлы останутся без изменений.';
+
+  @override
+  String get dbBackupPending =>
+      'Восстановление при следующем запуске. Полностью закройте и снова откройте Pulse.';
+
+  @override
+  String get dbBackupCancel => 'Отменить восстановление';
+
+  @override
+  String get dbBackupMove => 'Сначала завершите или отмените перенос базы.';
+
+  @override
+  String get dbBackupDelete =>
+      'Удалить эту резервную копию без возможности восстановления?';
+
+  @override
+  String get dbBackupEmpty => 'Резервных копий этой базы пока нет.';
+
+  @override
+  String get dbBackupSchema => 'Схема';
+
+  @override
+  String get dbBackupMigration => 'Перед миграцией';
+
+  @override
+  String get dbBackupManual => 'Вручную';
+
+  @override
+  String get dbBackupRecovery => 'Перед восстановлением';
+
+  @override
+  String get dbBackupFailed =>
+      'Не удалось выполнить операцию. Проверьте копию, доступ к папке и свободное место.';
+
+  @override
+  String get dbBackupFolder => 'Папка для новых копий';
+
+  @override
+  String get dbBackupHistory => 'История копий';
+
+  @override
+  String get dbBackupRetry => 'Восстановить и запустить';
+
+  @override
+  String get dbBackupRecoverNow =>
+      'Pulse проверит копию и попробует запуститься с ней. Прежняя база останется на месте. Приём синхронизации будет отключён. Файлы останутся без изменений.';
+
+  @override
+  String get dbBackupUpdated => 'Копия создана и проверена';
+
+  @override
+  String get dbBackupOpen => 'Открыть резервные копии';
+
+  @override
+  String get dbBackupProtected => 'Перед миграцией — автоматически';
+
+  @override
   String get saveGraphFolders => 'Сохранить папки';
 
   @override
@@ -4454,7 +4572,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get updatesCurrentHelp =>
-      'Более новых стабильных версий Pulse для Windows пока нет.';
+      'Более новых стабильных версий Pulse пока нет.';
 
   @override
   String get updatesAvailable => 'Доступно обновление';
@@ -4466,6 +4584,21 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get updatesManualHelp =>
       'Эту версию можно скачать на GitHub. Автоматическая установка для неё пока недоступна.';
+
+  @override
+  String get updatesAndroidHelp =>
+      'Откройте выпуск на GitHub и скачайте файл с окончанием -android.apk. Подтвердите установку в Android.';
+
+  @override
+  String get updatesAndroidTestHelp =>
+      'У вас тестовая подпись. Перед переходом на основной APK сохраните полный ZIP вне приложения и проверьте восстановление. Не удаляйте Pulse до проверки.';
+
+  @override
+  String get updatesAndroidPending => 'APK ещё не опубликован';
+
+  @override
+  String get updatesAndroidPendingHelp =>
+      'Вышла новая версия Pulse, но основной APK для Android пока недоступен. Проверьте позже.';
 
   @override
   String get updatesConnection => 'Нет связи с GitHub';

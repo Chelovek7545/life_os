@@ -4526,6 +4526,216 @@ abstract class AppLocalizations {
   /// **'Резервные копии'**
   String get backups;
 
+  /// No description provided for @archiveTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Полный архив Pulse'**
+  String get archiveTitle;
+
+  /// No description provided for @archiveHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'База, доски, заметки, ссылки, вложения и настройки. ZIP не зашифрован. Внешние файлы, ключи, пароли и токены не копируются.'**
+  String get archiveHelp;
+
+  /// No description provided for @archiveExport.
+  ///
+  /// In ru, this message translates to:
+  /// **'Экспорт ZIP'**
+  String get archiveExport;
+
+  /// No description provided for @archiveImport.
+  ///
+  /// In ru, this message translates to:
+  /// **'Импорт ZIP'**
+  String get archiveImport;
+
+  /// No description provided for @archiveSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Архив сохранён'**
+  String get archiveSaved;
+
+  /// No description provided for @archivePrompt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открывайте только свои архивы. После перезапуска Pulse переключится на данные из ZIP в отдельной папке. Текущие файлы и база останутся на месте. Настройки из архива заменят текущие. Приём синхронизации выключится.'**
+  String get archivePrompt;
+
+  /// No description provided for @archivePending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для завершения импорта закройте и снова запустите Pulse.'**
+  String get archivePending;
+
+  /// No description provided for @archiveCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменить импорт'**
+  String get archiveCancel;
+
+  /// No description provided for @archiveFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось импортировать архив. Проверьте файл и свободное место. Предыдущая база сохранена.'**
+  String get archiveFailed;
+
+  /// No description provided for @archiveBusy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подготовка архива…'**
+  String get archiveBusy;
+
+  /// No description provided for @dbMigrationFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось обновить базу. Сохранена копия до миграции. Повторите запуск или выберите резервную копию. Если ошибка повторится, может понадобиться исправленная версия Pulse.'**
+  String get dbMigrationFailed;
+
+  /// No description provided for @dbMigrationBlocked.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить проверенную резервную копию. Обновление базы не началось. Проверьте свободное место или выберите другую папку в разделе «Резервные копии».'**
+  String get dbMigrationBlocked;
+
+  /// No description provided for @dbBackupManage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копии базы SQLite'**
+  String get dbBackupManage;
+
+  /// No description provided for @dbBackupHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перед миграцией и восстановлением Pulse сохраняет копию базы. В каждой папке остаются пять последних автоматических копий. Ручные хранятся до удаления.'**
+  String get dbBackupHelp;
+
+  /// No description provided for @dbBackupScope.
+  ///
+  /// In ru, this message translates to:
+  /// **'Только данные SQLite. Файлы досок, заметок, вложения и настройки хранятся отдельно.'**
+  String get dbBackupScope;
+
+  /// No description provided for @dbBackupCreate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать копию'**
+  String get dbBackupCreate;
+
+  /// No description provided for @dbBackupRestore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Восстановить'**
+  String get dbBackupRestore;
+
+  /// No description provided for @dbBackupPrompt.
+  ///
+  /// In ru, this message translates to:
+  /// **'При следующем запуске Pulse переключится на данные из этой копии. Изменения после её создания останутся в прежней базе. Приём синхронизации будет отключён. Файлы останутся без изменений.'**
+  String get dbBackupPrompt;
+
+  /// No description provided for @dbBackupPending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Восстановление при следующем запуске. Полностью закройте и снова откройте Pulse.'**
+  String get dbBackupPending;
+
+  /// No description provided for @dbBackupCancel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменить восстановление'**
+  String get dbBackupCancel;
+
+  /// No description provided for @dbBackupMove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала завершите или отмените перенос базы.'**
+  String get dbBackupMove;
+
+  /// No description provided for @dbBackupDelete.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить эту резервную копию без возможности восстановления?'**
+  String get dbBackupDelete;
+
+  /// No description provided for @dbBackupEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Резервных копий этой базы пока нет.'**
+  String get dbBackupEmpty;
+
+  /// No description provided for @dbBackupSchema.
+  ///
+  /// In ru, this message translates to:
+  /// **'Схема'**
+  String get dbBackupSchema;
+
+  /// No description provided for @dbBackupMigration.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перед миграцией'**
+  String get dbBackupMigration;
+
+  /// No description provided for @dbBackupManual.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вручную'**
+  String get dbBackupManual;
+
+  /// No description provided for @dbBackupRecovery.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перед восстановлением'**
+  String get dbBackupRecovery;
+
+  /// No description provided for @dbBackupFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось выполнить операцию. Проверьте копию, доступ к папке и свободное место.'**
+  String get dbBackupFailed;
+
+  /// No description provided for @dbBackupFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Папка для новых копий'**
+  String get dbBackupFolder;
+
+  /// No description provided for @dbBackupHistory.
+  ///
+  /// In ru, this message translates to:
+  /// **'История копий'**
+  String get dbBackupHistory;
+
+  /// No description provided for @dbBackupRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Восстановить и запустить'**
+  String get dbBackupRetry;
+
+  /// No description provided for @dbBackupRecoverNow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Pulse проверит копию и попробует запуститься с ней. Прежняя база останется на месте. Приём синхронизации будет отключён. Файлы останутся без изменений.'**
+  String get dbBackupRecoverNow;
+
+  /// No description provided for @dbBackupUpdated.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия создана и проверена'**
+  String get dbBackupUpdated;
+
+  /// No description provided for @dbBackupOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть резервные копии'**
+  String get dbBackupOpen;
+
+  /// No description provided for @dbBackupProtected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перед миграцией — автоматически'**
+  String get dbBackupProtected;
+
   /// No description provided for @saveGraphFolders.
   ///
   /// In ru, this message translates to:
@@ -7955,7 +8165,7 @@ abstract class AppLocalizations {
   /// No description provided for @updatesCurrentHelp.
   ///
   /// In ru, this message translates to:
-  /// **'Более новых стабильных версий Pulse для Windows пока нет.'**
+  /// **'Более новых стабильных версий Pulse пока нет.'**
   String get updatesCurrentHelp;
 
   /// No description provided for @updatesAvailable.
@@ -7975,6 +8185,30 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Эту версию можно скачать на GitHub. Автоматическая установка для неё пока недоступна.'**
   String get updatesManualHelp;
+
+  /// No description provided for @updatesAndroidHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Откройте выпуск на GitHub и скачайте файл с окончанием -android.apk. Подтвердите установку в Android.'**
+  String get updatesAndroidHelp;
+
+  /// No description provided for @updatesAndroidTestHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'У вас тестовая подпись. Перед переходом на основной APK сохраните полный ZIP вне приложения и проверьте восстановление. Не удаляйте Pulse до проверки.'**
+  String get updatesAndroidTestHelp;
+
+  /// No description provided for @updatesAndroidPending.
+  ///
+  /// In ru, this message translates to:
+  /// **'APK ещё не опубликован'**
+  String get updatesAndroidPending;
+
+  /// No description provided for @updatesAndroidPendingHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вышла новая версия Pulse, но основной APK для Android пока недоступен. Проверьте позже.'**
+  String get updatesAndroidPendingHelp;
 
   /// No description provided for @updatesConnection.
   ///

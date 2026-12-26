@@ -424,11 +424,10 @@ void main() {
 
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('life_os_migration_');
-    file = File(directory.path + Platform.pathSeparator + 'test.sqlite');
+    file = File('${directory.path}${Platform.pathSeparator}test.sqlite');
   });
   tearDown(() async {
-    if (await file.exists()) await file.delete();
-    await directory.delete();
+    await directory.delete(recursive: true);
   });
   test('upgrading v8 preserves tasks and enables work log cascades', () async {
     final previous = AppDatabase(NativeDatabase(file));

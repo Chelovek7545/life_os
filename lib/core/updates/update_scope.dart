@@ -1,14 +1,14 @@
 import 'package:flutter/widgets.dart';
-import 'windows_update_service.dart';
+import 'app_update_service.dart';
 
-class UpdateScope extends InheritedNotifier<WindowsUpdateService> {
+class UpdateScope extends InheritedNotifier<AppUpdateService> {
   const UpdateScope({
     super.key,
-    required WindowsUpdateService service,
+    required AppUpdateService service,
     required super.child,
   }) : super(notifier: service);
 
-  static WindowsUpdateService? maybeOf(BuildContext context) =>
+  static AppUpdateService? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<UpdateScope>()?.notifier;
 }
 
@@ -29,7 +29,7 @@ class UpdateBlocker extends StatefulWidget {
 }
 
 class _UpdateBlockerState extends State<UpdateBlocker> {
-  WindowsUpdateService? _service;
+  AppUpdateService? _service;
   bool _guard() => !widget.blocked && (widget.canInstall?.call() ?? true);
 
   @override

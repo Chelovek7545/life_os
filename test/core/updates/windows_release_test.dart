@@ -8,9 +8,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:life_os/core/theme/app_theme.dart';
 import 'package:life_os/core/updates/update_scope.dart';
-import 'package:life_os/core/updates/windows_release.dart';
-import 'package:life_os/core/updates/windows_update_service.dart';
-import 'package:life_os/features/settings/windows_updates_settings.dart';
+import 'package:life_os/core/updates/pulse_release.dart';
+import 'package:life_os/core/updates/app_update_service.dart';
+import 'package:life_os/features/settings/app_updates_settings.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,11 +26,76 @@ http.Response feed(String version, int build, {bool signed = true}) =>
 sparkle:os="windows-x64" sparkle:edSignature="${signed ? base64Encode(List.filled(64, 1)) : ''}" />
 </item></channel></rss>''', 200);
 
-WindowsReleaseCheck checker(
+PulseReleaseCheck checker(
   Future<http.Response> Function(http.Request) send,
-) => WindowsReleaseCheck(client: () => MockClient(send));
+) => PulseReleaseCheck(client: () => MockClient(send));
 
 void main() {
+  test(
+    'macOS uses its own feed, valid Ed25519 metadata and CFBundleVersion',
+    () async {
+      final signature = base64Encode(List.filled(64, 3));
+      var file = 'Pulse-0.3.0-macos-adhoc.zip';
+      final check = PulseReleaseCheck(
+        macOS: true,
+        client: () => MockClient((request) async {
+          expect(
+            request.url.toString(),
+            '$releases/latest/download/macos-appcast.xml',
+          );
+          return http.Response('''
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+<channel><item><sparkle:version>12</sparkle:version>
+<sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+<enclosure url="$releases/download/v0.3.0/$file" sparkle:os="macos" sparkle:edSignature="$signature"/>
+</item></channel></rss>''', 200);
+        }),
+      );
+      expect(await check('0.2.0+2'), (
+        status: UpdateStatus.available,
+        version: '0.3.0+12',
+      ));
+      expect((await check('0.3.0+12')).status, UpdateStatus.current);
+      file = 'Pulse-0.3.0-windows-x64-Setup.exe';
+      expect((await check('0.2.0+2')).status, UpdateStatus.invalid);
+    },
+  );
+
+  testWidgets(
+    'macOS settings initialize Sparkle and persist opt out independently',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'windows_updates_automatic': false,
+      });
+      const channel = MethodChannel('pulse/macos_updates');
+      final calls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        calls.add(call);
+        return call.method == 'initialize' ? '0.2.0+2' : null;
+      });
+      final service = AppUpdateService();
+      addTearDown(service.dispose);
+      await service.initialize('ru');
+      expect(service.ready, true);
+      expect(service.automatic, true);
+      await service.setAutomatic(false);
+      await service.download();
+      expect(calls.map((e) => e.method), [
+        'initialize',
+        'setAutomatic',
+        'download',
+      ]);
+      expect(
+        (await SharedPreferences.getInstance()).getBool(
+          'macos_updates_automatic',
+        ),
+        false,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
   test(
     'missing feed uses only a valid stable Pulse tag, never offers installation',
     () async {
@@ -79,7 +144,7 @@ void main() {
   final calls = <String>[];
   Future<void> open(
     WidgetTester tester,
-    WindowsReleaseCheck releasesCheck,
+    PulseReleaseCheck releasesCheck,
   ) async {
     calls.clear();
     SharedPreferences.setMockInitialValues({});
@@ -89,7 +154,7 @@ void main() {
       calls.add(call.method);
       return call.method == 'initialize' ? '0.2.0+2' : null;
     });
-    final service = WindowsUpdateService(releases: releasesCheck);
+    final service = AppUpdateService(releases: releasesCheck);
     await service.initialize('ru');
     addTearDown(service.dispose);
     await tester.pumpWidget(
@@ -101,7 +166,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: AppTheme.darkTheme,
           home: const Scaffold(
-            body: SingleChildScrollView(child: WindowsUpdatesSettings()),
+            body: SingleChildScrollView(child: AppUpdatesSettings()),
           ),
         ),
       ),

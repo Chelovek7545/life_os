@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/core/updates/update_scope.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'windows_update_dialog.dart';
+import 'app_update_dialog.dart';
 
-class WindowsUpdatesSettings extends StatelessWidget {
-  const WindowsUpdatesSettings({super.key});
+class AppUpdatesSettings extends StatelessWidget {
+  const AppUpdatesSettings({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -25,15 +25,16 @@ class WindowsUpdatesSettings extends StatelessWidget {
 
     return Column(
       children: [
-        SwitchListTile(
-          secondary: const Icon(Icons.system_update_alt),
-          title: Text(l10n.updatesAutomatic),
-          subtitle: Text(l10n.updatesAutomaticHelp),
-          value: service.automatic,
-          onChanged: service.ready && !service.busy
-              ? (value) => run(() => service.setAutomatic(value))
-              : null,
-        ),
+        if (!service.android)
+          SwitchListTile(
+            secondary: const Icon(Icons.system_update_alt),
+            title: Text(l10n.updatesAutomatic),
+            subtitle: Text(l10n.updatesAutomaticHelp),
+            value: service.automatic,
+            onChanged: service.ready && !service.busy
+                ? (value) => run(() => service.setAutomatic(value))
+                : null,
+          ),
         ListTile(
           leading: const Icon(Icons.refresh),
           title: Text(l10n.updatesCheck),
@@ -43,7 +44,7 @@ class WindowsUpdatesSettings extends StatelessWidget {
                 : '${l10n.updatesCurrentVersion} ${service.version ?? '…'}',
           ),
           onTap: service.ready && !service.busy
-              ? () => showWindowsUpdateDialog(context, service)
+              ? () => showAppUpdateDialog(context, service)
               : null,
         ),
       ],

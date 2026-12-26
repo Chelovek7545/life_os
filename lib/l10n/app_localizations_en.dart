@@ -2498,6 +2498,122 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backups => 'Backups';
 
   @override
+  String get archiveTitle => 'Full Pulse archive';
+
+  @override
+  String get archiveHelp =>
+      'Database, boards, notes, links, attachments and settings. The ZIP is unencrypted. External files, keys, passwords and tokens are excluded.';
+
+  @override
+  String get archiveExport => 'Export ZIP';
+
+  @override
+  String get archiveImport => 'Import ZIP';
+
+  @override
+  String get archiveSaved => 'Archive saved';
+
+  @override
+  String get archivePrompt =>
+      'Only use archives you trust. On restart Pulse will switch to the archived data in a new folder. Your old database and files will be retained. Archived preferences will replace the current ones. Receiving sync updates will be disabled.';
+
+  @override
+  String get archivePending => 'Close and reopen Pulse to complete the import.';
+
+  @override
+  String get archiveCancel => 'Cancel import';
+
+  @override
+  String get archiveFailed =>
+      'Could not import the archive. Check the file and available storage. The previous database was preserved.';
+
+  @override
+  String get archiveBusy => 'Preparing archive…';
+
+  @override
+  String get dbMigrationFailed =>
+      'Database upgrade failed. A pre-migration snapshot is available. Retry or select a backup. If the error persists you may need an updated version of Pulse.';
+
+  @override
+  String get dbMigrationBlocked =>
+      'Could not create a verified snapshot. The database upgrade did not start. Check free space or choose another folder under Backups.';
+
+  @override
+  String get dbBackupManage => 'SQLite snapshots';
+
+  @override
+  String get dbBackupHelp =>
+      'Pulse backs up the database before migration and recovery. Each folder keeps the five most recent automatic copies. Manual copies stay until deleted.';
+
+  @override
+  String get dbBackupScope =>
+      'SQLite data only. Board files, notes, attachments and preferences are stored separately.';
+
+  @override
+  String get dbBackupCreate => 'Back up now';
+
+  @override
+  String get dbBackupRestore => 'Restore';
+
+  @override
+  String get dbBackupPrompt =>
+      'On next launch, Pulse will switch to this snapshot. Later changes will remain in the previous database. Receiving sync updates will be disabled. Files will stay unchanged.';
+
+  @override
+  String get dbBackupPending =>
+      'Restore scheduled. Fully close Pulse and open it again.';
+
+  @override
+  String get dbBackupCancel => 'Cancel restore';
+
+  @override
+  String get dbBackupMove => 'Finish or cancel the database move first.';
+
+  @override
+  String get dbBackupDelete => 'Permanently delete this snapshot?';
+
+  @override
+  String get dbBackupEmpty => 'There are no snapshots for this database yet.';
+
+  @override
+  String get dbBackupSchema => 'Schema';
+
+  @override
+  String get dbBackupMigration => 'Before migration';
+
+  @override
+  String get dbBackupManual => 'Manual';
+
+  @override
+  String get dbBackupRecovery => 'Before restore';
+
+  @override
+  String get dbBackupFailed =>
+      'Operation failed. Check the snapshot, folder permissions and available space.';
+
+  @override
+  String get dbBackupFolder => 'Folder for new backups';
+
+  @override
+  String get dbBackupHistory => 'Backup history';
+
+  @override
+  String get dbBackupRetry => 'Restore and start';
+
+  @override
+  String get dbBackupRecoverNow =>
+      'Pulse will verify the snapshot and try to start with it. The original database will be preserved. Receiving sync updates will be disabled. Files will stay unchanged.';
+
+  @override
+  String get dbBackupUpdated => 'Backup created and verified';
+
+  @override
+  String get dbBackupOpen => 'Manage backups';
+
+  @override
+  String get dbBackupProtected => 'Automatically before migration';
+
+  @override
   String get saveGraphFolders => 'Save folders';
 
   @override
@@ -4430,7 +4546,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updatesCurrentHelp =>
-      'There are no newer stable releases of Pulse for Windows.';
+      'There are no newer stable releases of Pulse.';
 
   @override
   String get updatesAvailable => 'An update is available';
@@ -4442,6 +4558,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get updatesManualHelp =>
       'This release is available on GitHub. Automatic installation is not available for this version.';
+
+  @override
+  String get updatesAndroidHelp =>
+      'Open the GitHub release and download the file ending in -android.apk. Confirm installation in Android.';
+
+  @override
+  String get updatesAndroidTestHelp =>
+      'This build uses a test key. Before switching to the main APK, export a full ZIP outside the app and verify that it restores. Keep Pulse installed until then.';
+
+  @override
+  String get updatesAndroidPending => 'APK not published yet';
+
+  @override
+  String get updatesAndroidPendingHelp =>
+      'A newer Pulse release exists, but the main Android APK is not available yet. Check again later.';
 
   @override
   String get updatesConnection => 'Couldn’t reach GitHub';

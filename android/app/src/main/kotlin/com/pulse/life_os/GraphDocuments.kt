@@ -32,11 +32,13 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
     private var pendingPick: FolderPick? = null
     private data class Export(
         val name: String,
-        val bytes: ByteArray,
+        val bytes: ByteArray?,
+        val archive: File?,
         val result: MethodChannel.Result,
         val resources: Resources,
     )
     private var pendingExport: Export? = null
+    private var pendingImport: MethodChannel.Result? = null
 
     private fun resourcesFor(call: MethodCall): Resources {
         val languageCode = call.argument<String>("languageCode")
@@ -58,6 +60,22 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
         picker.setMethodCallHandler { call, result ->
             val resources = resourcesFor(call)
             when {
+                call.method == "openArchive" -> {
+                    if (pendingImport != null) {
+                        result.error("busy", "An import is already in progress", null)
+                    } else {
+                        pendingImport = result
+                        try {
+                            activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "*/*"
+                            }, importRequestCode)
+                        } catch (error: Exception) {
+                            pendingImport = null
+                            result.error("archive_picker", error.message, null)
+                        }
+                    }
+                }
                 call.method == "saveExport" -> chooseExportDestination(call, result, resources)
                 call.method != "pickFolder" -> result.notImplemented()
                 pendingPick != null -> result.error("busy", resources.getString(R.string.graph_folder_picker_busy), null)
@@ -113,9 +131,16 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
         try {
             val name = requireNotNull(call.argument<String>("name"))
             if (!validName(name)) throw DocumentFailure(R.string.graph_export_invalid_name)
-            val bytes = requireNotNull(call.argument<ByteArray>("bytes"))
+            val archive = call.argument<String>("archive")?.let {
+                val file = File(it).canonicalFile
+                require(file.parentFile?.parentFile == activity.cacheDir.canonicalFile &&
+                    file.parentFile?.name?.startsWith("pulse-export-") == true &&
+                    file.name == "Pulse.zip" && file.isFile)
+                file
+            }
+            val bytes = if (archive == null) requireNotNull(call.argument<ByteArray>("bytes")) else null
             val mime = requireNotNull(call.argument<String>("mime"))
-            pendingExport = Export(name, bytes, result, resources)
+            pendingExport = Export(name, bytes, archive, result, resources)
             activity.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = mime
@@ -128,6 +153,29 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
     }
 
     fun onActivityResult(request: Int, code: Int, data: Intent?): Boolean {
+        if (request == importRequestCode) {
+            val reply = pendingImport ?: return true
+            pendingImport = null
+            val uri = data?.data
+            if (code != Activity.RESULT_OK || uri == null) {
+                reply.success(null)
+                return true
+            }
+            Thread {
+                val target = File(activity.cacheDir, "pulse-import-${UUID.randomUUID()}.zip")
+                try {
+                    require(uri.scheme == "content")
+                    requireNotNull(resolver.openInputStream(uri)).use { source ->
+                        target.outputStream().use { source.copyTo(it) }
+                    }
+                    reply.success(target.path)
+                } catch (error: Exception) {
+                    target.delete()
+                    reply.error("archive_read", error.message, null)
+                }
+            }.start()
+            return true
+        }
         if (request == exportRequestCode) {
             val export = pendingExport ?: return true
             pendingExport = null
@@ -140,7 +188,13 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
                 try {
                     val output = resolver.openOutputStream(uri, "wt")
                         ?: throw DocumentFailure(R.string.graph_export_open_failed)
-                    output.use { it.write(export.bytes) }
+                    output.use { sink ->
+                        if (export.archive != null) {
+                            export.archive.inputStream().use { source -> source.copyTo(sink) }
+                        } else {
+                            sink.write(requireNotNull(export.bytes))
+                        }
+                    }
                     export.result.success(export.name)
                 } catch (error: Exception) {
                     export.result.error("export_write", messageFor(export.resources, error, R.string.graph_export_write_failed), null)
@@ -172,6 +226,8 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
     }
 
     fun dispose() {
+        pendingImport?.success(null)
+        pendingImport = null
         pendingPick?.result?.success(null)
         pendingPick = null
         pendingExport?.result?.success(null)
@@ -234,6 +290,15 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
                 mapOf("name" to it.name, "type" to it.type, "modifiedAt" to it.modifiedAt)
             }
             "read" -> resolve(root, parts)?.let(::read)
+            "copyForArchive" -> {
+                val local = File(requireNotNull(call.argument<String>("destination"))).canonicalFile
+                require(local.parentFile?.parentFile == activity.cacheDir.canonicalFile &&
+                    local.parentFile?.name?.startsWith("pulse-export-") == true && local.createNewFile())
+                requireNotNull(resolver.openInputStream(requireEntry(root, parts).uri)).use { input ->
+                    local.outputStream().use { output -> input.copyTo(output) }
+                }
+                null
+            }
             "readBytes" -> {
                 val entry = requireEntry(root, parts)
                 val limit = call.argument<Int>("limit")
@@ -421,6 +486,7 @@ internal class GraphDocuments(private val activity: Activity, messenger: BinaryM
     private companion object {
         const val requestCode = 4839
         const val exportRequestCode = 4840
+        const val importRequestCode = 4841
         const val grantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_LAST_MODIFIED)
     }

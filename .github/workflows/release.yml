@@ -100,6 +100,8 @@ jobs:
               with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as output:
                   output.write(f'PULSE_ANDROID_KEYSTORE={key}\n')
           else:
+              with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as output:
+                  output.write('PULSE_ANDROID_TEST_BUILD=1\n')
               print('::warning::Android APK uses a temporary debug signing key. Do not distribute it as a stable release.')
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
               output.write(f'signing={signing}\n')
@@ -121,7 +123,13 @@ jobs:
         run: |
           mkdir -p dist
           suffix=''
-          if [[ "$SIGNING" == 'test' ]]; then suffix='-test'; fi
+          if [[ "$SIGNING" == 'test' ]]; then
+            suffix='-test'
+          else
+            signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+            cert="$("$signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}')"
+            test "$cert" = "$(tr -d '\r\n' < tool/updates/android-cert.sha256)"
+          fi
           cp build/app/outputs/flutter-apk/app-release.apk "dist/Pulse-${RELEASE_VERSION}-android${suffix}.apk"
           printf 'Android signing: **%s**\n' "$SIGNING" >> "$GITHUB_STEP_SUMMARY"
 
@@ -186,6 +194,9 @@ jobs:
         run: |
           app='build/macos/Build/Products/Release/Pulse.app'
           test -d "$app"
+          test -d "$app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app/Contents/Info.plist")" = "$(tr -d '\r\n' < tool/updates/macos-public-key.txt)"
+          codesign --verify --deep --strict "$app"
           lipo -archs "$app/Contents/MacOS/Pulse"
           mkdir -p dist
           ditto -c -k --sequesterRsrc --keepParent "$app" "dist/Pulse-${RELEASE_VERSION}-macos-adhoc.zip"
@@ -276,7 +287,7 @@ jobs:
               echo 'Refusing to replace assets of an already published release.' >&2
               exit 1
             }
-            for name in "Pulse-${RELEASE_VERSION}-android.apk" "Pulse-${RELEASE_VERSION}-android-test.apk" "windows-appcast.xml"; do
+            for name in "Pulse-${RELEASE_VERSION}-android.apk" "Pulse-${RELEASE_VERSION}-android-test.apk" "windows-appcast.xml" "macos-appcast.xml"; do
               if [[ ! -f "dist/$name" ]] && jq -e --arg name "$name" '.assets[] | select(.name == $name)' release.json >/dev/null; then
                 gh release delete-asset "$RELEASE_TAG" "$name" --yes
               fi

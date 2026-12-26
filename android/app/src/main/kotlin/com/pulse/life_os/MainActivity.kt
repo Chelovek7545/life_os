@@ -10,11 +10,22 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private lateinit var graphDocuments: GraphDocuments
     private var syncDevice: MethodChannel? = null
+    private var updates: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         graphDocuments = GraphDocuments(this, messenger)
+        updates = MethodChannel(messenger, "pulse/android_updates").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "version") {
+                    result.success(mapOf(
+                        "version" to "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}",
+                        "permanent" to BuildConfig.PERMANENT_SIGNING
+                    ))
+                } else result.notImplemented()
+            }
+        }
         syncDevice = MethodChannel(messenger, "pulse/sync_device").apply {
             setMethodCallHandler { call, result ->
                 if (call.method == "name") result.success(syncDeviceName())
@@ -44,6 +55,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        updates?.setMethodCallHandler(null)
+        updates = null
         syncDevice?.setMethodCallHandler(null)
         syncDevice = null
         if (::graphDocuments.isInitialized) graphDocuments.dispose()

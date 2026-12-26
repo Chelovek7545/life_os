@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
-import 'package:life_os/core/updates/windows_release.dart';
-import 'package:life_os/core/updates/windows_update_service.dart';
+import 'package:life_os/core/updates/pulse_release.dart';
+import 'package:life_os/core/updates/app_update_service.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-Future<void> showWindowsUpdateDialog(
+Future<void> showAppUpdateDialog(
   BuildContext context,
-  WindowsUpdateService service,
+  AppUpdateService service,
 ) async {
   final download = await showDialog<bool>(
     context: context,
@@ -30,7 +30,7 @@ Future<void> showWindowsUpdateDialog(
 
 class _UpdateDialog extends StatefulWidget {
   const _UpdateDialog(this.service);
-  final WindowsUpdateService service;
+  final AppUpdateService service;
 
   @override
   State<_UpdateDialog> createState() => _UpdateDialogState();
@@ -40,12 +40,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   late Future<UpdateResult> _check = widget.service.check();
   bool _linkFailed = false;
 
-  Future<void> _openRelease() async {
+  Future<void> _openRelease(Uri release) async {
     try {
-      if (await launchUrl(
-        latestPulseRelease,
-        mode: LaunchMode.externalApplication,
-      )) {
+      if (await launchUrl(release, mode: LaunchMode.externalApplication)) {
         return;
       }
     } catch (_) {
@@ -63,6 +60,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       final status = done
           ? snapshot.data?.status ?? UpdateStatus.unavailable
           : null;
+      final release = widget.service.android && status == UpdateStatus.manual
+          ? latestPulseRelease.resolve('tag/v${snapshot.data!.version}')
+          : latestPulseRelease;
       final (icon, title, message) = switch (status) {
         null => (Icons.sync_rounded, l.updatesChecking, l.updatesCheckingHelp),
         UpdateStatus.current => (
@@ -78,7 +78,16 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         UpdateStatus.manual => (
           Icons.new_releases_outlined,
           l.updatesAvailable,
-          l.updatesManualHelp,
+          !widget.service.android
+              ? l.updatesManualHelp
+              : widget.service.permanentSigning
+              ? l.updatesAndroidHelp
+              : l.updatesAndroidTestHelp,
+        ),
+        UpdateStatus.noApk => (
+          Icons.hourglass_empty_rounded,
+          l.updatesAndroidPending,
+          l.updatesAndroidPendingHelp,
         ),
         UpdateStatus.offline => (
           Icons.wifi_off_rounded,
@@ -183,7 +192,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 if (_linkFailed) ...[
                   const SizedBox(height: 8),
                   SelectableText(
-                    latestPulseRelease.toString(),
+                    release.toString(),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -201,7 +210,8 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                     if (status == UpdateStatus.available ||
                         status == UpdateStatus.manual)
                       TextButton(onPressed: close, child: Text(l.updatesLater)),
-                    if (status == UpdateStatus.current)
+                    if (status == UpdateStatus.current ||
+                        status == UpdateStatus.noApk)
                       FilledButton(
                         onPressed: close,
                         child: Text(l.updatesDone),
@@ -215,7 +225,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                     if (status == UpdateStatus.manual ||
                         status == UpdateStatus.invalid)
                       OutlinedButton.icon(
-                        onPressed: _openRelease,
+                        onPressed: () => _openRelease(release),
                         icon: const Icon(Icons.open_in_new, size: 16),
                         label: Text(l.updatesOpen),
                       ),

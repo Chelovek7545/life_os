@@ -8,7 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:life_os/app.dart';
 import 'package:life_os/app/dependency_container.dart';
 import 'package:life_os/core/database/database_storage.dart';
+import 'package:life_os/core/database/database_backups.dart';
+import 'package:life_os/core/database/pulse_archive.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/features/settings/database_backup_settings.dart';
+import 'package:life_os/features/sync/data/sync_network_settings.dart';
 import 'package:life_os/features/settings/windows_graph_preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/l10n/app_localizations.dart';
@@ -32,13 +36,36 @@ bool get _canChooseDatabase =>
         defaultTargetPlatform == TargetPlatform.linux);
 
 Future<DependencyContainer> _initializeApp({String? databasePath}) async {
+  Future<void> pauseSync() async {
+    const network = AppSyncNetworkSettings();
+    final current = await network.read();
+    await network.write((address: current.address, listening: false));
+  }
+
+  final preferences = await SharedPreferences.getInstance();
+  if (!kIsWeb &&
+      databasePath == null &&
+      PulseArchive.needsStartup(preferences)) {
+    try {
+      await PulseArchive.applyPending(
+        preferences,
+        await DatabaseStorage.forRecovery(),
+        pauseSync,
+      );
+    } catch (error, stack) {
+      Error.throwWithStackTrace(ArchiveImportFailure(error), stack);
+    }
+  }
   final legacyGraphPreferences = await legacyWindowsGraphPreferences(
-    await SharedPreferences.getInstance(),
+    preferences,
   );
   await SettingsService.init();
   final databaseStorage = kIsWeb
       ? null
-      : await DatabaseStorage.prepare(existingPath: databasePath);
+      : await DatabaseStorage.prepare(
+          existingPath: databasePath,
+          pauseSync: pauseSync,
+        );
   final container = DependencyContainer(
     databaseStorage: databaseStorage,
     legacyGraphPreferences: legacyGraphPreferences,
@@ -52,8 +79,8 @@ Future<DependencyContainer> _initializeApp({String? databasePath}) async {
     } catch (cleanupError) {
       debugPrint('Startup cleanup failed: $cleanupError');
     }
-    final cause = error is DriftRemoteException ? error.remoteCause : error;
-    if (cause is DatabaseFileUnavailable) {
+    final cause = DatabaseStorage.causeOf(error);
+    if (cause is DatabaseFileUnavailable || cause is MigrationFailure) {
       Error.throwWithStackTrace(cause, stack);
     }
     if (databaseStorage != null &&
@@ -89,6 +116,21 @@ class _StartupFailure extends StatefulWidget {
 class _StartupFailureState extends State<_StartupFailure> {
   Future<DependencyContainer?>? _retry;
 
+  Future<void> _recover(BuildContext context) async {
+    try {
+      final storage = await DatabaseStorage.forRecovery();
+      if (!context.mounted) return;
+      final selected = await showDatabaseBackups(
+        context,
+        storage,
+        recovery: true,
+      );
+      if (mounted && selected) setState(() => _retry = _initializeApp());
+    } catch (error) {
+      if (mounted) setState(() => _retry = Future.error(error));
+    }
+  }
+
   Future<DependencyContainer?> _chooseDatabase(String confirmLabel) async {
     final file = await openFile(
       acceptedTypeGroups: const [
@@ -119,7 +161,16 @@ class _StartupFailureState extends State<_StartupFailure> {
           builder: (context) {
             final l10n = context.l10n;
             final String errorText;
-            if (error is DatabaseFileUnavailable) {
+            if (error is ArchiveImportFailure) {
+              errorText = '${l10n.archiveFailed}\n$error';
+            } else if (error is MigrationFailure) {
+              errorText = [
+                error.backupReady
+                    ? l10n.dbMigrationFailed
+                    : l10n.dbMigrationBlocked,
+                error.toString(),
+              ].join('\n');
+            } else if (error is DatabaseFileUnavailable) {
               final message = switch (error.reason) {
                 DatabaseFileFailure.inaccessible => l10n.databaseInaccessible,
                 DatabaseFileFailure.invalidPath => l10n.databaseInvalidPath,
@@ -142,6 +193,12 @@ class _StartupFailureState extends State<_StartupFailure> {
                     children: [
                       Text(l10n.startupFailed),
                       SelectableText(errorText),
+                      if (!kIsWeb)
+                        OutlinedButton.icon(
+                          onPressed: retrying ? null : () => _recover(context),
+                          icon: const Icon(Icons.restore),
+                          label: Text(l10n.backups),
+                        ),
                       if (_canChooseDatabase &&
                           (error is DatabaseFileUnavailable ||
                               widget.error is DatabaseFileUnavailable))

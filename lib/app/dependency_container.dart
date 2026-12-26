@@ -49,7 +49,10 @@ import 'package:telegram_plugin/telegram_plugin.dart' show LocalBotService;
 import 'package:life_os/features/settings/telegram_settings_adapter.dart';
 import 'package:life_os/core/database/database.dart';
 import 'package:life_os/core/database/database_storage.dart';
+import 'package:life_os/core/database/pulse_archive.dart';
+import 'dart:io' show Directory, File;
 import 'package:life_os/features/settings/database_storage_settings.dart';
+import 'package:life_os/features/settings/database_backup_settings.dart';
 import 'package:life_os/features/tasks/data/telegram_task_queries.dart';
 import 'package:life_os/features/lifegraph/data/graph_positions_repository.dart';
 import 'package:life_os/features/lifegraph/data/graph_notes_repository.dart';
@@ -471,6 +474,16 @@ class DependencyContainer {
                 builder: (_) =>
                     DatabaseStorageSettings(storage: databaseStorage),
               ),
+              PluginSettingsContribution(
+                id: 'database.backups.settings',
+                title: 'Резервные копии',
+                localizedTitle: (context) => context.l10n.backups,
+                builder: (_) => DatabaseBackupSettings(
+                  storage: databaseStorage,
+                  exportArchive: (temp) =>
+                      _exportArchive(databaseStorage, temp),
+                ),
+              ),
             ],
           ),
           ui,
@@ -611,6 +624,26 @@ class DependencyContainer {
   }
 
   Future<void> dispose() => _disposal ??= _dispose();
+
+  Future<File> _exportArchive(DatabaseStorage storage, Directory temp) async {
+    await flushForUpdate();
+    final graph = graphStorageRepository;
+    return projectResourcesRepository.withResourceSync(
+      () => graph.withSyncStorage(() async {
+        if (graph.state.error != null) throw StateError(graph.state.error!);
+        final files = graph.files;
+        return PulseArchive.export(
+          storage: storage,
+          temporary: temp,
+          files: files,
+          copyShared: files is AndroidGraphFiles ? files.copyForArchive : null,
+          root: graph.state.vaultPath,
+          folders: graph.folders,
+          prefs: await SharedPreferences.getInstance(),
+        );
+      }),
+    );
+  }
 
   /// Complete queued writes before an update installer is allowed to start.
   Future<void> flushForUpdate() async {

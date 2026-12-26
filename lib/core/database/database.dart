@@ -5,6 +5,7 @@ import 'package:tasks_api/tasks_api.dart' show TaskStatus;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'dart:io';
+import 'database_backups.dart';
 import 'sync_tables.dart';
 import 'resource_tables.dart';
 
@@ -176,7 +177,16 @@ class HabitEntries extends Table {
 )
 class AppDatabase extends _$AppDatabase {
   // Конструктор
-  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+  AppDatabase([QueryExecutor? executor, this.backups])
+    : super(executor ?? _openConnection());
+  final DatabaseBackups? backups;
+
+  Future<void> checkIntegrity() async {
+    final check = await customSelect('PRAGMA integrity_check').get();
+    if (check.length != 1 || check.single.data.values.first != 'ok') {
+      throw StateError('SQLite integrity check failed');
+    }
+  }
 
   //Чтобы сохранялась 1 миллисекунда которую я добавляю
   @override
@@ -243,7 +253,34 @@ class AppDatabase extends _$AppDatabase {
         }
         // Старая сборка могла снизить user_version при открытии новой схемы.
         // Проверяем существующие столбцы и оставляем их данные на месте.
-        await transaction(() => _upgrade(m, from));
+        final files = await customSelect('PRAGMA database_list').get();
+        final path = files
+            .firstWhere((row) => row.read<String>('name') == 'main')
+            .read<String>('file');
+        final archive = path.isEmpty
+            ? null
+            : backups ?? DatabaseBackups(path, File(path).parent);
+        DatabaseBackup? snapshot;
+        try {
+          snapshot = await archive?.create(
+            BackupKind.migration,
+            expectedVersion: from,
+          );
+          await transaction(() async {
+            await _upgrade(m, from);
+            await checkIntegrity();
+            // Keep the marker and schema atomic even if killed before Drift
+            // writes the same version after returning from onUpgrade.
+            await customStatement('PRAGMA user_version = $to');
+          });
+        } catch (error, stack) {
+          if (archive == null) rethrow;
+          Error.throwWithStackTrace(
+            MigrationFailure(error, backupReady: snapshot != null),
+            stack,
+          );
+        }
+        if (snapshot != null) await archive!.rotate(snapshot);
       },
     );
   }

@@ -5,9 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:life_os/core/updates/windows_release.dart';
+import 'package:life_os/core/updates/pulse_release.dart';
 import 'package:life_os/core/updates/update_scope.dart';
-import 'package:life_os/core/updates/windows_update_service.dart';
+import 'package:life_os/core/updates/app_update_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -52,13 +52,13 @@ void main() {
   test(
     'automatic checking preference survives restart, manual check stays available',
     () async {
-      final first = WindowsUpdateService();
+      final first = AppUpdateService();
       await first.initialize('ru');
       expect(calls.first.arguments, {'automatic': true, 'language': 'ru'});
       await first.setAutomatic(false);
       first.dispose();
-      final second = WindowsUpdateService(
-        releases: WindowsReleaseCheck(
+      final second = AppUpdateService(
+        releases: PulseReleaseCheck(
           client: () => MockClient(
             (request) async => request.url == latestPulseRelease
                 ? http.Response(
@@ -81,7 +81,7 @@ void main() {
   );
 
   test('cancelled preparation never shuts down the app', () async {
-    final service = WindowsUpdateService();
+    final service = AppUpdateService();
     await service.initialize('ru');
     var stopped = false;
     service.prepareForUpdate = () async => false;
@@ -98,7 +98,7 @@ void main() {
   test(
     'shutdown waits for resource disposal and an installer error unlocks the UI',
     () async {
-      final service = WindowsUpdateService();
+      final service = AppUpdateService();
       await service.initialize('ru');
       service.prepareForUpdate = () async {
         service.lockInteraction();
@@ -127,7 +127,7 @@ void main() {
   test(
     'failed preparation releases the UI and never grants installation',
     () async {
-      final service = WindowsUpdateService();
+      final service = AppUpdateService();
       await service.initialize('ru');
       service.prepareForUpdate = () async {
         service.lockInteraction();
@@ -147,7 +147,7 @@ void main() {
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = null;
-    final service = WindowsUpdateService();
+    final service = AppUpdateService();
     Widget tree(bool blocked) => UpdateScope(
       service: service,
       child: UpdateBlocker(blocked: blocked, child: const SizedBox()),
@@ -164,7 +164,7 @@ void main() {
   test(
     'failed shutdown reports an error instead of granting window closure',
     () async {
-      final service = WindowsUpdateService();
+      final service = AppUpdateService();
       await service.initialize('en');
       service.lockInteraction();
       service.shutdownForUpdate = () async {

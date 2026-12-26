@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -9,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import 'database.dart';
+import 'database_backups.dart';
 
 enum DatabaseFileFailure {
   inaccessible,
@@ -48,11 +50,25 @@ class DatabaseFolderConflict {
 }
 
 class DatabaseStorage {
+  static Object causeOf(Object error) {
+    while (error is DriftRemoteException) {
+      error = error.remoteCause;
+    }
+    return error;
+  }
+
   DatabaseStorage._(this._preferences, this.defaultDirectory) {
     final saved = _preferences.getString(_key);
     if (saved == null) return;
     final state = jsonDecode(saved) as Map<String, dynamic>;
     _configuredPath = state['active'] as String?;
+    // The app container may move after an iOS update.
+    final name = state['documentsFile'] as String?;
+    if (name != null && p.isRelative(name) && name.endsWith('.sqlite')) {
+      final path = p.normalize(p.join(defaultDirectory.path, name));
+      if (p.isWithin(defaultDirectory.path, path)) _configuredPath = path;
+    }
+    _history = state['history'] as String?;
     _pendingDirectory = state['pending'] as String?;
     _pendingFileName = state['pendingFile'] as String?;
     _replaceVersion = state['replaceVersion'] as String?;
@@ -63,6 +79,7 @@ class DatabaseStorage {
   final SharedPreferences _preferences;
   final Directory defaultDirectory;
   String? _configuredPath;
+  String? _history;
   String? _pendingDirectory;
   String? _pendingFileName;
   String? _replaceVersion;
@@ -83,9 +100,111 @@ class DatabaseStorage {
 
   String? get moveError => _moveError;
 
+  DatabaseBackups get backups => _backupsAt(activePath);
+  DatabaseBackups _backupsAt(String path) => DatabaseBackups(
+    path,
+    defaultDirectory,
+    preferences: _preferences,
+    history: path == activePath ? _history : null,
+  );
+
+  String get _restoreKey => 'sqlite.restore.${backups.history}';
+  String? get pendingRestore => _preferences.getString(_restoreKey);
+
+  bool get importPending =>
+      _preferences.containsKey('pulse.archive.pending.v1');
+
+  Future<void> validateImport(File file) async {
+    if (pendingRestore != null || pendingPath != null) {
+      throw StateError('Another restore is pending');
+    }
+    final db = _openAt(file.path, mustExist: true, validate: true);
+    try {
+      await db.checkIntegrity();
+      await (db.select(db.tasks)..limit(1)).get();
+      await (db.select(db.projects)..limit(1)).get();
+      await (db.select(db.tags)..limit(1)).get();
+    } finally {
+      await db.close();
+    }
+  }
+
+  Future<void> activateImport(File file) async {
+    await _requireDatabase(file.path);
+    await _save(active: file.path, pending: null);
+  }
+
+  Future<void> scheduleRestore(String? path) async {
+    if (path != null) {
+      if (pendingPath != null || importPending) {
+        throw StateError('Database move or import pending');
+      }
+      await backups.find(path);
+    }
+    final saved = path == null
+        ? await _preferences.remove(_restoreKey)
+        : await _preferences.setString(_restoreKey, path);
+    if (!saved) throw StateError('Restore request was not saved');
+  }
+
+  /// Also works when opening the active database failed. No migration, pending
+  /// move or file creation is performed while presenting recovery choices.
+  static Future<DatabaseStorage> forRecovery({
+    Directory? defaultDirectory,
+  }) async {
+    return DatabaseStorage._(
+      await SharedPreferences.getInstance(),
+      defaultDirectory ?? await defaultDatabaseDirectory(),
+    );
+  }
+
+  /// Called only during startup before plugins or the live database are opened.
+  Future<void> restore(
+    String path, {
+    required Future<void> Function() pauseSync,
+  }) async {
+    final archive = backups;
+    final source = File(activePath);
+    final parent = await source.parent.exists()
+        ? source.parent
+        : defaultDirectory;
+    final candidate = File(
+      p.join(parent.path, 'tasks-restored-${const Uuid().v4()}.sqlite'),
+    );
+    await archive.stage(path, candidate, databaseSchemaVersion);
+    try {
+      final db = AppDatabase(
+        NativeDatabase.createInBackground(candidate),
+        DatabaseBackups(
+          candidate.path,
+          defaultDirectory,
+          preferences: _preferences,
+          history: archive.history,
+        ),
+      );
+      try {
+        await db.checkIntegrity();
+        await (db.select(db.tasks)..limit(1)).get();
+      } finally {
+        await db.close();
+      }
+      await archive.preserveCurrent();
+      await pauseSync();
+      await _save(
+        active: candidate.path,
+        pending: null,
+        history: archive.history,
+      );
+    } catch (error, stack) {
+      if (await candidate.exists()) await candidate.delete();
+      Error.throwWithStackTrace(causeOf(error), stack);
+    }
+  }
+
   static Future<DatabaseStorage> prepare({
     Directory? defaultDirectory,
     String? existingPath,
+    Future<void> Function()? pauseSync,
   }) async {
     final preferences = await SharedPreferences.getInstance();
     if (preferences.containsKey(_key)) await preferences.reload();
@@ -102,12 +221,20 @@ class DatabaseStorage {
         );
       }
       storage
+        .._history = null
         .._configuredPath = p.normalize(existingPath)
         .._pendingDirectory = null
         .._pendingFileName = null
         .._replaceVersion = null
         .._useExisting = false
         .._recovering = true;
+    }
+    if (existingPath == null && storage.pendingRestore != null) {
+      final request = storage.pendingRestore!;
+      if (pauseSync == null) throw StateError('Restore requires stopped sync');
+      // Consume before processing, so an interrupted startup cannot replay it.
+      await storage.scheduleRestore(null);
+      await storage.restore(request, pauseSync: pauseSync);
     }
     if (storage._configuredPath != null) {
       await _requireDatabase(storage.activePath);
@@ -130,7 +257,7 @@ class DatabaseStorage {
     );
   }
 
-  static AppDatabase _openAt(
+  AppDatabase _openAt(
     String path, {
     required bool mustExist,
     bool validate = false,
@@ -141,6 +268,7 @@ class DatabaseStorage {
         if (mustExist) await _requireDatabase(path);
         return NativeDatabase.createInBackground(File(path), setup: setup);
       }),
+      _backupsAt(path),
     );
   }
 
@@ -205,6 +333,9 @@ class DatabaseStorage {
     DatabaseFolderConflict? conflict,
     DatabaseFolderAction? action,
   }) async {
+    if (directory != null && (pendingRestore != null || importPending)) {
+      throw StateError('Restore pending');
+    }
     if (directory == null) {
       await _save(active: _configuredPath, pending: null);
       _moveError = null;
@@ -283,15 +414,20 @@ class DatabaseStorage {
       await _requireAvailable(path);
       await _copyDatabase(source, path);
     }
-    await _save(active: path, pending: null);
+    await _save(
+      active: path,
+      pending: null,
+      history: _useExisting ? null : backups.history,
+    );
   }
 
-  static Future<void> _copyDatabase(String source, String path) async {
+  Future<void> _copyDatabase(String source, String path) async {
     await _requireDatabase(source);
     final destination = await File(path).create(exclusive: true);
     try {
       final database = AppDatabase(
         NativeDatabase.createInBackground(File(source)),
+        _backupsAt(source),
       );
       try {
         // SQLite includes committed WAL pages in the snapshot.
@@ -310,7 +446,7 @@ class DatabaseStorage {
     }
   }
 
-  static Future<void> _replaceDatabase(
+  Future<void> _replaceDatabase(
     String source,
     String path,
     String version,
@@ -373,22 +509,30 @@ class DatabaseStorage {
   Future<void> _save({
     required String? active,
     required String? pending,
+    String? history,
     String? fileName,
     String? replaceVersion,
     bool useExisting = false,
   }) async {
+    final nextHistory = history ?? (active == activePath ? _history : null);
     final saved = await _preferences.setString(
       _key,
       jsonEncode({
         'active': active,
+        if (Platform.isIOS &&
+            active != null &&
+            p.isWithin(defaultDirectory.path, active))
+          'documentsFile': p.relative(active, from: defaultDirectory.path),
+        'history': ?nextHistory,
         'pending': pending,
-        if (fileName != null) 'pendingFile': fileName,
-        if (replaceVersion != null) 'replaceVersion': replaceVersion,
+        'pendingFile': ?fileName,
+        'replaceVersion': ?replaceVersion,
         if (useExisting) 'import': true,
       }),
     );
     if (!saved) throw StateError('Не удалось сохранить расположение SQLite.');
     _configuredPath = active;
+    _history = nextHistory;
     _pendingDirectory = pending;
     _pendingFileName = fileName;
     _replaceVersion = replaceVersion;
@@ -423,6 +567,13 @@ class DatabaseStorage {
   }
 
   static Future<void> _requireDatabase(String path) async {
+    if (DatabaseBackup.isSnapshot(path)) {
+      throw DatabaseFileUnavailable(
+        'Откройте копию через «Резервные копии»',
+        path,
+        reason: DatabaseFileFailure.invalidPath,
+      );
+    }
     final stat = await FileStat.stat(path);
     if (stat.type != FileSystemEntityType.file || stat.size < 100) {
       throw DatabaseFileUnavailable('Файл базы данных недоступен', path);
