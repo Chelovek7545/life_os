@@ -2,7 +2,7 @@ name: life_os
 description: "Pulse is a local-first planner for tasks, projects, goals, habits and notes."
 publish_to: 'none'
 
-version: 0.2.0+2
+version: 0.2.5+3
 
 environment:
   sdk: ^3.12.0
