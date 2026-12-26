@@ -327,6 +327,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
+    await tester.pumpAndSettle();
     final preview = find.byWidgetPredicate((widget) => widget is Markdown);
     final state = tester.state<ScrollableState>(
       find.descendant(of: preview, matching: find.byType(Scrollable)).first,
@@ -671,6 +673,8 @@ void main() {
         expect(saved.projects, [project.id]);
         expect(saved.source, contains('rating: 4.5 # keep'));
         expect(saved.body, '# Body');
+        // A standalone dialog closes on save.
+        expect(find.byType(MarkdownNoteEditor), findsNothing);
         await tester.pumpWidget(
           app(
             ProjectDetailsPanel(
@@ -696,6 +700,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(MarkdownNoteEditor), findsOneWidget);
         // Changing only the raw YAML updates the reverse project index on save.
+        await tester.tap(find.widgetWithText(TextButton, 'Редактирование'));
+        await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const ValueKey('resource-note-body')),
           saved.withProjects([]),
@@ -703,8 +709,9 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Сохранить'));
         await tester.pumpAndSettle();
-        expect(find.text('Linked'), findsNothing);
         expect(model.notesForProject(project.id), isEmpty);
+        expect(find.byType(MarkdownNoteEditor), findsNothing);
+        expect(find.text('Linked'), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         model.dispose();

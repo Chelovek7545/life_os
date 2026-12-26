@@ -267,7 +267,7 @@ void main() {
           note.absolutePath,
           '[child](Folder/Child.md) [photo](../Attachments/old.png)',
         );
-        final newFolder = p.join(folder, '..', 'Renamed');
+        final newFolder = p.normalize(p.join(folder, '..', 'Renamed'));
         await Directory(folder).rename(newFolder);
         await vault.remapNoteReferences(folder, p.normalize(newFolder));
         expect(

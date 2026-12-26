@@ -1581,7 +1581,17 @@ class _NotePane extends StatelessWidget {
             header: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [_header(overlay: true), ?overlayContent],
+              children: [
+                _header(overlay: true),
+                if (overlayContent != null)
+                  Flexible(
+                    child: SingleChildScrollView(
+                      primary: false,
+                      physics: const ClampingScrollPhysics(),
+                      child: overlayContent!,
+                    ),
+                  ),
+              ],
             ),
             builder: overlayBuilder!,
           )
@@ -1624,52 +1634,59 @@ class _PreviewViewportState extends State<_PreviewViewport> {
   @override
   Widget build(BuildContext context) {
     _measure();
-    return Stack(
-      children: [
-        Positioned.fill(child: widget.builder(_headerHeight)),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: _headerHeight + 24,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              key: const ValueKey('note-preview-overlay-gradient'),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    AppColors.surfaceContainerLow,
-                    AppColors.surfaceContainerLow.withValues(alpha: .96),
-                    AppColors.surfaceContainerLow.withValues(alpha: .75),
-                    AppColors.surfaceContainerLow.withValues(alpha: 0),
-                  ],
-                  stops: [
-                    0,
-                    .5,
-                    math.max(.5, _headerHeight / (_headerHeight + 24)),
-                    1,
-                  ],
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        children: [
+          Positioned.fill(child: widget.builder(_headerHeight)),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: _headerHeight + 24,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                key: const ValueKey('note-preview-overlay-gradient'),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      AppColors.surfaceContainerLow,
+                      AppColors.surfaceContainerLow.withValues(alpha: .96),
+                      AppColors.surfaceContainerLow.withValues(alpha: .75),
+                      AppColors.surfaceContainerLow.withValues(alpha: 0),
+                    ],
+                    stops: [
+                      0,
+                      .5,
+                      math.max(.5, _headerHeight / (_headerHeight + 24)),
+                      1,
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        Align(
-          alignment: Alignment.topCenter,
-          child: NotificationListener<SizeChangedLayoutNotification>(
-            onNotification: (_) {
-              _measure();
-              return false;
-            },
-            child: SizeChangedLayoutNotifier(
-              key: _headerKey,
-              child: widget.header,
+          Align(
+            alignment: Alignment.topCenter,
+            child: NotificationListener<SizeChangedLayoutNotification>(
+              onNotification: (_) {
+                _measure();
+                return false;
+              },
+              child: SizeChangedLayoutNotifier(
+                key: _headerKey,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: constraints.maxHeight * .68,
+                  ),
+                  child: widget.header,
+                ),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

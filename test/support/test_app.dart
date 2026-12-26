@@ -91,10 +91,13 @@ Future<void> disposeTestApp(
   final closing = container.dispose().then((_) {
     closed = true;
   });
-  for (var i = 0; i < 100 && !closed; i++) {
+  // Pump scheduled UI work while allowing file watchers and SQLite to finish
+  // in real time. An iteration count measured roughly 100 ms on a fast runner.
+  final elapsed = Stopwatch()..start();
+  while (!closed && elapsed.elapsed < const Duration(seconds: 10)) {
     await tester.pump(const Duration(milliseconds: 10));
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
     );
   }
   expect(closed, isTrue, reason: 'All app resources must finish closing.');
