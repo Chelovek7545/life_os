@@ -729,14 +729,21 @@ void main() {
           ),
           null,
         );
-        for (var index = 0; index < 200 && model.notes.length < 4; index++) {
-          await Future<void>.delayed(const Duration(milliseconds: 15));
-        }
       });
+      // The drop handler processes files asynchronously. Keep pumping frames
+      // while real file I/O and attachment validation finish on slower runners.
+      final dropWait = Stopwatch()..start();
+      while (model.notes.length < 4 &&
+          dropWait.elapsed < const Duration(seconds: 15)) {
+        await tester.pump(const Duration(milliseconds: 15));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 15)),
+        );
+      }
+      expect(model.notes, hasLength(4));
       await _until(tester, find.text('Недопустимые данные'));
       await _until(tester, find.text('42'));
       expect(model.notes.first.position, expected);
-      expect(model.notes, hasLength(4));
       expect(model.notes[1].position, expected + const Offset(32, 32));
       expect(model.notes.first.source!.path, contains('Attachments'));
       expect(
@@ -760,7 +767,8 @@ void main() {
         await model.reloadCanvasBoard();
         reloaded = true;
       })();
-      for (var index = 0; index < 100 && !reloaded; index++) {
+      final reloadWait = Stopwatch()..start();
+      while (!reloaded && reloadWait.elapsed < const Duration(seconds: 10)) {
         await tester.pump(const Duration(milliseconds: 10));
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 5)),
