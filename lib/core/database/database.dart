@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:drift/native.dart';
 import 'package:habits_api/habits_api.dart';
 import 'package:drift/drift.dart';
 import 'package:tasks_api/tasks_api.dart' show TaskStatus;
@@ -6,7 +6,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'dart:io';
 import 'database_backups.dart';
-import 'database_platform.dart';
 import 'sync_tables.dart';
 import 'resource_tables.dart';
 
@@ -258,7 +257,7 @@ class AppDatabase extends _$AppDatabase {
         final path = files
             .firstWhere((row) => row.read<String>('name') == 'main')
             .read<String>('file');
-        final archive = kIsWeb || path.isEmpty
+        final archive = path.isEmpty
             ? null
             : backups ?? DatabaseBackups(path, File(path).parent);
         DatabaseBackup? snapshot;
@@ -400,10 +399,10 @@ Future<Directory> defaultDatabaseDirectory() =>
     getApplicationDocumentsDirectory();
 
 LazyDatabase _openConnection() {
-  return LazyDatabase(
-    () => openDefaultDatabase(() async {
-      final dbFolder = await defaultDatabaseDirectory();
-      return File(p.join(dbFolder.path, databaseFileName));
-    }),
-  );
+  return LazyDatabase(() async {
+    final dbFolder = await defaultDatabaseDirectory();
+    final file = File(p.join(dbFolder.path, databaseFileName));
+
+    return NativeDatabase.createInBackground(file);
+  });
 }

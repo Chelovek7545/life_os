@@ -69,9 +69,6 @@ jobs:
           - platform: ios
             runs-on: macos-latest
             build-command: 'flutter build ios --debug --no-codesign'
-          - platform: web
-            runs-on: ubuntu-latest
-            build-command: 'flutter build web --release'
 
     steps:
       - name: Checkout repository
@@ -100,10 +97,6 @@ jobs:
       - name: Install system deps (SQLite)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
-
-      - name: Prepare SQLite and Drift worker
-        if: matrix.platform == 'web'
-        run: dart run tool/ci/prepare_web.dart
 
       - name: Build ${{ matrix.platform }}
         run: ${{ matrix.build-command }}

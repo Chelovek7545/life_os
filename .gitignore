@@ -55,5 +55,3 @@ __pycache__/
 .superdesign/
 docs/design/beginner-home-concept.png
 docs/design/beginner-home-concept.prompt.txt
-/web/drift_worker.js*
-/web/sqlite3.wasm

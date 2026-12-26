@@ -5,9 +5,8 @@ import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
-
-import 'database_platform.dart';
 
 enum BackupKind { migration, manual, recovery }
 

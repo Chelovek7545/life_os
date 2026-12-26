@@ -8,11 +8,11 @@ import 'package:notes_api/notes_api.dart';
 import 'package:obsidian_plugin/obsidian_plugin.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
 import 'database.dart';
 import 'database_backups.dart';
-import 'database_platform.dart';
 import 'database_storage.dart';
 
 class ArchiveImportFailure implements Exception {
