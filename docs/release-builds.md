@@ -3,6 +3,7 @@
 Workflow `.github/workflows/release.yml` (Release builds) использует Flutter 3.44.0,
 версию из корневого `pubspec.yaml` и зависимости из `pubspec.lock`.
 Он собирает три платформы параллельно; ошибка одной не отменяет остальные.
+Для macOS используется macos-15-intel, чтобы не зависеть от очереди ARM runner.
 Проверки приложения остаются в отдельном Flutter CI.
 
 ## Первый пробный запуск
