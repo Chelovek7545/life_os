@@ -383,7 +383,9 @@ class DependencyContainer {
                 ResourceAttachmentTransfer(projectResourcesSync),
             data: taskSyncStore,
             conflictSessions: DriftConflictSessions(taskSyncStore),
-            secrets: syncSecrets ?? SecureSyncSecrets(),
+            secrets:
+                syncSecrets ??
+                SecureSyncSecrets(profile: databaseStorage?.syncProfile),
             options: syncOptions,
             deferNetworkStartup: true,
             dependencies: {

@@ -127,7 +127,10 @@ void main() {
       final root = SettingsService.graphStorageTarget.value.localPath;
       expect(p.isWithin(dir.path, root), isTrue);
       final after = counts(active.activePath);
-      expect(after, before);
+      expect(after, {
+        ...before,
+        if (before.containsKey('sync_cursors')) 'sync_cursors': 0,
+      });
       compareRows(original.path, active.activePath);
       final files = <String, int>{};
       var changed = 0;

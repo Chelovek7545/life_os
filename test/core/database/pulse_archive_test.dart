@@ -76,6 +76,93 @@ void main() {
   tearDown(() async {
     await dir.delete(recursive: true);
   });
+  Future<void> seedSync() async {
+    final db = storage.open();
+    try {
+      await db.customStatement(
+        "INSERT INTO sync_identities(dataset_id,device_id) VALUES('space','old')",
+      );
+      await db.customStatement(
+        "INSERT INTO sync_cursors(device_id,cursor) VALUES('peer',23)",
+      );
+      await db.customStatement(
+        "INSERT INTO sync_revisions(revision_id,body) VALUES('revision','original')",
+      );
+    } finally {
+      await db.close();
+    }
+  }
+
+  Future<void> checkSync(DatabaseStorage active, String id, int cursors) async {
+    final db = active.open();
+    try {
+      final identity = await db.select(db.syncIdentities).getSingle();
+      expect(identity.datasetId, 'space');
+      expect(identity.deviceId, id);
+      expect(await db.select(db.syncCursors).get(), hasLength(cursors));
+      expect((await db.select(db.syncRevisions).getSingle()).body, 'original');
+    } finally {
+      await db.close();
+    }
+  }
+
+  test(
+    'ZIP keeps history and gives each import an independent sync identity',
+    () async {
+      await seedSync();
+      final zip = await export();
+      final previous = await DatabaseStorage.prepare(defaultDirectory: dir);
+      String? last;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await PulseArchive.schedule(zip, storage, prefs);
+        await PulseArchive.applyPending(prefs, storage, () async {});
+        final id = storage.syncProfile!;
+        expect(id, isNot('old'));
+        expect(id, isNot(last));
+        last = id;
+        storage = await DatabaseStorage.prepare(defaultDirectory: dir);
+        expect(storage.syncProfile, id);
+        await checkSync(storage, id, 0);
+      }
+      await checkSync(previous, 'old', 1);
+    },
+  );
+
+  test(
+    'legacy ZIP only rebinds mismatched keys and pauses receiving once',
+    () async {
+      await seedSync();
+      final folder = await dir.createTemp('PulseImport-');
+      final copy = await File(
+        storage.activePath,
+      ).copy(p.join(folder.path, 'database.sqlite'));
+      await prefs.setString(
+        'database_storage_v1',
+        jsonEncode({'active': copy.path}),
+      );
+      var pauses = 0;
+      Future<void> repair(Future<String?> Function() current) async {
+        storage = await DatabaseStorage.prepare(defaultDirectory: dir);
+        await storage.repairLegacyImport(
+          readDeviceId: current,
+          pauseSync: () async {
+            pauses++;
+          },
+        );
+      }
+
+      await repair(() async => throw StateError('locked'));
+      await repair(() async => 'old');
+      await checkSync(storage, 'old', 1);
+      expect(pauses, 0);
+      await repair(() async => 'fresh-install');
+      final profile = storage.syncProfile!;
+      await repair(() async => 'fresh-install');
+      expect(storage.syncProfile, profile);
+      expect(pauses, 1);
+      await checkSync(storage, profile, 0);
+    },
+  );
   test(
     'full archive restores a new database, managed folders, file paths and portable settings',
     () async {

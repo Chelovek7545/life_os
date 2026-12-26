@@ -13,6 +13,7 @@ import 'package:life_os/core/database/pulse_archive.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/features/settings/database_backup_settings.dart';
 import 'package:life_os/features/sync/data/sync_network_settings.dart';
+import 'package:life_os/features/sync/data/secure_sync_secrets.dart';
 import 'package:life_os/features/settings/windows_graph_preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/l10n/app_localizations.dart';
@@ -66,6 +67,12 @@ Future<DependencyContainer> _initializeApp({String? databasePath}) async {
           existingPath: databasePath,
           pauseSync: pauseSync,
         );
+  if (const bool.fromEnvironment('ENABLE_SYNC', defaultValue: true)) {
+    await databaseStorage?.repairLegacyImport(
+      readDeviceId: SecureSyncSecrets().readDeviceId,
+      pauseSync: pauseSync,
+    );
+  }
   final container = DependencyContainer(
     databaseStorage: databaseStorage,
     legacyGraphPreferences: legacyGraphPreferences,

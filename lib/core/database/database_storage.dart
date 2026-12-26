@@ -69,6 +69,7 @@ class DatabaseStorage {
       if (p.isWithin(defaultDirectory.path, path)) _configuredPath = path;
     }
     _history = state['history'] as String?;
+    _syncProfile = state['syncProfile'] as String?;
     _pendingDirectory = state['pending'] as String?;
     _pendingFileName = state['pendingFile'] as String?;
     _replaceVersion = state['replaceVersion'] as String?;
@@ -80,6 +81,8 @@ class DatabaseStorage {
   final Directory defaultDirectory;
   String? _configuredPath;
   String? _history;
+  String? _syncProfile;
+  String? get syncProfile => _syncProfile;
   String? _pendingDirectory;
   String? _pendingFileName;
   String? _replaceVersion;
@@ -131,7 +134,57 @@ class DatabaseStorage {
 
   Future<void> activateImport(File file) async {
     await _requireDatabase(file.path);
-    await _save(active: file.path, pending: null);
+    final profile = const Uuid().v4();
+    final db = _openAt(file.path, mustExist: true, validate: true);
+    try {
+      // The archive carries history, never the source installation's keys.
+      // Keep revision authors intact and replay feeds under a fresh device ID.
+      await db.transaction(() async {
+        await db
+            .update(db.syncIdentities)
+            .write(SyncIdentitiesCompanion(deviceId: Value(profile)));
+        await db.delete(db.syncCursors).go();
+      });
+    } finally {
+      await db.close();
+    }
+    await _save(active: file.path, pending: null, syncProfile: profile);
+  }
+
+  /// Older ZIP imports inherited the sender's device ID. Only migrate the
+  /// managed import directory, never a manually selected database.
+  Future<void> repairLegacyImport({
+    required Future<String?> Function() readDeviceId,
+    required Future<void> Function() pauseSync,
+  }) async {
+    final file = File(activePath);
+    if (_syncProfile != null ||
+        _recovering ||
+        pendingPath != null ||
+        p.basename(file.path) != 'database.sqlite' ||
+        !p.equals(file.parent.parent.path, defaultDirectory.path) ||
+        !p.basename(file.parent.path).startsWith('PulseImport-')) {
+      return;
+    }
+    final db = open();
+    try {
+      final identity = await db.select(db.syncIdentities).getSingleOrNull();
+      if (identity == null) return;
+      try {
+        if (identity.deviceId ==
+            await readDeviceId().timeout(const Duration(seconds: 5))) {
+          return;
+        }
+      } catch (_) {
+        // A locked key store must neither rotate keys nor block offline use.
+        // The sync service reports unavailable credentials separately.
+        return;
+      }
+    } finally {
+      await db.close();
+    }
+    await pauseSync();
+    await activateImport(file);
   }
 
   Future<void> scheduleRestore(String? path) async {
@@ -222,6 +275,7 @@ class DatabaseStorage {
       }
       storage
         .._history = null
+        .._syncProfile = null
         .._configuredPath = p.normalize(existingPath)
         .._pendingDirectory = null
         .._pendingFileName = null
@@ -510,11 +564,15 @@ class DatabaseStorage {
     required String? active,
     required String? pending,
     String? history,
+    String? syncProfile,
     String? fileName,
     String? replaceVersion,
     bool useExisting = false,
   }) async {
     final nextHistory = history ?? (active == activePath ? _history : null);
+    final nextProfile =
+        syncProfile ??
+        (active == activePath || history != null ? _syncProfile : null);
     final saved = await _preferences.setString(
       _key,
       jsonEncode({
@@ -524,6 +582,7 @@ class DatabaseStorage {
             p.isWithin(defaultDirectory.path, active))
           'documentsFile': p.relative(active, from: defaultDirectory.path),
         'history': ?nextHistory,
+        'syncProfile': ?nextProfile,
         'pending': pending,
         'pendingFile': ?fileName,
         'replaceVersion': ?replaceVersion,
@@ -533,6 +592,7 @@ class DatabaseStorage {
     if (!saved) throw StateError('Не удалось сохранить расположение SQLite.');
     _configuredPath = active;
     _history = nextHistory;
+    _syncProfile = nextProfile;
     _pendingDirectory = pending;
     _pendingFileName = fileName;
     _replaceVersion = replaceVersion;
