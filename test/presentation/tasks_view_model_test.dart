@@ -201,7 +201,7 @@ void main() {
         final state = await latestState();
         expect(state, isA<TasksLoaded>());
         expect((state as TasksLoaded).tasks.length, 1);
-        expect((state as TasksLoaded).tasks.first.task.projectId, 'proj-a');
+        expect(state.tasks.first.task.projectId, 'proj-a');
       });
 
       test('filters by tagIds - includes if ANY tag matches', () async {
@@ -225,8 +225,7 @@ void main() {
         expect(state, isA<TasksLoaded>());
         expect((state as TasksLoaded).tasks.length, 2);
         expect(
-          (state as TasksLoaded).tasks
-              .every((t) => t.task.tags.any((tag) => tag.id == 1)),
+          state.tasks.every((t) => t.task.tags.any((tag) => tag.id == 1)),
           isTrue,
         );
       });
@@ -243,7 +242,7 @@ void main() {
         final state = await latestState();
         expect(state, isA<TasksLoaded>());
         expect((state as TasksLoaded).tasks.length, 1);
-        expect((state as TasksLoaded).tasks.first.task.isCompleted, isTrue);
+        expect(state.tasks.first.task.isCompleted, isTrue);
       });
 
       test('filters by showCompleted false - only active', () async {
@@ -258,7 +257,7 @@ void main() {
         final state = await latestState();
         expect(state, isA<TasksLoaded>());
         expect((state as TasksLoaded).tasks.length, 1);
-        expect((state as TasksLoaded).tasks.first.task.isCompleted, isFalse);
+        expect(state.tasks.first.task.isCompleted, isFalse);
       });
     });
 
@@ -310,7 +309,7 @@ void main() {
         final state = await latestState();
         expect(state, isA<TasksLoaded>());
         expect((state as TasksLoaded).selectedTasks.length, 1);
-        expect((state as TasksLoaded).selectedTasks.first.id, task.task.id);
+        expect(state.selectedTasks.first.id, task.task.id);
       });
 
       test('toggleTaskSelection removes task from selectedTasks', () async {
@@ -352,19 +351,22 @@ void main() {
         expect(viewModel.activeTaskWithProject, item);
       });
 
-      test('clearTaskSelection clears selectedTasks and re-emits state', () async {
-        final task = createMockTaskWithProject(
-          task: createTaskWithTimes(start: today.atTime(9)),
-        );
-        taskStream.add([task]);
-        viewModel.toggleTaskSelection(task.task);
+      test(
+        'clearTaskSelection clears selectedTasks and re-emits state',
+        () async {
+          final task = createMockTaskWithProject(
+            task: createTaskWithTimes(start: today.atTime(9)),
+          );
+          taskStream.add([task]);
+          viewModel.toggleTaskSelection(task.task);
 
-        viewModel.clearTaskSelection();
+          viewModel.clearTaskSelection();
 
-        final state = await latestState();
-        expect(state, isA<TasksLoaded>());
-        expect((state as TasksLoaded).selectedTasks, isEmpty);
-      });
+          final state = await latestState();
+          expect(state, isA<TasksLoaded>());
+          expect((state as TasksLoaded).selectedTasks, isEmpty);
+        },
+      );
 
       test('draftTask resets to blank after hideForm', () {
         viewModel.showForm();
@@ -427,8 +429,7 @@ void main() {
     group('CRUD operations', () {
       test('getTask delegates to repository', () async {
         final task = createMockTask();
-        when(mockRepository.getById('task-1'))
-            .thenAnswer((_) async => task);
+        when(mockRepository.getById('task-1')).thenAnswer((_) async => task);
 
         final result = await viewModel.getTask('task-1');
 
@@ -437,8 +438,7 @@ void main() {
       });
 
       test('getTask returns null when not found', () async {
-        when(mockRepository.getById('missing'))
-            .thenAnswer((_) async => null);
+        when(mockRepository.getById('missing')).thenAnswer((_) async => null);
 
         final result = await viewModel.getTask('missing');
 
@@ -475,7 +475,9 @@ void main() {
 
         await viewModel.toggleTask(task);
 
-        verify(mockRepository.setTaskStatus(task.id, TaskStatus.done)).called(1);
+        verify(
+          mockRepository.setTaskStatus(task.id, TaskStatus.done),
+        ).called(1);
         verifyNever(mockRepository.getById(any));
         verifyNever(mockRepository.updateTask(any));
       });

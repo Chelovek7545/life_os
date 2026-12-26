@@ -5,9 +5,7 @@ void main() {
   runApp(
     MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-      ),
+      theme: ThemeData(useMaterial3: true),
       home: const EditorPage(),
     ),
   );
@@ -19,9 +17,7 @@ class EditorPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Adobe-like resizable panels'),
-      ),
+      appBar: AppBar(title: const Text('Adobe-like resizable panels')),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -45,7 +41,7 @@ class EditorPage extends StatelessWidget {
 
 /// Компактный режим: одна колонка.
 class _CompactLayout extends StatelessWidget {
-  const _CompactLayout({super.key});
+  const _CompactLayout();
 
   @override
   Widget build(BuildContext context) {
@@ -54,38 +50,25 @@ class _CompactLayout extends StatelessWidget {
       children: const [
         _CompactPanel(
           title: 'Layers',
-          child: SizedBox(
-            height: 180,
-            child: _LayersContent(),
-          ),
+          child: SizedBox(height: 180, child: _LayersContent()),
         ),
         SizedBox(height: 12),
         _CompactPanel(
           title: 'Editor',
           child: SizedBox(
             height: 220,
-            child: Center(
-              child: Text('Editor / Canvas'),
-            ),
+            child: Center(child: Text('Editor / Canvas')),
           ),
         ),
         SizedBox(height: 12),
         _CompactPanel(
           title: 'Timeline',
-          child: SizedBox(
-            height: 140,
-            child: Center(
-              child: Text('Timeline'),
-            ),
-          ),
+          child: SizedBox(height: 140, child: Center(child: Text('Timeline'))),
         ),
         SizedBox(height: 12),
         _CompactPanel(
           title: 'Inspector',
-          child: SizedBox(
-            height: 220,
-            child: _InspectorContent(),
-          ),
+          child: SizedBox(height: 220, child: _InspectorContent()),
         ),
       ],
     );
@@ -94,7 +77,7 @@ class _CompactLayout extends StatelessWidget {
 
 /// Широкий режим: Adobe-подобный workspace.
 class _WorkspaceLayout extends StatelessWidget {
-  const _WorkspaceLayout({super.key});
+  const _WorkspaceLayout();
 
   @override
   Widget build(BuildContext context) {
@@ -124,16 +107,12 @@ class _WorkspaceLayout extends StatelessWidget {
             _Panel(
               title: 'Editor',
               color: Colors.white,
-              child: const Center(
-                child: Text('Editor / Canvas'),
-              ),
+              child: const Center(child: Text('Editor / Canvas')),
             ),
             _Panel(
               title: 'Timeline',
               color: Colors.orange.shade50,
-              child: const Center(
-                child: Text('Timeline'),
-              ),
+              child: const Center(child: Text('Timeline')),
             ),
           ],
         ),
@@ -150,12 +129,7 @@ class _WorkspaceLayout extends StatelessWidget {
 
 /// Панель для workspace-режима.
 class _Panel extends StatelessWidget {
-  const _Panel({
-    required this.title,
-    required this.color,
-    required this.child,
-    super.key,
-  });
+  const _Panel({required this.title, required this.color, required this.child});
 
   final String title;
   final Color color;
@@ -166,27 +140,17 @@ class _Panel extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: color,
-        border: Border.all(
-          color: Colors.black12,
-        ),
+        border: Border.all(color: Colors.black12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             color: Colors.black12,
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            child: Text(title, style: Theme.of(context).textTheme.titleSmall),
           ),
-          Expanded(
-            child: child,
-          ),
+          Expanded(child: child),
         ],
       ),
     );
@@ -195,11 +159,7 @@ class _Panel extends StatelessWidget {
 
 /// Панель для компактного режима.
 class _CompactPanel extends StatelessWidget {
-  const _CompactPanel({
-    required this.title,
-    required this.child,
-    super.key,
-  });
+  const _CompactPanel({required this.title, required this.child});
 
   final String title;
   final Widget child;
@@ -213,20 +173,11 @@ class _CompactPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             color: Colors.black12,
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            child: Text(title, style: Theme.of(context).textTheme.titleSmall),
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: child,
-          ),
+          Padding(padding: const EdgeInsets.all(12), child: child),
         ],
       ),
     );
@@ -234,47 +185,31 @@ class _CompactPanel extends StatelessWidget {
 }
 
 class _LayersContent extends StatelessWidget {
-  const _LayersContent({super.key});
+  const _LayersContent();
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: EdgeInsets.zero,
       children: const [
-        ListTile(
-          dense: true,
-          title: Text('Background'),
-        ),
-        ListTile(
-          dense: true,
-          title: Text('Shape layer'),
-        ),
-        ListTile(
-          dense: true,
-          title: Text('Text layer'),
-        ),
-        ListTile(
-          dense: true,
-          title: Text('Adjustment layer'),
-        ),
+        ListTile(dense: true, title: Text('Background')),
+        ListTile(dense: true, title: Text('Shape layer')),
+        ListTile(dense: true, title: Text('Text layer')),
+        ListTile(dense: true, title: Text('Adjustment layer')),
       ],
     );
   }
 }
 
 class _InspectorContent extends StatelessWidget {
-  const _InspectorContent({super.key});
+  const _InspectorContent();
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: EdgeInsets.zero,
       children: const [
-        ListTile(
-          dense: true,
-          title: Text('Opacity'),
-          subtitle: Text('100%'),
-        ),
+        ListTile(dense: true, title: Text('Opacity'), subtitle: Text('100%')),
         ListTile(
           dense: true,
           title: Text('Blend mode'),

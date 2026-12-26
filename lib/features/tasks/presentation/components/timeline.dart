@@ -1161,8 +1161,6 @@ class _TimelineBodyState extends State<TimelineBody>
 
   // Ширина (горизонтальный зум)
   double _dayWidthScale = 1.0;
-  double _pinchStartWidthScale = 1.0;
-  double _panZoomStartWidthScale = 1.0;
 
   // Анимация зума ширины
   double _zoomFromWidthScale = 1.0;
@@ -1555,7 +1553,6 @@ class _TimelineBodyState extends State<TimelineBody>
       final positions = _pinchPointers.values.toList();
       _pinchStartDistance = (positions[0] - positions[1]).distance;
       _pinchStartHeight = _hourHeight;
-      _pinchStartWidthScale = _dayWidthScale;
       setState(() => _pinching = true);
     }
   }
@@ -1599,7 +1596,6 @@ class _TimelineBodyState extends State<TimelineBody>
   void _handlePanZoomStart(PointerPanZoomStartEvent event) {
     _zoomAnimationController.stop();
     _panZoomStartHeight = _hourHeight;
-    _panZoomStartWidthScale = _dayWidthScale;
     _armPanZoomSafetyReset();
   }
 
@@ -3131,12 +3127,11 @@ class _GlassBox extends StatelessWidget {
     required this.child,
     this.borderRadius = 18,
     this.blur = 16,
-    this.padding = EdgeInsets.zero,
   });
   final Widget child;
   final double borderRadius;
   final double blur;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry padding = EdgeInsets.zero;
 
   @override
   Widget build(BuildContext context) {

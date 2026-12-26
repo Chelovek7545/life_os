@@ -17,7 +17,7 @@ void main() {
     test('darkTheme has card theme with rounded corners', () {
       final theme = AppTheme.darkTheme;
       expect(theme.cardTheme, isNotNull);
-      expect(theme.cardTheme?.shape, isA<RoundedRectangleBorder>());
+      expect(theme.cardTheme.shape, isA<RoundedRectangleBorder>());
     });
 
     test('darkTheme has input decoration theme', () {
@@ -32,7 +32,10 @@ void main() {
 
     test('darkTheme has icon button theme with shrinkWrap tap target', () {
       final theme = AppTheme.darkTheme;
-      expect(theme.iconButtonTheme.style?.tapTargetSize, MaterialTapTargetSize.shrinkWrap);
+      expect(
+        theme.iconButtonTheme.style?.tapTargetSize,
+        MaterialTapTargetSize.shrinkWrap,
+      );
     });
   });
 }

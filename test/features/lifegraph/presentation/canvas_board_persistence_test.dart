@@ -733,7 +733,8 @@ void main() {
         Future<void> finish(Future<void> operation) async {
           var done = false;
           final result = operation.whenComplete(() => done = true);
-          for (var step = 0; step < 100 && !done; step++) {
+          final elapsed = Stopwatch()..start();
+          while (!done && elapsed.elapsed < const Duration(seconds: 10)) {
             await tester.pump(const Duration(milliseconds: 10));
             await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 2)),
