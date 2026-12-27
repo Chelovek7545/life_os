@@ -1,0 +1,41 @@
+type: card
+title: "Копилка · ${percent}%"
+color: green
+state:
+  goal: 1200
+  saved: 0
+  confirmed: false
+computed:
+  left: "max(0, goal - saved)"
+  percent: "goal > 0 ? round(saved / goal * 100) : 0"
+  done: "left == 0"
+  step: "min(500, left)"
+children:
+  - type: text
+    value: "Накоплено ${saved} из ${goal} ₽"
+  - type: progress
+    bind: percent
+    target: 100
+  - type: text
+    value: "Осталось ${left} ₽"
+    visibleWhen: "!done"
+  - type: row
+    visibleWhen: "!done"
+    children:
+      - type: button
+        label: "+${step} ₽"
+        action: {increment: saved, by: "step"}
+      - type: button
+        label: "Внести остаток"
+        action: {set: saved, value: "goal"}
+  - type: text
+    value: "Цель достигнута"
+    visibleWhen: "done && !confirmed"
+  - type: checkbox
+    bind: confirmed
+    label: "${confirmed ? 'Покупка оплачена' : 'Отметить оплату'}"
+    enabledWhen: "done"
+  - type: button
+    label: "Обнулить сумму"
+    enabledWhen: "saved > 0 && !confirmed"
+    action: {set: saved, value: 0}

@@ -34,6 +34,8 @@ Connect goals with dashed arrows to define a sequence for that board. Open **Pul
 
 [Live Preview](docs/ui/markdown-live-preview.md) formats text as you type. Open the link tool with **Ctrl+K** or **⌘K** to link to another note, a local file or a saved URL. Moving notes inside Pulse updates local Markdown links. Open **Obsidian Vault** separately to browse a connected vault.
 
+Use **Insert widget** to add a counter, water tracker or expense log, or import a `.widget` template. **Linked widgets** inserts a reading log with shared data across three cards. Open **Preview** to fill out forms and edit records. Save the note as Markdown to keep the cards and their data together. See the [widget guide](docs/widgets/README.md) and [instructions for AI assistants](docs/widgets/AI.md) in Russian.
+
 ![Editing an interview plan with linked notes and a checklist](docs/releases/v0.2.5/editor.png)
 
 ## Data and sync

@@ -105,6 +105,130 @@ class AppLocalizationsRu extends AppLocalizations {
   String get noteInsertTable => 'Вставить таблицу';
 
   @override
+  String get noteInsertWidget => 'Вставить виджет';
+
+  @override
+  String get noteWidgetCounter => 'Счётчик';
+
+  @override
+  String get noteWidgetCard => 'Трекер воды';
+
+  @override
+  String get noteWidgetExpenses => 'Журнал расходов';
+
+  @override
+  String get noteWidgetLinked => 'Связанные виджеты';
+
+  @override
+  String get noteWidgetSource => 'Источник';
+
+  @override
+  String get noteWidgetUses => 'Общие данные';
+
+  @override
+  String get noteWidgetExportLinks =>
+      'Сохранить .widget со ссылками на источники';
+
+  @override
+  String get noteWidgetCopyLinks => 'Копировать YAML со ссылками на источники';
+
+  @override
+  String get noteWidgetNoEntries => 'Пока нет записей';
+
+  @override
+  String get noteWidgetSearch => 'Поиск в списке';
+
+  @override
+  String get noteWidgetPreviousPoint => 'Предыдущая точка';
+
+  @override
+  String get noteWidgetNextPoint => 'Следующая точка';
+
+  @override
+  String get noteWidgetSort => 'Сортировка списка';
+
+  @override
+  String get noteWidgetDefaultOrder => 'По умолчанию';
+
+  @override
+  String get noteWidgetAsc => 'По возрастанию';
+
+  @override
+  String get noteWidgetDesc => 'По убыванию';
+
+  @override
+  String get noteWidgetNoMatches => 'Нет совпадений';
+
+  @override
+  String get noteWidgetNoData => 'Нет данных';
+
+  @override
+  String get noteWidgetBlank => 'Без значения';
+
+  @override
+  String get noteWidgetOtherGroups => 'Другие группы';
+
+  @override
+  String get noteWidgetInvalidShares =>
+      'Для долей нужны неотрицательные значения с суммой больше нуля.';
+
+  @override
+  String get noteWidgetMore => 'Показать ещё';
+
+  @override
+  String get noteWidgetDeleteEntry => 'Удалить эту запись?';
+
+  @override
+  String get noteWidgetRequired => 'Заполните поле';
+
+  @override
+  String get noteWidgetNumber => 'Введите число';
+
+  @override
+  String get noteWidgetInteger => 'Введите целое число';
+
+  @override
+  String get noteWidgetDate => 'Введите дату в формате ГГГГ-ММ-ДД';
+
+  @override
+  String get noteWidgetFull => 'Достигнут лимит записей';
+
+  @override
+  String get noteWidgetStale => 'Карточка изменилась. Откройте форму заново.';
+
+  @override
+  String get noteWidgetTooLarge =>
+      'Виджет не помещается в блок. Сократите текст или перенесите часть записей.';
+
+  @override
+  String get noteWidgetImport => 'Из файла .widget';
+
+  @override
+  String noteWidgetInvalid(String field) {
+    return 'Проверьте виджет в исходнике. $field';
+  }
+
+  @override
+  String get noteWidgetFileError =>
+      'Не удалось прочитать файл .widget в UTF-8.';
+
+  @override
+  String get noteWidgetCopy => 'Копировать YAML с текущими значениями';
+
+  @override
+  String get noteWidgetCopied => 'YAML виджета скопирован';
+
+  @override
+  String get noteWidgetExport => 'Сохранить .widget с текущими значениями';
+
+  @override
+  String get noteWidgetExported => 'Файл .widget сохранён';
+
+  @override
+  String get noteWidgetShareError =>
+      'Не удалось скопировать или сохранить виджет.';
+
+  @override
   String get noteUndo => 'Отменить';
 
   @override

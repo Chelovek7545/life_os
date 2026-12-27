@@ -105,6 +105,127 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteInsertTable => 'Insert table';
 
   @override
+  String get noteInsertWidget => 'Insert widget';
+
+  @override
+  String get noteWidgetCounter => 'Counter';
+
+  @override
+  String get noteWidgetCard => 'Water tracker';
+
+  @override
+  String get noteWidgetExpenses => 'Expense log';
+
+  @override
+  String get noteWidgetLinked => 'Linked widgets';
+
+  @override
+  String get noteWidgetSource => 'Source';
+
+  @override
+  String get noteWidgetUses => 'Shared data';
+
+  @override
+  String get noteWidgetExportLinks => 'Save .widget with source references';
+
+  @override
+  String get noteWidgetCopyLinks => 'Copy YAML with source references';
+
+  @override
+  String get noteWidgetNoEntries => 'No entries yet';
+
+  @override
+  String get noteWidgetSearch => 'Search list';
+
+  @override
+  String get noteWidgetPreviousPoint => 'Previous point';
+
+  @override
+  String get noteWidgetNextPoint => 'Next point';
+
+  @override
+  String get noteWidgetSort => 'Sort list';
+
+  @override
+  String get noteWidgetDefaultOrder => 'Default order';
+
+  @override
+  String get noteWidgetAsc => 'Ascending';
+
+  @override
+  String get noteWidgetDesc => 'Descending';
+
+  @override
+  String get noteWidgetNoMatches => 'No matches';
+
+  @override
+  String get noteWidgetNoData => 'No data';
+
+  @override
+  String get noteWidgetBlank => 'No value';
+
+  @override
+  String get noteWidgetOtherGroups => 'Other groups';
+
+  @override
+  String get noteWidgetInvalidShares =>
+      'Shares require nonnegative values with a positive total.';
+
+  @override
+  String get noteWidgetMore => 'Show more';
+
+  @override
+  String get noteWidgetDeleteEntry => 'Delete this entry?';
+
+  @override
+  String get noteWidgetRequired => 'Fill in this field';
+
+  @override
+  String get noteWidgetNumber => 'Enter a number';
+
+  @override
+  String get noteWidgetInteger => 'Enter a whole number';
+
+  @override
+  String get noteWidgetDate => 'Enter a date as YYYY-MM-DD';
+
+  @override
+  String get noteWidgetFull => 'Entry limit reached';
+
+  @override
+  String get noteWidgetStale => 'The card changed. Reopen the form.';
+
+  @override
+  String get noteWidgetTooLarge =>
+      'The widget is too large. Shorten the text or move some entries.';
+
+  @override
+  String get noteWidgetImport => 'From .widget file';
+
+  @override
+  String noteWidgetInvalid(String field) {
+    return 'Check the widget source. $field';
+  }
+
+  @override
+  String get noteWidgetFileError => 'Could not read the UTF-8 .widget file.';
+
+  @override
+  String get noteWidgetCopy => 'Copy YAML with current values';
+
+  @override
+  String get noteWidgetCopied => 'Widget YAML copied';
+
+  @override
+  String get noteWidgetExport => 'Save .widget with current values';
+
+  @override
+  String get noteWidgetExported => 'Saved .widget file';
+
+  @override
+  String get noteWidgetShareError => 'Could not copy or save the widget.';
+
+  @override
   String get noteUndo => 'Undo';
 
   @override

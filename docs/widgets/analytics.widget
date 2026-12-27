@@ -1,0 +1,52 @@
+type: card
+title: "Тренировки · ${count(selected)} из ${count(sessions)}"
+color: blue
+state:
+  minimum: 0
+  query: ""
+collections:
+  sessions:
+    fields:
+      day: {type: date, label: "Дата"}
+      sport: {type: select, label: "Занятие", options: ["Бег", "Йога", "Плавание"]}
+      minutes: {type: integer, label: "Минут", min: 1}
+    items:
+      - {day: "2026-03-03", sport: "Бег", minutes: 25}
+      - {day: "2026-03-01", sport: "Йога", minutes: 10}
+      - {day: "2026-03-01", sport: "Бег", minutes: 30}
+      - {day: "2026-03-05", sport: "Плавание", minutes: 45}
+views:
+  selected:
+    collection: sessions
+    filters:
+      - {field: minutes, op: gte, bind: minimum}
+      - {field: sport, op: contains, bind: query}
+    sort: {field: minutes, order: desc}
+computed:
+  total: "sum(selected, minutes)"
+children:
+  - {type: form, label: "Добавить тренировку", collection: sessions}
+  - {type: input, label: "Занятие содержит", bind: query, required: false}
+  - {type: input, label: "От скольких минут", bind: minimum, min: 0}
+  - {type: text, value: "Всего ${total} мин · Среднее ${round(avg(selected, minutes))} мин"}
+  - type: chart
+    kind: line
+    label: "Минут по дням"
+    collection: selected
+    groupBy: day
+    aggregate: sum
+    field: minutes
+  - type: chart
+    kind: bar
+    label: "Средняя длительность в минутах"
+    collection: selected
+    groupBy: sport
+    aggregate: avg
+    field: minutes
+  - type: chart
+    kind: pie
+    label: "Доля занятий по количеству"
+    collection: selected
+    groupBy: sport
+    aggregate: count
+  - {type: list, collection: selected}

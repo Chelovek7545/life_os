@@ -96,6 +96,42 @@ class MarkdownFormattingToolbar extends StatelessWidget {
                   ),
                 ),
                 _divider(),
+                PopupMenuTheme(
+                  data: AppMenuStyles.popup,
+                  child: PopupMenuButton<MarkdownFormat>(
+                    key: const ValueKey('note-format-widget'),
+                    enabled: enabled,
+                    tooltip: context.l10n.noteInsertWidget,
+                    icon: const Icon(
+                      Icons.widgets_outlined,
+                      size: 19,
+                      color: AppColors.onSurface,
+                    ),
+                    onSelected: onAction,
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: MarkdownFormat.counterWidget,
+                        child: Text(context.l10n.noteWidgetCounter),
+                      ),
+                      PopupMenuItem(
+                        value: MarkdownFormat.waterWidget,
+                        child: Text(context.l10n.noteWidgetCard),
+                      ),
+                      PopupMenuItem(
+                        value: MarkdownFormat.expensesWidget,
+                        child: Text(context.l10n.noteWidgetExpenses),
+                      ),
+                      PopupMenuItem(
+                        value: MarkdownFormat.linkedWidgets,
+                        child: Text(context.l10n.noteWidgetLinked),
+                      ),
+                      PopupMenuItem(
+                        value: MarkdownFormat.importWidget,
+                        child: Text(context.l10n.noteWidgetImport),
+                      ),
+                    ],
+                  ),
+                ),
                 _format(
                   context,
                   MarkdownFormat.bold,

@@ -15,6 +15,11 @@ enum MarkdownFormat {
   link,
   image,
   table,
+  counterWidget,
+  waterWidget,
+  expensesWidget,
+  linkedWidgets,
+  importWidget,
   undo,
   redo,
 }

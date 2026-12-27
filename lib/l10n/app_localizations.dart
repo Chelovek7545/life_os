@@ -284,6 +284,240 @@ abstract class AppLocalizations {
   /// **'Вставить таблицу'**
   String get noteInsertTable;
 
+  /// No description provided for @noteInsertWidget.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставить виджет'**
+  String get noteInsertWidget;
+
+  /// No description provided for @noteWidgetCounter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Счётчик'**
+  String get noteWidgetCounter;
+
+  /// No description provided for @noteWidgetCard.
+  ///
+  /// In ru, this message translates to:
+  /// **'Трекер воды'**
+  String get noteWidgetCard;
+
+  /// No description provided for @noteWidgetExpenses.
+  ///
+  /// In ru, this message translates to:
+  /// **'Журнал расходов'**
+  String get noteWidgetExpenses;
+
+  /// No description provided for @noteWidgetLinked.
+  ///
+  /// In ru, this message translates to:
+  /// **'Связанные виджеты'**
+  String get noteWidgetLinked;
+
+  /// No description provided for @noteWidgetSource.
+  ///
+  /// In ru, this message translates to:
+  /// **'Источник'**
+  String get noteWidgetSource;
+
+  /// No description provided for @noteWidgetUses.
+  ///
+  /// In ru, this message translates to:
+  /// **'Общие данные'**
+  String get noteWidgetUses;
+
+  /// No description provided for @noteWidgetExportLinks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить .widget со ссылками на источники'**
+  String get noteWidgetExportLinks;
+
+  /// No description provided for @noteWidgetCopyLinks.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копировать YAML со ссылками на источники'**
+  String get noteWidgetCopyLinks;
+
+  /// No description provided for @noteWidgetNoEntries.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пока нет записей'**
+  String get noteWidgetNoEntries;
+
+  /// No description provided for @noteWidgetSearch.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поиск в списке'**
+  String get noteWidgetSearch;
+
+  /// No description provided for @noteWidgetPreviousPoint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Предыдущая точка'**
+  String get noteWidgetPreviousPoint;
+
+  /// No description provided for @noteWidgetNextPoint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Следующая точка'**
+  String get noteWidgetNextPoint;
+
+  /// No description provided for @noteWidgetSort.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сортировка списка'**
+  String get noteWidgetSort;
+
+  /// No description provided for @noteWidgetDefaultOrder.
+  ///
+  /// In ru, this message translates to:
+  /// **'По умолчанию'**
+  String get noteWidgetDefaultOrder;
+
+  /// No description provided for @noteWidgetAsc.
+  ///
+  /// In ru, this message translates to:
+  /// **'По возрастанию'**
+  String get noteWidgetAsc;
+
+  /// No description provided for @noteWidgetDesc.
+  ///
+  /// In ru, this message translates to:
+  /// **'По убыванию'**
+  String get noteWidgetDesc;
+
+  /// No description provided for @noteWidgetNoMatches.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет совпадений'**
+  String get noteWidgetNoMatches;
+
+  /// No description provided for @noteWidgetNoData.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет данных'**
+  String get noteWidgetNoData;
+
+  /// No description provided for @noteWidgetBlank.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без значения'**
+  String get noteWidgetBlank;
+
+  /// No description provided for @noteWidgetOtherGroups.
+  ///
+  /// In ru, this message translates to:
+  /// **'Другие группы'**
+  String get noteWidgetOtherGroups;
+
+  /// No description provided for @noteWidgetInvalidShares.
+  ///
+  /// In ru, this message translates to:
+  /// **'Для долей нужны неотрицательные значения с суммой больше нуля.'**
+  String get noteWidgetInvalidShares;
+
+  /// No description provided for @noteWidgetMore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать ещё'**
+  String get noteWidgetMore;
+
+  /// No description provided for @noteWidgetDeleteEntry.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить эту запись?'**
+  String get noteWidgetDeleteEntry;
+
+  /// No description provided for @noteWidgetRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заполните поле'**
+  String get noteWidgetRequired;
+
+  /// No description provided for @noteWidgetNumber.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите число'**
+  String get noteWidgetNumber;
+
+  /// No description provided for @noteWidgetInteger.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите целое число'**
+  String get noteWidgetInteger;
+
+  /// No description provided for @noteWidgetDate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите дату в формате ГГГГ-ММ-ДД'**
+  String get noteWidgetDate;
+
+  /// No description provided for @noteWidgetFull.
+  ///
+  /// In ru, this message translates to:
+  /// **'Достигнут лимит записей'**
+  String get noteWidgetFull;
+
+  /// No description provided for @noteWidgetStale.
+  ///
+  /// In ru, this message translates to:
+  /// **'Карточка изменилась. Откройте форму заново.'**
+  String get noteWidgetStale;
+
+  /// No description provided for @noteWidgetTooLarge.
+  ///
+  /// In ru, this message translates to:
+  /// **'Виджет не помещается в блок. Сократите текст или перенесите часть записей.'**
+  String get noteWidgetTooLarge;
+
+  /// No description provided for @noteWidgetImport.
+  ///
+  /// In ru, this message translates to:
+  /// **'Из файла .widget'**
+  String get noteWidgetImport;
+
+  /// No description provided for @noteWidgetInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверьте виджет в исходнике. {field}'**
+  String noteWidgetInvalid(String field);
+
+  /// No description provided for @noteWidgetFileError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать файл .widget в UTF-8.'**
+  String get noteWidgetFileError;
+
+  /// No description provided for @noteWidgetCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копировать YAML с текущими значениями'**
+  String get noteWidgetCopy;
+
+  /// No description provided for @noteWidgetCopied.
+  ///
+  /// In ru, this message translates to:
+  /// **'YAML виджета скопирован'**
+  String get noteWidgetCopied;
+
+  /// No description provided for @noteWidgetExport.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить .widget с текущими значениями'**
+  String get noteWidgetExport;
+
+  /// No description provided for @noteWidgetExported.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл .widget сохранён'**
+  String get noteWidgetExported;
+
+  /// No description provided for @noteWidgetShareError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось скопировать или сохранить виджет.'**
+  String get noteWidgetShareError;
+
   /// No description provided for @noteUndo.
   ///
   /// In ru, this message translates to:

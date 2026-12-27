@@ -2,12 +2,10 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:life_os/core/utils/save_export_file.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import 'widgets/canvas_visuals.dart';
 
@@ -28,52 +26,15 @@ Future<String?> saveCanvasExport(
   bool straight = false,
   String? languageCode,
 }) async {
-  final filename = '${_safeTitle(title)}.${format.extension}';
-  final file = XFile.fromData(
-    await encodeCanvasExport(format, document, straight: straight),
-    name: filename,
-    mimeType: format.mime,
+  return saveExportFile(
+    title: title,
+    fallback: 'Canvas',
+    extension: format.extension,
+    label: format.label,
+    mime: format.mime,
+    bytes: await encodeCanvasExport(format, document, straight: straight),
+    languageCode: languageCode,
   );
-  if (kIsWeb) {
-    await file.saveTo(filename);
-    return filename;
-  }
-  if (defaultTargetPlatform == TargetPlatform.android) {
-    return const MethodChannel(
-      'pulse/graph_folder_picker',
-    ).invokeMethod<String>('saveExport', {
-      'name': filename,
-      'mime': format.mime,
-      'languageCode': ?languageCode,
-      'bytes': await file.readAsBytes(),
-    });
-  }
-  if (defaultTargetPlatform == TargetPlatform.iOS) {
-    final folder = await getApplicationDocumentsDirectory();
-    final path = p.join(
-      folder.path,
-      '${DateTime.now().millisecondsSinceEpoch}-$filename',
-    );
-    await file.saveTo(path);
-    return path;
-  }
-  final location = await getSaveLocation(
-    suggestedName: filename,
-    acceptedTypeGroups: [
-      XTypeGroup(label: format.label, extensions: [format.extension]),
-    ],
-  );
-  if (location == null) return null;
-  await file.saveTo(location.path);
-  return location.path;
-}
-
-String _safeTitle(String title) {
-  final name = title
-      .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_')
-      .trim()
-      .replaceFirst(RegExp(r'[ .]+$'), '');
-  return name.isEmpty ? 'Canvas' : name;
 }
 
 class CanvasPngEncodingFailure implements Exception {

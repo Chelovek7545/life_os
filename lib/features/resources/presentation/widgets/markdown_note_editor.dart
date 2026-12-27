@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:async';
+import 'package:file_selector/file_selector.dart' show openFile;
 import 'package:life_os/core/updates/update_scope.dart';
 
 import 'package:flutter/gestures.dart';
@@ -25,6 +26,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'markdown_note_rename_dialog.dart';
 import 'markdown_source_field.dart';
+import 'note_widgets/markdown_widget.dart';
+import 'note_widgets/widget_templates.dart';
 
 class MarkdownNoteEditor extends StatefulWidget {
   const MarkdownNoteEditor({
@@ -1235,6 +1238,52 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     final selected = value.selection.textInside(value.text);
     final TextEditingValue result;
     switch (action) {
+      case MarkdownFormat.counterWidget:
+      case MarkdownFormat.waterWidget:
+      case MarkdownFormat.expensesWidget:
+      case MarkdownFormat.linkedWidgets:
+      case MarkdownFormat.importWidget:
+        final labels = context.l10n;
+        if (action == MarkdownFormat.linkedWidgets) {
+          final blocks = linkedWidgetsTemplate(labels, sourceSnapshot);
+          result = insertMarkdownBlock(value, blocks, caret: blocks.length);
+          break;
+        }
+        final String yaml;
+        if (action == MarkdownFormat.importWidget) {
+          try {
+            final file = await openFile();
+            if (file == null) return;
+            yaml = await readWidgetTemplate(
+              file,
+              document: NoteWidgetSyntax.documentFor(_properties.body),
+            );
+          } catch (error) {
+            if (mounted) {
+              final message = error is FormatException
+                  ? labels.noteWidgetInvalid(error.message)
+                  : labels.noteWidgetFileError;
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(message)));
+            }
+            return;
+          }
+          if (!mounted ||
+              !_editable ||
+              _saving ||
+              _controller.text != sourceSnapshot) {
+            return;
+          }
+        } else {
+          yaml = switch (action) {
+            MarkdownFormat.counterWidget => counterTemplate(labels),
+            MarkdownFormat.expensesWidget => expensesTemplate(labels),
+            _ => waterTemplate(labels),
+          };
+        }
+        final block = '```widget\n$yaml\n```';
+        result = insertMarkdownBlock(value, block, caret: block.length);
       case MarkdownFormat.bold:
         result = wrapMarkdown(value, '**', '**');
       case MarkdownFormat.italic:
@@ -1403,20 +1452,49 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     BuildContext context, {
     required bool roomy,
     required double headerInset,
-  }) => _PreviewMarkdown(
-    key: const ValueKey('note-preview-document'),
-    controller: _previewScroll,
-    inlineSyntaxes: [MarkdownUnderlineSyntax()],
-    data: renderSavedLinks(_properties.body, _linksState, _unavailableLink),
-    imageDirectory: Uri.directory(p.dirname(_path)).toString(),
-    padding: EdgeInsets.only(top: headerInset + 8, bottom: 8),
-    contentInset: roomy ? 32 : 16,
-    emptyChild: Text(context.l10n.emptyNote, style: AppTypography.bodySm),
-    styleSheet: _previewStyleSheet(context, roomy: roomy),
-    onTapLink: (_, address, _) {
-      if (address != null) _openLink(address);
-    },
-  );
+  }) {
+    final body = _properties.body;
+    return _PreviewMarkdown(
+      key: const ValueKey('note-preview-document'),
+      controller: _previewScroll,
+      blockSyntaxes: [NoteWidgetSyntax()],
+      builders: {
+        NoteWidgetSyntax.tag: NoteWidgetBuilder(
+          !_editable
+              ? null
+              : (line, yaml, edit) {
+                  if (!mounted ||
+                      !_editable ||
+                      _saving ||
+                      _properties.body != body ||
+                      _properties.error != null) {
+                    return false;
+                  }
+                  final next = applyNoteWidgetEdit(
+                    _controller.value,
+                    _properties.body,
+                    line,
+                    yaml,
+                    edit,
+                  );
+                  if (identical(next, _controller.value)) return false;
+                  _controller.value = next;
+                  return true;
+                },
+        ),
+      },
+      inlineSyntaxes: [MarkdownUnderlineSyntax()],
+      data: renderSavedLinks(body, _linksState, _unavailableLink),
+      imageDirectory: Uri.directory(p.dirname(_path)).toString(),
+      padding: EdgeInsets.only(top: headerInset + 8, bottom: 8),
+      contentInset: roomy ? 32 : 16,
+      emptyChild: Text(context.l10n.emptyNote, style: AppTypography.bodySm),
+      styleSheet: _previewStyleSheet(context, roomy: roomy),
+      onTapLink: (_, address, _) {
+        if (address != null) _openLink(address);
+      },
+    );
+  }
 
   MarkdownStyleSheet _previewStyleSheet(
     BuildContext context, {
@@ -1475,6 +1553,8 @@ class _PreviewMarkdown extends Markdown {
   const _PreviewMarkdown({
     super.key,
     required super.data,
+    super.blockSyntaxes,
+    super.builders,
     super.inlineSyntaxes,
     super.imageDirectory,
     super.styleSheet,

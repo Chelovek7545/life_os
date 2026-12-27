@@ -1,0 +1,46 @@
+type: card
+title: "Дневник · ${book}"
+color: purple
+state:
+  book: "Моя книга"
+  goal: 320
+collections:
+  sessions:
+    fields:
+      day: {type: date, label: "Дата"}
+      pages: {type: integer, label: "Страниц за сеанс", min: 1}
+      note: {type: text, label: "Мысль о книге", required: false}
+      shared: {type: checkbox, label: "Обсудил с друзьями"}
+    items: []
+computed:
+  total: "sum(sessions, pages)"
+  mean: "round(avg(sessions, pages) * 10) / 10"
+children:
+  - type: input
+    bind: book
+    label: "Название книги"
+  - type: input
+    bind: goal
+    label: "Всего страниц"
+    min: 1
+  - type: text
+    value: "Прочитано ${total} из ${goal}"
+  - type: progress
+    bind: total
+    target: "goal"
+  - type: text
+    visibleWhen: "count(sessions) > 0"
+    value: "Сеансов — ${count(sessions)} · В среднем ${mean} стр."
+  - type: form
+    label: "Записать чтение"
+    collection: sessions
+  - type: chart
+    kind: line
+    label: "Страниц по дням"
+    collection: sessions
+    groupBy: day
+    aggregate: sum
+    field: pages
+    visibleWhen: "count(sessions) > 0"
+  - type: list
+    collection: sessions

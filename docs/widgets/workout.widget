@@ -1,0 +1,27 @@
+type: card
+title: "Тренировка · приседания"
+color: green
+state:
+  sets: 0
+  warmup: false
+  stretch: false
+children:
+  - type: checkbox
+    label: "Разминка"
+    bind: warmup
+  - type: text
+    value: "Сделано подходов — ${sets} из 4"
+  - type: progress
+    bind: sets
+    target: 4
+  - type: row
+    children:
+      - type: button
+        label: "+1 подход"
+        action: {increment: sets, by: 1}
+      - type: button
+        label: "Сбросить подходы"
+        action: {set: sets, value: 0}
+  - type: checkbox
+    label: "Растяжка"
+    bind: stretch
