@@ -521,6 +521,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskCalendarView => 'Calendar';
 
   @override
+  String get taskTimeBlock => 'Time block';
+
+  @override
+  String get taskNoDuration => 'No duration tasks';
+
+  @override
+  String get taskTypeAll => 'All';
+
+  @override
+  String get taskTypeOnce => 'One-off';
+
+  @override
+  String get taskTypeFixed => 'Fixed time';
+
+  @override
+  String get taskTypeDuration => 'Duration';
+
+  @override
+  String get taskTypeMulti => 'Multi-day';
+
+  @override
+  String taskMoreOnDay(Object count) {
+    return '+$count more';
+  }
+
+  @override
+  String get taskMinutesLabel => 'Duration in minutes';
+
+  @override
+  String taskProgressLabel(Object done, Object total) {
+    return '$done of $total done';
+  }
+
+  @override
+  String taskPlanned(Object time) {
+    return 'Planned $time';
+  }
+
+  @override
   String get taskKanbanView => 'Kanban';
 
   @override

@@ -8,6 +8,44 @@ Future<void> tick() => Future<void>.delayed(Duration.zero);
 
 void main() {
   test(
+    'selected days query and moving one occurrence preserve other dates',
+    () async {
+      final tasks = MemoryTasks();
+      final projects = MemoryProjectQueries();
+      final dates = [23, 26, 29].map((d) => DateTime(2026, 12, d)).toList();
+      final task = Task.blank().copyWith(selectedDates: dates);
+      tasks.items[task.id] = task;
+      final model =
+          TasksViewModel(
+              tasks,
+              GetTasksWithProjectsUseCase(tasks, projects),
+              projects,
+            )
+            ..updateFilter(
+              (f) => f.copyWith(anchorDate: DateTime(2026, 12, 24)),
+            )
+            ..initialize();
+      addTearDown(model.dispose);
+      await tick();
+      await tick();
+      expect(await model.state.first, isA<TasksEmpty>());
+      model.updateFilter((f) => f.copyWith(anchorDate: DateTime(2026, 12, 26)));
+      await tick();
+      await tick();
+      expect(
+        (await model.state.first as TasksLoaded).tasks.single.task.id,
+        task.id,
+      );
+      await model.moveTaskToDay(task.id, dates[1], DateTime(2026, 12, 27));
+      expect(tasks.items[task.id]!.selectedDates, [
+        dates[0],
+        DateTime(2026, 12, 27),
+        dates[2],
+      ]);
+    },
+  );
+
+  test(
     'new drafts use the selected calendar day while edits retain their own date',
     () async {
       final tasks = MemoryTasks();
@@ -90,11 +128,13 @@ void main() {
       await model.updateTaskFromEditor(
         original.copyWith(
           title: 'Edited',
+          timerSeconds: 2700,
           startsAt: Wrapped(DateTime(2026, 11, 8)),
         ),
       );
       final saved = tasks.items[original.id]!;
       expect(saved.title, 'Edited');
+      expect(saved.timerSeconds, 2700);
       expect(saved.startsAt, DateTime(2026, 11, 8));
       expect(saved.tags, latest.tags);
       expect(saved.parentTaskId, latest.parentTaskId);

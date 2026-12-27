@@ -38,6 +38,7 @@ class Tasks extends Table {
   //Если нужен Event
   DateTimeColumn get startsAt => dateTime().nullable()();
   DateTimeColumn get endsAt => dateTime().nullable()();
+  TextColumn get selectedDates => text().withDefault(const Constant('[]'))();
 
   DateTimeColumn get dueDate => dateTime().nullable()();
   TextColumn get space => text().nullable()();
@@ -286,6 +287,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> _upgrade(Migrator m, int from) async {
+    if (from < 20) {
+      await _addMissingColumn(m, tasks, tasks.selectedDates);
+    }
     if (from < 19) {
       await m.createTable(resources);
       await m.createTable(resourceFiles);
@@ -393,7 +397,7 @@ class TaskTagEntries extends Table {
 }
 
 const databaseFileName = 'tasks.sqlite';
-const databaseSchemaVersion = 19;
+const databaseSchemaVersion = 20;
 
 Future<Directory> defaultDatabaseDirectory() =>
     getApplicationDocumentsDirectory();

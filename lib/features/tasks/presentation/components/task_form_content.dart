@@ -1,6 +1,7 @@
 import 'package:life_os/features/tasks/presentation/task_status_visuals.dart';
 import 'package:tasks_api/tasks_api.dart' show WorkLogsApi, Task, TaskStatus;
 import 'package:flutter/material.dart';
+import 'package:life_os/core/ui/month_calendar.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
@@ -68,6 +69,8 @@ class TaskFormContentState extends State<TaskFormContent> {
   DateTime? _dueDate;
   DateTime? _startsAt;
   DateTime? _endsAt;
+  List<DateTime> _selectedDates = [];
+  DateTime _datesMonth = DateTime.now();
 
   TaskStatus _taskStatus = TaskStatus.notStarted;
 
@@ -86,6 +89,7 @@ class TaskFormContentState extends State<TaskFormContent> {
         projectId: Wrapped(_selectedProjectId),
         startsAt: Wrapped(_startsAt),
         endsAt: Wrapped(_endsAt),
+        selectedDates: _selectedDates,
         dueDate: Wrapped(_dueDate),
         status: _taskStatus,
       ),
@@ -117,6 +121,8 @@ class TaskFormContentState extends State<TaskFormContent> {
     _selectedProjectId = widget.task.projectId;
     _startsAt = widget.task.startsAt;
     _endsAt = widget.task.endsAt;
+    _selectedDates = List.of(widget.task.selectedDates);
+    _datesMonth = _selectedDates.firstOrNull ?? _startsAt ?? DateTime.now();
     _dueDate = widget.task.dueDate;
     _taskStatus = widget.task.status;
     _isUpdating = false;
@@ -140,6 +146,7 @@ class TaskFormContentState extends State<TaskFormContent> {
       projectId: Wrapped(_selectedProjectId),
       startsAt: Wrapped(_startsAt),
       endsAt: Wrapped(_endsAt),
+      selectedDates: _selectedDates,
       dueDate: Wrapped(_dueDate),
       status: _taskStatus,
     );
@@ -151,6 +158,7 @@ class TaskFormContentState extends State<TaskFormContent> {
       _descController.clear();
       _selectedProjectId = null;
       _dueDate = null;
+      _selectedDates = [];
       _taskStatus = TaskStatus.notStarted;
     }
   }
@@ -180,6 +188,7 @@ class TaskFormContentState extends State<TaskFormContent> {
 
   //WORKING WITH DATES
   void _onStartsAtChange(DateTime? selected) {
+    if (selected != null) _selectedDates = [];
     if (selected != null && _endsAt != null) {
       final end = _endsAt!;
       // Старт переехал на более позднюю дату — конец переезжает на ту же дату
@@ -201,6 +210,7 @@ class TaskFormContentState extends State<TaskFormContent> {
   }
 
   void _onEndsAtChange(DateTime? selected) {
+    if (selected != null) _selectedDates = [];
     if (selected != null && _startsAt != null) {
       final start = _startsAt!;
       // Конец переехал на более раннюю дату — старт переезжает на ту же дату
@@ -407,6 +417,78 @@ class TaskFormContentState extends State<TaskFormContent> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  key: const ValueKey('task.selected-dates-toggle'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.taskTypeMulti),
+                  value: _selectedDates.isNotEmpty,
+                  onChanged: (enabled) {
+                    setState(() {
+                      _selectedDates = enabled
+                          ? [DateUtils.dateOnly(_startsAt ?? DateTime.now())]
+                          : [];
+                      if (enabled) {
+                        _datesMonth = _selectedDates.first;
+                        _startsAt = null;
+                        _endsAt = null;
+                      }
+                    });
+                    _emitChanged();
+                  },
+                ),
+                if (_selectedDates.isNotEmpty) ...[
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => setState(
+                          () => _datesMonth = DateTime(
+                            _datesMonth.year,
+                            _datesMonth.month - 1,
+                          ),
+                        ),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            MaterialLocalizations.of(
+                              context,
+                            ).formatMonthYear(_datesMonth),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => setState(
+                          () => _datesMonth = DateTime(
+                            _datesMonth.year,
+                            _datesMonth.month + 1,
+                          ),
+                        ),
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
+                  ),
+                  MonthCalendar(
+                    month: _datesMonth,
+                    selectedDates: _selectedDates,
+                    onDaySelected: (day) {
+                      setState(() {
+                        if (_selectedDates.any(
+                          (d) => DateUtils.isSameDay(d, day),
+                        )) {
+                          _selectedDates.removeWhere(
+                            (d) => DateUtils.isSameDay(d, day),
+                          );
+                        } else {
+                          _selectedDates.add(DateUtils.dateOnly(day));
+                          _selectedDates.sort();
+                        }
+                      });
+                      _emitChanged();
+                    },
+                  ),
+                ],
                 const SizedBox(height: AppMargins.lg),
                 BaseContainer(
                   child: Column(

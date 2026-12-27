@@ -528,6 +528,45 @@ class AppLocalizationsRu extends AppLocalizations {
   String get taskCalendarView => 'Календарь';
 
   @override
+  String get taskTimeBlock => 'Таймблок';
+
+  @override
+  String get taskNoDuration => 'Длительных задач нет';
+
+  @override
+  String get taskTypeAll => 'Все';
+
+  @override
+  String get taskTypeOnce => 'Разовые';
+
+  @override
+  String get taskTypeFixed => 'Жёсткое время';
+
+  @override
+  String get taskTypeDuration => 'Длительные';
+
+  @override
+  String get taskTypeMulti => 'Многодневные';
+
+  @override
+  String taskMoreOnDay(Object count) {
+    return '+$count ещё';
+  }
+
+  @override
+  String get taskMinutesLabel => 'Длительность в минутах';
+
+  @override
+  String taskProgressLabel(Object done, Object total) {
+    return 'Выполнено $done из $total';
+  }
+
+  @override
+  String taskPlanned(Object time) {
+    return 'Запланировано $time';
+  }
+
+  @override
   String get taskKanbanView => 'Канбан';
 
   @override

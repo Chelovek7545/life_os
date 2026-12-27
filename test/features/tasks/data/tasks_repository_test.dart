@@ -59,7 +59,7 @@ void main() {
 
       test('returns task when found and converts via toDomain', () async {
         final now = DateTime.now();
-        final daoModel = TaskModel(
+        final daoModel = TaskModel(selectedDates:'[]',
           id: 'task-1',
           title: 'Found Task',
           description: 'Desc',

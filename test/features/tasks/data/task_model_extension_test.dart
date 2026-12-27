@@ -7,7 +7,7 @@ void main() {
   group('TaskDataToDomain', () {
     test('toDomain converts TaskModel to Task', () {
       final now = DateTime.now();
-      final model = TaskModel(
+      final model = TaskModel(selectedDates:'[]',
         id: 'task-1',
         title: 'Test',
         description: 'Desc',
@@ -40,7 +40,7 @@ void main() {
     });
 
     test('toDomain passes tags when provided', () {
-      final model = TaskModel(
+      final model = TaskModel(selectedDates:'[]',
         id: 't1',
         title: 'T',
         description: '',

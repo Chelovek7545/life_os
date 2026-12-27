@@ -36,7 +36,7 @@ void main() {
       expect(
         (await current.customSelect('PRAGMA user_version').get()).single
             .read<int>('user_version'),
-        19,
+        databaseSchemaVersion,
       );
     },
   );

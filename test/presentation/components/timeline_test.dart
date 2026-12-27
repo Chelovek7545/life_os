@@ -599,11 +599,12 @@ void main() {
       }
 
       await move(task.id, 2, 3);
-      await move(range.id, 4, 6);
-      expect(moves, [
-        (task.id, monday, DateTime(2026, 11, 3)),
-        (range.id, DateTime(2026, 11, 4), DateTime(2026, 11, 6)),
-      ]);
+      expect(find.text(range.title), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('tasks.duration-strip')),
+        findsOneWidget,
+      );
+      expect(moves, [(task.id, monday, DateTime(2026, 11, 3))]);
       final previous = debugOnRebuildDirtyWidget;
       var cardBuilds = 0;
       debugOnRebuildDirtyWidget = (element, built) {
@@ -1799,7 +1800,7 @@ void main() {
         final v = verticalOffset(tester);
         final screenX = 52 + (7 * columnWidth + columnWidth / 2) - h;
         final hour = hourHeight(tester);
-        final screenY = 200 + 9.5 * hour - v;
+        final screenY = 268 + 9.5 * hour - v;
 
         final gesture = await tester.startGesture(Offset(screenX, screenY));
         await tester.pump(const Duration(milliseconds: 600));
@@ -1850,7 +1851,7 @@ void main() {
         final h = horizontalOffset(tester);
         final v = verticalOffset(tester);
         final screenX = 52 + (7 * columnWidth + columnWidth / 2) - h;
-        final screenY = 200 + 9.5 * hourHeight(tester) - v;
+        final screenY = 268 + 9.5 * hourHeight(tester) - v;
 
         final gesture = await tester.startGesture(Offset(screenX, screenY));
         await tester.pump(const Duration(milliseconds: 600));
@@ -1923,7 +1924,7 @@ void main() {
           final h = horizontalOffset(tester);
           final v = verticalOffset(tester);
           final screenX = 52 + (7 * columnWidth + columnWidth / 2) - h;
-          final screenY = 200 + 10.5 * hourHeight(tester) - v;
+          final screenY = 268 + 10.5 * hourHeight(tester) - v;
 
           final gesture = await tester.startGesture(Offset(screenX, screenY));
           await tester.pump(const Duration(milliseconds: 600));
@@ -1965,7 +1966,7 @@ void main() {
         await tester.pump();
         final hour = hourHeight(tester);
         final screenX = 52 + (7 * columnWidth + columnWidth / 2) - h;
-        final screenY = 200 + 9.5 * hour;
+        final screenY = 268 + 9.5 * hour;
 
         final gesture = await tester.startGesture(Offset(screenX, screenY));
         await tester.pump(const Duration(milliseconds: 600));
@@ -2008,7 +2009,7 @@ void main() {
         final h = horizontalOffset(tester);
         final v = verticalOffset(tester);
         final screenX = 52 + (7 * columnWidth + columnWidth / 2) - h;
-        final screenY = 200 + 9.5 * hourHeight(tester) - v;
+        final screenY = 268 + 9.5 * hourHeight(tester) - v;
 
         final gesture = await tester.startGesture(Offset(screenX, screenY));
         await tester.pump(const Duration(milliseconds: 600));

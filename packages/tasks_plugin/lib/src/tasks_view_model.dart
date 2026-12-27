@@ -193,7 +193,11 @@ class TasksViewModel {
           final last = start != null && end != null && !end.isBefore(start)
               ? end
               : start;
-          final matchesDate = start == null
+          final matchesDate = task.selectedDates.isNotEmpty
+              ? task.selectedDates.any(
+                  (d) => !d.isBefore(from) && d.isBefore(until),
+                )
+              : start == null
               ? includeUnscheduled
               : start.isBefore(until) &&
                     !DateTime(last!.year, last.month, last.day).isBefore(from);
@@ -214,7 +218,10 @@ class TasksViewModel {
     final unscheduled = <TaskWithProject>[];
     for (final item in _filterTasks(tasks, filter, includeUnscheduled: true)) {
       final task = item.task;
-      (task.startsAt == null ? unscheduled : scheduled).add(item);
+      (task.startsAt == null && task.selectedDates.isEmpty
+              ? unscheduled
+              : scheduled)
+          .add(item);
     }
     if (scheduled.isEmpty && unscheduled.isEmpty && _selected.isEmpty) {
       _states.add(const TasksEmpty());
@@ -327,6 +334,8 @@ class TasksViewModel {
         projectId: Wrapped(draft.projectId),
         startsAt: Wrapped(draft.startsAt),
         endsAt: Wrapped(draft.endsAt),
+        selectedDates: draft.selectedDates,
+        timerSeconds: draft.timerSeconds,
         dueDate: Wrapped(draft.dueDate),
         status: draft.status,
         updatedAt: DateTime.now(),
@@ -365,9 +374,11 @@ class TasksViewModel {
   ) => _enqueue(() async {
     final current = await _repository.getById(id);
     final start = current?.startsAt;
-    if (current == null || start == null) return;
+    if (current == null || (start == null && current.selectedDates.isEmpty))
+      return;
     final moved = moveTaskScheduleToDay(current, sourceDay, targetDay);
-    if (moved.startsAt == current.startsAt) return;
+    if (moved.startsAt == current.startsAt && current.selectedDates.isEmpty)
+      return;
     await _repository.updateTask(moved.copyWith(updatedAt: DateTime.now()));
   });
 

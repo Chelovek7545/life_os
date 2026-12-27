@@ -1,3 +1,4 @@
+import '../support/task_view_actions.dart';
 import 'package:core_contracts/core_contracts.dart' show StorageException;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
@@ -200,6 +201,9 @@ void main() {
     expect((await saved()).startsAt, isNull);
     expect((await saved()).dueDate, task.dueDate);
 
+    await expandTaskViews(tester);
+
+    await expandTaskViews(tester);
     await tester.tap(find.byIcon(Icons.view_kanban_outlined));
     await pumpStorage(tester);
     await tester.tap(find.byKey(const ValueKey('tasks.kanban-filters')));
@@ -316,7 +320,7 @@ void main() {
         ))!.endsAt,
         tue.copyWith(hour: 10),
       );
-      final regularHeight = tester.getSize(card(range, mon)).height;
+      expect(find.text(range.title), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('tasks.week-layout')));
       await tester.pumpAndSettle();
       expect(
@@ -333,12 +337,6 @@ void main() {
         tester.getRect(day(sun)).right,
         lessThanOrEqualTo(tester.getRect(horizontal).right + .01),
       );
-      expect(tester.getSize(card(range, mon)).height, lessThan(regularHeight));
-      final title = find.descendant(
-        of: card(range, mon),
-        matching: find.text(range.title),
-      );
-      expect(tester.widget<Text>(title).maxLines, 2);
       final logsToggle = find.descendant(
         of: card(dated, mon),
         matching: find.byKey(const ValueKey('task.worklogs.toggle')),
@@ -359,15 +357,24 @@ void main() {
         ))!.startsAt,
         wed.startOfDay,
       );
-      await move(range, tue, thu);
+      final strip = find.byKey(const ValueKey('tasks.duration-strip'));
+      final dayWidth = tester.getSize(strip).width / 7;
+      await tester.drag(
+        find.byKey(ValueKey(('duration.resize', range.id, false))),
+        Offset(dayWidth * 2, 0),
+      );
+      await pumpStorage(tester);
+      await tester.drag(
+        find.byKey(ValueKey(('duration.resize', range.id, true))),
+        Offset(dayWidth * 2, 0),
+      );
+      await pumpStorage(tester);
       final savedRange = (await tester.runAsync(
         () => app.tasksRepository.getById(range.id),
       ))!;
       expect(savedRange.startsAt, wed.copyWith(hour: 12));
       expect(savedRange.endsAt, thu.copyWith(hour: 13));
-      expect(card(range, mon), findsNothing);
-      expect(card(range, wed), findsOneWidget);
-      expect(card(range, thu), findsOneWidget);
+      expect(find.text(range.title), findsOneWidget);
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
       await tester.drag(horizontal, const Offset(-2000, 0));

@@ -24,6 +24,10 @@ class TaskSyncCodec {
       'updatedAt': task.updatedAt.toIso8601String(),
       'startsAt': task.startsAt?.toIso8601String(),
       'endsAt': task.endsAt?.toIso8601String(),
+      if (task.selectedDates.isNotEmpty)
+        'selectedDates': task.selectedDates
+            .map((d) => d.toIso8601String())
+            .toList(),
       'dueDate': task.dueDate?.toIso8601String(),
       'space': task.space,
       'priority': task.priority,
@@ -55,6 +59,9 @@ class TaskSyncCodec {
       updatedAt: date('updatedAt')!,
       startsAt: date('startsAt'),
       endsAt: date('endsAt'),
+      selectedDates: ((map['selectedDates'] as List?) ?? [])
+          .map((d) => DateTime.parse(d as String))
+          .toList(),
       dueDate: date('dueDate'),
       space: map['space'] as String?,
       priority: map['priority'] as int,

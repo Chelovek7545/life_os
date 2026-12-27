@@ -455,34 +455,14 @@ void main() {
       await tester.pumpWidget(MyApp(diContainer: app));
       app.navigation.open('planner');
       await pumpStorage(tester);
-      Finder column(int offset) => find.byKey(
-        ValueKey((
-          'timeline.panel-day',
-          DateTime(monday.year, monday.month, monday.day + offset),
-        )),
-      );
       expect(
-        find.descendant(of: column(0), matching: find.text(range.title)),
+        find.byKey(const ValueKey('tasks.duration-strip')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(of: column(1), matching: find.text(range.title)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: column(2), matching: find.text(range.title)),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: column(0),
-          matching: find.byIcon(Icons.date_range_outlined),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(range.title), findsOneWidget);
       await tester.tap(find.byTooltip('Hide tasks without a time'));
       await tester.pump();
-      expect(find.text(range.title), findsNothing);
+      expect(find.text(range.title), findsOneWidget);
       expect(find.byKey(const ValueKey('timeline.date-only')), findsNothing);
       await tester.tap(find.byTooltip('Previous week'));
       await pumpStorage(tester);

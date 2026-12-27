@@ -18,6 +18,9 @@ extension TaskDataToDomain on TaskModel {
       updatedAt: updatedAt,
       startsAt: startsAt,
       endsAt: endsAt,
+      selectedDates: (jsonDecode(selectedDates) as List)
+          .map((d) => DateTime.parse(d as String))
+          .toList(),
       dueDate: dueDate,
       projectId: projectId,
       parentTaskId: parentTaskId,
@@ -93,6 +96,9 @@ extension TaskToDrift on Task {
       updatedAt: Value(updatedAt),
       startsAt: Value(startsAt),
       endsAt: Value(endsAt),
+      selectedDates: Value(
+        jsonEncode(selectedDates.map((d) => d.toIso8601String()).toList()),
+      ),
       dueDate: Value(dueDate),
       projectId: Value(projectId),
       parentTaskId: Value(parentTaskId),

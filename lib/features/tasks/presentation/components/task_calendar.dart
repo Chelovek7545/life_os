@@ -17,7 +17,10 @@ class TaskCalendar extends StatefulWidget {
     required this.isWeek,
     required this.topPadding,
     this.onOpenTask,
+    this.includeTask,
     this.showDayHeader = false,
+    this.showDurationPanel = true,
+    this.showWeekNavigation = true,
     this.showUnscheduledToggle = false,
     this.showDateOnlyPanel,
     this.onToggleDateOnlyPanel,
@@ -26,16 +29,18 @@ class TaskCalendar extends StatefulWidget {
   final bool isWeek;
   final double topPadding;
   final ValueChanged<Task>? onOpenTask;
+  final bool Function(TaskWithProject)? includeTask;
   final bool showDayHeader;
+  final bool showDurationPanel, showWeekNavigation;
   final bool showUnscheduledToggle;
   final bool? showDateOnlyPanel;
   final VoidCallback? onToggleDateOnlyPanel;
 
   @override
-  State<TaskCalendar> createState() => _TaskCalendarState();
+  State<TaskCalendar> createState() => TaskCalendarState();
 }
 
-class _TaskCalendarState extends State<TaskCalendar> {
+class TaskCalendarState extends State<TaskCalendar> {
   static const _dayHeaderSpace = 80.0;
 
   Stream<List<Task>> _watchUnscheduled() => widget.viewModel.state.map(
@@ -57,6 +62,8 @@ class _TaskCalendarState extends State<TaskCalendar> {
       _selectedDate = _lastAnchorDate;
     }
   }
+
+  void browseWeek(DateTime date) => _changeWeek(date);
 
   void _changeWeek(DateTime date) {
     _lastAnchorDate = date;
@@ -96,7 +103,10 @@ class _TaskCalendarState extends State<TaskCalendar> {
       if (snapshot.hasError) {
         return Center(child: Text(context.l10n.calendarLoadError));
       }
-      final items = snapshot.data ?? <TaskWithProject>[];
+      final all = snapshot.data ?? <TaskWithProject>[];
+      final items = widget.includeTask == null
+          ? all
+          : all.where(widget.includeTask!).toList();
       final date = widget.viewModel.currentFilterValue.anchorDate;
       if (date != _lastAnchorDate) {
         // Date controls outside the calendar still explicitly select a day.
@@ -111,6 +121,8 @@ class _TaskCalendarState extends State<TaskCalendar> {
           : 0.0;
       final timeline = TimelineBody(
         key: ObjectKey(widget.viewModel),
+        showDurationPanel: widget.showDurationPanel,
+        showWeekNavigation: widget.showWeekNavigation,
         showDateOnlyPanel: widget.showDateOnlyPanel,
         onToggleDateOnlyPanel: widget.onToggleDateOnlyPanel,
         watchUnscheduled: widget.isWeek && widget.showUnscheduledToggle
@@ -118,11 +130,17 @@ class _TaskCalendarState extends State<TaskCalendar> {
             : null,
         dateOnlyTasks: [
           for (final item in items)
-            if ((item.task.startsAt?.isDateOnly ?? false) ||
+            if (item.task.selectedDates.isNotEmpty ||
+                (item.task.startsAt?.isDateOnly ?? false) ||
                 isCalendarRange(item.task))
               item.task,
         ],
         onOpenTask: widget.onOpenTask ?? widget.viewModel.openTaskInEditor,
+        onRangeChanged: (task, start, end) => _run(
+          context,
+          () => widget.viewModel.scheduleTask(task.id, start, end),
+          propagateError: true,
+        ),
         onDayTaskMoved: (task, source, target) => _run(
           context,
           () => widget.viewModel.moveTaskToDay(task.id, source, target),
@@ -133,7 +151,10 @@ class _TaskCalendarState extends State<TaskCalendar> {
         ),
         events: [
           for (final item in items)
-            if (item.task.startsAt != null && !item.task.startsAt!.isDateOnly)
+            if (item.task.selectedDates.isEmpty &&
+                !isCalendarRange(item.task) &&
+                item.task.startsAt != null &&
+                !item.task.startsAt!.isDateOnly)
               TaskEvent(
                 task: item.task,
                 title: item.task.title,

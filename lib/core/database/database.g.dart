@@ -88,6 +88,18 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskModel> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _selectedDatesMeta = const VerificationMeta(
+    'selectedDates',
+  );
+  @override
+  late final GeneratedColumn<String> selectedDates = GeneratedColumn<String>(
+    'selected_dates',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
   static const VerificationMeta _dueDateMeta = const VerificationMeta(
     'dueDate',
   );
@@ -210,6 +222,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskModel> {
     updatedAt,
     startsAt,
     endsAt,
+    selectedDates,
     dueDate,
     space,
     projectId,
@@ -283,6 +296,15 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskModel> {
       context.handle(
         _endsAtMeta,
         endsAt.isAcceptableOrUnknown(data['ends_at']!, _endsAtMeta),
+      );
+    }
+    if (data.containsKey('selected_dates')) {
+      context.handle(
+        _selectedDatesMeta,
+        selectedDates.isAcceptableOrUnknown(
+          data['selected_dates']!,
+          _selectedDatesMeta,
+        ),
       );
     }
     if (data.containsKey('due_date')) {
@@ -403,6 +425,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskModel> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}ends_at'],
       ),
+      selectedDates: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}selected_dates'],
+      )!,
       dueDate: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}due_date'],
@@ -464,6 +490,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
   final DateTime updatedAt;
   final DateTime? startsAt;
   final DateTime? endsAt;
+  final String selectedDates;
   final DateTime? dueDate;
   final String? space;
   final String? projectId;
@@ -483,6 +510,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
     required this.updatedAt,
     this.startsAt,
     this.endsAt,
+    required this.selectedDates,
     this.dueDate,
     this.space,
     this.projectId,
@@ -511,6 +539,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
     if (!nullToAbsent || endsAt != null) {
       map['ends_at'] = Variable<DateTime>(endsAt);
     }
+    map['selected_dates'] = Variable<String>(selectedDates);
     if (!nullToAbsent || dueDate != null) {
       map['due_date'] = Variable<DateTime>(dueDate);
     }
@@ -554,6 +583,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
       endsAt: endsAt == null && nullToAbsent
           ? const Value.absent()
           : Value(endsAt),
+      selectedDates: Value(selectedDates),
       dueDate: dueDate == null && nullToAbsent
           ? const Value.absent()
           : Value(dueDate),
@@ -598,6 +628,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       startsAt: serializer.fromJson<DateTime?>(json['startsAt']),
       endsAt: serializer.fromJson<DateTime?>(json['endsAt']),
+      selectedDates: serializer.fromJson<String>(json['selectedDates']),
       dueDate: serializer.fromJson<DateTime?>(json['dueDate']),
       space: serializer.fromJson<String?>(json['space']),
       projectId: serializer.fromJson<String?>(json['projectId']),
@@ -628,6 +659,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'startsAt': serializer.toJson<DateTime?>(startsAt),
       'endsAt': serializer.toJson<DateTime?>(endsAt),
+      'selectedDates': serializer.toJson<String>(selectedDates),
       'dueDate': serializer.toJson<DateTime?>(dueDate),
       'space': serializer.toJson<String?>(space),
       'projectId': serializer.toJson<String?>(projectId),
@@ -652,6 +684,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
     DateTime? updatedAt,
     Value<DateTime?> startsAt = const Value.absent(),
     Value<DateTime?> endsAt = const Value.absent(),
+    String? selectedDates,
     Value<DateTime?> dueDate = const Value.absent(),
     Value<String?> space = const Value.absent(),
     Value<String?> projectId = const Value.absent(),
@@ -671,6 +704,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
     updatedAt: updatedAt ?? this.updatedAt,
     startsAt: startsAt.present ? startsAt.value : this.startsAt,
     endsAt: endsAt.present ? endsAt.value : this.endsAt,
+    selectedDates: selectedDates ?? this.selectedDates,
     dueDate: dueDate.present ? dueDate.value : this.dueDate,
     space: space.present ? space.value : this.space,
     projectId: projectId.present ? projectId.value : this.projectId,
@@ -698,6 +732,9 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       startsAt: data.startsAt.present ? data.startsAt.value : this.startsAt,
       endsAt: data.endsAt.present ? data.endsAt.value : this.endsAt,
+      selectedDates: data.selectedDates.present
+          ? data.selectedDates.value
+          : this.selectedDates,
       dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
       space: data.space.present ? data.space.value : this.space,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
@@ -732,6 +769,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
           ..write('updatedAt: $updatedAt, ')
           ..write('startsAt: $startsAt, ')
           ..write('endsAt: $endsAt, ')
+          ..write('selectedDates: $selectedDates, ')
           ..write('dueDate: $dueDate, ')
           ..write('space: $space, ')
           ..write('projectId: $projectId, ')
@@ -758,6 +796,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
     updatedAt,
     startsAt,
     endsAt,
+    selectedDates,
     dueDate,
     space,
     projectId,
@@ -781,6 +820,7 @@ class TaskModel extends DataClass implements Insertable<TaskModel> {
           other.updatedAt == this.updatedAt &&
           other.startsAt == this.startsAt &&
           other.endsAt == this.endsAt &&
+          other.selectedDates == this.selectedDates &&
           other.dueDate == this.dueDate &&
           other.space == this.space &&
           other.projectId == this.projectId &&
@@ -803,6 +843,7 @@ class TasksCompanion extends UpdateCompanion<TaskModel> {
   final Value<DateTime> updatedAt;
   final Value<DateTime?> startsAt;
   final Value<DateTime?> endsAt;
+  final Value<String> selectedDates;
   final Value<DateTime?> dueDate;
   final Value<String?> space;
   final Value<String?> projectId;
@@ -823,6 +864,7 @@ class TasksCompanion extends UpdateCompanion<TaskModel> {
     this.updatedAt = const Value.absent(),
     this.startsAt = const Value.absent(),
     this.endsAt = const Value.absent(),
+    this.selectedDates = const Value.absent(),
     this.dueDate = const Value.absent(),
     this.space = const Value.absent(),
     this.projectId = const Value.absent(),
@@ -844,6 +886,7 @@ class TasksCompanion extends UpdateCompanion<TaskModel> {
     required DateTime updatedAt,
     this.startsAt = const Value.absent(),
     this.endsAt = const Value.absent(),
+    this.selectedDates = const Value.absent(),
     this.dueDate = const Value.absent(),
     this.space = const Value.absent(),
     this.projectId = const Value.absent(),
@@ -870,6 +913,7 @@ class TasksCompanion extends UpdateCompanion<TaskModel> {
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? startsAt,
     Expression<DateTime>? endsAt,
+    Expression<String>? selectedDates,
     Expression<DateTime>? dueDate,
     Expression<String>? space,
     Expression<String>? projectId,
@@ -891,6 +935,7 @@ class TasksCompanion extends UpdateCompanion<TaskModel> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (startsAt != null) 'starts_at': startsAt,
       if (endsAt != null) 'ends_at': endsAt,
+      if (selectedDates != null) 'selected_dates': selectedDates,
       if (dueDate != null) 'due_date': dueDate,
       if (space != null) 'space': space,
       if (projectId != null) 'project_id': projectId,
@@ -915,6 +960,7 @@ class TasksCompanion extends UpdateCompanion<TaskModel> {
     Value<DateTime>? updatedAt,
     Value<DateTime?>? startsAt,
     Value<DateTime?>? endsAt,
+    Value<String>? selectedDates,
     Value<DateTime?>? dueDate,
     Value<String?>? space,
     Value<String?>? projectId,
@@ -936,6 +982,7 @@ class TasksCompanion extends UpdateCompanion<TaskModel> {
       updatedAt: updatedAt ?? this.updatedAt,
       startsAt: startsAt ?? this.startsAt,
       endsAt: endsAt ?? this.endsAt,
+      selectedDates: selectedDates ?? this.selectedDates,
       dueDate: dueDate ?? this.dueDate,
       space: space ?? this.space,
       projectId: projectId ?? this.projectId,
@@ -979,6 +1026,9 @@ class TasksCompanion extends UpdateCompanion<TaskModel> {
     }
     if (endsAt.present) {
       map['ends_at'] = Variable<DateTime>(endsAt.value);
+    }
+    if (selectedDates.present) {
+      map['selected_dates'] = Variable<String>(selectedDates.value);
     }
     if (dueDate.present) {
       map['due_date'] = Variable<DateTime>(dueDate.value);
@@ -1029,6 +1079,7 @@ class TasksCompanion extends UpdateCompanion<TaskModel> {
           ..write('updatedAt: $updatedAt, ')
           ..write('startsAt: $startsAt, ')
           ..write('endsAt: $endsAt, ')
+          ..write('selectedDates: $selectedDates, ')
           ..write('dueDate: $dueDate, ')
           ..write('space: $space, ')
           ..write('projectId: $projectId, ')
@@ -7955,6 +8006,7 @@ typedef $$TasksTableCreateCompanionBuilder =
       required DateTime updatedAt,
       Value<DateTime?> startsAt,
       Value<DateTime?> endsAt,
+      Value<String> selectedDates,
       Value<DateTime?> dueDate,
       Value<String?> space,
       Value<String?> projectId,
@@ -7977,6 +8029,7 @@ typedef $$TasksTableUpdateCompanionBuilder =
       Value<DateTime> updatedAt,
       Value<DateTime?> startsAt,
       Value<DateTime?> endsAt,
+      Value<String> selectedDates,
       Value<DateTime?> dueDate,
       Value<String?> space,
       Value<String?> projectId,
@@ -8077,6 +8130,11 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<DateTime> get endsAt => $composableBuilder(
     column: $table.endsAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get selectedDates => $composableBuilder(
+    column: $table.selectedDates,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8230,6 +8288,11 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get selectedDates => $composableBuilder(
+    column: $table.selectedDates,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get dueDate => $composableBuilder(
     column: $table.dueDate,
     builder: (column) => ColumnOrderings(column),
@@ -8316,6 +8379,11 @@ class $$TasksTableAnnotationComposer
 
   GeneratedColumn<DateTime> get endsAt =>
       $composableBuilder(column: $table.endsAt, builder: (column) => column);
+
+  GeneratedColumn<String> get selectedDates => $composableBuilder(
+    column: $table.selectedDates,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get dueDate =>
       $composableBuilder(column: $table.dueDate, builder: (column) => column);
@@ -8445,6 +8513,7 @@ class $$TasksTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> startsAt = const Value.absent(),
                 Value<DateTime?> endsAt = const Value.absent(),
+                Value<String> selectedDates = const Value.absent(),
                 Value<DateTime?> dueDate = const Value.absent(),
                 Value<String?> space = const Value.absent(),
                 Value<String?> projectId = const Value.absent(),
@@ -8466,6 +8535,7 @@ class $$TasksTableTableManager
                 updatedAt: updatedAt,
                 startsAt: startsAt,
                 endsAt: endsAt,
+                selectedDates: selectedDates,
                 dueDate: dueDate,
                 space: space,
                 projectId: projectId,
@@ -8488,6 +8558,7 @@ class $$TasksTableTableManager
                 required DateTime updatedAt,
                 Value<DateTime?> startsAt = const Value.absent(),
                 Value<DateTime?> endsAt = const Value.absent(),
+                Value<String> selectedDates = const Value.absent(),
                 Value<DateTime?> dueDate = const Value.absent(),
                 Value<String?> space = const Value.absent(),
                 Value<String?> projectId = const Value.absent(),
@@ -8509,6 +8580,7 @@ class $$TasksTableTableManager
                 updatedAt: updatedAt,
                 startsAt: startsAt,
                 endsAt: endsAt,
+                selectedDates: selectedDates,
                 dueDate: dueDate,
                 space: space,
                 projectId: projectId,

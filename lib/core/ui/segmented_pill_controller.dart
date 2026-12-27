@@ -6,9 +6,11 @@ class SegmentedPillControl extends StatelessWidget {
   final List<String> tabs;
   final Function(int) onTabChanged;
   final int currentIdx;
+  final bool compact;
 
   const SegmentedPillControl({
     super.key,
+    this.compact = false,
     required this.tabs,
     required this.onTabChanged,
     required this.currentIdx,
@@ -68,8 +70,8 @@ class SegmentedPillControl extends StatelessWidget {
                     ); // Обновляем состояние, чтобы перерисовать виджет
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 2 : 24,
                       vertical: 8,
                     ),
                     alignment: Alignment.center,
@@ -81,9 +83,15 @@ class SegmentedPillControl extends StatelessWidget {
                             ? Colors.white
                             : AppColors.onSurfaceVariant,
                         //fontWeight: FontWeight.w100,
-                        fontSize: 16,
+                        fontFamily: compact ? 'Inter' : null,
+                        fontSize: compact ? 14 : 16,
                       ),
-                      child: Text(tabs[index]),
+                      child: !compact
+                          ? Text(tabs[index])
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(tabs[index]),
+                            ),
                     ),
                   ),
                 ),

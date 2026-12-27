@@ -31,6 +31,50 @@ void main() {
   late Directory directory;
   late File file;
 
+  test(
+    'v19 adds selected task dates without changing existing schedules',
+    () async {
+      final old = AppDatabase(NativeDatabase(file));
+      final task = Task.blank().copyWith(
+        startsAt: Wrapped(DateTime(2026, 12, 23, 10)),
+        endsAt: Wrapped(DateTime(2026, 12, 23, 11)),
+      );
+      await old
+          .into(old.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: task.id,
+              title: task.title,
+              description: '',
+              status: task.status,
+              createdAt: task.createdAt,
+              updatedAt: task.updatedAt,
+              startsAt: Value(task.startsAt),
+              endsAt: Value(task.endsAt),
+            ),
+          );
+      await old.customStatement('ALTER TABLE tasks DROP COLUMN selected_dates');
+      await old.customStatement('PRAGMA user_version = 19');
+      await old.close();
+      final db = AppDatabase(NativeDatabase(file));
+      try {
+        final row = await db.select(db.tasks).getSingle();
+        expect(row.startsAt, task.startsAt);
+        expect(row.endsAt, task.endsAt);
+        expect(row.selectedDates, '[]');
+        expect(
+          (await db.customSelect('PRAGMA user_version').getSingle())
+              .data
+              .values
+              .single,
+          20,
+        );
+      } finally {
+        await db.close();
+      }
+    },
+  );
+
   for (final existingIndex in [true, false]) {
     test(
       'v7 marker on a newer schema preserves data (index: $existingIndex)',

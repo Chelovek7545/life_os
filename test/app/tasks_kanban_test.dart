@@ -1,3 +1,4 @@
+import '../support/task_view_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,11 +34,16 @@ void main() {
     await pumpStorage(tester);
     await tester.tap(find.text('Week'));
     await pumpStorage(tester);
+    await expandTaskViews(tester);
+    await expandTaskViews(tester);
     await tester.tap(find.byIcon(Icons.view_kanban_outlined));
     await pumpStorage(tester);
     final board = find.byKey(const ValueKey('tasks.kanban'));
     final weekTop = tester.getTopLeft(board).dy;
 
+    await expandTaskViews(tester);
+
+    await expandTaskViews(tester);
     await tester.tap(find.byIcon(Icons.event));
     await pumpStorage(tester);
     expect(app.tasksViewModel.currentFilterValue.period, DatePeriod.week);
@@ -58,6 +64,8 @@ void main() {
     await tester.tap(showWithoutTime);
     await tester.pumpAndSettle();
     expect(panel, findsOneWidget);
+    await expandTaskViews(tester);
+    await expandTaskViews(tester);
     await tester.tap(find.byIcon(Icons.view_kanban_outlined));
     await pumpStorage(tester);
     expect(tester.getTopLeft(board).dy, weekTop);
@@ -110,10 +118,12 @@ void main() {
       await pumpStorage(tester);
       final displayedDay = app.tasksViewModel.currentFilterValue.anchorDate;
       expect(displayedDay, isNot(chosen));
+      await expandTaskViews(tester);
       await tester.tap(find.byTooltip('List'));
       await pumpStorage(tester);
       await tester.tap(find.text('Day'));
       await pumpStorage(tester);
+      await expandTaskViews(tester);
       await tester.tap(find.byTooltip('Calendar'));
       await pumpStorage(tester);
       await tester.tap(find.byIcon(Icons.add));
@@ -178,6 +188,8 @@ void main() {
       await tester.pumpWidget(MyApp(diContainer: app));
       app.navigation.open('tasks');
       await pumpStorage(tester);
+      await expandTaskViews(tester);
+      await expandTaskViews(tester);
       await tester.tap(find.byIcon(Icons.view_kanban_outlined));
       await pumpStorage(tester);
       final board = find.byKey(const ValueKey('tasks.kanban'));
@@ -287,11 +299,15 @@ void main() {
           .map((item) => item.task.id)
           .toList();
       expect(visibleIds(), containsAll([unscheduled.id, deadlineOnly.id]));
+      await expandTaskViews(tester);
+      await expandTaskViews(tester);
       await tester.tap(find.byIcon(Icons.check_box));
       await pumpStorage(tester);
       expect(board, findsNothing);
       expect(filter, findsNothing);
       expect(find.text(unscheduled.title), findsNothing);
+      await expandTaskViews(tester);
+      await expandTaskViews(tester);
       await tester.tap(find.byIcon(Icons.view_kanban_outlined));
       await pumpStorage(tester);
       expect(visibleIds(), containsAll([unscheduled.id, deadlineOnly.id]));

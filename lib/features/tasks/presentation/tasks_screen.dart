@@ -10,10 +10,14 @@ import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/empty_placeholder.dart';
-import 'package:life_os/core/ui/fixed_fade_mask.dart';
+import 'components/duration_task_strip.dart';
+import 'package:life_os/core/ui/scroll/scroll_tooltip_guard.dart';
+import 'components/task_month.dart';
+import 'components/task_schedule.dart';
 import 'package:life_os/core/ui/glassPopUpMenuButton.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
-import 'package:life_os/core/ui/pill_switcher.dart';
+import 'components/task_view_picker.dart';
+import 'components/date_header.dart';
 import 'package:life_os/core/ui/segmented_pill_controller.dart';
 import 'package:life_os/core/ui/resizable_panel.dart';
 import 'package:life_os/core/ui/task_card.dart';
@@ -27,43 +31,58 @@ import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:life_os/features/settings/settings_screen.dart';
 import 'package:life_os/features/tasks/presentation/components/collapsible_task_form.dart';
-import 'package:life_os/features/tasks/presentation/components/date_header.dart';
 import 'package:life_os/features/tasks/presentation/components/day_calendar.dart';
 import 'package:life_os/features/tasks/presentation/components/task_calendar.dart';
 import 'package:life_os/features/tasks/presentation/components/calendar_task_hint.dart';
 import 'package:life_os/features/tasks/presentation/components/task_kanban_board.dart';
 
-Widget? _taskRangeIndicator(
+Widget? _taskScheduleIndicator(
   BuildContext context,
   Task task, {
   double size = 18,
 }) {
+  final kind = TaskSchedule.of(task);
   final start = task.startsAt;
   final end = task.endsAt;
   if (start == null ||
       end == null ||
       !end.isAfter(start) ||
       DateUtils.isSameDay(start, end)) {
-    return null;
+    final token = scheduleToken(context, task);
+    return CalendarTaskHint(
+      message: token ?? kind.label(context),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(kind.icon, color: kind.color, size: size),
+          if (token != null && size >= 18) ...[
+            const SizedBox(width: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 86),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  token,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color.lerp(kind.color, Colors.white, .24),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
   final formatDate = MaterialLocalizations.of(context).formatCompactDate;
   return CalendarTaskHint(
     message: context.l10n.taskDateRange(formatDate(start), formatDate(end)),
-    child: Icon(
-      Icons.date_range_outlined,
-      size: size,
-      color: AppColors.primary,
-    ),
+    child: Icon(Icons.date_range_outlined, size: size, color: kind.color),
   );
 }
 
 const double _kHeaderHeight = 42.0;
-const double _kPeriodTabsHeight = 45.0;
-const double _kCalendarHeight = 90.0;
-const double _kDateHeaderHeight = 60.0;
-const double _kTimelineTopPadding = 60.0 + _kDateHeaderHeight;
-const double _kWeekTimelineTopPadding =
-    _kTimelineTopPadding - _kDateHeaderHeight;
 const double _kWideBreakpoint = 760.0;
 
 class TasksScreen extends StatefulWidget {
@@ -86,11 +105,7 @@ class TasksScreen extends StatefulWidget {
 
 class TasksScreenState extends State<TasksScreen> {
   bool _weekHorizontal = false;
-  bool get _wideWeek =>
-      _weekHorizontal &&
-      !_kanbanMode &&
-      !widget.viewModel.currentUiFlags.isEventMode &&
-      widget.viewModel.currentFilterValue.period == DatePeriod.week;
+  final _calendarKey = GlobalKey<TaskCalendarState>();
   bool _kanbanMode = false;
   bool _showKanbanUnscheduled = false;
   bool _showUnscheduledOverlay = false;
@@ -249,7 +264,7 @@ class TasksScreenState extends State<TasksScreen> {
     return TaskCard(
       workLogs: widget.workLogs,
       task: item.task,
-      indicator: _taskRangeIndicator(context, item.task),
+      indicator: _taskScheduleIndicator(context, item.task),
       projectTitle: item.project?.name,
       leftBorderColor: item.project != null
           ? parseHexColor(item.project!.color)
@@ -346,104 +361,153 @@ class TasksScreenState extends State<TasksScreen> {
     );
   }
 
-  Widget _buildTaskBody(double overlayHeight, DateTime today) {
+  final Set<TaskSchedule> _enabledTypes = TaskSchedule.values.toSet();
+  final _headerKey = GlobalKey();
+  double _headerHeight = 0;
+  final _monthScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _monthScroll.dispose();
+    super.dispose();
+  }
+
+  bool _matchesType(TaskWithProject item) =>
+      _enabledTypes.contains(TaskSchedule.of(item.task));
+
+  Widget _buildTaskBody(
+    double overlayHeight,
+    DateTime today,
+    TaskFilterConfig filter,
+    TaskScreenState state,
+    List<TaskWithProject> items, {
+    bool showRanges = true,
+  }) {
+    if (state is TasksLoading) {
+      return _withTaskRefresh(const CircularProgressIndicator());
+    }
+    if (state is TasksError) {
+      return _withTaskRefresh(Text(context.l10n.taskLoadError));
+    }
     if (_kanbanMode) {
-      return StreamBuilder<TaskScreenState>(
-        stream: widget.viewModel.state,
-        builder: (context, snapshot) {
-          Widget board(List<TaskWithProject> items) => Column(
+      return Column(
+        children: [
+          Expanded(
+            child: TaskKanbanBoard(
+              items: items,
+              topPadding: overlayHeight,
+              workLogs: widget.workLogs,
+              onOpen: _openTaskEditor,
+              onToggle: widget.viewModel.toggleTask,
+              onMove: (task, status) async {
+                try {
+                  await widget.viewModel.setTaskStatus(task.id, status);
+                } catch (_) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(context.l10n.taskStatusError)),
+                    );
+                  }
+                }
+              },
+            ),
+          ),
+          _buildTaskRefreshButton(),
+        ],
+      );
+    }
+    final ranges = items
+        .where((item) => TaskSchedule.of(item.task) == TaskSchedule.duration)
+        .toList();
+    if (showRanges &&
+        !_kanbanMode &&
+        filter.period != DatePeriod.month &&
+        ranges.isNotEmpty) {
+      final first = filter.period == DatePeriod.week
+          ? getWeekStart(filter.anchorDate)
+          : DateUtils.dateOnly(filter.anchorDate);
+      return Padding(
+        padding: EdgeInsets.only(top: overlayHeight),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(context.l10n.taskTypeDuration),
+            ),
+            LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DurationTaskStrip(
+                  tasks: ranges.map((i) => i.task).toList(),
+                  firstDay: first,
+                  dayCount: 7,
+                  columnWidth: box.maxWidth / 7,
+                  onOpen: (task) => _openTaskEditor(
+                    ranges.firstWhere((i) => i.task.id == task.id),
+                  ),
+                  onChanged: (task, start, end) =>
+                      widget.viewModel.scheduleTask(task.id, start, end),
+                ),
+              ),
+            ),
+            Expanded(
+              child: _buildTaskBody(
+                0,
+                today,
+                filter,
+                state,
+                items.where((i) => !ranges.contains(i)).toList(),
+                showRanges: false,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final selectedIds = state is TasksLoaded
+        ? state.selectedTasks.map((task) => task.id).toSet()
+        : <String>{};
+    if (filter.period == DatePeriod.week) {
+      return _buildWeekTasks(items, selectedIds, overlayHeight);
+    }
+    if (filter.period == DatePeriod.month) {
+      final anchor = filter.anchorDate;
+      return ScrollTooltipGuard(
+        controller: _monthScroll,
+        child: SingleChildScrollView(
+          key: ValueKey(('tasks.month', anchor.year, anchor.month)),
+          controller: _monthScroll,
+          padding: EdgeInsets.only(top: overlayHeight + 8),
+          child: Column(
             children: [
-              Expanded(
-                child: TaskKanbanBoard(
-                  items: items,
-                  topPadding: overlayHeight,
-                  workLogs: widget.workLogs,
-                  onOpen: _openTaskEditor,
-                  onToggle: widget.viewModel.toggleTask,
-                  onMove: (task, status) async {
-                    try {
-                      await widget.viewModel.setTaskStatus(task.id, status);
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(context.l10n.taskStatusError)),
-                        );
-                      }
-                    }
-                  },
+              TaskMonth(
+                anchor: anchor,
+                items: items,
+                onOpen: _openTaskEditor,
+                onDaySelected: (day) => widget.viewModel.updateFilter(
+                  (old) =>
+                      old.copyWith(period: DatePeriod.day, anchorDate: day),
                 ),
               ),
               _buildTaskRefreshButton(),
             ],
-          );
-          return (snapshot.data ?? const TasksLoading()).when(
-            loading: () => _withTaskRefresh(const CircularProgressIndicator()),
-            empty: (_, _) => board(const []),
-            error: (_) => _withTaskRefresh(Text(context.l10n.taskLoadError)),
-            loaded: (items, _, _, _, unscheduled) =>
-                board([...items, if (_showKanbanUnscheduled) ...unscheduled]),
-          );
-        },
+          ),
+        ),
       );
     }
-    return StreamBuilder<TaskScreenState>(
-      stream: widget.viewModel.state,
-      initialData: const TasksLoading(),
-      builder: (context, snapshot) {
-        final state = snapshot.data ?? const TasksLoading();
-
-        return state.when(
-          loading: () => _withTaskRefresh(const CircularProgressIndicator()),
-          empty: (_, _) =>
-              widget.viewModel.currentFilterValue.period == DatePeriod.week
-              ? _buildWeekTasks(const [], const {}, overlayHeight)
-              : _withTaskRefresh(const EmptyPlaceholder()),
-          error: (_) => _withTaskRefresh(Text(context.l10n.taskLoadError)),
-          loaded: (items, selectedTasks, _, _, _) {
-            if (items.isEmpty &&
-                widget.viewModel.currentFilterValue.period != DatePeriod.week) {
-              return _withTaskRefresh(const EmptyPlaceholder());
-            }
-
-            final selectedIds = selectedTasks.map((task) => task.id).toSet();
-            final period = widget.viewModel.currentFilterValue.period;
-
-            return switch (period) {
-              DatePeriod.week => _buildWeekTasks(
-                items,
-                selectedIds,
-                overlayHeight,
-              ),
-              DatePeriod.day => _TaskList(
-                key: ValueKey(widget.viewModel.currentFilterValue.anchorDate),
-                items: items,
-                selectedIds: selectedIds,
-                overlayHeight: overlayHeight,
-                today: today,
-                onToggleTask: widget.viewModel.toggleTask,
-                onEditTask: _openTaskEditor,
-                onToggleSelection: widget.viewModel.toggleTaskSelection,
-                onDeleteTask: widget.viewModel.deleteTask,
-                workLogs: widget.workLogs,
-                footer: _buildTaskRefreshButton(),
-              ),
-              _ => _TaskList(
-                key: ValueKey(widget.viewModel.currentFilterValue.anchorDate),
-                items: items,
-                selectedIds: selectedIds,
-                overlayHeight: overlayHeight,
-                today: today,
-                onToggleTask: widget.viewModel.toggleTask,
-                onEditTask: _openTaskEditor,
-                onToggleSelection: widget.viewModel.toggleTaskSelection,
-                onDeleteTask: widget.viewModel.deleteTask,
-                workLogs: widget.workLogs,
-                footer: _buildTaskRefreshButton(),
-              ),
-            };
-          },
-        );
-      },
+    if (items.isEmpty) return _withTaskRefresh(const EmptyPlaceholder());
+    return _TaskList(
+      key: ValueKey((filter.anchorDate, Object.hashAll(_enabledTypes))),
+      items: items,
+      selectedIds: selectedIds,
+      overlayHeight: overlayHeight,
+      today: today,
+      onToggleTask: widget.viewModel.toggleTask,
+      onEditTask: _openTaskEditor,
+      onToggleSelection: widget.viewModel.toggleTaskSelection,
+      onDeleteTask: widget.viewModel.deleteTask,
+      workLogs: widget.workLogs,
+      footer: _buildTaskRefreshButton(),
     );
   }
 
@@ -462,20 +526,31 @@ class TasksScreenState extends State<TasksScreen> {
     ),
   );
 
-  Widget _withTaskRefresh(Widget child) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [child, _buildTaskRefreshButton()],
+  Widget _withTaskRefresh(Widget child) => Padding(
+    padding: EdgeInsets.only(top: _headerHeight),
+    child: Center(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [child, _buildTaskRefreshButton()],
+        ),
+      ),
     ),
   );
 
   Widget _buildEventBody(bool isWeek) => TaskCalendar(
-    key: ValueKey(isWeek),
+    key: _calendarKey,
     viewModel: widget.viewModel,
     isWeek: isWeek,
-    topPadding: isWeek ? _kWeekTimelineTopPadding : _kTimelineTopPadding,
-    showDateOnlyPanel: _showDateOnlyPanel,
-    onToggleDateOnlyPanel: isWeek ? _toggleDateOnlyPanel : null,
+    topPadding: 0,
+    includeTask: (item) => _matchesType(item),
+    showDateOnlyPanel:
+        _showDateOnlyPanel && _enabledTypes.contains(TaskSchedule.once),
+    showDurationPanel: _enabledTypes.contains(TaskSchedule.duration),
+    showWeekNavigation: false,
+    onToggleDateOnlyPanel: isWeek && _enabledTypes.contains(TaskSchedule.once)
+        ? _toggleDateOnlyPanel
+        : null,
   );
 
   void _toggleDateOnlyPanel() {
@@ -499,6 +574,9 @@ class TasksScreenState extends State<TasksScreen> {
           ),
     onMove: (drag, target) {
       final source = drag.sourceDay ?? drag.task.startsAt;
+      if (source != null && drag.task.selectedDates.isNotEmpty) {
+        return widget.viewModel.moveTaskToDay(drag.task.id, source, target);
+      }
       if (source == null) {
         return widget.viewModel.makeTaskDateOnly(drag.task.id, target);
       }
@@ -518,122 +596,142 @@ class TasksScreenState extends State<TasksScreen> {
   );
   Widget _buildHeaderPanel(
     bool isEventMode,
-    double tasksScreenWidth, {
-    bool isWeek = false,
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: AppSpacing.sm),
-        _TasksHeader(
-          selectedMode: _kanbanMode
-              ? 2
-              : widget.viewModel.currentUiFlags.isEventMode
-              ? 1
-              : 0,
-          vm: widget.viewModel,
-          tasksScreenWidth: tasksScreenWidth,
-          onAddPressed: widget.viewModel.currentUiFlags.isFormVisible
-              ? () {
-                  widget.viewModel.hideForm();
-                  if (!widget.embeddedEditor) widget.viewModel.disableForm();
-                }
-              : () {
-                  if (isEventMode && !isWeek) {
-                    widget.viewModel.selectCalendarCreationDate(
-                      widget.viewModel.currentFilterValue.anchorDate,
-                    );
-                  }
-                  widget.viewModel.showForm();
-                },
-          onModeChanged: _onModeChanged,
-          onToggleUnscheduled: _toggleUnscheduledOverlay,
-          isDateOnlyPanelVisible: _showDateOnlyPanel,
-          onToggleDateOnlyPanel: isEventMode && !isWeek
-              ? _toggleDateOnlyPanel
-              : null,
-          onToggleHierarchy: _toggleHierarchyOverlay,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-
-        StreamBuilder<TaskFilterConfig>(
-          stream: widget.viewModel.currentFilter,
-          initialData: widget.viewModel.currentFilterValue,
-          builder: (context, snapshot) {
-            final currentFilter =
-                snapshot.data ?? widget.viewModel.currentFilterValue;
-
-            return Column(
-              children: [
-                if (isEventMode && !isWeek)
-                  DateHeader(
-                    anchorDate: currentFilter.anchorDate,
-                    onDateChange: (value) => widget.viewModel.updateFilter(
-                      (old) => old.copyWith(anchorDate: value),
-                    ),
-                  ),
-
-                if (!isEventMode) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppMargins.sm,
-                    ),
-
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: SegmentedPillControl(
-                            tabs: [
-                              context.l10n.dayView,
-                              context.l10n.weekView,
-                              context.l10n.monthView,
-                            ],
-                            currentIdx: currentFilter.period.index,
-                            onTabChanged: _onPeriodChanged,
-                          ),
-                        ),
-                        if (_kanbanMode) _buildKanbanFilterButton(),
-                        if (currentFilter.period == DatePeriod.week &&
-                            !_kanbanMode)
-                          IconButton(
-                            key: const ValueKey('tasks.week-layout'),
-                            tooltip: _weekHorizontal
-                                ? context.l10n.verticalWeekDays
-                                : context.l10n.horizontalWeekDays,
-                            onPressed: () => setState(
-                              () => _weekHorizontal = !_weekHorizontal,
-                            ),
-                            icon: Icon(
-                              _weekHorizontal
-                                  ? Icons.view_agenda_outlined
-                                  : Icons.view_week_outlined,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (currentFilter.period == DatePeriod.day) ...[
-                    const SizedBox(height: AppSpacing.sm),
-
-                    SizedBox(
-                      width: 550,
-                      child: CalendarRow(
-                        selectedDate: currentFilter.anchorDate,
-                        onDaySelected: (date) {
-                          widget.viewModel.updateFilter(
-                            (old) => old.copyWith(anchorDate: date),
-                          );
-                        },
+    double width,
+    bool isWeek,
+    TaskFilterConfig filter,
+    TaskScreenState state,
+    List<TaskWithProject> items,
+  ) {
+    final period = filter.period;
+    final vm = widget.viewModel;
+    final l10n = context.l10n;
+    void changeDate(DateTime date) =>
+        vm.updateFilter((old) => old.copyWith(anchorDate: date));
+    final compact = width < 680;
+    final mode = _kanbanMode
+        ? 0
+        : isEventMode
+        ? 2
+        : 1;
+    final navigation = _PeriodNavigation(
+      period: isEventMode && !isWeek ? DatePeriod.day : period,
+      anchor: filter.anchorDate,
+      onChange: changeDate,
+      onMove: isWeek
+          ? (date) {
+              final calendar = _calendarKey.currentState;
+              if (calendar == null) {
+                changeDate(date);
+              } else {
+                calendar.browseWeek(date);
+              }
+            }
+          : null,
+    );
+    return BackdropGroup(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _TasksHeader(
+              selectedCount: state is TasksLoaded
+                  ? state.selectedTasks.length
+                  : 0,
+              inboxCount: state is TasksLoaded
+                  ? state.unscheduledTasks.length
+                  : 0,
+              vm: vm,
+              tasksScreenWidth: width,
+              center: compact ? null : navigation,
+              onAddPressed: vm.currentUiFlags.isFormVisible
+                  ? () {
+                      vm.hideForm();
+                      if (!widget.embeddedEditor) vm.disableForm();
+                    }
+                  : () {
+                      if (isEventMode && !isWeek) {
+                        vm.selectCalendarCreationDate(filter.anchorDate);
+                      }
+                      vm.showForm();
+                    },
+              onToggleUnscheduled: _toggleUnscheduledOverlay,
+              isDateOnlyPanelVisible: _showDateOnlyPanel,
+              onToggleDateOnlyPanel:
+                  isEventMode &&
+                      !isWeek &&
+                      _enabledTypes.contains(TaskSchedule.once)
+                  ? _toggleDateOnlyPanel
+                  : null,
+              onToggleHierarchy: _toggleHierarchyOverlay,
+              extra: _kanbanMode
+                  ? _buildKanbanFilterButton()
+                  : period == DatePeriod.week && !isEventMode
+                  ? IconButton(
+                      key: const ValueKey('tasks.week-layout'),
+                      tooltip: _weekHorizontal
+                          ? l10n.verticalWeekDays
+                          : l10n.horizontalWeekDays,
+                      onPressed: () =>
+                          setState(() => _weekHorizontal = !_weekHorizontal),
+                      icon: Icon(
+                        _weekHorizontal
+                            ? Icons.view_agenda_outlined
+                            : Icons.view_week_outlined,
                       ),
+                    )
+                  : null,
+            ),
+            if (compact) navigation,
+            const SizedBox(height: 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: SizedBox(
+                    width: 320,
+                    child: SegmentedPillControl(
+                      compact: true,
+                      tabs: [l10n.dayView, l10n.weekView, l10n.monthView],
+                      currentIdx: period.index,
+                      onTabChanged: _onPeriodChanged,
                     ),
-                  ],
-                ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TaskViewPicker(selected: mode, onChanged: _onModeChanged),
               ],
-            );
-          },
+            ),
+            if (!isEventMode && period == DatePeriod.day) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: CalendarRow(
+                  fitWeek: true,
+                  selectedDate: filter.anchorDate,
+                  onDaySelected: changeDate,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            TaskScheduleFilters(
+              items: items,
+              enabled: _enabledTypes,
+              onChanged: (type) => setState(() {
+                if (type == null) {
+                  if (_enabledTypes.length == TaskSchedule.values.length) {
+                    _enabledTypes.clear();
+                  } else {
+                    _enabledTypes.addAll(TaskSchedule.values);
+                  }
+                } else if (!_enabledTypes.remove(type)) {
+                  _enabledTypes.add(type);
+                }
+              }),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -667,15 +765,15 @@ class TasksScreenState extends State<TasksScreen> {
     double width,
   ) {
     if (!widget.embeddedEditor) return const SizedBox.shrink();
-    double _kFormExpandedHeight = MediaQuery.sizeOf(context).height * 0.8;
+    final formExpandedHeight = MediaQuery.sizeOf(context).height * 0.8;
 
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 600),
       right: 0,
       width: width,
       curve: Curves.easeInOut,
-      bottom: isFormVisible ? 0 : -_kFormExpandedHeight,
-      height: _kFormExpandedHeight,
+      bottom: isFormVisible ? 0 : -formExpandedHeight,
+      height: formExpandedHeight,
       onEnd: () {
         if (!isFormVisible && mounted) {
           setState(widget.viewModel.disableForm);
@@ -694,8 +792,14 @@ class TasksScreenState extends State<TasksScreen> {
 
   void _onModeChanged(int index) {
     if (index < 0 || index > 2) return;
-    setState(() => _kanbanMode = index == 2);
-    if (widget.viewModel.currentUiFlags.isEventMode != (index == 1)) {
+    if (index == 2 &&
+        widget.viewModel.currentFilterValue.period == DatePeriod.month) {
+      widget.viewModel.updateFilter(
+        (old) => old.copyWith(period: DatePeriod.day),
+      );
+    }
+    setState(() => _kanbanMode = index == 0);
+    if (widget.viewModel.currentUiFlags.isEventMode != (index == 2)) {
       widget.viewModel.toggleEventMode();
     }
   }
@@ -706,6 +810,10 @@ class TasksScreenState extends State<TasksScreen> {
     }
 
     final period = DatePeriod.values[index];
+    if (period == DatePeriod.month &&
+        widget.viewModel.currentUiFlags.isEventMode) {
+      _onModeChanged(1);
+    }
     widget.viewModel.updateFilter((old) => old.copyWith(period: period));
   }
 
@@ -718,181 +826,189 @@ class TasksScreenState extends State<TasksScreen> {
     widget.viewModel.hideForm();
   }
 
-  static const Gradient maskingFadeGradient = LinearGradient(
-    colors: [
-      Colors.transparent,
-      Colors.black,
-      Colors.black,
-      Colors.transparent,
-    ],
-    stops: [0.0, 0.20, 0.96, 1.0],
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
+  double _panelWidth = 350;
+
+  Widget _headerGradient(double overlay) => Positioned(
+    top: 0,
+    left: 0,
+    right: 0,
+    height: overlay + 24,
+    child: IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppColors.surfaceDim,
+              AppColors.surfaceDim.withValues(alpha: .85),
+              AppColors.surfaceDim.withValues(alpha: .48),
+              AppColors.surfaceDim.withValues(alpha: 0),
+            ],
+            stops: const [0, .35, .76, 1],
+          ),
+        ),
+      ),
+    ),
   );
+
+  void _measureHeader() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final size = _headerKey.currentContext?.size;
+      if (size != null && size.height != _headerHeight) {
+        setState(() => _headerHeight = size.height);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
-
+    final vm = widget.viewModel;
     return StreamBuilder<TasksUiFlags>(
-      stream: widget.viewModel.uiFlags,
-      initialData: TasksUiFlags(),
-      builder: (context, snapshot) {
-        final uiFlags = snapshot.data ?? TasksUiFlags();
-        final today = DateTime.now().startOfDay;
-
-        return StreamBuilder<TaskFilterConfig>(
-          stream: widget.viewModel.currentFilter,
-          initialData: widget.viewModel.currentFilterValue,
+      stream: vm.uiFlags,
+      initialData: vm.currentUiFlags,
+      builder: (context, flags) => StreamBuilder<TaskFilterConfig>(
+        stream: vm.currentFilter,
+        initialData: vm.currentFilterValue,
+        builder: (context, filter) => StreamBuilder<TaskScreenState>(
+          stream: vm.state,
+          initialData: const TasksLoading(),
           builder: (context, snapshot) {
-            final period =
-                (snapshot.data ?? widget.viewModel.currentFilterValue).period;
-            final overlayHeight =
-                _kHeaderHeight +
-                _kPeriodTabsHeight +
-                AppSpacing.sm * 2 +
-                (period == DatePeriod.day && !uiFlags.isEventMode
-                    ? _kCalendarHeight + AppSpacing.sm
-                    : 0);
-
-            if (isLandscape) {
-              return _buildLandscapeLayout(
-                overlayHeight,
-                today,
-                widget.embeddedEditor && uiFlags.isFormVisible,
-                uiFlags.isEventMode,
-                period,
-              );
-            }
-            return _buildPortraitLayout(
-              overlayHeight,
-              today,
-              uiFlags.isFormVisible,
-              uiFlags.isEventMode,
+            final state = snapshot.requireData;
+            final items = <TaskWithProject>[
+              if (state is TasksLoaded) ...[
+                ...state.tasks,
+                if (_kanbanMode && _showKanbanUnscheduled)
+                  ...state.unscheduledTasks,
+              ],
+            ].toList();
+            final visible = items.where(_matchesType).toList();
+            final config = filter.requireData;
+            final event = flags.requireData.isEventMode;
+            final form =
+                widget.embeddedEditor && flags.requireData.isFormVisible;
+            final today = DateTime.now().startOfDay;
+            return LayoutBuilder(
+              builder: (context, box) {
+                final side =
+                    form &&
+                    box.maxWidth > box.maxHeight &&
+                    box.maxWidth - _panelWidth > 330;
+                final width = side ? box.maxWidth - _panelWidth : box.maxWidth;
+                final week =
+                    event &&
+                    config.period == DatePeriod.week &&
+                    width >= _kWideBreakpoint;
+                final overlay = _headerHeight.clamp(0.0, box.maxHeight * .68);
+                _measureHeader();
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Stack(
+                        alignment: Alignment.topCenter,
+                        children: [
+                          SizedBox.expand(
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth:
+                                      !event &&
+                                          !_kanbanMode &&
+                                          config.period != DatePeriod.month &&
+                                          !(config.period == DatePeriod.week &&
+                                              _weekHorizontal)
+                                      ? taskListMaxWidth + 16
+                                      : double.infinity,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  child: event
+                                      ? Padding(
+                                          padding: EdgeInsets.only(
+                                            top: overlay,
+                                          ),
+                                          child: _buildEventBody(week),
+                                        )
+                                      : ScrollConfiguration(
+                                          behavior: const AppScrollBehavior(
+                                            fadeColor: AppColors.surfaceDim,
+                                            fadeStart: false,
+                                            stretchOverscroll: false,
+                                          ),
+                                          child: _buildTaskBody(
+                                            overlay,
+                                            today,
+                                            config,
+                                            state,
+                                            visible,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          _headerGradient(overlay),
+                          NotificationListener<SizeChangedLayoutNotification>(
+                            onNotification: (_) {
+                              _measureHeader();
+                              return true;
+                            },
+                            child: SizeChangedLayoutNotifier(
+                              child: ConstrainedBox(
+                                key: _headerKey,
+                                constraints: BoxConstraints(
+                                  maxHeight: box.maxHeight * .68,
+                                ),
+                                child: ScrollConfiguration(
+                                  behavior: ScrollConfiguration.of(context)
+                                      .copyWith(
+                                        overscroll: false,
+                                        scrollbars: false,
+                                      ),
+                                  child: SingleChildScrollView(
+                                    primary: false,
+                                    child: _buildHeaderPanel(
+                                      event,
+                                      width,
+                                      week,
+                                      config,
+                                      state,
+                                      items,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          _buildUnscheduledOverlay(
+                            today,
+                            width.clamp(0.0, 400.0),
+                          ),
+                          _buildHierarchyOverlay(width.clamp(0.0, 400.0)),
+                          if (!side && (form || box.maxWidth <= box.maxHeight))
+                            _buildTaskForm(context, form, width),
+                        ],
+                      ),
+                    ),
+                    if (side)
+                      ResizablePanel(
+                        initialWidth: _panelWidth,
+                        minWidth: 310,
+                        maxWidth: 500,
+                        onWidthChanged: (w) => setState(() => _panelWidth = w),
+                        child: _buildForm(forceExpanded: true),
+                      ),
+                  ],
+                );
+              },
             );
           },
-        );
-      },
-    );
-  }
-
-  Widget _buildPortraitLayout(
-    double overlayHeight,
-    DateTime today,
-    bool isFormVisible,
-    bool isEventMode,
-  ) {
-    return Stack(
-      alignment: AlignmentDirectional.topCenter,
-      children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: _kanbanMode || _wideWeek ? double.infinity : 550,
-          ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: FixedVerticalFadeMask(
-              topFade: 100,
-              child: isEventMode
-                  ? _buildEventBody(false)
-                  : _buildTaskBody(overlayHeight, today),
-            ),
-          ),
         ),
-        _buildHeaderPanel(isEventMode, MediaQuery.sizeOf(context).width),
-        _buildUnscheduledOverlay(
-          today,
-          MediaQuery.sizeOf(context).width > 400
-              ? 400
-              : MediaQuery.sizeOf(context).width,
-        ),
-        _buildHierarchyOverlay(
-          MediaQuery.sizeOf(context).width > 400
-              ? 400
-              : MediaQuery.sizeOf(context).width,
-        ),
-        _buildTaskForm(
-          context,
-          isFormVisible,
-          MediaQuery.sizeOf(context).width,
-        ),
-      ],
-    );
-  }
-
-  double _panelWidth = 350;
-  Widget _buildLandscapeLayout(
-    double overlayHeight,
-    DateTime today,
-    bool isFormVisible,
-    bool isEventMode,
-    DatePeriod period,
-  ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final totalWidth = constraints.maxWidth;
-        // Ширина левой части = totalWidth - ширина панели (если видна)
-        final leftWidth = isFormVisible
-            ? totalWidth -
-                  _panelWidth // _panelWidth храним в State
-            : totalWidth;
-
-        final isWeek =
-            isEventMode &&
-            period != DatePeriod.day &&
-            leftWidth >= _kWideBreakpoint;
-
-        //print(leftWidth);
-        //print(totalWidth);
-        //print(_panelWidth);
-        return Row(
-          children: [
-            Expanded(
-              child: Stack(
-                alignment: AlignmentDirectional.topCenter,
-                children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: isWeek || _kanbanMode || _wideWeek
-                          ? double.infinity
-                          : 550,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: isWeek
-                          ? _buildEventBody(true)
-                          : FixedVerticalFadeMask(
-                              topFade: 100,
-                              bottomFade: 10,
-                              child: isEventMode
-                                  ? _buildEventBody(false)
-                                  : _buildTaskBody(overlayHeight, today),
-                            ),
-                    ),
-                  ),
-                  _buildHeaderPanel(isEventMode, leftWidth, isWeek: isWeek),
-                  _buildUnscheduledOverlay(
-                    today,
-                    leftWidth > 400 ? 400 : leftWidth,
-                  ),
-                  _buildHierarchyOverlay(leftWidth > 400 ? 400 : leftWidth),
-                  if (isFormVisible && leftWidth <= 330)
-                    _buildTaskForm(context, isFormVisible, 310),
-                ],
-              ),
-            ),
-            if (isFormVisible && leftWidth > 330)
-              ResizablePanel(
-                initialWidth: _panelWidth,
-                minWidth: 310,
-                maxWidth: 500,
-                onWidthChanged: (w) => setState(() => _panelWidth = w),
-                child: _buildForm(forceExpanded: true),
-              ),
-          ],
-        );
-      },
+      ),
     );
   }
 
@@ -1118,10 +1234,10 @@ class _TaskListState extends State<_TaskList>
         key: ValueKey(item.task.id),
         workLogs: widget.workLogs,
         task: item.task,
-        indicator: _taskRangeIndicator(context, item.task),
+        indicator: _taskScheduleIndicator(context, item.task),
         leftBorderColor: item.project != null
             ? parseHexColor(item.project!.color)
-            : null,
+            : TaskSchedule.of(item.task).color,
         isOverdue: item.task.dueDate?.isBefore(widget.today) ?? false,
         onCheckChanged: () => widget.onToggleTask(item.task),
         onTap: () => widget.onEditTask(item),
@@ -1177,7 +1293,9 @@ class _WeekTaskMove {
   bool saving = true;
 
   bool matches(Task task) =>
-      task.startsAt == this.task.startsAt && task.endsAt == this.task.endsAt;
+      task.startsAt == this.task.startsAt &&
+      task.endsAt == this.task.endsAt &&
+      task.selectedDates.toString() == this.task.selectedDates.toString();
 }
 
 class _WeekTasksListState extends State<_WeekTasksList> {
@@ -1185,7 +1303,7 @@ class _WeekTasksListState extends State<_WeekTasksList> {
   final _cardKeys = <(String, int), GlobalKey>{};
 
   Key _cardKey(Task task, DateTime day) {
-    final start = task.startsAt!;
+    final start = task.startsAt ?? task.selectedDates.first;
     final offset = DateTime.utc(
       day.year,
       day.month,
@@ -1258,17 +1376,16 @@ class _WeekTasksListState extends State<_WeekTasksList> {
               task: stored.task.copyWith(
                 startsAt: Wrapped(pending.task.startsAt),
                 endsAt: Wrapped(pending.task.endsAt),
+                selectedDates: pending.task.selectedDates,
               ),
               project: stored.project,
             );
       final start = item.task.startsAt;
-      if (start == null) continue;
-      final end = item.task.endsAt;
-      final last = end != null && !end.isBefore(start) ? end : start;
+      if (start == null && item.task.selectedDates.isEmpty) continue;
+
       for (final day in days) {
         final date = DateUtils.dateOnly(day);
-        if (!date.isBefore(DateUtils.dateOnly(start)) &&
-            !date.isAfter(DateUtils.dateOnly(last))) {
+        if (item.task.occursOn(date)) {
           grouped.putIfAbsent(date, () => []).add(item);
         }
       }
@@ -1380,13 +1497,13 @@ class _WeekDaySection extends StatelessWidget {
             compact: horizontal,
             footer: footer,
             task: item.task,
-            indicator: _taskRangeIndicator(
+            indicator: _taskScheduleIndicator(
               context,
               item.task,
               size: horizontal ? 13 : 18,
             ),
             leftBorderColor: item.project == null
-                ? null
+                ? TaskSchedule.of(item.task).color
                 : parseHexColor(item.project!.color),
             onCheckChanged: () => onToggleTask(item.task),
             onTap: () => onEditTask(item),
@@ -1562,34 +1679,115 @@ class _WeekDaySection extends StatelessWidget {
 }
 
 // Header elements
+class _PeriodNavigation extends StatelessWidget {
+  const _PeriodNavigation({
+    required this.period,
+    required this.anchor,
+    required this.onChange,
+    this.onMove,
+  });
+  final DatePeriod period;
+  final DateTime anchor;
+  final ValueChanged<DateTime> onChange;
+  final ValueChanged<DateTime>? onMove;
+
+  void _move(int step) {
+    if (period == DatePeriod.month) {
+      final month = DateTime(anchor.year, anchor.month + step);
+      final last = DateUtils.getDaysInMonth(month.year, month.month);
+      (onMove ?? onChange)(
+        DateTime(month.year, month.month, anchor.day.clamp(1, last)),
+      );
+    } else {
+      (onMove ?? onChange)(
+        DateUtils.addDaysToDate(
+          anchor,
+          step * (period == DatePeriod.week ? 7 : 1),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final material = MaterialLocalizations.of(context);
+    final monday = getWeekStart(anchor);
+    final sunday = DateUtils.addDaysToDate(monday, 6);
+    final (prev, next, title) = switch (period) {
+      DatePeriod.week => (
+        l10n.previousWeek,
+        l10n.nextWeek,
+        '${context.dateFormat('MMMd').format(monday)} – ${context.dateFormat('yMMMd').format(sunday)}',
+      ),
+      DatePeriod.month => (
+        material.previousMonthTooltip,
+        material.nextMonthTooltip,
+        material.formatMonthYear(anchor),
+      ),
+      _ => (l10n.previousDay, l10n.nextDay, material.formatMediumDate(anchor)),
+    };
+    return DateHeader(
+      anchorDate: anchor,
+      onDateChange: onChange,
+      title: title,
+      previousLabel: prev,
+      nextLabel: next,
+      onPrevious: () => _move(-1),
+      onNext: () => _move(1),
+    );
+  }
+}
+
 class _TasksHeader extends StatelessWidget {
   const _TasksHeader({
+    required this.inboxCount,
+    required this.selectedCount,
     required this.onAddPressed,
-    required this.onModeChanged,
+    required this.center,
+    required this.extra,
     required this.vm,
     required this.tasksScreenWidth,
     required this.onToggleUnscheduled,
     required this.isDateOnlyPanelVisible,
     this.onToggleDateOnlyPanel,
     required this.onToggleHierarchy,
-    required this.selectedMode,
   });
   final TasksViewModel vm;
   final VoidCallback onAddPressed;
-  final ValueChanged<int> onModeChanged;
+  final int inboxCount, selectedCount;
+  final Widget? center, extra;
   final double tasksScreenWidth;
   final VoidCallback onToggleUnscheduled;
   final bool isDateOnlyPanelVisible;
   final VoidCallback? onToggleDateOnlyPanel;
   final VoidCallback onToggleHierarchy;
-  final int selectedMode;
 
   @override
   Widget build(BuildContext context) {
     final hasPanelToggle = onToggleDateOnlyPanel != null;
     final l10n = context.l10n;
-    final compact = hasPanelToggle && tasksScreenWidth < 400;
+    final compact = tasksScreenWidth < 680;
     final density = compact ? VisualDensity.compact : null;
+    final actions = [
+      PopUpMenuAction(
+        icon: Icons.clear,
+        label: l10n.clearSelection,
+        onTap: vm.clearTaskSelection,
+      ),
+      PopUpMenuAction(
+        icon: Icons.delete_forever,
+        label: l10n.delete,
+        onTap: () =>
+            vm.deleteSelectedTask().then((_) => vm.clearTaskSelection()),
+      ),
+      PopUpMenuAction(
+        icon: Icons.done_all,
+        label: l10n.markDone,
+        onTap: () =>
+            vm.markSelectedAsDone().then((_) => vm.clearTaskSelection()),
+      ),
+    ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppMargins.xs),
       child: Row(
@@ -1598,20 +1796,10 @@ class _TasksHeader extends StatelessWidget {
           if (MediaQuery.orientationOf(context) == Orientation.portrait)
             SettingsButton(visualDensity: density),
           Badge(
-            label: StreamBuilder<TaskScreenState>(
-              stream: vm.state,
-              initialData: const TasksLoading(),
-              builder: (context, snap) {
-                final state = snap.data ?? const TasksLoading();
-                final count = state.maybeWhen(
-                  loaded: (_, _, _, _, unscheduled) => unscheduled.length,
-                  orElse: () => 0,
-                );
-                return Text(
-                  count.toString(),
-                  style: const TextStyle(fontSize: 10),
-                );
-              },
+            isLabelVisible: inboxCount > 0,
+            label: Text(
+              inboxCount.toString(),
+              style: const TextStyle(fontSize: 10),
             ),
             child: IconButton(
               visualDensity: density,
@@ -1631,158 +1819,60 @@ class _TasksHeader extends StatelessWidget {
               isSelected: isDateOnlyPanelVisible,
               onPressed: onToggleDateOnlyPanel,
             ),
-          if (tasksScreenWidth > (hasPanelToggle ? 450 : 410))
+          if (tasksScreenWidth > 420)
             IconButton(
               tooltip: l10n.hierarchy,
               onPressed: onToggleHierarchy,
               icon: const Icon(Icons.account_tree_rounded, color: Colors.white),
             ),
-          Spacer(),
-          SizedBox(
-            width: compact ? 120 : 150,
-            child: PillSwitcher(
-              selectedIndex: selectedMode,
-              outerPadding: 1,
-              paddingBetweenOptions: 1,
-              innerPadding: 1,
-              options: [
-                Tooltip(
-                  message: l10n.taskListView,
-                  child: const Icon(Icons.check_box),
-                ),
-                Tooltip(
-                  message: l10n.taskCalendarView,
-                  child: const Icon(Icons.event),
-                ),
-                Tooltip(
-                  message: l10n.taskKanbanView,
-                  child: const Icon(Icons.view_kanban_outlined),
+          ?extra,
+          Expanded(child: Center(child: center)),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selectedCount > 0) ...[
+                if (tasksScreenWidth >= 860)
+                  for (final action in actions)
+                    IconButton(
+                      onPressed: action.onTap,
+                      tooltip: action.label,
+                      icon: Icon(action.icon),
+                    )
+                else
+                  GlassPopUpMenuButton(overflowActions: actions),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    selectedCount.toString(),
+                    style: AppTypography.bodyMd,
+                  ),
                 ),
               ],
-              onSelectionChanged: onModeChanged,
-            ),
-          ),
-          Spacer(),
-          GlassPanel(
-            padding: EdgeInsets.all(4),
-            child: Row(
-              children: [
-                StreamBuilder(
-                  stream: vm.state,
-                  builder: (_, snap) {
-                    Widget? ico;
-                    if (snap.hasData) {
-                      snap.data!.when(
-                        loading: () {},
-                        empty: (_, _) {},
-                        loaded: (_, selected, _, _, _) {
-                          if (selected.isEmpty) return null;
-
-                          final screenWidth = tasksScreenWidth;
-                          //MediaQuery.sizeOf(context).width
-                          final int maxVisibleActions = switch (screenWidth) {
-                            < 450 => 1,
-                            < 500 => 2,
-                            < 600 => 3,
-                            _ => 4, // Для больших экранов
-                          };
-
-                          // Список всех имеющихся действий
-                          final actions = [
-                            PopUpMenuAction(
-                              icon: Icons.clear,
-                              label: l10n.clearSelection,
-                              onTap: () => vm.clearTaskSelection(),
-                            ),
-                            PopUpMenuAction(
-                              icon: Icons.delete_forever,
-                              label: l10n.delete,
-                              onTap: () => vm.deleteSelectedTask().then(
-                                (_) => vm.clearTaskSelection(),
-                              ),
-                            ),
-                            PopUpMenuAction(
-                              icon: Icons.done_all,
-                              label: l10n.markDone,
-                              onTap: () => vm.markSelectedAsDone().then(
-                                (_) => vm.clearTaskSelection(),
-                              ),
-                            ),
-                            // Сюда можно добавлять новые кнопки (например: Архив, Завершить и т.д.)
-                          ];
-
-                          final bool isOverflowed =
-                              actions.length > maxVisibleActions;
-                          final visibleActions = isOverflowed
-                              ? actions.take(maxVisibleActions - 1).toList()
-                              : actions;
-                          final overflowActions = isOverflowed
-                              ? actions.skip(maxVisibleActions - 1).toList()
-                              : <PopUpMenuAction>[];
-
-                          ico = Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // 1. Отображаем основные (видимые) кнопки
-                              ...visibleActions.map(
-                                (action) => IconButton(
-                                  style: IconButton.styleFrom(
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  onPressed: action.onTap,
-                                  tooltip: action.label,
-                                  icon: Icon(action.icon),
-                                ),
-                              ),
-
-                              // 2. Отображаем меню "3 точки" для переполнения
-                              if (isOverflowed)
-                                GlassPopUpMenuButton(
-                                  overflowActions: overflowActions,
-                                ),
-                              // 3. Счетчик выделенных элементов
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                child: Text(
-                                  selected.length.toString(),
-                                  style: AppTypography.bodyMd,
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                        error: (_) {},
-                      );
-                    }
-
-                    return AnimatedSize(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeInOut,
-                      child: ico ?? const SizedBox.shrink(),
-                    );
-                  },
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.all(5),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.full),
+              Tooltip(
+                message: l10n.addTask,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primaryContainer,
+                    foregroundColor: Colors.black,
+                    minimumSize: const Size(40, 40),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tasksScreenWidth > 1000 ? 16 : 6,
                     ),
-                    visualDensity: VisualDensity.compact,
                   ),
                   onPressed: onAddPressed,
-                  child: Tooltip(
-                    message: l10n.addTask,
-                    child: const Icon(Icons.add),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.add),
+                      if (tasksScreenWidth > 1000) ...[
+                        const SizedBox(width: 6),
+                        Text(l10n.newTask),
+                      ],
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1793,10 +1883,12 @@ class _TasksHeader extends StatelessWidget {
 class CalendarRow extends StatefulWidget {
   const CalendarRow({
     super.key,
+    this.fitWeek = false,
     required this.selectedDate,
     required this.onDaySelected,
   });
 
+  final bool fitWeek;
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDaySelected;
 
@@ -1903,44 +1995,64 @@ class _CalendarRowState extends State<CalendarRow> {
   Widget build(BuildContext context) {
     final weekDates = getDatesForWeek(widget.selectedDate);
     final weekdayFormat = context.dateFormat('E');
+    final today = DateTime.now();
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact = widget.fitWeek && box.maxWidth < 540;
+        final gap = compact ? 4.0 : 12.0;
+        final baseInset = compact ? 0.0 : AppMargins.sm;
+        final tileWidth = widget.fitWeek
+            ? ((box.maxWidth - 2 * baseInset - 6 * gap) / 7).clamp(36.0, 76.0)
+            : 64.0;
+        final inset = widget.fitWeek
+            ? ((box.maxWidth - 7 * tileWidth - 6 * gap) / 2).clamp(
+                baseInset,
+                double.infinity,
+              )
+            : baseInset;
+        // The date cells blur the task list behind this overlay. Viewport effects
+        // isolate that backdrop in an offscreen layer, so keep this strip unfiltered.
+        return ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+          child: SizedBox(
+            height: 64,
+            child: Listener(
+              onPointerSignal: _onPointerSignal,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: ListView.separated(
+                  controller: _controller,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: ClampingScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  clipBehavior: Clip.hardEdge,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: weekDates.length,
+                  separatorBuilder: (_, _) => SizedBox(width: gap),
+                  itemBuilder: (context, index) {
+                    final date = weekDates[index];
+                    final isSelected = date.startOfDay.isAtSameMomentAs(
+                      widget.selectedDate.startOfDay,
+                    );
 
-    // The date cells blur the task list behind this overlay. Viewport effects
-    // isolate that backdrop in an offscreen layer, so keep this strip unfiltered.
-    return ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
-      child: SizedBox(
-        height: 90,
-        child: Listener(
-          onPointerSignal: _onPointerSignal,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _onScroll,
-            child: ListView.separated(
-              controller: _controller,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: ClampingScrollPhysics(),
+                    return SizedBox(
+                      width: tileWidth,
+                      child: DateTimelineCard(
+                        isToday: DateUtils.isSameDay(date, today),
+                        weekday: weekdayFormat.format(date).toUpperCase(),
+                        day: '${date.day}',
+                        isSelected: isSelected,
+                        onTap: () => widget.onDaySelected(date),
+                      ),
+                    );
+                  },
+                ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: AppMargins.sm),
-              clipBehavior: Clip.hardEdge,
-              scrollDirection: Axis.horizontal,
-              itemCount: weekDates.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final date = weekDates[index];
-                final isSelected = date.startOfDay.isAtSameMomentAs(
-                  widget.selectedDate.startOfDay,
-                );
-
-                return DateTimelineCard(
-                  weekday: weekdayFormat.format(date).toUpperCase(),
-                  day: '${date.day}',
-                  isSelected: isSelected,
-                  onTap: () => widget.onDaySelected(date),
-                );
-              },
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

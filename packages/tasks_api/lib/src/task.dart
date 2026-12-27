@@ -16,6 +16,7 @@ class Task {
 
     this.startsAt,
     this.endsAt,
+    this.selectedDates = const [],
     required this.timerSeconds,
     required this.effortWeight,
     required this.tags,
@@ -40,6 +41,20 @@ class Task {
 
   final DateTime? startsAt;
   final DateTime? endsAt;
+  final List<DateTime> selectedDates;
+
+  bool occursOn(DateTime day) {
+    DateTime date(DateTime d) => DateTime(d.year, d.month, d.day);
+    final target = date(day);
+    if (selectedDates.isNotEmpty) {
+      return selectedDates.any((d) => date(d) == target);
+    }
+    final start = startsAt;
+    if (start == null) return false;
+    final end = endsAt;
+    return !target.isBefore(date(start)) &&
+        !target.isAfter(date(end != null && end.isAfter(start) ? end : start));
+  }
 
   final DateTime? dueDate;
   final String? projectId;
@@ -93,6 +108,7 @@ class Task {
     DateTime? updatedAt,
     Wrapped<DateTime?>? startsAt,
     Wrapped<DateTime?>? endsAt,
+    List<DateTime>? selectedDates,
 
     Wrapped<DateTime?>? dueDate,
     Wrapped<String?>? projectId,
@@ -121,6 +137,7 @@ class Task {
       dueDate: dueDate != null ? dueDate.value : this.dueDate,
       startsAt: startsAt != null ? startsAt.value : this.startsAt,
       endsAt: endsAt != null ? endsAt.value : this.endsAt,
+      selectedDates: List.unmodifiable(selectedDates ?? this.selectedDates),
 
       projectId: projectId != null ? projectId.value : this.projectId,
       predecessorTaskId: predecessors.firstOrNull,

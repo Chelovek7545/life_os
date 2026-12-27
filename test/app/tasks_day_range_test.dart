@@ -3,9 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:life_os/app.dart';
-import 'package:life_os/core/ui/task_card.dart';
+import 'package:life_os/features/tasks/presentation/components/duration_task_strip.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
-import 'package:life_os/features/tasks/presentation/tasks_screen.dart';
 import '../support/test_app.dart';
 import 'today_composition_test.dart' show pumpStorage;
 
@@ -50,13 +49,9 @@ void main() {
           );
           await pumpStorage(tester);
           final cards = tester
-              .widgetList<TaskCard>(
-                find.descendant(
-                  of: find.byType(TasksScreen),
-                  matching: find.byType(TaskCard),
-                ),
-              )
-              .map((card) => card.task.id)
+              .widgetList<DurationTaskStrip>(find.byType(DurationTaskStrip))
+              .expand((strip) => strip.tasks)
+              .map((task) => task.id)
               .toSet();
           final included = !day.isBefore(start) && !day.isAfter(end);
           expect(
@@ -70,13 +65,8 @@ void main() {
             reason: '$day, timed range',
           );
           if (included) {
-            expect(
-              find.descendant(
-                of: find.byType(TasksScreen),
-                matching: find.byIcon(Icons.date_range_outlined),
-              ),
-              findsNWidgets(2),
-            );
+            expect(find.text(range.title), findsOneWidget);
+            expect(find.text(timedRange.title), findsOneWidget);
           }
           expect(app.tasksViewModel.currentFilterValue.period, DatePeriod.day);
           expect(tester.takeException(), isNull);

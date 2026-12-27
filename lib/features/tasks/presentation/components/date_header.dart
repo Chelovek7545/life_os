@@ -13,7 +13,15 @@ class DateHeader extends StatelessWidget {
     super.key,
     required this.anchorDate,
     required this.onDateChange,
+    this.title,
+    this.previousLabel,
+    this.nextLabel,
+    this.onPrevious,
+    this.onNext,
   });
+
+  final String? title, previousLabel, nextLabel;
+  final VoidCallback? onPrevious, onNext;
 
   @override
   Widget build(BuildContext context) {
@@ -28,17 +36,26 @@ class DateHeader extends StatelessWidget {
             GlassPanel(
               borderRadius: AppRadius.full,
               child: IconButton(
-                tooltip: l10n.previousDay,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                tooltip: previousLabel ?? l10n.previousDay,
                 icon: const Icon(
                   Icons.chevron_left,
                   color: Colors.white70,
-                  size: 32,
+                  size: 22,
                 ),
-                onPressed: () =>
-                    onDateChange(DateUtils.addDaysToDate(anchorDate, -1)),
+                onPressed:
+                    onPrevious ??
+                    () => onDateChange(DateUtils.addDaysToDate(anchorDate, -1)),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 6),
             Flexible(
               child: TextButton(
                 style: TextButton.styleFrom(
@@ -59,7 +76,7 @@ class DateHeader extends StatelessWidget {
                   borderRadius: AppRadius.full,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xl,
-                    vertical: AppSpacing.md,
+                    vertical: 4,
                   ),
                   child: Column(
                     children: [
@@ -94,10 +111,14 @@ class DateHeader extends StatelessWidget {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          MaterialLocalizations.of(
-                            context,
-                          ).formatCompactDate(anchorDate),
-                          style: AppTypography.headlineMd,
+                          title ??
+                              MaterialLocalizations.of(
+                                context,
+                              ).formatCompactDate(anchorDate),
+                          style: AppTypography.headlineMd.copyWith(
+                            fontFamily: 'Inter',
+                            fontSize: 18,
+                          ),
                         ),
                       ),
                     ],
@@ -110,14 +131,23 @@ class DateHeader extends StatelessWidget {
               borderRadius: AppRadius.full,
 
               child: IconButton(
-                tooltip: l10n.nextDay,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                tooltip: nextLabel ?? l10n.nextDay,
                 icon: const Icon(
                   Icons.chevron_right,
                   color: Colors.white70,
                   size: 32,
                 ),
-                onPressed: () =>
-                    onDateChange(DateUtils.addDaysToDate(anchorDate, 1)),
+                onPressed:
+                    onNext ??
+                    () => onDateChange(DateUtils.addDaysToDate(anchorDate, 1)),
               ),
             ),
           ],

@@ -272,6 +272,19 @@ class MockTasksDao extends _i1.Mock implements _i5.TasksDao {
           as _i6.Future<void>);
 
   @override
+  _i6.Future<void> setTaskSchedule(
+    String? id,
+    DateTime? startsAt,
+    DateTime? endsAt,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#setTaskSchedule, [id, startsAt, endsAt]),
+            returnValue: _i6.Future<void>.value(),
+            returnValueForMissingStub: _i6.Future<void>.value(),
+          )
+          as _i6.Future<void>);
+
+  @override
   _i6.Future<_i8.Task?> completeTask(String? id) =>
       (super.noSuchMethod(
             Invocation.method(#completeTask, [id]),

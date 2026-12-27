@@ -1088,6 +1088,72 @@ abstract class AppLocalizations {
   /// **'Календарь'**
   String get taskCalendarView;
 
+  /// No description provided for @taskTimeBlock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Таймблок'**
+  String get taskTimeBlock;
+
+  /// No description provided for @taskNoDuration.
+  ///
+  /// In ru, this message translates to:
+  /// **'Длительных задач нет'**
+  String get taskNoDuration;
+
+  /// No description provided for @taskTypeAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все'**
+  String get taskTypeAll;
+
+  /// No description provided for @taskTypeOnce.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разовые'**
+  String get taskTypeOnce;
+
+  /// No description provided for @taskTypeFixed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Жёсткое время'**
+  String get taskTypeFixed;
+
+  /// No description provided for @taskTypeDuration.
+  ///
+  /// In ru, this message translates to:
+  /// **'Длительные'**
+  String get taskTypeDuration;
+
+  /// No description provided for @taskTypeMulti.
+  ///
+  /// In ru, this message translates to:
+  /// **'Многодневные'**
+  String get taskTypeMulti;
+
+  /// No description provided for @taskMoreOnDay.
+  ///
+  /// In ru, this message translates to:
+  /// **'+{count} ещё'**
+  String taskMoreOnDay(Object count);
+
+  /// No description provided for @taskMinutesLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Длительность в минутах'**
+  String get taskMinutesLabel;
+
+  /// No description provided for @taskProgressLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выполнено {done} из {total}'**
+  String taskProgressLabel(Object done, Object total);
+
+  /// No description provided for @taskPlanned.
+  ///
+  /// In ru, this message translates to:
+  /// **'Запланировано {time}'**
+  String taskPlanned(Object time);
+
   /// No description provided for @taskKanbanView.
   ///
   /// In ru, this message translates to:

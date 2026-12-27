@@ -1,6 +1,7 @@
 import 'package:projects_api/projects_api.dart';
 import 'dart:async';
 import 'dart:math' as math;
+import 'duration_task_strip.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -52,6 +53,7 @@ const _kDraftFormWidth = 260.0;
 const _kDraftFormHeight = 170.0;
 
 bool isCalendarRange(Task task) =>
+    task.selectedDates.isEmpty &&
     task.startsAt != null &&
     task.endsAt != null &&
     task.endsAt!.isAfter(task.startsAt!) &&
@@ -113,6 +115,9 @@ class TimelineBody extends StatefulWidget {
     this.dateOnlyTasks = const [],
     this.onOpenTask,
     this.onDayTaskMoved,
+    this.onRangeChanged,
+    this.showDurationPanel = true,
+    this.showWeekNavigation = true,
     this.onEventToDay,
     this.weekStart,
     this.anchorDate,
@@ -126,6 +131,7 @@ class TimelineBody extends StatefulWidget {
     this.onToggleDateOnlyPanel,
   });
 
+  final bool showDurationPanel, showWeekNavigation;
   final List<TaskEvent> events;
   final List<Task> dateOnlyTasks;
   final Stream<List<Task>> Function()? watchUnscheduled;
@@ -135,6 +141,7 @@ class TimelineBody extends StatefulWidget {
   final void Function(Task task, DateTime sourceDay, DateTime targetDay)?
   onDayTaskMoved;
   final void Function(Task task, DateTime day)? onEventToDay;
+  final Future<void> Function(Task, DateTime, DateTime)? onRangeChanged;
   final double topPadding;
   final DateTime? weekStart;
   final DateTime? anchorDate;
@@ -212,12 +219,12 @@ class _TimelineBodyState extends State<TimelineBody>
       (i) => _addDays(first, i),
     );
     for (final task in widget.dateOnlyTasks) {
+      if (isCalendarRange(task)) continue;
       final start = task.startsAt;
-      if (start == null) continue;
-      final from = _dateOnly(start);
-      final end = isCalendarRange(task) ? _dateOnly(task.endsAt!) : from;
+      if (start == null && task.selectedDates.isEmpty) continue;
+
       for (final day in days) {
-        if (day.isBefore(from) || day.isAfter(end)) continue;
+        if (!task.occursOn(day)) continue;
         final items = _panelTasksByDay.putIfAbsent(day, () => []);
         items.add(task);
         _panelMaxCount = math.max(_panelMaxCount, items.length);
@@ -241,8 +248,9 @@ class _TimelineBodyState extends State<TimelineBody>
 
   // The day-task panel overlays the grid. Its height must not change the
   // scrollable content size or move hours while its resize handle is dragged.
-  double get _gridTopPadding =>
-      widget.weekStart == null ? widget.topPadding : 200.0;
+  double get _gridTopPadding => widget.weekStart == null
+      ? widget.topPadding + _rangeHeight
+      : (widget.showWeekNavigation ? 200.0 : 144.0) + _rangeHeight;
 
   Widget _dateOnlyPanelButton() => _GlassBox(
     borderRadius: 999,
@@ -262,6 +270,87 @@ class _TimelineBodyState extends State<TimelineBody>
           ),
     ),
   );
+
+  List<Task> get _ranges =>
+      widget.dateOnlyTasks.where(isCalendarRange).toList();
+  double get _rangeHeight =>
+      !widget.showDurationPanel || (widget.weekStart == null && _ranges.isEmpty)
+      ? 0
+      : math.max(44.0, _ranges.length * 36.0 + 8) + 24;
+  Widget _buildRanges({double? columnWidth}) {
+    final week = widget.weekStart;
+    if (_rangeHeight == 0) return const SizedBox.shrink();
+    final first = week == null
+        ? _dateOnly(widget.anchorDate ?? DateTime.now())
+        : _visibleStart(week);
+    Widget strip(double width) => DurationTaskStrip(
+      tasks: _ranges,
+      firstDay: first,
+      dayCount: week == null ? 1 : _weekTotalDays,
+      columnWidth: width,
+      onOpen: (task) => widget.onOpenTask?.call(task),
+      onChanged: (task, start, end) async {
+        await widget.onRangeChanged?.call(task, start, end);
+      },
+    );
+    return SizedBox(
+      height: _rangeHeight,
+      child: GlassPanel(
+        borderRadius: 12,
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 12, top: 4),
+              child: Text(
+                context.l10n.taskTypeDuration,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF8BCAB7)),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(left: _leftLabelWidth),
+                child: _ranges.isEmpty
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 12),
+                          child: Text(
+                            context.l10n.taskNoDuration,
+                            style: const TextStyle(
+                              color: Colors.white38,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      )
+                    : week == null
+                    ? LayoutBuilder(builder: (_, box) => strip(box.maxWidth))
+                    : ClipRect(
+                        child: AnimatedBuilder(
+                          animation: _horizontalController,
+                          builder: (_, __) => Stack(
+                            children: [
+                              Positioned(
+                                left: -(_horizontalController.hasClients
+                                    ? _horizontalController.offset
+                                    : _weekBufferDays * columnWidth!),
+                                top: 0,
+                                width: _weekTotalDays * columnWidth!,
+                                child: strip(columnWidth),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildDateOnlyRow({double? columnWidth}) {
     final week = widget.weekStart;
@@ -808,7 +897,9 @@ class _TimelineBodyState extends State<TimelineBody>
   }
 
   bool _canMoveDayTask(Task task) =>
-      isCalendarRange(task) || (task.startsAt?.isDateOnly ?? false);
+      task.selectedDates.isNotEmpty ||
+      isCalendarRange(task) ||
+      (task.startsAt?.isDateOnly ?? false);
 
   ({DateTime day, int? minutes, int dayIndex, int duration})? _targetFor(
     DragTargetDetails<TaskDrag> details,
@@ -843,6 +934,7 @@ class _TimelineBodyState extends State<TimelineBody>
     final event = _localEvent(drag);
     if (event == null &&
         (widget.onExternalDrop == null ||
+            task.selectedDates.isNotEmpty ||
             (isCalendarRange(task) && task.startsAt!.isDateOnly))) {
       return null;
     }
@@ -1968,6 +2060,7 @@ class _TimelineBodyState extends State<TimelineBody>
           onPointerSignal: _handleWidthPointerSignal,
           child: _WeekGridHeader(
             weekStart: weekStart,
+            showNavigation: widget.showWeekNavigation,
             anchorDate: widget.anchorDate ?? weekStart,
             topPadding: widget.topPadding,
             columnWidth: columnWidth,
@@ -1994,9 +2087,14 @@ class _TimelineBodyState extends State<TimelineBody>
               }
             },
             onHorizontalScrollEnd: _maybeNotifyWeekChange,
-            footer: _dateOnlyHeight == 0
-                ? null
-                : _buildDateOnlyRow(columnWidth: columnWidth),
+            footer: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildRanges(columnWidth: columnWidth),
+                if (_dateOnlyHeight > 0)
+                  _buildDateOnlyRow(columnWidth: columnWidth),
+              ],
+            ),
             onToggleUnscheduled: widget.watchUnscheduled == null
                 ? null
                 : _toggleUnscheduled,
@@ -2068,9 +2166,15 @@ class _TimelineBodyState extends State<TimelineBody>
             ),
           ),
         ),
+        Positioned(
+          top: widget.topPadding,
+          left: 0,
+          right: 0,
+          child: _buildRanges(),
+        ),
         if (_dateOnlyHeight > 0)
           Positioned(
-            top: widget.topPadding,
+            top: widget.topPadding + _rangeHeight,
             left: 0,
             right: 0,
             child: _buildDateOnlyRow(),
@@ -2629,6 +2733,7 @@ class _WeekGridHeader extends StatefulWidget {
     required this.onHorizontalScrollEnd,
     required this.onDaySelected,
     this.footer,
+    this.showNavigation = true,
     this.onWeekChange,
     this.onToggleUnscheduled,
     this.isUnscheduledVisible = false,
@@ -2646,6 +2751,7 @@ class _WeekGridHeader extends StatefulWidget {
   final VoidCallback onZoomOut;
   final VoidCallback onWidthZoomIn;
   final VoidCallback onWidthZoomOut;
+  final bool showNavigation;
   final Widget? footer;
   final VoidCallback? onToggleUnscheduled;
   final bool isUnscheduledVisible;
@@ -2824,7 +2930,7 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(height: widget.topPadding),
-        if (hasNav)
+        if (hasNav && widget.showNavigation)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
             child: Row(
@@ -2947,6 +3053,19 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                   const SizedBox(width: 6),
                   toggle,
                 ],
+              ],
+            ),
+          ),
+        if (!widget.showNavigation)
+          SizedBox(
+            height: 38,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _glassIconButton(Icons.remove, l10n.zoomOut, widget.onZoomOut),
+                _glassIconButton(Icons.add, l10n.zoomIn, widget.onZoomIn),
+                if (widget.dateOnlyPanelToggle case final toggle?) toggle,
+                const SizedBox(width: 16),
               ],
             ),
           ),

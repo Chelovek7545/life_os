@@ -1,3 +1,6 @@
+import '../support/task_view_actions.dart';
+import 'package:life_os/core/ui/month_calendar.dart';
+import 'package:life_os/features/tasks/presentation/components/task_schedule.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'dart:async';
 
@@ -9,7 +12,7 @@ import 'package:rxdart/rxdart.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/empty_placeholder.dart';
-import 'package:life_os/core/ui/pill_switcher.dart';
+import 'package:life_os/features/tasks/presentation/components/task_view_picker.dart';
 import 'package:life_os/core/ui/task_drag.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:projects_api/projects_api.dart' show Project;
@@ -356,6 +359,7 @@ void main() {
 
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();
+      await expandTaskViews(tester);
       await tester.tap(find.byTooltip('Calendar'));
       await tester.pumpAndSettle();
       TaskCalendar calendar() =>
@@ -364,10 +368,12 @@ void main() {
       expect(viewModel.currentFilterValue.period, DatePeriod.week);
       expect(find.byTooltip('Календарь на день'), findsNothing);
 
+      await expandTaskViews(tester);
       await tester.tap(find.byTooltip('List'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Day'));
       await tester.pumpAndSettle();
+      await expandTaskViews(tester);
       await tester.tap(find.byTooltip('Calendar'));
       await tester.pumpAndSettle();
       expect(calendar().isWeek, isFalse);
@@ -380,10 +386,12 @@ void main() {
       final tomorrow = DateUtils.addDaysToDate(today, 1);
       expect(viewModel.currentFilterValue.anchorDate, tomorrow);
 
+      await expandTaskViews(tester);
       await tester.tap(find.byTooltip('List'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();
+      await expandTaskViews(tester);
       await tester.tap(find.byTooltip('Calendar'));
       await tester.pumpAndSettle();
       expect(calendar().isWeek, isTrue);
@@ -399,6 +407,135 @@ void main() {
       await tester.pumpAndSettle();
       expect(calendar().isWeek, isTrue);
     });
+
+    testWidgets('types filter all views and month opens the selected day', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 920);
+      addTearDown(tester.view.reset);
+      final monday = DateTime(2026, 6, 1);
+      final tasks = [
+        createMockTask(title: 'Once', startsAt: monday.startOfDay),
+        createMockTask(
+          title: 'Timed',
+          startsAt: monday.atTime(9),
+          endsAt: monday.atTime(10),
+        ),
+        createMockTask(
+          title: 'Flexible',
+          startsAt: monday.startOfDay,
+          endsAt: monday.addDays(2).startOfDay,
+        ),
+        createMockTask(
+          title: 'Travel',
+        ).copyWith(selectedDates: [monday, monday.addDays(1)]),
+      ];
+      viewModel.updateFilter((f) => f.copyWith(anchorDate: monday));
+      viewModel._stateController.add(
+        TasksLoaded(
+          tasks: [
+            for (final task in tasks) createMockTaskWithProject(task: task),
+          ],
+          selectedTasks: [],
+        ),
+      );
+      await tester.pumpWidget(createWidgetUnderTest(withScaffold: true));
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder finder) async {
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      final period = tester.getCenter(find.text('Month'));
+      await expandTaskViews(tester);
+      final mode = tester.getCenter(find.byIcon(Icons.view_kanban_outlined));
+      expect(mode.dx, greaterThan(period.dx));
+      expect(mode.dy, closeTo(period.dy, 2));
+      for (final (index, kind) in TaskSchedule.values.indexed) {
+        final filter = find.byKey(
+          ValueKey<(String, TaskSchedule?)>(('tasks.type', kind)),
+        );
+        await tester.ensureVisible(filter);
+        await tap(filter);
+        for (final task in tasks) {
+          expect(
+            find.text(task.title),
+            tasks.indexOf(task) <= index ? findsNothing : findsOneWidget,
+          );
+        }
+      }
+      await tap(
+        find.byKey(
+          const ValueKey<(String, TaskSchedule?)>((
+            'tasks.type',
+            TaskSchedule.multi,
+          )),
+        ),
+      );
+      await expandTaskViews(tester);
+      await tap(find.byIcon(Icons.view_kanban_outlined));
+      expect(find.text('Travel'), findsOneWidget);
+      expect(find.text('Timed'), findsNothing);
+      await expandTaskViews(tester);
+      await tap(find.byIcon(Icons.event));
+      final calendar = tester.widget<TaskCalendar>(find.byType(TaskCalendar));
+      expect(
+        calendar.includeTask!(createMockTaskWithProject(task: tasks.last)),
+        isTrue,
+      );
+      expect(
+        calendar.includeTask!(createMockTaskWithProject(task: tasks.first)),
+        isFalse,
+      );
+      await tap(find.text('Month'));
+      expect(find.byType(MonthCalendar), findsOneWidget);
+      expect(find.text('Travel'), findsNWidgets(2));
+      expect(find.text('Timed'), findsNothing);
+      await tap(find.text('All'));
+      expect(find.text('+1 more'), findsOneWidget);
+      await tap(find.text('+1 more'));
+      expect(viewModel.currentFilterValue.period, DatePeriod.day);
+      expect(viewModel.currentFilterValue.anchorDate, monday);
+      await tap(find.text('Month'));
+      await tap(
+        find.byKey(ValueKey(('month.task', monday.addDays(1), tasks.last.id))),
+      );
+      expect(viewModel.activeTaskWithProject!.task.id, tasks.last.id);
+      expect(viewModel.currentFilterValue.period, DatePeriod.month);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'empty month at 360dp supports leap day, paging and adjacent days',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 780);
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        viewModel.updateFilter(
+          (f) => f.copyWith(
+            anchorDate: DateTime(2028, 1, 31),
+            period: DatePeriod.month,
+          ),
+        );
+        viewModel._stateController.add(const TasksEmpty());
+        await tester.pumpWidget(createWidgetUnderTest(withScaffold: true));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Next month'));
+        await tester.pumpAndSettle();
+        expect(viewModel.currentFilterValue.anchorDate, DateTime(2028, 2, 29));
+        final next = find.byKey(ValueKey(('month.day', DateTime(2028, 3, 1))));
+        await tester.ensureVisible(next);
+        await tester.pumpAndSettle();
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+        expect(viewModel.currentFilterValue.anchorDate, DateTime(2028, 3, 1));
+        expect(viewModel.currentFilterValue.period, DatePeriod.day);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     group('Initial State', () {
       testWidgets('shows loading indicator initially', (tester) async {
@@ -682,8 +819,11 @@ void main() {
         );
         await tester.pumpWidget(createWidgetUnderTest());
         await tester.pump();
-        expect(find.text('Spanning Task'), findsNWidgets(2));
-        expect(find.byIcon(Icons.date_range_outlined), findsNWidgets(2));
+        expect(find.text('Spanning Task'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('tasks.duration-strip')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       });
     });
@@ -701,7 +841,7 @@ void main() {
 
         expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
         expect(find.byIcon(Icons.check_box), findsOneWidget);
-        expect(find.byIcon(Icons.event), findsOneWidget);
+        expect(find.byIcon(Icons.event), findsNothing);
         expect(find.byIcon(Icons.add), findsOneWidget);
       });
 
@@ -728,7 +868,7 @@ void main() {
         await tester.pumpWidget(createWidgetUnderTest());
         await tester.pump();
 
-        expect(find.byType(PillSwitcher), findsOneWidget);
+        expect(find.byType(TaskViewPicker), findsOneWidget);
       });
     });
 

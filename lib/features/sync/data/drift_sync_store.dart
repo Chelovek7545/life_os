@@ -362,6 +362,7 @@ class DriftSyncStore
           updatedAt: task.updatedAt,
           startsAt: task.startsAt,
           endsAt: task.endsAt,
+          selectedDates: task.selectedDates,
           dueDate: task.dueDate,
           projectId: task.projectId,
           parentTaskId: task.parentTaskId,
