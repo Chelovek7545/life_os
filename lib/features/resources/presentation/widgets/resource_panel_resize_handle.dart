@@ -78,7 +78,9 @@ class _ResourcePanelResizeHandleState extends State<ResourcePanelResizeHandle> {
             message: context.l10n.resourceResizePanel,
             child: Center(
               child: Container(
-                width: _hovered || _focused || _dragging ? 3 : 1,
+                key: const ValueKey('resource-panel-resize-grip'),
+                width: 4,
+                height: 48,
                 decoration: BoxDecoration(
                   color: _hovered || _focused || _dragging
                       ? AppColors.primary

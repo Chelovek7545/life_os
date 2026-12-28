@@ -24,7 +24,6 @@ import 'markdown_saved_reference.dart';
 import '../resource_file_opener.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'markdown_note_rename_dialog.dart';
 import 'markdown_source_field.dart';
 import 'note_widgets/markdown_widget.dart';
 import 'note_widgets/widget_templates.dart';
@@ -97,13 +96,16 @@ enum _NoteMode {
 class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   late bool _newDocument = widget.onCreate != null;
   late final _draftTitle = TextEditingController(text: widget.title);
+  final _titleFocus = FocusNode();
+  bool _editingTitle = false;
+  Object? _renameError;
   bool get _editable => widget.onSave != null || widget.onCreate != null;
   bool _checkingTitle = false;
   bool _nameTaken = false;
   int _titleRequest = 0;
-  bool get _validTitle =>
-      !_newDocument ||
-      (_draftTitle.text.trim().isNotEmpty && !_checkingTitle && !_nameTaken);
+  bool get _validTitle => _newDocument
+      ? _draftTitle.text.trim().isNotEmpty && !_checkingTitle && !_nameTaken
+      : !_editingTitle || _draftTitle.text.trim().isNotEmpty;
 
   Future<void> _titleChanged(String value) async {
     final request = ++_titleRequest;
@@ -270,9 +272,10 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   bool get _dirty =>
-      _editable &&
-      (_controller.text != _savedContent ||
-          (_newDocument && _draftTitle.text != widget.title));
+      (_editable &&
+          (_controller.text != _savedContent ||
+              (_newDocument && _draftTitle.text != widget.title))) ||
+      (_editingTitle && _draftTitle.text.trim() != _title);
 
   String get path => _path;
 
@@ -292,6 +295,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
         ? _previewScroll.offset
         : 0.0;
     final restoreFocus = _sourceFocus.hasFocus;
+    final restoreTitleFocus = _titleFocus.hasFocus;
     setState(() {
       _fullScreen = !_fullScreen;
       _movingSurface = true;
@@ -313,6 +317,11 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       _liveScroll = ScrollController(initialScrollOffset: liveOffset);
       _previewScroll = ScrollController(initialScrollOffset: previewOffset);
       setState(() => _movingSurface = false);
+      if (restoreTitleFocus) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _editingTitle) _titleFocus.requestFocus();
+        });
+      }
       if (restoreFocus) {
         final liveController = _liveScroll;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -344,7 +353,9 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   Future<void> dismiss() async {
-    if (_fullScreen) {
+    if (_editingTitle) {
+      _cancelRename();
+    } else if (_fullScreen) {
       _toggleFullScreen();
     } else {
       await requestClose();
@@ -395,6 +406,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     _controller.removeListener(_documentChanged);
     _controller.dispose();
     _draftTitle.dispose();
+    _titleFocus.dispose();
     _sourceFocus.dispose();
     _sourceScroll.dispose();
     _liveScroll.dispose();
@@ -402,26 +414,75 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     super.dispose();
   }
 
-  Future<void> _rename() async {
+  void _startRename() {
+    if (_saving || _renaming || _newDocument || widget.onRename == null) return;
+    _draftTitle.value = TextEditingValue(
+      text: _title,
+      selection: TextSelection(baseOffset: 0, extentOffset: _title.length),
+    );
+    setState(() {
+      _editingTitle = true;
+      _renameError = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _editingTitle) _titleFocus.requestFocus();
+    });
+  }
+
+  void _cancelRename() {
+    if (_renaming) return;
+    _titleFocus.unfocus();
+    setState(() {
+      _editingTitle = false;
+      _renameError = null;
+    });
+  }
+
+  Future<bool> _rename() async {
+    if (!_editingTitle) return true;
     final rename = widget.onRename;
-    if (_saving || _renaming || rename == null) return;
-    _renaming = true;
+    if (_saving || _renaming || rename == null || !_validTitle) return false;
+    final title = _draftTitle.text.trim();
+    if (title == _title) {
+      _cancelRename();
+      return true;
+    }
+    setState(() {
+      _renaming = true;
+      _renameError = null;
+    });
     try {
-      final path = await showMarkdownNoteRenameDialog(
-        context,
-        title: _title,
-        onRename: (title) => rename(_path, title),
-      );
-      if (!mounted || path == null) return;
+      final path = await rename(_path, title);
+      if (!mounted) return false;
       updatePath(path);
-    } finally {
-      _renaming = false;
+      _titleFocus.unfocus();
+      setState(() {
+        _renaming = false;
+        _editingTitle = false;
+      });
+      return true;
+    } catch (error) {
+      if (!mounted) return false;
+      setState(() {
+        _renaming = false;
+        _renameError = error;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _editingTitle) _titleFocus.requestFocus();
+      });
+      return false;
     }
   }
 
   Future<bool> _save({bool closeAfterSave = false}) async {
     final save = widget.onSave;
-    if (_saving || !_editable || !_validTitle) return false;
+    if (_saving || _renaming || !_validTitle) return false;
+    if (_editingTitle && !await _rename()) return false;
+    if (!mounted || _saving || _renaming) return false;
+    if (!_editable) {
+      if (closeAfterSave) _close();
+      return true;
+    }
     final content = _controller.text;
     final sourcePath = _path;
     final pathChanges = _savingPathChanges = <NotePathChange>[];
@@ -515,7 +576,13 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
           );
     return PopScope<void>(
       canPop:
-          !active || (!_fullScreen && !widget.embedded && !_saving && !_dirty),
+          !active ||
+          (!_fullScreen &&
+              !widget.embedded &&
+              !_saving &&
+              !_renaming &&
+              !_editingTitle &&
+              !_dirty),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && active) dismiss();
       },
@@ -623,8 +690,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       _NoteMode.split when !canSplit => _NoteMode.edit,
       _ => _mode,
     };
-    final padding = roomy ? 24.0 : 12.0;
-    final dirty = _dirty;
+    final padding = roomy ? 20.0 : 12.0;
     final details = _error;
     final error = details == null ? null : context.l10n.noteSaveError(details);
     final modes = _ModePicker(
@@ -655,12 +721,9 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _titleBar(roomy: roomy)),
-              if (roomy && canEdit) ...[
-                const SizedBox(width: 16),
-                Flexible(child: modes),
-              ],
+              Expanded(child: _titleBar(roomy: canSplit)),
               const SizedBox(width: 8),
               IconButton(
                 key: const ValueKey('resource-note-fullscreen'),
@@ -674,13 +737,43 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                   _fullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
                 ),
               ),
-              close,
             ],
           ),
-          if (!roomy && canEdit) ...[
-            const SizedBox(height: 12),
-            Align(alignment: Alignment.centerLeft, child: modes),
-          ],
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final actions = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (canEdit) _saveButton(),
+                  const SizedBox(width: 8),
+                  close,
+                ],
+              );
+              final stacked =
+                  constraints.maxWidth <
+                  660 * (MediaQuery.textScalerOf(context).scale(14) / 14);
+              if (stacked) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (canEdit)
+                      Align(alignment: Alignment.centerLeft, child: modes),
+                    const SizedBox(height: 8),
+                    Align(alignment: Alignment.centerRight, child: actions),
+                  ],
+                );
+              }
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  if (canEdit) Flexible(child: modes),
+                  const SizedBox(width: 12),
+                  actions,
+                ],
+              );
+            },
+          ),
           if (!canEdit) ...[
             const SizedBox(height: 8),
             Text(
@@ -688,7 +781,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
               style: AppTypography.bodySm,
             ),
           ],
-          SizedBox(height: roomy ? 24 : 12),
+          const SizedBox(height: 12),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -701,9 +794,9 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                       label: null,
                       overlayContent: Column(
                         mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _optionsPanel(live: true),
-                          if (_propertiesExpanded) const SizedBox(height: 8),
                           _propertiesOverlay(live: true),
                         ],
                       ),
@@ -717,72 +810,89 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                       listenable: _sourceFocus,
                       builder: (_, child) => _NotePane(
                         icon: Icons.code,
-                        label: roomy || mode == _NoteMode.split
-                            ? 'Markdown'
-                            : null,
+                        label: mode == _NoteMode.split ? 'Markdown' : null,
                         focused: _sourceFocus.hasFocus,
                         child: child!,
                       ),
-                      child: Column(
-                        children: [
-                          _optionsPanel(),
-                          Expanded(
-                            child: CallbackShortcuts(
-                              bindings: {
-                                for (final meta in [false, true]) ...{
-                                  SingleActivator(
-                                    LogicalKeyboardKey.keyZ,
-                                    control: !meta,
-                                    meta: meta,
-                                  ): () =>
-                                      _format(MarkdownFormat.undo),
-                                  SingleActivator(
-                                    LogicalKeyboardKey.keyZ,
-                                    control: !meta,
-                                    meta: meta,
-                                    shift: true,
-                                  ): () =>
-                                      _format(MarkdownFormat.redo),
-                                  SingleActivator(
-                                    LogicalKeyboardKey.keyY,
-                                    control: !meta,
-                                    meta: meta,
-                                  ): () =>
-                                      _format(MarkdownFormat.redo),
-                                  SingleActivator(
-                                    LogicalKeyboardKey.keyB,
-                                    control: !meta,
-                                    meta: meta,
-                                  ): () =>
-                                      _format(MarkdownFormat.bold),
-                                  SingleActivator(
-                                    LogicalKeyboardKey.keyI,
-                                    control: !meta,
-                                    meta: meta,
-                                  ): () =>
-                                      _format(MarkdownFormat.italic),
-                                  SingleActivator(
-                                    LogicalKeyboardKey.keyU,
-                                    control: !meta,
-                                    meta: meta,
-                                  ): () =>
-                                      _format(MarkdownFormat.underline),
-                                },
-                              },
-                              child: MarkdownSourceField(
-                                controller: _controller,
-                                scrollController: _sourceScroll,
-                                focus: _sourceFocus,
-                                enabled: !_saving,
-                                onChanged: (_) {},
-                                onSaveLink: widget.links == null
-                                    ? null
-                                    : _bookmarkLink,
-                                onOpenLink: _openLink,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Column(
+                          children: [
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: constraints.maxHeight * .6,
+                              ),
+                              child: SingleChildScrollView(
+                                primary: false,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _optionsPanel(
+                                      live: mode != _NoteMode.split,
+                                    ),
+                                    if (mode != _NoteMode.split)
+                                      _propertiesOverlay(),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                            Expanded(
+                              child: CallbackShortcuts(
+                                bindings: {
+                                  for (final meta in [false, true]) ...{
+                                    SingleActivator(
+                                      LogicalKeyboardKey.keyZ,
+                                      control: !meta,
+                                      meta: meta,
+                                    ): () =>
+                                        _format(MarkdownFormat.undo),
+                                    SingleActivator(
+                                      LogicalKeyboardKey.keyZ,
+                                      control: !meta,
+                                      meta: meta,
+                                      shift: true,
+                                    ): () =>
+                                        _format(MarkdownFormat.redo),
+                                    SingleActivator(
+                                      LogicalKeyboardKey.keyY,
+                                      control: !meta,
+                                      meta: meta,
+                                    ): () =>
+                                        _format(MarkdownFormat.redo),
+                                    SingleActivator(
+                                      LogicalKeyboardKey.keyB,
+                                      control: !meta,
+                                      meta: meta,
+                                    ): () =>
+                                        _format(MarkdownFormat.bold),
+                                    SingleActivator(
+                                      LogicalKeyboardKey.keyI,
+                                      control: !meta,
+                                      meta: meta,
+                                    ): () =>
+                                        _format(MarkdownFormat.italic),
+                                    SingleActivator(
+                                      LogicalKeyboardKey.keyU,
+                                      control: !meta,
+                                      meta: meta,
+                                    ): () =>
+                                        _format(MarkdownFormat.underline),
+                                  },
+                                },
+                                child: MarkdownSourceField(
+                                  controller: _controller,
+                                  scrollController: _sourceScroll,
+                                  focus: _sourceFocus,
+                                  enabled: !_saving,
+                                  onChanged: (_) {},
+                                  onSaveLink: widget.links == null
+                                      ? null
+                                      : _bookmarkLink,
+                                  onOpenLink: _openLink,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -820,62 +930,32 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                 ),
               ),
             ),
-          if (canEdit)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: dirty
-                        ? Row(
-                            children: [
-                              const Icon(
-                                Icons.circle,
-                                size: 7,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  context.l10n.noteUnsavedChanges,
-                                  style: AppTypography.bodySm,
-                                ),
-                              ),
-                            ],
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    key: const ValueKey('resource-note-save'),
-                    onPressed: _saving || !dirty || !_validTitle
-                        ? null
-                        : () => _save(closeAfterSave: !widget.embedded),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primaryContainer,
-                      foregroundColor: AppColors.surfaceDim,
-                      disabledBackgroundColor: AppColors.surfaceBright,
-                      disabledForegroundColor: AppColors.onSurfaceVariant
-                          .withValues(alpha: .52),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      minimumSize: const Size(0, 44),
-                      shape: const StadiumBorder(),
-                      textStyle: AppTypography.bodySm.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    icon: const Icon(Icons.save_outlined, size: 18),
-                    label: Text(
-                      _saving
-                          ? context.l10n.savingInProgress
-                          : context.l10n.save,
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
+    );
+  }
+
+  Widget _saveButton() {
+    final dirty = _dirty;
+    return FilledButton.icon(
+      key: const ValueKey('resource-note-save'),
+      onPressed: _saving || _renaming || !dirty || !_validTitle
+          ? null
+          : () => _save(closeAfterSave: !widget.embedded),
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primaryContainer,
+        foregroundColor: AppColors.surfaceDim,
+        disabledBackgroundColor: AppColors.surfaceBright,
+        disabledForegroundColor: AppColors.onSurfaceVariant.withValues(
+          alpha: .52,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        minimumSize: const Size(0, 44),
+        shape: const StadiumBorder(),
+        textStyle: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w600),
+      ),
+      icon: const Icon(Icons.save_outlined, size: 18),
+      label: Text(_saving ? context.l10n.savingInProgress : context.l10n.save),
     );
   }
 
@@ -884,98 +964,168 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     final location = _newDocument
         ? p.dirname(_path)
         : parent.isEmpty
-        ? p.basename(_path)
-        : '$parent / ${p.basename(_path)}';
-    return Row(
+        ? p.basenameWithoutExtension(_path)
+        : '$parent / ${p.basenameWithoutExtension(_path)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (roomy) ...[
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.primaryContainer.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: .14),
-              ),
-            ),
-            child: const Icon(
-              Icons.description_outlined,
-              size: 24,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: 16),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: _newDocument
-                        ? TextField(
-                            key: const ValueKey('markdown-note-title'),
-                            controller: _draftTitle,
-                            autofocus: true,
-                            enabled: !_saving,
-                            style: AppTypography.headlineLgMobile.copyWith(
-                              fontSize: roomy ? 24 : 20,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: context.l10n.newMarkdownNote,
-                              errorText: _nameTaken
-                                  ? context.l10n.noteNameConflict
-                                  : null,
-                              errorMaxLines: 2,
-                              isDense: true,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              filled: false,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 8,
-                              ),
-                            ),
-                            onChanged: _titleChanged,
-                          )
-                        : Text(
-                            _title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.headlineLgMobile.copyWith(
-                              color: AppColors.onSurface,
-                              fontFamilyFallback: const ['Inter'],
-                              fontSize: roomy ? 24 : 20,
-                              letterSpacing: -.48,
-                            ),
-                          ),
-                  ),
-                  if (!_newDocument && widget.onRename != null)
-                    IconButton(
-                      tooltip: context.l10n.renameNote,
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      color: AppColors.onSurfaceVariant,
-                      onPressed: _saving ? null : _rename,
-                    ),
-                ],
-              ),
-              Text(
-                location,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.codeLabel.copyWith(
-                  color: AppColors.onSurfaceVariant.withValues(alpha: .78),
-                  height: 1.4,
-                ),
-              ),
-            ],
+        Text(
+          location,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.codeLabel.copyWith(
+            color: AppColors.onSurfaceVariant.withValues(alpha: .78),
+            height: 1.4,
           ),
         ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Flexible(
+              child: _newDocument
+                  ? TextField(
+                      key: const ValueKey('markdown-note-title'),
+                      controller: _draftTitle,
+                      autofocus: true,
+                      enabled: !_saving,
+                      style: AppTypography.headlineLgMobile.copyWith(
+                        fontSize: 20,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: context.l10n.newMarkdownNote,
+                        errorText: _nameTaken
+                            ? context.l10n.noteNameConflict
+                            : null,
+                        errorMaxLines: 2,
+                        isDense: true,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      onChanged: _titleChanged,
+                    )
+                  : _editingTitle
+                  ? _inlineTitleField()
+                  : _titleLabel(),
+            ),
+            if (_editingTitle) ...[
+              IconButton(
+                key: const ValueKey('resource-note-title-confirm'),
+                tooltip: context.l10n.rename,
+                icon: const Icon(Icons.check, size: 18),
+                color: AppColors.primary,
+                onPressed: _saving || _renaming || !_validTitle
+                    ? null
+                    : _rename,
+              ),
+              IconButton(
+                key: const ValueKey('resource-note-title-cancel'),
+                tooltip: context.l10n.cancel,
+                icon: const Icon(Icons.close, size: 18),
+                color: AppColors.onSurfaceVariant,
+                onPressed: _renaming ? null : _cancelRename,
+              ),
+            ],
+            if (roomy && _dirty) ...[
+              const SizedBox(width: 8),
+              Flexible(child: _unsavedBadge()),
+            ],
+          ],
+        ),
+        if (!roomy && _dirty) ...[const SizedBox(height: 6), _unsavedBadge()],
       ],
     );
   }
+
+  TextStyle get _titleStyle => AppTypography.headlineLgMobile.copyWith(
+    color: AppColors.onSurface,
+    fontFamilyFallback: const ['Inter'],
+    fontSize: 20,
+    letterSpacing: -.4,
+  );
+
+  Widget _titleLabel() {
+    final label = Text(
+      _title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: _titleStyle,
+    );
+    if (widget.onRename == null) return label;
+    return Tooltip(
+      message: context.l10n.renameNote,
+      child: InkWell(
+        key: const ValueKey('resource-note-title'),
+        onTap: _saving || _renaming ? null : _startRename,
+        borderRadius: BorderRadius.circular(4),
+        child: label,
+      ),
+    );
+  }
+
+  Widget _inlineTitleField() => CallbackShortcuts(
+    bindings: {const SingleActivator(LogicalKeyboardKey.escape): _cancelRename},
+    child: TextField(
+      key: const ValueKey('resource-note-title-input'),
+      controller: _draftTitle,
+      focusNode: _titleFocus,
+      enabled: !_saving && !_renaming,
+      style: _titleStyle,
+      textInputAction: TextInputAction.done,
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: context.l10n.fileName,
+        errorText: switch (_renameError) {
+          null => null,
+          MarkdownNoteNameConflict() => context.l10n.noteNameConflict,
+          MarkdownNoteRenameValidation(:final problem) => switch (problem) {
+            MarkdownNoteRenameProblem.invalidName =>
+              context.l10n.noteInvalidFileName,
+            MarkdownNoteRenameProblem.unsupportedFile =>
+              context.l10n.noteUnsupportedRename,
+          },
+          ArgumentError(:final message) => '$message',
+          final error => context.l10n.noteRenameError(error.toString()),
+        },
+        errorMaxLines: 3,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        filled: false,
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+      ),
+      onChanged: (_) => setState(() => _renameError = null),
+      onSubmitted: (_) => _rename(),
+    ),
+  );
+
+  Widget _unsavedBadge() => Container(
+    key: const ValueKey('resource-note-unsaved'),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: AppColors.primaryContainer.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.circle, size: 4, color: AppColors.primary),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            context.l10n.noteUnsavedChanges,
+            style: AppTypography.bodySm.copyWith(
+              color: AppColors.primary,
+              fontSize: 11,
+              height: 1.2,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _propertiesOverlay({bool live = false}) => Listener(
     onPointerSignal: (event) {
@@ -1003,6 +1153,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
           tagSuggestions: widget.tagSuggestions,
           modifiedAt: widget.modifiedAt,
           scrollable: false,
+          compact: true,
           onChanged: _editable && !_saving
               ? (text) => _controller.text = text
               : null,
@@ -1043,8 +1194,10 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
           end: Alignment.bottomRight,
           colors: [Color(0xFF252225), Color(0xFF1C1A1C)],
         ),
-        border: Border(bottom: BorderSide(color: AppColors.borderGlass)),
+        border: Border.all(color: AppColors.borderGlass),
+        borderRadius: BorderRadius.circular(10),
       ),
+      margin: const EdgeInsets.fromLTRB(8, 8, 8, 8),
       child: MarkdownFormattingToolbar(
         enabled: canEdit && _properties.error == null,
         canUndo: canEdit && _controller.canUndo,
@@ -1054,7 +1207,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
         onAction: _format,
         onHeading: _heading,
         trailing: live ? _propertiesToggle() : null,
-        showModeControls: !live,
+        showModeControls: false,
         onEdit: canEdit ? () => setState(() => _mode = _NoteMode.edit) : null,
         onPreview: () {
           _sourceFocus.unfocus();

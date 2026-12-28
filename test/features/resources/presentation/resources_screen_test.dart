@@ -836,6 +836,9 @@ void main() {
       final panel = find.byKey(const ValueKey('resource-note-side-panel'));
       final gallery = find.byKey(const ValueKey('markdown-gallery'));
       final handle = find.byKey(const ValueKey('resource-panel-resize'));
+      final grip = find.byKey(const ValueKey('resource-panel-resize-grip'));
+      expect(tester.getSize(grip).height, 48);
+      expect(tester.getSize(handle).height, greaterThan(48));
       final originalWidth = tester.getSize(panel).width;
       final galleryWidth = tester.getSize(gallery).width;
       await tester.drag(handle, const Offset(140, 0));
@@ -1833,14 +1836,15 @@ void main() {
     await tester.pumpAndSettle();
     final body = find.byKey(const ValueKey('resource-note-body'));
     await tester.enterText(body, 'Unsaved changes');
-    await tester.tap(find.byTooltip('Переименовать заметку'));
+    await tester.tap(find.byKey(const ValueKey('resource-note-title')));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     await tester.enterText(
-      find.byKey(const ValueKey('markdown-rename-title')),
+      find.byKey(const ValueKey('resource-note-title-input')),
       'Renamed',
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Переименовать'));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(
       find.descendant(

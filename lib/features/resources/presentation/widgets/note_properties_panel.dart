@@ -16,6 +16,7 @@ class NotePropertiesPanel extends StatefulWidget {
     this.onChanged,
     this.tagSuggestions,
     this.scrollable = true,
+    this.compact = false,
   });
   final String content;
   final ProjectsQueries? projects;
@@ -23,6 +24,7 @@ class NotePropertiesPanel extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final List<String> Function()? tagSuggestions;
   final bool scrollable;
+  final bool compact;
   @override
   State<NotePropertiesPanel> createState() => _NotePropertiesPanelState();
 }
@@ -33,9 +35,12 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
   late Stream<List<Project>>? _projects = widget.projects?.watchAllProjects();
   final _tag = TextEditingController();
   final _tagFocus = FocusNode();
+  final _project = TextEditingController();
+  final _projectFocus = FocusNode();
   String _source = '';
   NoteProperties? _properties;
   bool _addingTags = false;
+  bool _addingProject = false;
 
   @override
   void didUpdateWidget(covariant NotePropertiesPanel oldWidget) {
@@ -49,6 +54,8 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
   void dispose() {
     _tag.dispose();
     _tagFocus.dispose();
+    _project.dispose();
+    _projectFocus.dispose();
     super.dispose();
   }
 
@@ -98,16 +105,24 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
                               )
                             : null,
                       ),
+                    if (_addingProject && editable && snapshot.hasData)
+                      SizedBox(
+                        width: 132,
+                        child: _projectInput(projects.values.toList()),
+                      ),
                     if (editable && widget.projects != null)
                       _button(
                         key: const ValueKey('note-project-add'),
                         tooltip: context.l10n.noteLinkProject,
-                        icon: Icons.add,
+                        icon: _addingProject ? Icons.check : Icons.add,
                         onPressed: snapshot.hasData
-                            ? () => _pickProject(
-                                projects.values.toList(),
-                                properties,
-                              )
+                            ? () {
+                                if (_addingProject) {
+                                  _submitProject(projects.values.toList());
+                                } else {
+                                  setState(() => _addingProject = true);
+                                }
+                              }
                             : null,
                       ),
                     if (snapshot.hasError)
@@ -176,7 +191,7 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
               key: const ValueKey('note-properties'),
               padding: EdgeInsets.all(padding),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(widget.compact ? 10 : 14),
                 border: Border.all(color: const Color(0xFF383335)),
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
@@ -198,6 +213,20 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
                         style: _labelStyle.copyWith(
                           color: Theme.of(context).colorScheme.error,
                         ),
+                      )
+                    : widget.compact
+                    ? Wrap(
+                        spacing: 20,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          ...fields.children.where(
+                            (child) => child is! SizedBox,
+                          ),
+                          ...dates.children.where(
+                            (child) => child is! SizedBox,
+                          ),
+                        ],
                       )
                     : wide
                     ? Row(
@@ -294,129 +323,83 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
         if (_addingTags) _addTags(NoteProperties.parse(widget.content));
       },
     ),
-    optionsViewBuilder: (context, select, options) {
-      final values = options.toList();
-      return Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: math.min(260, MediaQuery.sizeOf(context).width - 32),
-            maxHeight: 180,
-          ),
-          child: Material(
-            key: const ValueKey('note-tag-suggestions'),
-            color: AppColors.surfaceContainerHigh,
-            elevation: 8,
-            shadowColor: Colors.black54,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: AppColors.borderGlass),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: ListView.builder(
-              shrinkWrap: true,
-              padding: const EdgeInsets.all(4),
-              itemCount: values.length,
-              itemBuilder: (context, index) {
-                final option = values[index];
-                final highlighted =
-                    AutocompleteHighlightedOption.of(context) == index;
-                return Semantics(
-                  selected: highlighted,
-                  child: Ink(
-                    decoration: BoxDecoration(
-                      color: highlighted
-                          ? AppColors.primary.withValues(alpha: .1)
-                          : null,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: InkWell(
-                      key: ValueKey('note-tag-suggestion-${option.tag}'),
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => select(option),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.sell_outlined,
-                              size: 15,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '#${option.tag}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: _labelStyle.copyWith(color: _text),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      );
-    },
+    optionsViewBuilder: (context, select, options) => _suggestions(
+      context,
+      select,
+      options,
+      kind: 'tag',
+      icon: Icons.sell_outlined,
+      id: (option) => option.tag,
+      label: (option) => '#${option.tag}',
+    ),
   );
 
   Widget _propertyRow({
     required IconData icon,
     required String label,
     required List<Widget> children,
-  }) => LayoutBuilder(
-    builder: (context, constraints) {
-      final labelWidth = constraints.maxWidth < 250 ? 88.0 : 92.0;
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: labelWidth,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                children: [
-                  Icon(icon, size: 16, color: _text),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _labelStyle,
+  }) => widget.compact
+      ? Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: _text),
+                const SizedBox(width: 8),
+                Flexible(child: Text(label, style: _labelStyle)),
+              ],
+            ),
+            if (children.isEmpty) Text('—', style: _labelStyle),
+            ...children,
+          ],
+        )
+      : LayoutBuilder(
+          builder: (context, constraints) {
+            final labelWidth = constraints.maxWidth < 250 ? 88.0 : 92.0;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: labelWidth,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 16, color: _text),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _labelStyle,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: children.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text('—', style: _labelStyle),
-                  )
-                : Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: children,
-                  ),
-          ),
-        ],
-      );
-    },
-  );
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: children.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text('—', style: _labelStyle),
+                        )
+                      : Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: children,
+                        ),
+                ),
+              ],
+            );
+          },
+        );
 
   Widget _dateRow(IconData icon, String label, DateTime? date) {
     final value = date == null
@@ -525,23 +508,157 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
     ),
   );
 
-  Future<void> _pickProject(
-    List<Project> projects,
-    NoteProperties properties,
-  ) async {
-    final id = await showDialog<String>(
-      context: context,
-      builder: (_) => _ProjectPicker(
-        projects: projects
-            .where((p) => !properties.projects.contains(p.id))
-            .toList(),
+  List<Project> _matchingProjects(List<Project> projects, String query) {
+    final current = NoteProperties.parse(widget.content);
+    if (current.error != null || widget.onChanged == null) return [];
+    final search = query.trim().toLowerCase();
+    return projects
+        .where(
+          (project) =>
+              !current.projects.contains(project.id) &&
+              project.name.toLowerCase().contains(search),
+        )
+        .toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  Widget _projectInput(List<Project> projects) => RawAutocomplete<Project>(
+    textEditingController: _project,
+    focusNode: _projectFocus,
+    displayStringForOption: (project) => project.name,
+    optionsBuilder: (value) => _matchingProjects(projects, value.text),
+    onSelected: _addProject,
+    fieldViewBuilder: (_, controller, focus, submit) => TextField(
+      key: const ValueKey('note-project-input'),
+      controller: controller,
+      focusNode: focus,
+      autofocus: true,
+      textInputAction: TextInputAction.done,
+      onEditingComplete: () {},
+      style: _labelStyle.copyWith(color: _text),
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: context.l10n.searchProjects,
+        hintStyle: _labelStyle,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      ),
+      onSubmitted: (_) {
+        submit();
+        if (_addingProject) _submitProject(projects);
+      },
+    ),
+    optionsViewBuilder: (context, select, options) => _suggestions(
+      context,
+      select,
+      options,
+      kind: 'project',
+      icon: Icons.folder_outlined,
+      id: (project) => project.id,
+      label: (project) => project.name,
+    ),
+  );
+
+  void _submitProject(List<Project> projects) {
+    final query = _project.text.trim();
+    if (query.isEmpty) {
+      setState(() => _addingProject = false);
+      return;
+    }
+    final matches = _matchingProjects(projects, query);
+    if (matches.length == 1) {
+      _addProject(matches.single);
+    } else {
+      _projectFocus.requestFocus();
+    }
+  }
+
+  void _addProject(Project project) {
+    final current = NoteProperties.parse(widget.content);
+    if (current.error != null || widget.onChanged == null) return;
+    if (_change(
+      () => current.withProjects({...current.projects, project.id}),
+    )) {
+      _project.clear();
+      setState(() => _addingProject = false);
+    }
+  }
+
+  Widget _suggestions<T extends Object>(
+    BuildContext context,
+    AutocompleteOnSelected<T> select,
+    Iterable<T> options, {
+    required String kind,
+    required IconData icon,
+    required String Function(T) id,
+    required String Function(T) label,
+  }) {
+    final values = options.toList();
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: math.min(260, MediaQuery.sizeOf(context).width - 32),
+          maxHeight: 180,
+        ),
+        child: Material(
+          key: ValueKey('note-$kind-suggestions'),
+          color: AppColors.surfaceContainerHigh,
+          elevation: 8,
+          shadowColor: Colors.black54,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: AppColors.borderGlass),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ListView.builder(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(4),
+            itemCount: values.length,
+            itemBuilder: (context, index) {
+              final option = values[index];
+              final highlighted =
+                  AutocompleteHighlightedOption.of(context) == index;
+              return Semantics(
+                selected: highlighted,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    color: highlighted
+                        ? AppColors.primary.withValues(alpha: .1)
+                        : null,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: InkWell(
+                    key: ValueKey('note-$kind-suggestion-${id(option)}'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => select(option),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(icon, size: 15, color: AppColors.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              label(option),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _labelStyle.copyWith(color: _text),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
-    if (id == null || !mounted) return;
-    final current = NoteProperties.parse(widget.content);
-    if (current.error == null) {
-      _change(() => current.withProjects([...current.projects, id]));
-    }
   }
 
   void _addTags(NoteProperties properties) {
@@ -570,71 +687,5 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
       );
       return false;
     }
-  }
-}
-
-class _ProjectPicker extends StatefulWidget {
-  const _ProjectPicker({required this.projects});
-  final List<Project> projects;
-  @override
-  State<_ProjectPicker> createState() => _ProjectPickerState();
-}
-
-class _ProjectPickerState extends State<_ProjectPicker> {
-  String _query = '';
-  @override
-  Widget build(BuildContext context) {
-    final projects =
-        widget.projects
-            .where((p) => p.name.toLowerCase().contains(_query))
-            .toList()
-          ..sort((a, b) => a.name.compareTo(b.name));
-    return AlertDialog(
-      title: Text(context.l10n.noteLinkProject),
-      content: SizedBox(
-        width: 420,
-        height: 360,
-        child: Column(
-          children: [
-            TextField(
-              autofocus: true,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: context.l10n.searchProjects,
-              ),
-              onChanged: (value) =>
-                  setState(() => _query = value.toLowerCase()),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: projects.isEmpty
-                  ? Center(child: Text(context.l10n.nothingFound))
-                  : ListView.builder(
-                      itemCount: projects.length,
-                      itemBuilder: (_, index) {
-                        final project = projects[index];
-                        return ListTile(
-                          leading: const Icon(Icons.folder_outlined),
-                          title: Text(project.name),
-                          subtitle: Text(
-                            project.description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onTap: () => Navigator.pop(context, project.id),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.l10n.cancel),
-        ),
-      ],
-    );
   }
 }

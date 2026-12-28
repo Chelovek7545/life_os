@@ -256,7 +256,8 @@ void main() {
       );
       await action(tester, 'bulletList');
       expect(source(tester).text, '---\ntags: [Pulse]\n---\n- ');
-      expect(toggle, findsNothing);
+      expect(toggle, findsOneWidget);
+      expect(find.byType(NotePropertiesPanel), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

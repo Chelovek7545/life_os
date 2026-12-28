@@ -466,6 +466,112 @@ void main() {
     );
   }
 
+  for (final width in [360.0, 1100.0]) {
+    testWidgets(
+      'project autocomplete selects existing projects inline at $width',
+      (tester) async {
+        await tester.binding.setSurfaceSize(Size(width, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final linked = Project.create(name: 'Pulse linked');
+        final first = Project.create(name: 'Pulse design');
+        final second = Project.create(name: 'Проект второй');
+        final projects = _Projects([linked, first, second]);
+        final content =
+            '---\nrating: 4.5 # keep\ntags: [design]\n'
+            'projects: [${linked.id}]\n---\nBody';
+        await tester.pumpWidget(
+          app(
+            MarkdownNoteEditor(
+              embedded: true,
+              title: 'Note',
+              path: '/Notes/Note.md',
+              initialContent: content,
+              startEditing: true,
+              projects: projects,
+              onSave: (_, _) async {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final add = find.byKey(const ValueKey('note-project-add'));
+        final input = find.byKey(const ValueKey('note-project-input'));
+        final body = find.byKey(const ValueKey('resource-note-body'));
+        final controller = tester.widget<TextField>(body).controller!;
+        await tester.ensureVisible(add);
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(input, findsOneWidget);
+        await tester.enterText(input, 'PULSE');
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(ValueKey('note-project-suggestion-${linked.id}')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(ValueKey('note-project-suggestion-${second.id}')),
+          findsNothing,
+        );
+        final suggestion = find.byKey(
+          ValueKey('note-project-suggestion-${first.id}'),
+        );
+        expect(
+          tester.getRect(suggestion).top,
+          greaterThanOrEqualTo(tester.getRect(input).bottom),
+        );
+        await tester.tap(suggestion);
+        await tester.pumpAndSettle();
+        expect(input, findsNothing);
+        expect(NoteProperties.parse(controller.text).projects, [
+          linked.id,
+          first.id,
+        ]);
+
+        await tester.ensureVisible(add);
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        await tester.enterText(input, 'про');
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(NoteProperties.parse(controller.text).projects, [
+          linked.id,
+          first.id,
+          second.id,
+        ]);
+        expect(input, findsNothing);
+
+        await tester.ensureVisible(add);
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        await tester.enterText(input, 'Unknown project');
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('note-project-suggestions')),
+          findsNothing,
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(input, findsOneWidget);
+        expect(NoteProperties.parse(controller.text).projects, [
+          linked.id,
+          first.id,
+          second.id,
+        ]);
+        expect(controller.text, contains('rating: 4.5 # keep'));
+        expect(NoteProperties.parse(controller.text).tags, ['design']);
+        expect(NoteProperties.parse(controller.text).body, 'Body');
+        await tester.enterText(input, '');
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(input, findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   for (final (width, scale) in [(360.0, 1.0), (1100.0, 1.0), (360.0, 1.7)]) {
     testWidgets(
       'compact metadata resolves names, dates and removal at $width / $scale',
@@ -528,81 +634,76 @@ void main() {
     );
   }
   for (final width in [360.0, 1100.0]) {
-    testWidgets(
-      'properties open inside Preview and keep the toggle at the note edge at $width',
-      (tester) async {
-        await tester.binding.setSurfaceSize(Size(width, 900));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-        const source = '---\ntags: [Pulse]\n---\n# Body';
-        await tester.pumpWidget(
-          app(
-            MarkdownNoteEditor(
-              title: 'Preview',
-              path: '/Notes/Preview.md',
-              initialContent: source,
-              startEditing: true,
-              onSave: (_, _) async {},
-            ),
+    testWidgets('properties stay available in Edit and Preview at $width', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const source = '---\ntags: [Pulse]\n---\n# Body';
+      await tester.pumpWidget(
+        app(
+          MarkdownNoteEditor(
+            title: 'Preview',
+            path: '/Notes/Preview.md',
+            initialContent: source,
+            startEditing: true,
+            onSave: (_, _) async {},
           ),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Редактирование'));
-        await tester.pumpAndSettle();
-        expect(find.byType(NotePropertiesPanel), findsNothing);
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Редактирование'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotePropertiesPanel), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('note-properties-toggle')),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
+      await tester.pumpAndSettle();
+      final pane = find.byKey(const ValueKey('note-preview-pane'));
+      final toggle = find.byKey(const ValueKey('note-properties-toggle'));
+      expect(
+        find.descendant(of: pane, matching: find.byType(NotePropertiesPanel)),
+        findsOneWidget,
+      );
+      final paneRect = tester.getRect(pane);
+      final toggleRect = tester.getRect(toggle);
+      expect(paneRect.right - toggleRect.right, inInclusiveRange(0, 10));
+      expect(toggleRect.top - paneRect.top, inInclusiveRange(0, 10));
+      if (width > 1000) {
         expect(
-          find.byKey(const ValueKey('note-properties-toggle')),
-          findsNothing,
+          tester.getSize(find.byKey(const ValueKey('note-properties'))).height,
+          lessThanOrEqualTo(100),
         );
-        await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
-        await tester.pumpAndSettle();
-        final pane = find.byKey(const ValueKey('note-preview-pane'));
-        final toggle = find.byKey(const ValueKey('note-properties-toggle'));
-        expect(
-          find.descendant(of: pane, matching: find.byType(NotePropertiesPanel)),
-          findsOneWidget,
-        );
-        final paneRect = tester.getRect(pane);
-        final toggleRect = tester.getRect(toggle);
-        expect(paneRect.right - toggleRect.right, inInclusiveRange(0, 10));
-        expect(toggleRect.top - paneRect.top, inInclusiveRange(0, 10));
-        if (width > 1000) {
-          expect(
-            tester
-                .getSize(find.byKey(const ValueKey('note-properties')))
-                .height,
-            lessThanOrEqualTo(100),
-          );
-        }
-        await tester.tap(toggle);
-        await tester.pumpAndSettle();
-        expect(find.byType(NotePropertiesPanel), findsNothing);
-        expect(toggle, findsOneWidget);
-        await tester.tap(toggle);
-        await tester.pumpAndSettle();
-        expect(find.byType(NotePropertiesPanel), findsOneWidget);
-        await tester.tap(toggle);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Редактирование'));
-        await tester.pumpAndSettle();
-        expect(toggle, findsNothing);
-        expect(find.byType(NotePropertiesPanel), findsNothing);
-        expect(
-          tester
-              .widget<TextField>(
-                find.byKey(const ValueKey('resource-note-body')),
-              )
-              .controller!
-              .text,
-          source,
-        );
-        await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
-        await tester.pumpAndSettle();
-        expect(find.byType(NotePropertiesPanel), findsNothing);
-        expect(toggle, findsOneWidget);
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox());
-      },
-    );
+      }
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.byType(NotePropertiesPanel), findsNothing);
+      expect(toggle, findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.byType(NotePropertiesPanel), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Редактирование'));
+      await tester.pumpAndSettle();
+      expect(toggle, findsOneWidget);
+      expect(find.byType(NotePropertiesPanel), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('resource-note-body')))
+            .controller!
+            .text,
+        source,
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Предпросмотр'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotePropertiesPanel), findsNothing);
+      expect(toggle, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
     testWidgets(
       'tag and project edits persist YAML and appear in the project notes tab at $width',
       (tester) async {
@@ -663,7 +764,14 @@ void main() {
         );
         await tester.tap(find.byKey(const ValueKey('note-project-add')));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(ListTile, 'Pulse'));
+        await tester.enterText(
+          find.byKey(const ValueKey('note-project-input')),
+          'pu',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(ValueKey('note-project-suggestion-${project.id}')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Pulse'), findsOneWidget);
         await tester.tap(find.text('Сохранить'));
