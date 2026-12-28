@@ -37,13 +37,16 @@ void main() {
     }
   });
 
-  for (final (width, scale) in [
-    (960.0, 1.0),
-    (720.0, 1.0),
-    (360.0, 1.0),
-    (360.0, 1.7),
+  for (final (width, scale, language, sameRow) in [
+    (960.0, 1.0, 'ru', true),
+    (720.0, 1.0, 'ru', true),
+    (700.0, 1.0, 'ru', true),
+    (680.0, 1.0, 'ru', false),
+    (560.0, 1.0, 'en', true),
+    (360.0, 1.0, 'ru', false),
+    (360.0, 1.7, 'ru', false),
   ]) {
-    testWidgets('editor header and tools fit at $width, text $scale', (
+    testWidgets('editor header fits $width / $scale / $language', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(Size(width, 800));
@@ -65,7 +68,7 @@ tags: [design]
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.darkTheme,
-          locale: const Locale('ru'),
+          locale: Locale(language),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           builder: (_, child) => MediaQuery(
@@ -119,6 +122,18 @@ tags: [design]
       await tester.pumpAndSettle();
       final save = find.byKey(const ValueKey('resource-note-save'));
       final toolbar = find.byKey(const ValueKey('note-formatting-toolbar'));
+      final mode = find.widgetWithText(TextButton, 'Live Preview');
+      if (sameRow) {
+        expect(
+          tester.getRect(save).center.dy,
+          closeTo(tester.getRect(mode).center.dy, 1),
+        );
+      } else {
+        expect(
+          tester.getRect(save).top,
+          greaterThan(tester.getRect(mode).bottom),
+        );
+      }
       expect(
         tester.getRect(save).bottom,
         lessThan(tester.getRect(toolbar).top),

@@ -740,39 +740,24 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
             ],
           ),
           const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final actions = Row(
+          OverflowBar(
+            spacing: 12,
+            overflowSpacing: 8,
+            alignment: canEdit
+                ? MainAxisAlignment.spaceBetween
+                : MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            children: [
+              if (canEdit) modes,
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (canEdit) _saveButton(),
                   const SizedBox(width: 8),
                   close,
                 ],
-              );
-              final stacked =
-                  constraints.maxWidth <
-                  660 * (MediaQuery.textScalerOf(context).scale(14) / 14);
-              if (stacked) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (canEdit)
-                      Align(alignment: Alignment.centerLeft, child: modes),
-                    const SizedBox(height: 8),
-                    Align(alignment: Alignment.centerRight, child: actions),
-                  ],
-                );
-              }
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  if (canEdit) Flexible(child: modes),
-                  const SizedBox(width: 12),
-                  actions,
-                ],
-              );
-            },
+              ),
+            ],
           ),
           if (!canEdit) ...[
             const SizedBox(height: 8),
