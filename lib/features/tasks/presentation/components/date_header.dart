@@ -26,6 +26,39 @@ class DateHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final isToday = anchorDate.startOfDay == DateTime.now().startOfDay;
+    final dateLabel =
+        title ??
+        MaterialLocalizations.of(context).formatCompactDate(anchorDate);
+    final dateStyle = AppTypography.headlineMd.copyWith(
+      fontFamily: 'Inter',
+      fontSize: 18,
+    );
+    final todayLabel = l10n.today.toUpperCase();
+    Size measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.localeOf(context),
+        maxLines: 1,
+      )..layout();
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    final labelSize = measure(todayLabel, AppTypography.codeLabel);
+    final dateSize = measure(dateLabel, dateStyle);
+    final contentHeight = labelSize.height + AppMargins.xs + dateSize.height;
+    Widget dateText() => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        dateLabel,
+        key: const ValueKey('date-header.date'),
+        style: dateStyle,
+      ),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -78,50 +111,51 @@ class DateHeader extends StatelessWidget {
                     horizontal: AppSpacing.xl,
                     vertical: 4,
                   ),
-                  child: Column(
-                    children: [
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        transitionBuilder:
-                            (Widget child, Animation<double> animation) {
-                              // Одновременно анимируем прозрачность и высоту
-                              return FadeTransition(
-                                opacity: animation,
-                                child: SizeTransition(
-                                  sizeFactor: animation,
-                                  fixedCrossAxisSizeFactor: 1,
-                                  child: child,
-                                ),
-                              );
-                            },
-                        child:
-                            anchorDate.startOfDay == DateTime.now().startOfDay
-                            ? Text(
-                                l10n.today.toUpperCase(),
-                                key: ValueKey(
-                                  'today_text',
-                                ), // Key обязателен для работы AnimatedSwitcher
-                                style: AppTypography.codeLabel,
-                              )
-                            : const SizedBox.shrink(
-                                key: ValueKey('empty_space'),
-                              ),
-                      ),
-                      const SizedBox(height: AppMargins.xs),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          title ??
-                              MaterialLocalizations.of(
-                                context,
-                              ).formatCompactDate(anchorDate),
-                          style: AppTypography.headlineMd.copyWith(
-                            fontFamily: 'Inter',
-                            fontSize: 18,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: labelSize.width),
+                    child: SizedBox(
+                      width: dateSize.width,
+                      height: contentHeight,
+                      child: Stack(
+                        children: [
+                          Align(
+                            alignment: Alignment.topCenter,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              transitionBuilder: (child, animation) =>
+                                  FadeTransition(
+                                    opacity: animation,
+                                    child: SizeTransition(
+                                      sizeFactor: animation,
+                                      fixedCrossAxisSizeFactor: 1,
+                                      child: child,
+                                    ),
+                                  ),
+                              child: isToday
+                                  ? FittedBox(
+                                      key: const ValueKey('today_text'),
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        todayLabel,
+                                        style: AppTypography.codeLabel,
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(
+                                      key: ValueKey('empty_space'),
+                                    ),
+                            ),
                           ),
-                        ),
+                          AnimatedAlign(
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeInOut,
+                            alignment: isToday
+                                ? Alignment.bottomCenter
+                                : Alignment.center,
+                            child: dateText(),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
