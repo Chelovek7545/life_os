@@ -259,8 +259,10 @@ void main() {
       };
       await tester.pumpWidget(createWidgetUnderTest(withScaffold: true));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('tasks.week-layout')));
-      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('tasks.week.horizontal')),
+        findsOneWidget,
+      );
       Finder card(DateTime day) =>
           find.byKey(ValueKey(('week.task', day, original.id)));
       Future<void> drop(DateTime source, DateTime target) async {
@@ -337,6 +339,8 @@ void main() {
           await tester.pumpAndSettle();
 
           final refresh = find.byTooltip('Refresh task list');
+          await tester.ensureVisible(refresh);
+          await tester.pumpAndSettle();
           expect(refresh.hitTestable(), findsOneWidget);
           await tester.tap(refresh);
           await tester.pump();

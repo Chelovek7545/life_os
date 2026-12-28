@@ -170,6 +170,7 @@
   "taskListView": "Список",
   "taskCalendarView": "Календарь",
   "taskTimeBlock": "Таймблок",
+  "taskDurationDragHint": "Протяните по дням, чтобы создать задачу",
   "taskNoDuration": "Длительных задач нет",
   "taskTypeAll": "Все",
   "taskTypeOnce": "Разовые",

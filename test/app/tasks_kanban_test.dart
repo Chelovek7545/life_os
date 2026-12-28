@@ -7,6 +7,7 @@ import 'package:life_os/app.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:life_os/features/tasks/presentation/components/collapsible_task_form.dart';
 import 'package:life_os/features/tasks/presentation/components/task_kanban_board.dart';
+import 'package:life_os/features/tasks/presentation/components/task_schedule.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import '../support/test_app.dart';
 import 'today_composition_test.dart' show pumpStorage;
@@ -40,6 +41,10 @@ void main() {
     await pumpStorage(tester);
     final board = find.byKey(const ValueKey('tasks.kanban'));
     final weekTop = tester.getTopLeft(board).dy;
+    double headerGap() =>
+        tester.getTopLeft(board).dy -
+        tester.getBottomLeft(find.byType(TaskScheduleFilters)).dy;
+    final weekGap = headerGap();
 
     await expandTaskViews(tester);
 
@@ -49,19 +54,19 @@ void main() {
     expect(app.tasksViewModel.currentFilterValue.period, DatePeriod.week);
     final panel = find.byKey(const ValueKey('timeline.date-only'));
     expect(panel, findsOneWidget);
-    final withoutTime = find.byTooltip('Hide tasks without a time');
-    final toggleRect = tester.getRect(withoutTime);
-    expect(
-      toggleRect.center.dy,
-      tester.getCenter(find.byTooltip('Zoom in')).dy,
+    expect(find.byTooltip('Hide tasks without a time'), findsNothing);
+    expect(find.byTooltip('Zoom in'), findsNothing);
+    final once = find.byKey(
+      const ValueKey<(String, TaskSchedule?)>((
+        'tasks.type',
+        TaskSchedule.once,
+      )),
     );
-    expect(toggleRect.right, closeTo(tester.getRect(panel).right - 16, 1));
-    await tester.tap(withoutTime);
+    await tester.ensureVisible(once);
+    await tester.tap(once);
     await tester.pumpAndSettle();
     expect(panel, findsNothing);
-    final showWithoutTime = find.byTooltip('Show tasks without a time');
-    expect(tester.getRect(showWithoutTime), toggleRect);
-    await tester.tap(showWithoutTime);
+    await tester.tap(once);
     await tester.pumpAndSettle();
     expect(panel, findsOneWidget);
     await expandTaskViews(tester);
@@ -73,12 +78,13 @@ void main() {
     await tester.tap(find.text('Day'));
     await pumpStorage(tester);
     expect(tester.getTopLeft(board).dy, greaterThan(weekTop));
+    expect(headerGap(), closeTo(weekGap, .01));
     await tester.tap(find.text('Week'));
     await pumpStorage(tester);
     expect(tester.getTopLeft(board).dy, weekTop);
     await tester.tap(find.text('Month'));
     await pumpStorage(tester);
-    expect(tester.getTopLeft(board).dy, weekTop);
+    expect(headerGap(), closeTo(weekGap, .01));
     expect(tester.takeException(), isNull);
     await disposeTestApp(tester, app);
   });

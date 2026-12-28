@@ -1094,6 +1094,12 @@ abstract class AppLocalizations {
   /// **'Таймблок'**
   String get taskTimeBlock;
 
+  /// No description provided for @taskDurationDragHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Протяните по дням, чтобы создать задачу'**
+  String get taskDurationDragHint;
+
   /// No description provided for @taskNoDuration.
   ///
   /// In ru, this message translates to:

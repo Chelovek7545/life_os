@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:life_os/app.dart';
+import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/features/tasks/presentation/components/duration_task_strip.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import '../support/test_app.dart';
@@ -49,10 +50,10 @@ void main() {
           );
           await pumpStorage(tester);
           final cards = tester
-              .widgetList<DurationTaskStrip>(find.byType(DurationTaskStrip))
-              .expand((strip) => strip.tasks)
-              .map((task) => task.id)
+              .widgetList<TaskCard>(find.byType(TaskCard))
+              .map((card) => card.task.id)
               .toSet();
+          expect(find.byType(DurationTaskStrip), findsNothing);
           final included = !day.isBefore(start) && !day.isAfter(end);
           expect(
             cards.contains(range.id),

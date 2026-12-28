@@ -11,7 +11,10 @@ import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/empty_placeholder.dart';
 import 'components/duration_task_strip.dart';
+import 'components/duration_task_layout.dart';
+import 'components/duration_panel_resize_handle.dart';
 import 'package:life_os/core/ui/scroll/scroll_tooltip_guard.dart';
+import 'package:life_os/core/ui/scroll/header_glass.dart';
 import 'components/task_month.dart';
 import 'components/task_schedule.dart';
 import 'package:life_os/core/ui/glassPopUpMenuButton.dart';
@@ -40,6 +43,7 @@ Widget? _taskScheduleIndicator(
   BuildContext context,
   Task task, {
   double size = 18,
+  bool showDurationLabel = false,
 }) {
   final kind = TaskSchedule.of(task);
   final start = task.startsAt;
@@ -78,7 +82,19 @@ Widget? _taskScheduleIndicator(
   final formatDate = MaterialLocalizations.of(context).formatCompactDate;
   return CalendarTaskHint(
     message: context.l10n.taskDateRange(formatDate(start), formatDate(end)),
-    child: Icon(Icons.date_range_outlined, size: size, color: kind.color),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.date_range_outlined, size: size, color: kind.color),
+        if (showDurationLabel && kind == TaskSchedule.duration) ...[
+          const SizedBox(width: 4),
+          Text(
+            kind.label(context),
+            style: TextStyle(fontSize: 11, color: kind.color),
+          ),
+        ],
+      ],
+    ),
   );
 }
 
@@ -104,7 +120,7 @@ class TasksScreen extends StatefulWidget {
 }
 
 class TasksScreenState extends State<TasksScreen> {
-  bool _weekHorizontal = false;
+  bool _weekHorizontal = true;
   final _calendarKey = GlobalKey<TaskCalendarState>();
   bool _kanbanMode = false;
   bool _showKanbanUnscheduled = false;
@@ -365,10 +381,13 @@ class TasksScreenState extends State<TasksScreen> {
   final _headerKey = GlobalKey();
   double _headerHeight = 0;
   final _monthScroll = ScrollController();
+  final _durationListScroll = ScrollController();
+  double? _durationListHeight;
 
   @override
   void dispose() {
     _monthScroll.dispose();
+    _durationListScroll.dispose();
     super.dispose();
   }
 
@@ -421,46 +440,105 @@ class TasksScreenState extends State<TasksScreen> {
         .toList();
     if (showRanges &&
         !_kanbanMode &&
-        filter.period != DatePeriod.month &&
+        filter.period == DatePeriod.week &&
         ranges.isNotEmpty) {
       final first = filter.period == DatePeriod.week
           ? getWeekStart(filter.anchorDate)
           : DateUtils.dateOnly(filter.anchorDate);
+      final rangeTasks = ranges.map((item) => item.task).toList();
+      final rowCount = layoutDurationTasks(
+        tasks: rangeTasks,
+        firstDay: first,
+        dayCount: 7,
+      ).rowCount;
       return Padding(
         padding: EdgeInsets.only(top: overlayHeight),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(context.l10n.taskTypeDuration),
-            ),
-            LayoutBuilder(
-              builder: (context, box) => SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DurationTaskStrip(
-                  tasks: ranges.map((i) => i.task).toList(),
-                  firstDay: first,
-                  dayCount: 7,
-                  columnWidth: box.maxWidth / 7,
-                  onOpen: (task) => _openTaskEditor(
-                    ranges.firstWhere((i) => i.task.id == task.id),
+        child: LayoutBuilder(
+          builder: (context, area) {
+            final maximum = (area.maxHeight * .55).clamp(68.0, 360.0);
+            final height = (_durationListHeight ?? (rowCount * 36.0 + 78))
+                .clamp(68.0, maximum);
+            return Column(
+              children: [
+                SizedBox(
+                  key: const ValueKey('duration.panel'),
+                  height: height,
+                  child: BackdropGroup(
+                    child: HeaderGlass(
+                      radius: 12,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceContainerHigh.withValues(
+                            alpha: .55,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.borderGlass),
+                        ),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: ScrollConfiguration(
+                                behavior: ScrollConfiguration.of(
+                                  context,
+                                ).copyWith(overscroll: false),
+                                child: SingleChildScrollView(
+                                  controller: _durationListScroll,
+                                  primary: false,
+                                  child: LayoutBuilder(
+                                    builder: (context, box) =>
+                                        SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: DurationTaskStrip(
+                                            tasks: rangeTasks,
+                                            onCreate: widget.viewModel.addTask,
+                                            showDayLabels: true,
+                                            firstDay: first,
+                                            dayCount: 7,
+                                            columnWidth: box.maxWidth / 7,
+                                            onOpen: (task) => _openTaskEditor(
+                                              ranges.firstWhere(
+                                                (i) => i.task.id == task.id,
+                                              ),
+                                            ),
+                                            onChanged: (task, start, end) =>
+                                                widget.viewModel.scheduleTask(
+                                                  task.id,
+                                                  start,
+                                                  end,
+                                                ),
+                                          ),
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            DurationPanelResizeHandle(
+                              onResize: (delta) => setState(
+                                () => _durationListHeight = (height + delta)
+                                    .clamp(68.0, maximum),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                  onChanged: (task, start, end) =>
-                      widget.viewModel.scheduleTask(task.id, start, end),
                 ),
-              ),
-            ),
-            Expanded(
-              child: _buildTaskBody(
-                0,
-                today,
-                filter,
-                state,
-                items.where((i) => !ranges.contains(i)).toList(),
-                showRanges: false,
-              ),
-            ),
-          ],
+                const SizedBox(height: 8),
+                Expanded(
+                  child: _buildTaskBody(
+                    0,
+                    today,
+                    filter,
+                    state,
+                    items.where((i) => !ranges.contains(i)).toList(),
+                    showRanges: false,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       );
     }
@@ -511,17 +589,40 @@ class TasksScreenState extends State<TasksScreen> {
     );
   }
 
-  Widget _buildTaskRefreshButton() => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-    child: Center(
-      child: Tooltip(
-        message: context.l10n.refreshTasks,
-        child: TextButton.icon(
-          key: const ValueKey('tasks.refresh'),
-          onPressed: widget.viewModel.refresh,
-          icon: const Icon(Icons.refresh),
-          label: Text(context.l10n.refreshTasks),
+  Widget _buildTaskRefreshButton() {
+    if (widget.viewModel.currentFilterValue.period == DatePeriod.week) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+      child: Center(
+        child: Tooltip(
+          message: context.l10n.refreshTasks,
+          child: TextButton.icon(
+            key: const ValueKey('tasks.refresh'),
+            onPressed: widget.viewModel.refresh,
+            icon: const Icon(Icons.refresh),
+            label: Text(context.l10n.refreshTasks),
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildRefreshIconButton() => HeaderGlass(
+    child: Material(
+      color: AppColors.surfaceGlass,
+      shape: StadiumBorder(side: BorderSide(color: AppColors.borderGlass)),
+      child: IconButton(
+        key: const ValueKey('tasks.refresh'),
+        tooltip: context.l10n.refreshTasks,
+        onPressed: widget.viewModel.refresh,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: const Icon(Icons.refresh, size: 20),
       ),
     ),
   );
@@ -607,7 +708,7 @@ class TasksScreenState extends State<TasksScreen> {
     final l10n = context.l10n;
     void changeDate(DateTime date) =>
         vm.updateFilter((old) => old.copyWith(anchorDate: date));
-    final compact = width < 680;
+    final compact = width < 800;
     final mode = _kanbanMode
         ? 0
         : isEventMode
@@ -689,6 +790,7 @@ class TasksScreenState extends State<TasksScreen> {
               children: [
                 Flexible(
                   child: SizedBox(
+                    key: const ValueKey('tasks.period-switch'),
                     width: 320,
                     child: SegmentedPillControl(
                       compact: true,
@@ -715,6 +817,9 @@ class TasksScreenState extends State<TasksScreen> {
             ],
             const SizedBox(height: 10),
             TaskScheduleFilters(
+              trailing: period == DatePeriod.week
+                  ? _buildRefreshIconButton()
+                  : null,
               items: items,
               enabled: _enabledTypes,
               onChanged: (type) => setState(() {
@@ -913,12 +1018,15 @@ class TasksScreenState extends State<TasksScreen> {
                               alignment: Alignment.topCenter,
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
-                                  maxWidth:
-                                      !event &&
-                                          !_kanbanMode &&
-                                          config.period != DatePeriod.month &&
-                                          !(config.period == DatePeriod.week &&
-                                              _weekHorizontal)
+                                  maxWidth: event
+                                      ? week
+                                            ? double.infinity
+                                            : taskListMaxWidth + 16
+                                      : !_kanbanMode &&
+                                            config.period != DatePeriod.month &&
+                                            !(config.period ==
+                                                    DatePeriod.week &&
+                                                _weekHorizontal)
                                       ? taskListMaxWidth + 16
                                       : double.infinity,
                                 ),
@@ -1234,7 +1342,11 @@ class _TaskListState extends State<_TaskList>
         key: ValueKey(item.task.id),
         workLogs: widget.workLogs,
         task: item.task,
-        indicator: _taskScheduleIndicator(context, item.task),
+        indicator: _taskScheduleIndicator(
+          context,
+          item.task,
+          showDurationLabel: true,
+        ),
         leftBorderColor: item.project != null
             ? parseHexColor(item.project!.color)
             : TaskSchedule.of(item.task).color,
@@ -1788,91 +1900,143 @@ class _TasksHeader extends StatelessWidget {
             vm.markSelectedAsDone().then((_) => vm.clearTaskSelection()),
       ),
     ];
+    final maxVisibleActions = center != null && tasksScreenWidth < 1000
+        ? 1
+        : switch (tasksScreenWidth) {
+            < 450 => 1,
+            < 500 => 2,
+            < 600 => 3,
+            _ => 4,
+          };
+    final isOverflowed = actions.length > maxVisibleActions;
+    final visibleActions = isOverflowed
+        ? actions.take(maxVisibleActions - 1)
+        : actions;
+    final overflowActions = isOverflowed
+        ? actions.skip(maxVisibleActions - 1).toList()
+        : <PopUpMenuAction>[];
+    final leading = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (MediaQuery.orientationOf(context) == Orientation.portrait)
+          SettingsButton(visualDensity: density),
+        Badge(
+          isLabelVisible: inboxCount > 0,
+          label: Text(
+            inboxCount.toString(),
+            style: const TextStyle(fontSize: 10),
+          ),
+          child: IconButton(
+            visualDensity: density,
+            tooltip: l10n.unscheduledTasks,
+            onPressed: onToggleUnscheduled,
+            icon: const Icon(Icons.inbox_rounded, color: Colors.white),
+          ),
+        ),
+        if (hasPanelToggle)
+          IconButton(
+            visualDensity: density,
+            tooltip: isDateOnlyPanelVisible
+                ? l10n.hideTasksWithoutTime
+                : l10n.showTasksWithoutTime,
+            icon: const Icon(Icons.event_note_outlined, size: 20),
+            selectedIcon: const Icon(Icons.event_note, size: 20),
+            isSelected: isDateOnlyPanelVisible,
+            onPressed: onToggleDateOnlyPanel,
+          ),
+        if (tasksScreenWidth > 420)
+          IconButton(
+            tooltip: l10n.hierarchy,
+            onPressed: onToggleHierarchy,
+            icon: const Icon(Icons.account_tree_rounded, color: Colors.white),
+          ),
+        ?extra,
+      ],
+    );
+    final trailing = HeaderGlass(
+      child: Container(
+        key: const ValueKey('tasks.add-actions'),
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceGlass,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: AppColors.borderGlass),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedSize(
+              key: const ValueKey('tasks.selection-actions'),
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeInOut,
+              alignment: Alignment.centerRight,
+              child: selectedCount == 0
+                  ? const SizedBox.shrink()
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final action in visibleActions)
+                          IconButton(
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: action.onTap,
+                            tooltip: action.label,
+                            icon: Icon(action.icon),
+                          ),
+                        if (isOverflowed)
+                          GlassPopUpMenuButton(
+                            overflowActions: overflowActions,
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            selectedCount.toString(),
+                            style: AppTypography.bodyMd,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            Tooltip(
+              message: l10n.addTask,
+              child: ElevatedButton(
+                key: const ValueKey('tasks.add'),
+                style: ElevatedButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.all(5),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: onAddPressed,
+                child: const Icon(Icons.add),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppMargins.xs),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          if (MediaQuery.orientationOf(context) == Orientation.portrait)
-            SettingsButton(visualDensity: density),
-          Badge(
-            isLabelVisible: inboxCount > 0,
-            label: Text(
-              inboxCount.toString(),
-              style: const TextStyle(fontSize: 10),
-            ),
-            child: IconButton(
-              visualDensity: density,
-              tooltip: l10n.unscheduledTasks,
-              onPressed: onToggleUnscheduled,
-              icon: const Icon(Icons.inbox_rounded, color: Colors.white),
-            ),
+          Expanded(
+            child: Align(alignment: Alignment.centerLeft, child: leading),
           ),
-          if (hasPanelToggle)
-            IconButton(
-              visualDensity: density,
-              tooltip: isDateOnlyPanelVisible
-                  ? l10n.hideTasksWithoutTime
-                  : l10n.showTasksWithoutTime,
-              icon: const Icon(Icons.event_note_outlined, size: 20),
-              selectedIcon: const Icon(Icons.event_note, size: 20),
-              isSelected: isDateOnlyPanelVisible,
-              onPressed: onToggleDateOnlyPanel,
-            ),
-          if (tasksScreenWidth > 420)
-            IconButton(
-              tooltip: l10n.hierarchy,
-              onPressed: onToggleHierarchy,
-              icon: const Icon(Icons.account_tree_rounded, color: Colors.white),
-            ),
-          ?extra,
-          Expanded(child: Center(child: center)),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (selectedCount > 0) ...[
-                if (tasksScreenWidth >= 860)
-                  for (final action in actions)
-                    IconButton(
-                      onPressed: action.onTap,
-                      tooltip: action.label,
-                      icon: Icon(action.icon),
-                    )
-                else
-                  GlassPopUpMenuButton(overflowActions: actions),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(
-                    selectedCount.toString(),
-                    style: AppTypography.bodyMd,
-                  ),
-                ),
-              ],
-              Tooltip(
-                message: l10n.addTask,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primaryContainer,
-                    foregroundColor: Colors.black,
-                    minimumSize: const Size(40, 40),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tasksScreenWidth > 1000 ? 16 : 6,
-                    ),
-                  ),
-                  onPressed: onAddPressed,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.add),
-                      if (tasksScreenWidth > 1000) ...[
-                        const SizedBox(width: 6),
-                        Text(l10n.newTask),
-                      ],
-                    ],
-                  ),
-                ),
+          if (center != null)
+            Flexible(
+              flex: 2,
+              child: KeyedSubtree(
+                key: const ValueKey('tasks.date-navigation'),
+                child: center!,
               ),
-            ],
+            ),
+          Expanded(
+            child: Align(alignment: Alignment.centerRight, child: trailing),
           ),
         ],
       ),

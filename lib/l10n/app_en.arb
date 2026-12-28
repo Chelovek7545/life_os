@@ -170,6 +170,7 @@
   "taskListView": "List",
   "taskCalendarView": "Calendar",
   "taskTimeBlock": "Time block",
+  "taskDurationDragHint": "Drag across days to create a task",
   "taskNoDuration": "No duration tasks",
   "taskTypeAll": "All",
   "taskTypeOnce": "One-off",

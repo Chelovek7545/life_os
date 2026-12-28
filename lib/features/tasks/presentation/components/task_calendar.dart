@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:life_os/l10n/l10n.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
@@ -42,6 +43,51 @@ class TaskCalendar extends StatefulWidget {
 
 class TaskCalendarState extends State<TaskCalendar> {
   static const _dayHeaderSpace = 80.0;
+  final _schedulePreviews = <String, Task>{};
+
+  bool _sameSchedule(Task a, Task b) =>
+      a.startsAt == b.startsAt &&
+      a.endsAt == b.endsAt &&
+      listEquals(a.selectedDates, b.selectedDates);
+
+  Future<void> _changeSchedule(
+    Task preview,
+    Future<void> Function() save,
+  ) async {
+    setState(() => _schedulePreviews[preview.id] = preview);
+    try {
+      await save();
+      // The write can finish before the query publishes its new snapshot.
+    } catch (_) {
+      if (mounted && identical(_schedulePreviews[preview.id], preview)) {
+        setState(() => _schedulePreviews.remove(preview.id));
+      }
+      rethrow;
+    }
+  }
+
+  List<TaskWithProject> _applySchedulePreviews(List<TaskWithProject> items) {
+    if (_schedulePreviews.isEmpty) return items;
+    final byId = {for (final item in items) item.task.id: item.task};
+    _schedulePreviews.removeWhere((id, preview) {
+      final saved = byId[id];
+      return saved == null || _sameSchedule(saved, preview);
+    });
+    return [
+      for (final item in items)
+        if (_schedulePreviews[item.task.id] case final preview?)
+          TaskWithProject(
+            project: item.project,
+            task: item.task.copyWith(
+              startsAt: Wrapped(preview.startsAt),
+              endsAt: Wrapped(preview.endsAt),
+              selectedDates: preview.selectedDates,
+            ),
+          )
+        else
+          item,
+    ];
+  }
 
   Stream<List<Task>> _watchUnscheduled() => widget.viewModel.state.map(
     (state) => state is TasksLoaded
@@ -58,6 +104,7 @@ class TaskCalendarState extends State<TaskCalendar> {
   void didUpdateWidget(covariant TaskCalendar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
+      _schedulePreviews.clear();
       _lastAnchorDate = widget.viewModel.currentFilterValue.anchorDate;
       _selectedDate = _lastAnchorDate;
     }
@@ -103,11 +150,13 @@ class TaskCalendarState extends State<TaskCalendar> {
       if (snapshot.hasError) {
         return Center(child: Text(context.l10n.calendarLoadError));
       }
-      final all = snapshot.data ?? <TaskWithProject>[];
-      final items = widget.includeTask == null
-          ? all
-          : all.where(widget.includeTask!).toList();
       final date = widget.viewModel.currentFilterValue.anchorDate;
+      final all = _applySchedulePreviews(snapshot.data ?? <TaskWithProject>[]);
+      final items = all.where((item) {
+        if (widget.includeTask != null && !widget.includeTask!(item))
+          return false;
+        return widget.isWeek || item.task.occursOn(date);
+      }).toList();
       if (date != _lastAnchorDate) {
         // Date controls outside the calendar still explicitly select a day.
         _lastAnchorDate = date;
@@ -143,11 +192,22 @@ class TaskCalendarState extends State<TaskCalendar> {
         ),
         onDayTaskMoved: (task, source, target) => _run(
           context,
-          () => widget.viewModel.moveTaskToDay(task.id, source, target),
+          () => _changeSchedule(
+            moveTaskScheduleToDay(task, source, target),
+            () => widget.viewModel.moveTaskToDay(task.id, source, target),
+          ),
         ),
         onEventToDay: (task, day) => _run(
           context,
-          () => widget.viewModel.makeTaskDateOnly(task.id, day),
+          () => _changeSchedule(
+            task.copyWith(
+              startsAt: Wrapped(
+                DateTime(day.year, day.month, day.day, 0, 0, 0, 1),
+              ),
+              endsAt: const Wrapped(null),
+            ),
+            () => widget.viewModel.makeTaskDateOnly(task.id, day),
+          ),
         ),
         events: [
           for (final item in items)
@@ -187,7 +247,10 @@ class TaskCalendarState extends State<TaskCalendar> {
             ),
         onExternalDrop: (task, startsAt, endsAt) => _run(
           context,
-          () => widget.viewModel.scheduleTask(task.id, startsAt, endsAt),
+          () => _changeSchedule(
+            task.copyWith(startsAt: Wrapped(startsAt), endsAt: Wrapped(endsAt)),
+            () => widget.viewModel.scheduleTask(task.id, startsAt, endsAt),
+          ),
         ),
         onToggleTask: (task) =>
             _run(context, () => widget.viewModel.toggleTask(task)),

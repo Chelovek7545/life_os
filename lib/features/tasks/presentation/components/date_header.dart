@@ -126,7 +126,7 @@ class DateHeader extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 6),
             GlassPanel(
               borderRadius: AppRadius.full,
 
@@ -143,7 +143,7 @@ class DateHeader extends StatelessWidget {
                 icon: const Icon(
                   Icons.chevron_right,
                   color: Colors.white70,
-                  size: 32,
+                  size: 22,
                 ),
                 onPressed:
                     onNext ??

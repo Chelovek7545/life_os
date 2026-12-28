@@ -12,7 +12,7 @@ enum TaskSchedule {
   once(Color(0xFFCDBCB4), Icons.check_circle_outline),
   fixed(AppColors.primaryContainer, Icons.schedule),
   duration(AppColors.secondary, Icons.timer_outlined),
-  multi(Color(0xFF8BCAB7), Icons.date_range_outlined);
+  multi(Color(0xFF8BCAB7), Icons.event_available_outlined);
 
   const TaskSchedule(this.color, this.icon);
   final Color color;
@@ -67,10 +67,12 @@ class TaskScheduleFilters extends StatelessWidget {
     required this.items,
     required this.enabled,
     required this.onChanged,
+    this.trailing,
   });
   final List<TaskWithProject> items;
   final Set<TaskSchedule> enabled;
   final ValueChanged<TaskSchedule?> onChanged;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +177,7 @@ class TaskScheduleFilters extends StatelessWidget {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
-                                vertical: 9,
+                                vertical: 5,
                               ),
                               child: Row(
                                 children: [
@@ -217,6 +219,11 @@ class TaskScheduleFilters extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
+                if (trailing != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: trailing,
                   ),
               ],
             ),

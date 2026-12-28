@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
@@ -159,10 +160,22 @@ class _TaskCardState extends State<TaskCard>
     return _buildCard(widget.footer);
   }
 
+  Widget? get _effectiveIndicator =>
+      widget.indicator ??
+      (widget.task.selectedDates.isEmpty
+          ? null
+          : Semantics(
+              label: context.l10n.taskTypeMulti,
+              child: const Icon(
+                Icons.event_available_outlined,
+                size: 18,
+                color: Color(0xFF8BCAB7),
+              ),
+            ));
   Widget _buildCompactHeader() {
     final dueDate = widget.task.dueDate;
     final projectTitle = widget.projectTitle;
-    final indicator = widget.indicator;
+    final indicator = _effectiveIndicator;
     final metadataColor = widget.isOverdue
         ? AppColors.primaryContainer
         : AppColors.onSurfaceVariant;
@@ -256,6 +269,7 @@ class _TaskCardState extends State<TaskCard>
   }
 
   Widget _buildCard(Widget? footer) {
+    final indicator = _effectiveIndicator;
     final cardContent = GestureDetector(
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
@@ -421,8 +435,8 @@ class _TaskCardState extends State<TaskCard>
                                       ],
                                     ),
                                   ),
-                                  if (widget.indicator != null) ...[
-                                    widget.indicator!,
+                                  if (indicator != null) ...[
+                                    indicator,
                                     const SizedBox(width: 8),
                                   ],
                                   GestureDetector(

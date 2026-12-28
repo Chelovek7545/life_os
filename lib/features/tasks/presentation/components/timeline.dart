@@ -2,6 +2,8 @@ import 'package:projects_api/projects_api.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'duration_task_strip.dart';
+import 'duration_task_layout.dart';
+import 'duration_panel_resize_handle.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -14,6 +16,7 @@ import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/ui/fixed_fade_mask.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
+import 'package:life_os/core/ui/scroll/header_glass.dart';
 import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/ui/task_drag.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
@@ -214,6 +217,17 @@ class _TimelineBodyState extends State<TimelineBody>
     final first = week == null
         ? _dateOnly(widget.anchorDate ?? DateTime.now())
         : _visibleStart(week);
+    _ranges = widget.dateOnlyTasks
+        .where(
+          (task) =>
+              isCalendarRange(task) && (week != null || task.occursOn(first)),
+        )
+        .toList();
+    _durationRowCount = layoutDurationTasks(
+      tasks: _ranges,
+      firstDay: first,
+      dayCount: week == null ? 1 : _weekTotalDays,
+    ).rowCount;
     final days = List.generate(
       week == null ? 1 : _weekTotalDays,
       (i) => _addDays(first, i),
@@ -250,7 +264,7 @@ class _TimelineBodyState extends State<TimelineBody>
   // scrollable content size or move hours while its resize handle is dragged.
   double get _gridTopPadding => widget.weekStart == null
       ? widget.topPadding + _rangeHeight
-      : (widget.showWeekNavigation ? 200.0 : 144.0) + _rangeHeight;
+      : (widget.showWeekNavigation ? 200.0 : 106.0) + _rangeHeight;
 
   Widget _dateOnlyPanelButton() => _GlassBox(
     borderRadius: 999,
@@ -271,12 +285,32 @@ class _TimelineBodyState extends State<TimelineBody>
     ),
   );
 
-  List<Task> get _ranges =>
-      widget.dateOnlyTasks.where(isCalendarRange).toList();
-  double get _rangeHeight =>
-      !widget.showDurationPanel || (widget.weekStart == null && _ranges.isEmpty)
-      ? 0
-      : math.max(44.0, _ranges.length * 36.0 + 8) + 24;
+  double? _durationPanelHeight;
+  double get _durationMaximum =>
+      math.max(68.0, _panelMaxHeight - math.max(0.0, _dateOnlyHeight - 80));
+  final _durationScroll = ScrollController();
+  double get _durationGap =>
+      _rangeHeight > 0 && _dateOnlyHeight > 0 ? 8.0 : 0.0;
+
+  List<Task> _ranges = const [];
+  int _durationRowCount = 0;
+  double get _rangeHeight {
+    if (!widget.showDurationPanel) return 0;
+    if (widget.weekStart == null && _ranges.isEmpty) return 0;
+    final natural =
+        math.max(
+          44.0,
+          _durationRowCount * 36.0 +
+              8 +
+              (widget.weekStart != null && widget.onSubmitNewTask != null
+                  ? 36
+                  : 0),
+        ) +
+        (widget.weekStart == null ? 24 : 12);
+    const minimum = 68.0;
+    return (_durationPanelHeight ?? natural).clamp(minimum, _durationMaximum);
+  }
+
   Widget _buildRanges({double? columnWidth}) {
     final week = widget.weekStart;
     if (_rangeHeight == 0) return const SizedBox.shrink();
@@ -287,6 +321,13 @@ class _TimelineBodyState extends State<TimelineBody>
       tasks: _ranges,
       firstDay: first,
       dayCount: week == null ? 1 : _weekTotalDays,
+      onCreate: week == null ? null : widget.onSubmitNewTask,
+      viewportOffset: week == null
+          ? 0
+          : (_horizontalController.hasClients
+                ? _horizontalController.offset
+                : _weekBufferDays * width),
+      viewportWidth: week == null ? width : _lastMaxWidth - _leftLabelWidth,
       columnWidth: width,
       onOpen: (task) => widget.onOpenTask?.call(task),
       onChanged: (task, start, end) async {
@@ -294,59 +335,91 @@ class _TimelineBodyState extends State<TimelineBody>
       },
     );
     return SizedBox(
+      key: const ValueKey('duration.panel'),
       height: _rangeHeight,
-      child: GlassPanel(
-        borderRadius: 12,
-        padding: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 12, top: 4),
-              child: Text(
-                context.l10n.taskTypeDuration,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF8BCAB7)),
-              ),
+      child: BackdropGroup(
+        child: HeaderGlass(
+          radius: 12,
+          child: Container(
+            decoration: BoxDecoration(
+              color: week == null ? AppColors.surfaceGlass : _weekPanelTint,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.borderGlass),
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(left: _leftLabelWidth),
-                child: _ranges.isEmpty
-                    ? Align(
-                        alignment: Alignment.centerLeft,
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 12),
-                          child: Text(
-                            context.l10n.taskNoDuration,
-                            style: const TextStyle(
-                              color: Colors.white38,
-                              fontSize: 12,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (week == null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12, top: 4),
+                    child: Text(
+                      context.l10n.taskTypeDuration,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF8BCAB7),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: _leftLabelWidth),
+                    child: _ranges.isEmpty && widget.onSubmitNewTask == null
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 12),
+                              child: Text(
+                                context.l10n.taskNoDuration,
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          )
+                        : week == null
+                        ? LayoutBuilder(
+                            builder: (_, box) => SingleChildScrollView(
+                              controller: _durationScroll,
+                              primary: false,
+                              child: strip(box.maxWidth),
+                            ),
+                          )
+                        : ClipRect(
+                            child: AnimatedBuilder(
+                              animation: _horizontalController,
+                              builder: (_, __) => Stack(
+                                children: [
+                                  Positioned(
+                                    left: -(_horizontalController.hasClients
+                                        ? _horizontalController.offset
+                                        : _weekBufferDays * columnWidth!),
+                                    top: 0,
+                                    bottom: 0,
+                                    width: _weekTotalDays * columnWidth!,
+                                    child: SingleChildScrollView(
+                                      controller: _durationScroll,
+                                      primary: false,
+                                      child: strip(columnWidth),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      )
-                    : week == null
-                    ? LayoutBuilder(builder: (_, box) => strip(box.maxWidth))
-                    : ClipRect(
-                        child: AnimatedBuilder(
-                          animation: _horizontalController,
-                          builder: (_, __) => Stack(
-                            children: [
-                              Positioned(
-                                left: -(_horizontalController.hasClients
-                                    ? _horizontalController.offset
-                                    : _weekBufferDays * columnWidth!),
-                                top: 0,
-                                width: _weekTotalDays * columnWidth!,
-                                child: strip(columnWidth),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-              ),
+                  ),
+                ),
+                DurationPanelResizeHandle(
+                  onResize: (delta) => setState(
+                    () => _durationPanelHeight = (_rangeHeight + delta).clamp(
+                      68.0,
+                      _durationMaximum,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -529,6 +602,18 @@ class _TimelineBodyState extends State<TimelineBody>
                 ),
               ),
             ),
+            if (task.selectedDates.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(right: 5),
+                child: CalendarTaskHint(
+                  message: context.l10n.taskTypeMulti,
+                  child: const Icon(
+                    Icons.event_available_outlined,
+                    size: 14,
+                    color: Color(0xFF8BCAB7),
+                  ),
+                ),
+              ),
             Expanded(
               child: CalendarTaskHint(
                 message: task.title,
@@ -1344,6 +1429,7 @@ class _TimelineBodyState extends State<TimelineBody>
 
   @override
   void dispose() {
+    _durationScroll.dispose();
     _timedDragFeedbackVisible.dispose();
     _panZoomSafetyTimer?.cancel();
     _widthPanZoomSafetyTimer?.cancel();
@@ -1948,14 +2034,9 @@ class _TimelineBodyState extends State<TimelineBody>
     return Stack(
       children: [
         const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [ui.Color.fromARGB(255, 0, 0, 0), Color(0xFF151414)],
-              ),
-            ),
+          child: ColoredBox(
+            key: ValueKey('timeline.week-background'),
+            color: AppColors.surfaceDim,
           ),
         ),
         // ─── Таймлайн: зум ВЫСОТЫ ───
@@ -2091,6 +2172,7 @@ class _TimelineBodyState extends State<TimelineBody>
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildRanges(columnWidth: columnWidth),
+                if (_durationGap > 0) SizedBox(height: _durationGap),
                 if (_dateOnlyHeight > 0)
                   _buildDateOnlyRow(columnWidth: columnWidth),
               ],
@@ -2174,7 +2256,7 @@ class _TimelineBodyState extends State<TimelineBody>
         ),
         if (_dateOnlyHeight > 0)
           Positioned(
-            top: widget.topPadding + _rangeHeight,
+            top: widget.topPadding + _rangeHeight + _durationGap,
             left: 0,
             right: 0,
             child: _buildDateOnlyRow(),
@@ -3053,19 +3135,6 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                   const SizedBox(width: 6),
                   toggle,
                 ],
-              ],
-            ),
-          ),
-        if (!widget.showNavigation)
-          SizedBox(
-            height: 38,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                _glassIconButton(Icons.remove, l10n.zoomOut, widget.onZoomOut),
-                _glassIconButton(Icons.add, l10n.zoomIn, widget.onZoomIn),
-                if (widget.dateOnlyPanelToggle case final toggle?) toggle,
-                const SizedBox(width: 16),
               ],
             ),
           ),

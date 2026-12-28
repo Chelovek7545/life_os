@@ -531,6 +531,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get taskTimeBlock => 'Таймблок';
 
   @override
+  String get taskDurationDragHint => 'Протяните по дням, чтобы создать задачу';
+
+  @override
   String get taskNoDuration => 'Длительных задач нет';
 
   @override

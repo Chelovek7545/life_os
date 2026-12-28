@@ -184,7 +184,13 @@ class TaskMonth extends StatelessWidget {
             child: Row(
               children: [
                 if (token == null)
-                  Icon(Icons.circle, size: 6, color: color)
+                  Icon(
+                    task.selectedDates.isNotEmpty
+                        ? TaskSchedule.multi.icon
+                        : Icons.circle,
+                    size: task.selectedDates.isNotEmpty ? 12 : 6,
+                    color: color,
+                  )
                 else
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 46),

@@ -110,7 +110,7 @@ void main() {
           alignment: Alignment.topLeft,
           child: DurationTaskStrip(
             tasks: [task],
-            firstDay: DateUtils.dateOnly(start),
+            firstDay: DateUtils.addDaysToDate(start, -1),
             dayCount: 7,
             columnWidth: 100,
             onOpen: (_) {},

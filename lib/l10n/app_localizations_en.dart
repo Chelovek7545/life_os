@@ -524,6 +524,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskTimeBlock => 'Time block';
 
   @override
+  String get taskDurationDragHint => 'Drag across days to create a task';
+
+  @override
   String get taskNoDuration => 'No duration tasks';
 
   @override

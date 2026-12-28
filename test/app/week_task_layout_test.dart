@@ -46,9 +46,11 @@ void main() {
             find.byKey(ValueKey(('week.add-task', date)));
         final sunday = DateTime(2026, 11, 15);
         expect(headings(), findsOneWidget);
-        expect(addOn(sunday), findsNothing);
-        await tester.tap(find.byKey(const ValueKey('tasks.week-layout')));
-        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('tasks.week.horizontal')),
+          findsOneWidget,
+        );
+        expect(addOn(sunday), findsOneWidget);
         expect(headings(), findsOneWidget);
         for (final (index, label) in [
           'Пн',
@@ -152,8 +154,7 @@ void main() {
     await tester.pumpWidget(MyApp(diContainer: app));
     app.navigation.open('tasks');
     await pumpStorage(tester);
-    await tester.tap(find.byKey(const ValueKey('tasks.week-layout')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tasks.week.horizontal')), findsOneWidget);
 
     final hierarchy = find.byType(TaskHierarchy);
     final hierarchyButton = find.byTooltip('Hierarchy');
@@ -254,8 +255,8 @@ void main() {
             'Long task title spanning multiple days and several lines in '
             'the regular task card with extra details at the end',
         dueDate: Wrapped(DateTime(2026, 11, 29)),
-        startsAt: Wrapped(mon.copyWith(hour: 12)),
-        endsAt: Wrapped(tue.copyWith(hour: 13)),
+        startsAt: Wrapped(tue.copyWith(hour: 12)),
+        endsAt: Wrapped(wed.copyWith(hour: 13)),
       );
       await tester.runAsync(() async {
         for (final task in [timed, dated, range]) {
@@ -302,6 +303,12 @@ void main() {
         await pumpStorage(tester);
       }
 
+      expect(
+        find.byKey(const ValueKey('tasks.week.horizontal')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('tasks.week-layout')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('tasks.week.vertical')), findsOneWidget);
       expect(
         tester.getTopLeft(day(tue)).dy,
@@ -361,12 +368,12 @@ void main() {
       final dayWidth = tester.getSize(strip).width / 7;
       await tester.drag(
         find.byKey(ValueKey(('duration.resize', range.id, false))),
-        Offset(dayWidth * 2, 0),
+        Offset(dayWidth, 0),
       );
       await pumpStorage(tester);
       await tester.drag(
         find.byKey(ValueKey(('duration.resize', range.id, true))),
-        Offset(dayWidth * 2, 0),
+        Offset(dayWidth, 0),
       );
       await pumpStorage(tester);
       final savedRange = (await tester.runAsync(

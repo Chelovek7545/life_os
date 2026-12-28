@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
+import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:life_os/features/tasks/presentation/tasks_screen.dart';
 import 'package:life_os/features/tasks/presentation/components/task_calendar.dart';
@@ -30,6 +31,60 @@ class _CalendarModel extends FakeTasksViewModel {
 }
 
 void main() {
+  testWidgets(
+    'day time block excludes duration ranges outside the selected day',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 950);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Task duration(String title, int start, int end) => Task.blank().copyWith(
+        id: title,
+        title: title,
+        startsAt: Wrapped(DateTime(2026, 12, start).startOfDay),
+        endsAt: Wrapped(DateTime(2026, 12, end).startOfDay),
+      );
+      final model = _CalendarModel([
+        for (final task in [
+          duration('Ended', 20, 22),
+          duration('Ending today', 21, 23),
+          duration('Spanning', 21, 26),
+          duration('Starting today', 23, 25),
+          duration('Future', 24, 26),
+        ])
+          TaskWithProject(task: task),
+      ], DatePeriod.day)..toggleEventMode();
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TasksScreen(viewModel: model, embeddedEditor: false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Set<String> shown() => tester
+          .widget<DurationTaskStrip>(find.byType(DurationTaskStrip))
+          .tasks
+          .map((task) => task.id)
+          .toSet();
+      expect(shown(), {'Ending today', 'Spanning', 'Starting today'});
+      model.updateFilter(
+        (filter) => filter.copyWith(anchorDate: DateTime(2026, 12, 24)),
+      );
+      await tester.pumpAndSettle();
+      expect(shown(), {'Spanning', 'Starting today', 'Future'});
+      model.updateFilter((filter) => filter.copyWith(period: DatePeriod.week));
+      await tester.pumpAndSettle();
+      expect(shown(), {
+        'Ended',
+        'Ending today',
+        'Spanning',
+        'Starting today',
+        'Future',
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
   for (final width in [360.0, 1400.0]) {
     for (final period in [DatePeriod.day, DatePeriod.week]) {
       testWidgets(
@@ -101,6 +156,20 @@ void main() {
             find.byType(TaskCalendar),
           );
           expect(calendar.showWeekNavigation, false);
+          if (calendar.isWeek) {
+            expect(find.byTooltip('Zoom in'), findsNothing);
+            expect(find.byTooltip('Zoom out'), findsNothing);
+            expect(find.byTooltip('Hide tasks without a time'), findsNothing);
+            expect(find.byTooltip('Show tasks without a time'), findsNothing);
+            expect(
+              tester
+                  .widget<ColoredBox>(
+                    find.byKey(const ValueKey('timeline.week-background')),
+                  )
+                  .color,
+              AppColors.surfaceDim,
+            );
+          }
           expect(
             tester.getRect(find.byTooltip('Create task')).right,
             greaterThan(width - 25),
