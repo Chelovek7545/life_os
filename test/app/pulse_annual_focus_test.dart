@@ -29,6 +29,83 @@ Finder _inEditor(String text) => find.descendant(
 );
 
 void main() {
+  testWidgets(
+    'Yearly Goals keeps its surface and header fixed while content scrolls',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.7;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = (await tester.runAsync(() async {
+        final app = await createTestApp(enableObsidian: false);
+        final goals = [
+          for (var index = 0; index < 3; index++)
+            Goal.create(
+              name: 'Yearly goal $index with a long title',
+              sphereId: '',
+            ),
+        ];
+        for (final goal in goals) {
+          await app.goalsRepository.addGoal(goal);
+        }
+        await SettingsService.setAnnualFocus(DateTime.now().year, [
+          for (final goal in goals) goal.id,
+        ]);
+        return app;
+      }))!;
+      try {
+        await tester.pumpWidget(MyApp(diContainer: app));
+        app.navigation.open('pulse');
+        await pumpStorage(tester);
+        final panel = find.byType(AnnualFocusPanel);
+        final l10n = tester.element(panel).l10n;
+        final surface = find.byKey(
+          const ValueKey('pulse.board.surface.annual-goals'),
+        );
+        final title = _inFocus(l10n.annualFocus);
+        final yearMenu = find.descendant(
+          of: panel,
+          matching: find.byTooltip(l10n.annualFocusSelectYear),
+        );
+        final content = find.byKey(const ValueKey('pulse.annual.content'));
+        final contentScroll = find.descendant(
+          of: content,
+          matching: find.byType(Scrollable),
+        );
+        final position = tester.state<ScrollableState>(contentScroll).position;
+        final board = tester
+            .state<ScrollableState>(
+              find.ancestor(of: panel, matching: find.byType(Scrollable)),
+            )
+            .position;
+        final surfaceRect = tester.getRect(surface);
+        final titleRect = tester.getRect(title);
+        final yearRect = tester.getRect(yearMenu);
+        final firstGoal = _inFocus('Yearly goal 0 with a long title');
+        final goalTop = tester.getTopLeft(firstGoal).dy;
+        final boardOffset = board.pixels;
+        final decoration =
+            tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
+        expect(decoration.color, PulseStyle.panel);
+        expect(decoration.border, isNotNull);
+        expect(position.maxScrollExtent, greaterThan(0));
+        await tester.drag(contentScroll, const Offset(0, -160));
+        await tester.pumpAndSettle();
+        expect(position.pixels, greaterThan(0));
+        expect(tester.getTopLeft(firstGoal).dy, lessThan(goalTop));
+        expect(board.pixels, boardOffset);
+        expect(tester.getRect(surface), surfaceRect);
+        expect(tester.getRect(panel), surfaceRect);
+        expect(tester.getRect(title), titleRect);
+        expect(tester.getRect(yearMenu), yearRect);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await disposeTestApp(tester, app);
+      }
+    },
+  );
+
   testWidgets('Pulse tiles scroll only when their content overflows', (
     tester,
   ) async {
@@ -60,6 +137,10 @@ void main() {
       await tester.pumpWidget(MyApp(diContainer: app));
       app.navigation.open('pulse');
       await pumpStorage(tester);
+      expect(
+        tester.getRect(find.byType(AnnualFocusPanel)),
+        rectMoreOrLessEquals(tester.getRect(annual), epsilon: .01),
+      );
 
       final annualScroll = find.descendant(of: annual, matching: scrollables);
       final todayScroll = find.descendant(of: today, matching: scrollables);
@@ -76,6 +157,8 @@ void main() {
       expect(position(annualScroll).pixels, 0);
 
       final header = tester.element(find.byType(PulseDashboardHeader));
+      await tester.ensureVisible(find.byTooltip(header.l10n.nextDay));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(header.l10n.nextDay));
       await tester.pumpAndSettle();
       await tester.ensureVisible(today);
@@ -222,6 +305,17 @@ void main() {
       expect(_inFocus('01  /  РАЗВИТИЕ'), findsOneWidget);
       final annualTile = tester.getRect(
         find.byKey(const ValueKey('pulse.board.tile.annual-goals')),
+      );
+      expect(
+        tester.getRect(find.byType(AnnualFocusPanel)),
+        rectMoreOrLessEquals(annualTile, epsilon: .01),
+      );
+      final nextRow = tester.getTopLeft(
+        find.byKey(const ValueKey('pulse.board.tile.canvases')),
+      );
+      expect(
+        nextRow.dy - tester.getBottomLeft(find.byType(AnnualFocusPanel)).dy,
+        closeTo(12, .01),
       );
       final indicators = find.descendant(
         of: find.byType(AnnualFocusPanel),

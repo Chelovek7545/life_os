@@ -85,6 +85,22 @@ void main() {
       );
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
+      expect(find.byTooltip('Библиотека виджетов'), findsNothing);
+      final controls = find.byKey(
+        const ValueKey('pulse.board.layout-controls'),
+      );
+      expect(
+        find.descendant(of: controls, matching: find.text('Изменить')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: controls, matching: find.byTooltip('Макеты Pulse')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: controls, matching: find.byType(VerticalDivider)),
+        findsOneWidget,
+      );
       final before = tester.getSize(habits).height;
       final statsBefore = tester.getSize(statistics).height;
 
@@ -168,6 +184,7 @@ void main() {
       expect(canvases, findsOneWidget);
       await tester.tap(find.text('Готово'));
       await tester.pumpAndSettle();
+      expect(find.byTooltip('Библиотека виджетов'), findsNothing);
       await store.runExclusive(
         () => store.write(
           PulseBoardLayouts(PulseBoardLayout.overview, {

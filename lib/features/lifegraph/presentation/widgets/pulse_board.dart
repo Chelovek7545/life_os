@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/scroll_tooltip_guard.dart';
@@ -226,44 +227,68 @@ class _PulseBoardState extends State<PulseBoard> {
       final active = draft ?? _active;
       final l10n = context.l10n;
       final catalog = {for (final item in widget.widgets) item.id: item};
+      final layouts = PopupMenuButton<Object>(
+        iconColor: PulseStyle.accent,
+        tooltip: l10n.pulseBoardLayouts,
+        icon: SvgPicture.asset(
+          'assets/icons/layouts.svg',
+          width: 24,
+          height: 24,
+          colorFilter: const ColorFilter.mode(
+            PulseStyle.accent,
+            BlendMode.srcIn,
+          ),
+        ),
+        enabled: _ready && !_saving,
+        onSelected: _chooseLayout,
+        itemBuilder: (context) => [
+          if (!editing) ...[
+            PopupMenuItem(
+              value: _LayoutAction.overview,
+              child: Text(l10n.pulseBoardOverview),
+            ),
+            PopupMenuItem(
+              value: _LayoutAction.daily,
+              child: Text(l10n.pulseBoardDaily),
+            ),
+            for (final name in _saved.keys)
+              PopupMenuItem(value: name, child: Text(name)),
+            const PopupMenuDivider(),
+          ],
+          PopupMenuItem(
+            value: _LayoutAction.save,
+            child: Text(l10n.pulseBoardSaveCopy),
+          ),
+        ],
+      );
+      final edit = TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: PulseStyle.accent,
+          textStyle: PulseStyle.controlText,
+          padding: const EdgeInsets.symmetric(horizontal: 13),
+        ),
+        icon: Icon(editing ? Icons.check : Icons.edit_outlined),
+        label: Text(editing ? l10n.layoutDone : l10n.layoutEdit),
+        onPressed: !_ready || _saving
+            ? null
+            : () {
+                if (draft != null) {
+                  unawaited(_save(draft));
+                } else {
+                  setState(() {
+                    _draftBase = _active;
+                    _draft = _active;
+                  });
+                }
+              },
+      );
       final controls = Wrap(
         spacing: 6,
+        runSpacing: 6,
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          IconButton(
-            color: PulseStyle.accent,
-            tooltip: l10n.pulseWidgetLibrary,
-            icon: const Icon(Icons.widgets_outlined),
-            onPressed: _ready && !_saving ? () => _openLibrary(size) : null,
-          ),
-          PopupMenuButton<Object>(
-            iconColor: PulseStyle.accent,
-            tooltip: l10n.pulseBoardLayouts,
-            icon: const Icon(Icons.dashboard_customize_outlined),
-            enabled: _ready && !_saving,
-            onSelected: _chooseLayout,
-            itemBuilder: (context) => [
-              if (!editing) ...[
-                PopupMenuItem(
-                  value: _LayoutAction.overview,
-                  child: Text(l10n.pulseBoardOverview),
-                ),
-                PopupMenuItem(
-                  value: _LayoutAction.daily,
-                  child: Text(l10n.pulseBoardDaily),
-                ),
-                for (final name in _saved.keys)
-                  PopupMenuItem(value: name, child: Text(name)),
-                const PopupMenuDivider(),
-              ],
-              PopupMenuItem(
-                value: _LayoutAction.save,
-                child: Text(l10n.pulseBoardSaveCopy),
-              ),
-            ],
-          ),
-          if (editing)
+          if (editing) ...[
             TextButton(
               onPressed: _saving
                   ? null
@@ -273,27 +298,33 @@ class _PulseBoardState extends State<PulseBoard> {
                     }),
               child: Text(l10n.cancel),
             ),
-          FilledButton.tonalIcon(
-            style: FilledButton.styleFrom(
-              backgroundColor: PulseStyle.panelRaised,
-              foregroundColor: PulseStyle.accent,
-              textStyle: PulseStyle.controlText,
-              padding: const EdgeInsets.symmetric(horizontal: 13),
+            IconButton(
+              color: PulseStyle.accent,
+              tooltip: l10n.pulseWidgetLibrary,
+              icon: const Icon(Icons.widgets_outlined),
+              onPressed: _ready && !_saving ? () => _openLibrary(size) : null,
             ),
-            icon: Icon(editing ? Icons.check : Icons.edit_outlined),
-            label: Text(editing ? l10n.layoutDone : l10n.layoutEdit),
-            onPressed: !_ready || _saving
-                ? null
-                : () {
-                    if (draft != null) {
-                      unawaited(_save(draft));
-                    } else {
-                      setState(() {
-                        _draftBase = _active;
-                        _draft = _active;
-                      });
-                    }
-                  },
+          ],
+          DecoratedBox(
+            key: const ValueKey('pulse.board.layout-controls'),
+            decoration: PulseStyle.surface(raised: true, radius: 12),
+            child: SizedBox(
+              height: 48,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  edit,
+                  const VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    indent: 10,
+                    endIndent: 10,
+                    color: PulseStyle.border,
+                  ),
+                  layouts,
+                ],
+              ),
+            ),
           ),
         ],
       );
@@ -622,6 +653,7 @@ class _BoardCanvasState extends State<_BoardCanvas> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: DecoratedBox(
+          key: ValueKey('pulse.board.surface.${item.id}'),
           decoration: showFrame
               ? PulseStyle.surface(radius: 14)
               : const BoxDecoration(),

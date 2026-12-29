@@ -123,34 +123,16 @@ class _PulseScreenState extends State<PulseScreen> {
   Widget _buildScreen(BuildContext context, Widget? child) {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    final hasToolbar =
-        isLandscape ||
-        widget.registry.panelsFor(PulsePanelSlots.toolbar).isNotEmpty;
+    final quickEntry = PluginPanelSlot(
+      registry: widget.registry,
+      slot: PulsePanelSlots.quickEntry,
+      layout: (_, panels) =>
+          Row(mainAxisSize: MainAxisSize.min, children: panels),
+    );
     return Scaffold(
       backgroundColor: PulseStyle.background,
-      appBar: hasToolbar
-          ? AppBar(
-              centerTitle: true,
-              toolbarHeight: 50,
-              title: Text(
-                'PULSE',
-                style: AppTypography.headlineLgMobile.copyWith(
-                  color: PulseStyle.accent,
-                ),
-              ),
-              forceMaterialTransparency: true,
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              actions: [
-                PluginPanelSlot(
-                  registry: widget.registry,
-                  slot: PulsePanelSlots.toolbar,
-                  layout: (_, panels) =>
-                      Row(mainAxisSize: MainAxisSize.min, children: panels),
-                ),
-              ],
-            )
-          : null,
+      floatingActionButton: isLandscape ? quickEntry : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: Stack(
         children: [
           PulseBoard(
@@ -164,6 +146,18 @@ class _PulseScreenState extends State<PulseScreen> {
                     : date,
               ),
               tools: tools,
+              actions: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!isLandscape) quickEntry,
+                  PluginPanelSlot(
+                    registry: widget.registry,
+                    slot: PulsePanelSlots.toolbar,
+                    layout: (_, panels) =>
+                        Row(mainAxisSize: MainAxisSize.min, children: panels),
+                  ),
+                ],
+              ),
             ),
           ),
           Positioned.fill(
@@ -188,17 +182,14 @@ class _PulseScreenState extends State<PulseScreen> {
         l10n.annualFocus,
         Icons.track_changes_rounded,
         (_) => LayoutBuilder(
-          builder: (_, constraints) => SingleChildScrollView(
-            primary: false,
-            child: ValueListenableBuilder<int?>(
-              valueListenable: _previewYear,
-              builder: (_, year, _) => AnnualFocusPanel(
-                viewModel: model,
-                currentYear: _currentYear,
-                year: year ?? _currentYear,
-                horizontal: constraints.maxWidth >= 520,
-                onYearChanged: (year) => _previewYear.value = year,
-              ),
+          builder: (_, constraints) => ValueListenableBuilder<int?>(
+            valueListenable: _previewYear,
+            builder: (_, year, _) => AnnualFocusPanel(
+              viewModel: model,
+              currentYear: _currentYear,
+              year: year ?? _currentYear,
+              horizontal: constraints.maxWidth >= 520,
+              onYearChanged: (year) => _previewYear.value = year,
             ),
           ),
         ),
@@ -231,7 +222,6 @@ class _PulseScreenState extends State<PulseScreen> {
           },
         ),
         minHeight: 120,
-        ownsSurface: true,
       ),
       PulseBoardWidget(
         PulseWidgetId.today,

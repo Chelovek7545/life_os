@@ -1930,6 +1930,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get annualFocusChooseGoals => 'Выбрать цели';
 
   @override
+  String get annualFocusPriorities => 'В фокусе года';
+
+  @override
+  String get annualFocusAvailableGoals => 'Доступные цели';
+
+  @override
+  String annualFocusSelectionHint(int limit) {
+    return 'Выберите до $limit целей, которым хотите уделить главное внимание в этом году.';
+  }
+
+  @override
+  String get annualFocusAllSelected => 'Все цели уже в фокусе года';
+
+  @override
   String get annualFocusSearchGoals => 'Поиск по цели или сфере';
 
   @override

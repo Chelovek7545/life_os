@@ -14,6 +14,19 @@ import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:life_os/core/utils/smart_task_input.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:tasks_api/tasks_api.dart';
+import 'quick_entry_expansion.dart';
+
+/// Session state shared by the toolbar and floating presentations.
+class PulseQuickTaskController extends ChangeNotifier {
+  String draft = '';
+  bool _opening = false;
+  Rect? Function()? _bounds;
+
+  void _setOpening(bool value) {
+    _opening = value;
+    if (hasListeners) notifyListeners();
+  }
+}
 
 class PulseQuickTaskAction extends StatefulWidget {
   const PulseQuickTaskAction({
@@ -21,49 +34,109 @@ class PulseQuickTaskAction extends StatefulWidget {
     required this.addTask,
     required this.isActive,
     required this.watchProjects,
+    this.controller,
   });
 
   final Future<void> Function(Task) addTask;
   final bool Function() isActive;
   final Stream<List<Project>> Function() watchProjects;
+  final PulseQuickTaskController? controller;
 
   @override
   State<PulseQuickTaskAction> createState() => _PulseQuickTaskActionState();
 }
 
 class _PulseQuickTaskActionState extends State<PulseQuickTaskAction> {
-  String _draft = '';
+  final _localController = PulseQuickTaskController();
+  PulseQuickTaskController get _controller =>
+      widget.controller ?? _localController;
+  bool _hovered = false;
+  bool _focused = false;
+
+  Rect? _buttonBounds() {
+    if (!mounted) return null;
+    final button = context.findRenderObject();
+    final overlay = Navigator.of(
+      context,
+      rootNavigator: true,
+    ).overlay?.context.findRenderObject();
+    if (button is! RenderBox || overlay is! RenderBox || !button.hasSize) {
+      return null;
+    }
+    return overlay.globalToLocal(button.localToGlobal(Offset.zero)) &
+        button.size;
+  }
+
+  @override
+  void dispose() {
+    if (_controller._bounds == _buttonBounds) _controller._bounds = null;
+    _localController.dispose();
+    super.dispose();
+  }
 
   Future<void> _open() async {
     final isActive = widget.isActive;
-    if (!isActive()) return;
+    final controller = _controller;
+    if (!isActive() || controller._opening) return;
+    final source = _buttonBounds();
+    final initialSize = MediaQuery.sizeOf(context);
+    controller._setOpening(true);
     final navigator = Navigator.of(context, rootNavigator: true);
     final themes = InheritedTheme.capture(from: context, to: navigator.context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final saved = await navigator.push(
-      RawDialogRoute<int>(
-        barrierDismissible: false,
-        barrierColor: AppColors.surfaceDim.withValues(alpha: .75),
+    double? closingFrom;
+    try {
+      final route = RawDialogRoute<int>(
+        barrierDismissible: true,
+        barrierLabel: context.l10n.close,
+        barrierColor: AppColors.surfaceDim.withValues(
+          alpha: MediaQuery.orientationOf(context) == Orientation.landscape
+              ? .25
+              : .75,
+        ),
         traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
         transitionDuration: reduceMotion
             ? Duration.zero
-            : const Duration(milliseconds: 280),
-        pageBuilder: (_, _, _) => themes.wrap(
-          SafeArea(
-            child: _QuickTaskNote(
-              initialText: _draft,
-              addTask: widget.addTask,
-              watchProjects: widget.watchProjects,
-              isActive: () => mounted && isActive(),
-              onDraftChanged: (text) => _draft = text,
-            ),
+            : const Duration(milliseconds: 360),
+        pageBuilder: (_, animation, _) => themes.wrap(
+          _QuickTaskNote(
+            initialText: controller.draft,
+            addTask: widget.addTask,
+            watchProjects: widget.watchProjects,
+            isActive: isActive,
+            onDraftChanged: (text) => controller.draft = text,
+            expansion: animation,
+            sourceBounds: () {
+              final viewport = MediaQuery.sizeOf(navigator.context);
+              final initial = (source ?? const Rect.fromLTWH(0, 0, 56, 56))
+                  .shift(
+                    Offset(
+                      viewport.width - initialSize.width,
+                      viewport.height - initialSize.height,
+                    ),
+                  );
+              if (animation.status == AnimationStatus.reverse) {
+                closingFrom ??= animation.value;
+                final current = controller._bounds?.call();
+                if (current != null) {
+                  final blend = closingFrom == 0
+                      ? 1.0
+                      : (1 - animation.value / closingFrom!).clamp(0.0, 1.0);
+                  return Rect.lerp(initial, current, blend)!;
+                }
+              }
+              return initial;
+            },
           ),
         ),
-        transitionBuilder: (_, animation, _, child) {
+        transitionBuilder: (routeContext, animation, _, child) {
           if (reduceMotion) return child;
           final entrance = animation.drive(
             CurveTween(curve: Curves.easeOutCubic),
           );
+          if (MediaQuery.orientationOf(routeContext) == Orientation.landscape) {
+            return child;
+          }
           return SlideTransition(
             position: entrance.drive(
               Tween(begin: const Offset(0, -1), end: Offset.zero),
@@ -71,21 +144,67 @@ class _PulseQuickTaskActionState extends State<PulseQuickTaskAction> {
             child: FadeTransition(opacity: entrance, child: child),
           );
         },
-      ),
-    );
-    if (saved != null && mounted && isActive()) {
-      AppNotification.showSuccess(
-        context,
-        saved == 1
-            ? context.l10n.quickTaskSavedOne
-            : context.l10n.quickTaskSavedMany(saved),
       );
+      await navigator.push(route);
+      await route.completed;
+    } finally {
+      controller._setOpening(false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    const icon = Icon(Icons.edit_note_rounded, size: 23);
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _controller, builder: _buildAction);
+
+  Widget _buildAction(BuildContext context, Widget? child) {
+    _controller._bounds = _buttonBounds;
+    const icon = Icon(Icons.edit_note_rounded, size: 24);
+    if (MediaQuery.orientationOf(context) == Orientation.landscape) {
+      return Visibility(
+        visible: !_controller._opening,
+        maintainState: true,
+        maintainAnimation: true,
+        maintainSize: true,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: Focus(
+            onFocusChange: (focused) => setState(() => _focused = focused),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: _hovered || _focused ? 1 : 0),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              builder: (context, extension, _) => FloatingActionButton.extended(
+                key: const ValueKey('pulse.quick-task.fab'),
+                heroTag: null,
+                tooltip: context.l10n.quickTaskTitle,
+                extendedIconLabelSpacing: 8 * extension,
+                extendedPadding: const EdgeInsets.symmetric(horizontal: 16),
+                onPressed: _open,
+                backgroundColor: AppColors.primaryContainer,
+                foregroundColor: Colors.black,
+                shape: StadiumBorder(
+                  side: const BorderSide(color: AppColors.primaryContainer),
+                ),
+                icon: icon,
+                label: ClipRect(
+                  child: Align(
+                    widthFactor: extension,
+                    alignment: Alignment.centerLeft,
+                    child: Opacity(
+                      opacity: extension,
+                      child: Text(context.l10n.quickTaskTitle),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     if (MediaQuery.sizeOf(context).width < 600) {
       return IconButton(
         tooltip: context.l10n.quickTaskTitle,
@@ -120,6 +239,8 @@ class _QuickTaskNote extends StatefulWidget {
     required this.isActive,
     required this.onDraftChanged,
     required this.watchProjects,
+    required this.expansion,
+    required this.sourceBounds,
   });
 
   final String initialText;
@@ -127,6 +248,8 @@ class _QuickTaskNote extends StatefulWidget {
   final bool Function() isActive;
   final ValueChanged<String> onDraftChanged;
   final Stream<List<Project>> Function() watchProjects;
+  final Animation<double> expansion;
+  final Rect Function() sourceBounds;
 
   @override
   State<_QuickTaskNote> createState() => _QuickTaskNoteState();
@@ -232,6 +355,12 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
     }
     if (!mounted) return;
     _setText('');
+    AppNotification.showSuccess(
+      context,
+      saved == 1
+          ? context.l10n.quickTaskSavedOne
+          : context.l10n.quickTaskSavedMany(saved),
+    );
     Navigator.pop(context, saved);
   }
 
@@ -468,185 +597,253 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
     final drafts = _controller.drafts;
     final assignments = drafts.map(_resolveProject).toList();
     final enabled = _canSave(drafts, assignments);
-    return PopScope(
-      canPop: !_saving,
-      child: Dialog(
-        alignment: Alignment.topCenter,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-        constraints: const BoxConstraints(maxWidth: 720),
-        backgroundColor: AppColors.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        elevation: 0,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF242123), Color(0xFF171619), Color(0xFF211B1B)],
-            ),
-            border: Border.all(color: Colors.white.withValues(alpha: .15)),
-            boxShadow: [
-              BoxShadow(
-                //color: palette.shadow,
-                blurRadius: 34,
-                offset: const Offset(0, 14),
+    final floating = MediaQuery.orientationOf(context) == Orientation.landscape;
+    final content = SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.md,
+        children: [
+          Row(
+            spacing: AppSpacing.sm,
+            children: [
+              const Icon(Icons.bolt_rounded, color: AppColors.primaryContainer),
+              Expanded(
+                child: Text(
+                  context.l10n.quickTaskTitle,
+                  style: AppTypography.bodyMd.copyWith(
+                    fontSize: 22,
+                    height: 1.2,
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: context.l10n.close,
+                onPressed: _saving ? null : () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
               ),
             ],
           ),
-          child: SizedBox(
-            width: 720,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpacing.md,
-                children: [
-                  Row(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      const Icon(
-                        Icons.bolt_rounded,
-                        color: AppColors.primaryContainer,
-                      ),
-                      Expanded(
-                        child: Text(
-                          context.l10n.quickTaskTitle,
-                          style: AppTypography.bodyMd.copyWith(
-                            fontSize: 22,
-                            height: 1.2,
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: context.l10n.close,
-                        onPressed: _saving
-                            ? null
-                            : () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  _composer(enabled, drafts.length),
-                  if (_savedBeforeError case final count?)
-                    Text(
-                      count == 0
-                          ? context.l10n.quickTaskSaveFailed
-                          : context.l10n.quickTaskPartialSave(count),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+          _composer(enabled, drafts.length, floating: floating),
+          if (_savedBeforeError case final count?)
+            Text(
+              count == 0
+                  ? context.l10n.quickTaskSaveFailed
+                  : context.l10n.quickTaskPartialSave(count),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (drafts.isNotEmpty) ...[
+            Row(
+              spacing: AppSpacing.sm,
+              children: [
+                const Icon(
+                  Icons.layers_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                Expanded(
+                  child: Text(
+                    context.l10n.quickTaskDraftCount(drafts.length),
+                    style: AppTypography.bodySm.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
-                  if (drafts.isNotEmpty) ...[
-                    Row(
-                      spacing: AppSpacing.sm,
-                      children: [
-                        const Icon(
-                          Icons.layers_outlined,
-                          size: 18,
-                          color: AppColors.primary,
-                        ),
-                        Expanded(
-                          child: Text(
-                            context.l10n.quickTaskDraftCount(drafts.length),
-                            style: AppTypography.bodySm.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
+                  ),
+                ),
+              ],
+            ),
+            if (floating)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: (MediaQuery.sizeOf(context).height * .35).clamp(
+                    100,
+                    340,
+                  ),
+                ),
+                child: ListView.separated(
+                  key: const ValueKey('pulse.quick-task.drafts'),
+                  primary: false,
+                  shrinkWrap: true,
+                  itemCount: drafts.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.md),
+                  itemBuilder: (_, index) => _preview(
+                    drafts[index],
+                    assignments[index].project?.name,
+                    assignments[index].issue,
+                  ),
+                ),
+              )
+            else
+              for (final (index, draft) in drafts.indexed)
+                _preview(
+                  draft,
+                  assignments[index].project?.name,
+                  assignments[index].issue,
+                ),
+          ],
+        ],
+      ),
+    );
+    return PopScope(
+      canPop: !_saving,
+      child: floating
+          ? QuickEntryExpansion(
+              animation: widget.expansion,
+              sourceBounds: widget.sourceBounds,
+              label: context.l10n.quickTaskTitle,
+              child: content,
+            )
+          : SafeArea(
+              child: Dialog(
+                key: const ValueKey('pulse.quick-task.panel'),
+                alignment: Alignment.topCenter,
+                insetPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 16,
+                ),
+                constraints: const BoxConstraints(
+                  maxWidth: QuickEntryExpansion.maxWidth,
+                ),
+                backgroundColor: AppColors.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                elevation: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF242123),
+                        Color(0xFF171619),
+                        Color(0xFF211B1B),
                       ],
                     ),
-                    for (final (index, draft) in drafts.indexed)
-                      _QuickTaskPreview(
-                        draft: draft,
-                        projectName: assignments[index].project?.name,
-                        projectIssue: assignments[index].issue,
-                        edit: _saving
-                            ? null
-                            : (field, anchor) => _edit(draft, field, anchor),
-                      ),
-                  ],
-                ],
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: .15),
+                    ),
+                  ),
+                  child: SizedBox(
+                    width: QuickEntryExpansion.maxWidth,
+                    child: content,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 
-  Widget _composer(bool enabled, int count) => GlassPanel(
-    color: AppColors.surfaceGlass,
-    hasBlur: false,
-    borderRadius: AppRadius.xl,
-    padding: const EdgeInsets.all(AppSpacing.md),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.sm,
-      children: [
-        TextField(
-          key: const ValueKey('pulse.quick-task.input'),
-          autofocus: true,
-          focusNode: _textFocus,
-          readOnly: _saving,
-          controller: _controller,
-          onChanged: _onChanged,
-          minLines: 2,
-          maxLines: null,
-          keyboardType: TextInputType.multiline,
-          textCapitalization: TextCapitalization.sentences,
-          textInputAction: TextInputAction.newline,
-          spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
-          cursorColor: AppColors.primaryContainer,
-          style: AppTypography.bodyMd,
-          strutStyle: const StrutStyle(forceStrutHeight: false),
-          decoration: InputDecoration(
-            hintText: context.l10n.quickTaskExample,
-            hintStyle: AppTypography.bodySm.copyWith(
-              color: AppColors.onSurfaceVariant.withValues(alpha: .65),
-            ),
-            filled: true,
-            fillColor: AppColors.surfaceContainerLow,
-            contentPadding: const EdgeInsets.all(AppSpacing.md),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              borderSide: BorderSide.none,
-            ),
-          ),
+  Widget _preview(QuickTaskDraft draft, String? project, String? issue) =>
+      _QuickTaskPreview(
+        draft: draft,
+        projectName: project,
+        projectIssue: issue,
+        edit: _saving ? null : (field, anchor) => _edit(draft, field, anchor),
+      );
+
+  Widget _composer(bool enabled, int count, {required bool floating}) {
+    final input = TextField(
+      key: const ValueKey('pulse.quick-task.input'),
+      autofocus: true,
+      focusNode: _textFocus,
+      readOnly: _saving,
+      controller: _controller,
+      onChanged: _onChanged,
+      minLines: floating ? 3 : 2,
+      maxLines: null,
+      keyboardType: TextInputType.multiline,
+      textCapitalization: TextCapitalization.sentences,
+      textInputAction: TextInputAction.newline,
+      spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
+      cursorColor: AppColors.primaryContainer,
+      style: AppTypography.bodyMd,
+      strutStyle: const StrutStyle(forceStrutHeight: false),
+      decoration: InputDecoration(
+        hintText: context.l10n.quickTaskExample,
+        hintStyle: AppTypography.bodySm.copyWith(
+          color: AppColors.onSurfaceVariant.withValues(alpha: .65),
         ),
-        Wrap(
-          spacing: AppSpacing.md,
-          runSpacing: AppSpacing.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text(
-              context.l10n.quickTaskInputHelp,
-              style: AppTypography.bodySm.copyWith(fontSize: 12),
-            ),
-            FilledButton.icon(
-              key: const ValueKey('pulse.quick-task.save'),
-              onPressed: enabled ? _save : null,
-              style: AppButtonStyles.saveButton,
-              icon: _saving
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.arrow_forward_rounded, size: 18),
-              label: Text(
-                count == 1
-                    ? context.l10n.quickTaskAddOne
-                    : context.l10n.quickTaskAddMany,
+        filled: true,
+        fillColor: AppColors.surfaceContainerLow,
+        contentPadding: const EdgeInsets.all(AppSpacing.md),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+    final label = count == 1
+        ? context.l10n.quickTaskAddOne
+        : context.l10n.quickTaskAddMany;
+    final icon = _saving
+        ? const SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.arrow_forward_rounded, size: 22);
+    return GlassPanel(
+      color: AppColors.surfaceGlass,
+      hasBlur: false,
+      borderRadius: AppRadius.xl,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.sm,
+        children: [
+          if (floating)
+            Row(
+              spacing: AppSpacing.sm,
+              children: [
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 180),
+                    child: SingleChildScrollView(primary: false, child: input),
+                  ),
+                ),
+                Tooltip(
+                  message: label,
+                  child: FilledButton(
+                    key: const ValueKey('pulse.quick-task.save'),
+                    onPressed: enabled ? _save : null,
+                    style: AppButtonStyles.saveButton.copyWith(
+                      minimumSize: const WidgetStatePropertyAll(Size(52, 112)),
+                      padding: const WidgetStatePropertyAll(EdgeInsets.all(12)),
+                    ),
+                    child: Semantics(label: label, child: icon),
+                  ),
+                ),
+              ],
+            )
+          else
+            input,
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Text(
+                context.l10n.quickTaskInputHelp,
+                style: AppTypography.bodySm.copyWith(fontSize: 12),
               ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
+              if (!floating)
+                FilledButton.icon(
+                  key: const ValueKey('pulse.quick-task.save'),
+                  onPressed: enabled ? _save : null,
+                  style: AppButtonStyles.saveButton,
+                  icon: icon,
+                  label: Text(label),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _QuickNoteController extends TextEditingController {

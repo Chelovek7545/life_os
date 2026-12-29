@@ -3524,6 +3524,30 @@ abstract class AppLocalizations {
   /// **'Выбрать цели'**
   String get annualFocusChooseGoals;
 
+  /// No description provided for @annualFocusPriorities.
+  ///
+  /// In ru, this message translates to:
+  /// **'В фокусе года'**
+  String get annualFocusPriorities;
+
+  /// No description provided for @annualFocusAvailableGoals.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступные цели'**
+  String get annualFocusAvailableGoals;
+
+  /// No description provided for @annualFocusSelectionHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите до {limit} целей, которым хотите уделить главное внимание в этом году.'**
+  String annualFocusSelectionHint(int limit);
+
+  /// No description provided for @annualFocusAllSelected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все цели уже в фокусе года'**
+  String get annualFocusAllSelected;
+
   /// No description provided for @annualFocusSearchGoals.
   ///
   /// In ru, this message translates to:

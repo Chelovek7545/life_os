@@ -4676,6 +4676,7 @@ class _ZoomControls extends StatelessWidget {
 class ControlButton extends StatefulWidget {
   final GraphViewTheme theme;
   final IconData icon;
+  final Widget? iconWidget;
   final String tooltip;
   final VoidCallback? onTap;
   final bool active;
@@ -4687,6 +4688,7 @@ class ControlButton extends StatefulWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
+    this.iconWidget,
     this.active = false,
     this.size = 38,
   });
@@ -4742,7 +4744,10 @@ class _ControlButtonState extends State<ControlButton> {
                   type: MaterialType.transparency,
                   child: IconButton(
                     onPressed: widget.onTap,
-                    icon: Icon(widget.icon, size: 17),
+                    icon: IconTheme.merge(
+                      data: const IconThemeData(size: 17),
+                      child: widget.iconWidget ?? Icon(widget.icon),
+                    ),
                     style:
                         IconButton.styleFrom(
                           foregroundColor: highlighted ? t.text : t.textDim,

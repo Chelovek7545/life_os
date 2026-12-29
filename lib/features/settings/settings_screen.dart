@@ -1,5 +1,6 @@
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:life_os/core/ui/settings_icon.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,7 +16,7 @@ class SettingsButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     visualDensity: visualDensity,
     tooltip: context.l10n.settings,
-    icon: const Icon(Icons.settings_outlined),
+    icon: const SettingsIcon(),
     onPressed: () => Navigator.of(
       context,
     ).push<void>(MaterialPageRoute(builder: (_) => const SettingsScreen())),

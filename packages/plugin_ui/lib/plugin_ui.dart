@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:plugin_runtime/plugin_runtime.dart';
 part 'src/surfaces.dart';
 
-enum PluginActionLocation { appBar, navigationRail }
+enum PluginActionLocation { appBar, navigationRail, navigationBar }
 
 class PluginActionContribution {
   PluginActionContribution({

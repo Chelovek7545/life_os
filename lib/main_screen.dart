@@ -61,10 +61,20 @@ class _MainScreenState extends State<MainScreen> {
         child: Scaffold(
           bottomNavigationBar: landscape || destinations.isEmpty
               ? null
-              : SlidingNavBar(
-                  destinations: destinations,
-                  selectedIndex: index,
-                  onTap: select,
+              : Row(
+                  children: [
+                    Expanded(
+                      child: SlidingNavBar(
+                        destinations: destinations,
+                        selectedIndex: index,
+                        onTap: select,
+                      ),
+                    ),
+                    PluginActions(
+                      registry: registry,
+                      location: PluginActionLocation.navigationBar,
+                    ),
+                  ],
                 ),
           backgroundColor: AppColors.surfaceDim,
           resizeToAvoidBottomInset: navigation.resizeToAvoidBottomInset,

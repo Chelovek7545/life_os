@@ -9,16 +9,19 @@ class PulseDashboardHeader extends StatelessWidget {
     required this.date,
     required this.onDate,
     required this.tools,
+    this.actions,
   });
 
   final DateTime date;
   final ValueChanged<DateTime> onDate;
   final Widget tools;
+  final Widget? actions;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final calendar = DecoratedBox(
+      key: const ValueKey('pulse.header.date'),
       decoration: PulseStyle.surface(radius: 12),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -61,41 +64,52 @@ class PulseDashboardHeader extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 0, 18, 8),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final greeting = Text(
+            key: const ValueKey('pulse.header.greeting'),
             l10n.pulseGreeting,
             style: PulseStyle.heading.copyWith(fontSize: 24),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           );
-          final actions = Wrap(
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 10,
-            runSpacing: 4,
-            children: [tools, calendar],
+          final controls = KeyedSubtree(
+            key: const ValueKey('pulse.header.controls'),
+            child: tools,
           );
-          if (constraints.maxWidth >= 730) {
-            return ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 76),
-              child: Row(
-                spacing: 12,
-                children: [
-                  Expanded(child: greeting),
-                  Expanded(
-                    flex: 2,
-                    child: Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: actions,
-                    ),
-                  ),
-                ],
-              ),
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final trailing = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [controls, ?actions],
+          );
+          if (constraints.maxWidth >= 1000 * scale) {
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: greeting,
+                ),
+                calendar,
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: trailing,
+                ),
+              ],
             );
           }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [greeting, const SizedBox(height: 6), actions],
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: 16,
+                children: [greeting, calendar, trailing],
+              ),
+            ),
           );
         },
       ),

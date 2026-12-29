@@ -1,4 +1,3 @@
-import 'package:lifegraph_plugin/lifegraph_plugin.dart' show PulsePanelSlots;
 import 'package:plugin_runtime/plugin_runtime.dart';
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:sync_plugin/sync_logic.dart';
@@ -19,19 +18,24 @@ AppPlugin registerSyncUi(
     registry: ui,
     panels: [
       PluginPanelContribution(
-        id: 'sync.local.quick',
-        slot: PulsePanelSlots.toolbar,
-        builder: (_, _) => SyncQuickAction(
-          control: control,
-          onVisibilityChanged: changeVisibility,
-        ),
-      ),
-      PluginPanelContribution(
         id: 'sync.local.completion',
         slot: 'app.overlays',
         builder: (_, _) => SyncCompletionNotice(
           control: control,
           isPanelOpen: () => openPanels > 0,
+        ),
+      ),
+    ],
+    actions: [
+      PluginActionContribution(
+        id: 'sync.local.navigation',
+        locations: {
+          PluginActionLocation.navigationRail,
+          PluginActionLocation.navigationBar,
+        },
+        builder: (_, _) => SyncQuickAction(
+          control: control,
+          onVisibilityChanged: changeVisibility,
         ),
       ),
     ],

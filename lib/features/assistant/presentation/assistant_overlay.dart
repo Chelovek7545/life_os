@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:agent_bridge/local_assistant.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:life_os/core/ui/settings_icon.dart';
 import 'assistant_settings_form.dart';
 
 class AssistantOverlay extends StatefulWidget {
@@ -177,10 +178,7 @@ class _AssistantOverlayState extends State<AssistantOverlay> {
                                             : () => setState(
                                                 () => _settings = !_settings,
                                               ),
-                                        icon: const Icon(
-                                          Icons.tune_rounded,
-                                          size: 19,
-                                        ),
+                                        icon: const SettingsIcon(size: 19),
                                       ),
                                       IconButton(
                                         key: const ValueKey(
@@ -422,7 +420,7 @@ class _Welcome extends StatelessWidget {
         ),
         TextButton.icon(
           onPressed: onSettings,
-          icon: const Icon(Icons.tune_rounded),
+          icon: const SettingsIcon(),
           label: const Text('Настроить модель'),
         ),
       ],

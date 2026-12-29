@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
@@ -21,6 +22,306 @@ Finder _inline(String label) => find.descendant(
 );
 
 void main() {
+  for (final reduceMotion in [false, true]) {
+    testWidgets(
+      'menu resizes for task drafts (reduced motion: $reduceMotion)',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.darkTheme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(disableAnimations: reduceMotion),
+              child: child!,
+            ),
+            home: Scaffold(
+              floatingActionButton: PulseQuickTaskAction(
+                isActive: () => true,
+                watchProjects: () => Stream.value(const []),
+                addTask: (_) async {},
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.byKey(const ValueKey('pulse.quick-task.fab')));
+        await tester.pumpAndSettle();
+        final panel = find.byKey(const ValueKey('pulse.quick-task.panel'));
+        Rect bounds() => tester
+            .widget<ClipPath>(panel)
+            .clipper!
+            .getClip(tester.getSize(panel))
+            .getBounds();
+        final empty = bounds();
+        final controller = tester.widget<TextField>(_input).controller;
+
+        for (final text in [
+          'Первая задача',
+          'Первая задача\nВторая задача',
+          '',
+        ]) {
+          final before = bounds();
+          await tester.enterText(_input, text);
+          await tester.pump();
+          final firstFrame = bounds();
+          await tester.pump(const Duration(milliseconds: 80));
+          final middle = bounds();
+          await tester.pumpAndSettle();
+          final after = bounds();
+          expect(after.bottomRight, empty.bottomRight);
+          if (reduceMotion) {
+            expect(firstFrame, rectMoreOrLessEquals(after, epsilon: .01));
+            expect(middle, rectMoreOrLessEquals(after, epsilon: .01));
+          } else {
+            expect(firstFrame, rectMoreOrLessEquals(before, epsilon: .01));
+            expect(
+              middle.height,
+              greaterThan(
+                before.height < after.height ? before.height : after.height,
+              ),
+            );
+            expect(
+              middle.height,
+              lessThan(
+                before.height > after.height ? before.height : after.height,
+              ),
+            );
+            expect(middle.bottomRight, empty.bottomRight);
+          }
+          expect(tester.widget<TextField>(_input).controller, same(controller));
+          expect(tester.widget<TextField>(_input).focusNode!.hasFocus, isTrue);
+        }
+        expect(bounds(), rectMoreOrLessEquals(empty, epsilon: .01));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'an expanded FAB reverses an interrupted opening without a jump',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            floatingActionButton: PulseQuickTaskAction(
+              isActive: () => true,
+              watchProjects: () => Stream.value(const []),
+              addTask: (_) async {},
+            ),
+          ),
+        ),
+      );
+      final fab = find.byKey(const ValueKey('pulse.quick-task.fab'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(fab));
+      await tester.pumpAndSettle();
+      final expanded = tester.getRect(fab);
+      expect(expanded.width, greaterThan(56));
+      await tester.tap(fab, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      final panel = find.byKey(const ValueKey('pulse.quick-task.panel'));
+      Rect bounds() => tester
+          .widget<ClipPath>(panel)
+          .clipper!
+          .getClip(tester.getSize(panel))
+          .getBounds();
+      expect(bounds(), rectMoreOrLessEquals(expanded, epsilon: .01));
+      await tester.pump(const Duration(milliseconds: 100));
+      final interrupted = bounds();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(bounds(), rectMoreOrLessEquals(interrupted, epsilon: .01));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(bounds().width, lessThan(interrupted.width));
+      expect(fab.hitTestable(), findsNothing);
+      await tester.pumpAndSettle();
+      expect(fab.hitTestable(), findsOneWidget);
+      await mouse.removePointer();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'short landscape panel fits large text and blocks close while saving',
+    (tester) async {
+      tester.view.physicalSize = const Size(700, 360);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final writing = Completer<void>();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(1.7),
+              viewInsets: const EdgeInsets.only(bottom: 100),
+              disableAnimations: true,
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            floatingActionButton: PulseQuickTaskAction(
+              isActive: () => true,
+              watchProjects: () => Stream.value(const []),
+              addTask: (_) => writing.future,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('pulse.quick-task.fab')));
+      await tester.pumpAndSettle();
+      await tester.enterText(_input, 'Проверить отчёт');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_save);
+      await tester.pumpAndSettle();
+      await tester.tap(_save);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_input, findsOneWidget);
+      expect(tester.widget<TextField>(_input).readOnly, isTrue);
+      expect(tester.takeException(), isNull);
+      writing.complete();
+      await tester.pumpAndSettle();
+      expect(_input, findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'floating entry expands, anchors its panel and retains the draft',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final semantics = tester.ensureSemantics();
+      final app = (await tester.runAsync(
+        () => createTestApp(enableObsidian: false),
+      ))!;
+      await SettingsService.setLocale(const Locale('ru'));
+      addTearDown(() => SettingsService.setLocale(null));
+      await tester.pumpWidget(MyApp(diContainer: app));
+      app.navigation.open('pulse');
+      await pumpStorage(tester);
+      expect(find.byType(AppBar), findsNothing);
+      final fab = find.byKey(const ValueKey('pulse.quick-task.fab'));
+      final closed = tester.getRect(fab);
+      expect(closed.width, closed.height);
+      expect(closed.right, closeTo(1184, 1));
+      expect(closed.bottom, closeTo(784, 1));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(closed.center);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final extendingWidth = tester.getSize(fab).width;
+      expect(extendingWidth, greaterThan(closed.width));
+      await tester.pumpAndSettle();
+      final expanded = tester.getRect(fab);
+      expect(extendingWidth, lessThan(expanded.width));
+      expect(expanded.width, greaterThan(closed.width));
+      expect(expanded.right, closed.right);
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(fab), closed);
+
+      await tester.tap(fab);
+      await tester.pump();
+      final panel = find.byKey(const ValueKey('pulse.quick-task.panel'));
+      Rect surfaceBounds() => tester
+          .widget<ClipPath>(panel)
+          .clipper!
+          .getClip(tester.getSize(panel))
+          .getBounds();
+      expect(surfaceBounds(), closed);
+      expect(fab.hitTestable(), findsNothing);
+      await tester.pump(const Duration(milliseconds: 90));
+      final opening = surfaceBounds();
+      expect(opening.width, greaterThan(closed.width));
+      expect(opening.width, lessThan(660));
+      expect(opening.right, closeTo(closed.right, 1));
+      expect(opening.bottom, closeTo(closed.bottom, 1));
+      await tester.pumpAndSettle();
+      final dialog = find
+          .descendant(
+            of: find.byKey(const ValueKey('pulse.quick-task.panel')),
+            matching: find.byType(Material),
+          )
+          .first;
+      expect(tester.getRect(dialog).right, closeTo(closed.right, 1));
+      expect(tester.getRect(dialog).bottom, closeTo(closed.bottom, 1));
+      expect(
+        tester.getRect(_save).left,
+        greaterThan(tester.getRect(_input).right),
+      );
+      final note = List.generate(
+        6,
+        (index) => 'Задача номер $index',
+      ).join('\n');
+      await tester.enterText(_input, note);
+      await tester.pumpAndSettle();
+      final drafts = find.byKey(const ValueKey('pulse.quick-task.drafts'));
+      await tester.ensureVisible(drafts);
+      await tester.pumpAndSettle();
+      final inputRect = tester.getRect(_input);
+      await tester.drag(drafts, const Offset(0, -350));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_input), inputRect);
+      expect(tester.takeException(), isNull);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(surfaceBounds().width, greaterThan(closed.width));
+      expect(surfaceBounds().width, lessThan(660));
+      expect(fab.hitTestable(), findsNothing);
+      await tester.pumpAndSettle();
+      expect(_input, findsNothing);
+      expect(fab.hitTestable(), findsOneWidget);
+      // Move between presentations while the hover tooltip is visible.
+      await mouse.moveTo(tester.getCenter(fab));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      tester.view.physicalSize = const Size(390, 800);
+      await tester.pumpAndSettle();
+      expect(fab, findsNothing);
+      await tester.ensureVisible(find.byType(PulseQuickTaskAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PulseQuickTaskAction));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(_input).controller!.text, note);
+      final controller = tester.widget<TextField>(_input).controller!;
+      tester.view.physicalSize = const Size(1200, 800);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(_input).controller, same(controller));
+      await tester.tapAt(const Offset(150, 100));
+      await tester.pumpAndSettle();
+      expect(_input, findsNothing);
+      await tester.tap(fab);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(_input).controller!.text, note);
+      await tester.tap(find.byTooltip('Закрыть'));
+      await tester.pumpAndSettle();
+      expect(await tester.runAsync(app.tasksRepository.getAllTasks), isEmpty);
+      expect(tester.takeException(), isNull);
+      await disposeTestApp(tester, app);
+      semantics.dispose();
+    },
+  );
+
   testWidgets(
     'Pulse note previews, edits and saves two scheduled tasks',
     (tester) async {
@@ -49,7 +350,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 80));
       final panelEnteringTop = tester.getTopLeft(_input).dy;
       await pumpStorage(tester);
-      expect(panelEnteringTop, lessThan(tester.getTopLeft(_input).dy));
+      expect(panelEnteringTop, greaterThan(tester.getTopLeft(_input).dy));
       await tester.enterText(_input, 'Завтра');
       await tester.pump();
       expect(_inline('Завтра'), findsNothing);
@@ -156,6 +457,8 @@ void main() {
         tester.widget<ActionChip>(dateChip).shape,
         isA<RoundedRectangleBorder>(),
       );
+      await tester.ensureVisible(_inline('Завтра'));
+      await tester.pumpAndSettle();
       await tester.tap(_inline('Завтра'), kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
       expect(find.byType(DatePickerDialog), findsOneWidget);
@@ -163,6 +466,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(_inline('Завтра'), findsNothing);
 
+      await tester.ensureVisible(_inline('08:00–09:00'));
+      await tester.pumpAndSettle();
       await tester.tap(_inline('08:00–09:00'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Убрать окончание'));
@@ -171,12 +476,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(_inline('08:00'), findsOneWidget);
 
+      await tester.ensureVisible(_inline('приоритет обычный'));
+      await tester.pumpAndSettle();
       await tester.tap(_inline('приоритет обычный'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Высокий'));
       await tester.pumpAndSettle();
       expect(_inline('приоритет высокий'), findsOneWidget);
 
+      await tester.ensureVisible(_inline('сделать дз'));
+      await tester.pumpAndSettle();
       await tester.tap(_inline('сделать дз'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'Сдать дз');

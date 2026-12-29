@@ -17,6 +17,7 @@ import 'dart:async';
 abstract final class PulsePanelSlots {
   static const center = 'pulse.center';
   static const toolbar = 'pulse.toolbar';
+  static const quickEntry = 'pulse.quick-entry';
   static const overlay = 'pulse.overlay';
 }
 

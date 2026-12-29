@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:life_os/core/ui/settings_icon.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'sync_ui_style.dart';
 import 'sync_diff_icon.dart';
@@ -44,10 +45,9 @@ class _SyncQuickActionState extends State<SyncQuickAction> {
   Future<void> _openPanel() async {
     final control = widget.control;
     final generation = control.generation;
+    final navigator = Navigator.of(context, rootNavigator: true);
     bool isCurrent() =>
-        mounted &&
-        identical(widget.control, control) &&
-        control.generation == generation;
+        identical(widget.control, control) && control.generation == generation;
 
     final openSettings = await showGeneralDialog<bool>(
       context: context,
@@ -68,8 +68,8 @@ class _SyncQuickActionState extends State<SyncQuickAction> {
         ),
       ),
     );
-    if (openSettings != true || !isCurrent() || !mounted) return;
-    await Navigator.of(context, rootNavigator: true).push<void>(
+    if (openSettings != true || !isCurrent() || !navigator.mounted) return;
+    await navigator.push<void>(
       MaterialPageRoute(
         builder: (context) => SyncUiScope(
           child: Scaffold(
@@ -593,12 +593,15 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
                             ),
                             _headerButton(
                               tooltip: context.l10n.settings,
-                              icon: Icons.settings_outlined,
+                              icon: const SettingsIcon(size: 18),
                               onPressed: available ? openSettings : null,
                             ),
                             _headerButton(
                               tooltip: context.l10n.close,
-                              icon: Icons.close_rounded,
+                              icon: const SyncDiffIcon(
+                                Icons.close_rounded,
+                                size: 18,
+                              ),
                               onPressed: () => Navigator.pop(context),
                             ),
                           ],
@@ -708,13 +711,9 @@ class _QuickSyncDialogState extends State<_QuickSyncDialog> {
 
   Widget _headerButton({
     required String tooltip,
-    required IconData icon,
+    required Widget icon,
     required VoidCallback? onPressed,
-  }) => IconButton(
-    tooltip: tooltip,
-    onPressed: onPressed,
-    icon: SyncDiffIcon(icon, size: 18),
-  );
+  }) => IconButton(tooltip: tooltip, onPressed: onPressed, icon: icon);
 }
 
 const _syncWarm = SyncUi.peach;

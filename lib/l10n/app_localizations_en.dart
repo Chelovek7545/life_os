@@ -1913,6 +1913,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get annualFocusChooseGoals => 'Choose goals';
 
   @override
+  String get annualFocusPriorities => 'This year’s focus';
+
+  @override
+  String get annualFocusAvailableGoals => 'Available goals';
+
+  @override
+  String annualFocusSelectionHint(int limit) {
+    return 'Choose up to $limit goals to give your main attention to this year.';
+  }
+
+  @override
+  String get annualFocusAllSelected =>
+      'All goals are already in this year’s focus';
+
+  @override
   String get annualFocusSearchGoals => 'Search by goal or life area';
 
   @override

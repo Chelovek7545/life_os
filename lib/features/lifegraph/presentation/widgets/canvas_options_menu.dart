@@ -20,11 +20,13 @@ class CanvasOptionsMenu extends StatelessWidget {
     required this.onOpen,
     required this.onReset,
     required this.contentBuilder,
+    this.iconWidget,
     this.active = false,
   });
 
   final String id, title;
   final IconData icon;
+  final Widget? iconWidget;
   final MenuController controller;
   final VoidCallback onOpen, onReset;
   final WidgetBuilder contentBuilder;
@@ -42,6 +44,7 @@ class CanvasOptionsMenu extends StatelessWidget {
         key: ValueKey('$id-button'),
         theme: AppGraphThemes.dark,
         icon: icon,
+        iconWidget: iconWidget,
         tooltip: title,
         size: 38,
         active: active || menu.isOpen,
@@ -144,7 +147,10 @@ class CanvasOptionsMenu extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
         child: Row(
           children: [
-            Icon(icon, size: 19, color: AppColors.primary),
+            IconTheme.merge(
+              data: const IconThemeData(size: 19, color: AppColors.primary),
+              child: iconWidget ?? Icon(icon),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Semantics(

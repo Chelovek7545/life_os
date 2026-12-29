@@ -1,5 +1,6 @@
 import '../support/task_view_actions.dart';
 import 'package:life_os/core/ui/month_calendar.dart';
+import 'package:life_os/core/ui/settings_icon.dart';
 import 'package:life_os/features/tasks/presentation/components/task_schedule.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'dart:async';
@@ -843,7 +844,7 @@ void main() {
         await tester.pumpWidget(createWidgetUnderTest());
         await tester.pump();
 
-        expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+        expect(find.byType(SettingsIcon), findsOneWidget);
         expect(find.byIcon(Icons.check_box), findsOneWidget);
         expect(find.byIcon(Icons.event), findsNothing);
         expect(find.byIcon(Icons.add), findsOneWidget);

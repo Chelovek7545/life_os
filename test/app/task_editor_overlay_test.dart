@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/app.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/features/lifegraph/presentation/pulse_screen.dart';
+import 'package:life_os/features/lifegraph/presentation/widgets/pulse_dashboard_header.dart';
 import 'package:life_os/features/tasks/presentation/components/task_form_content.dart';
 import 'package:life_os/features/tasks/presentation/components/collapsible_task_form.dart';
 import 'package:life_os/core/ui/collapsible_sheet.dart';
@@ -456,14 +457,16 @@ void main() {
         final appBar = find.byType(AppBar);
         final quickTask = find.byTooltip('Quick entry');
         expect(find.byType(TelegramBotToggleButton), findsNothing);
+        expect(appBar, findsNothing, reason: 'Unexpected app bar on $id');
         if (id == 'pulse') {
-          expect(appBar, findsOneWidget);
           expect(
-            find.descendant(of: appBar, matching: quickTask),
+            find.descendant(
+              of: find.byType(PulseDashboardHeader),
+              matching: quickTask,
+            ),
             findsOneWidget,
           );
         } else {
-          expect(appBar, findsNothing, reason: 'Unexpected app bar on $id');
           expect(quickTask, findsNothing);
         }
         expect(create, findsNothing);

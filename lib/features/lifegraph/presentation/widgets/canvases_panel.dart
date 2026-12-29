@@ -221,6 +221,9 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
               children: [header, const SizedBox(height: 12), cards],
             );
           }
+          final headerBackground = widget.dashboard
+              ? PulseStyle.panel
+              : AppColors.surfaceDim;
           final catalog = Stack(
             children: [
               Positioned.fill(child: cards),
@@ -237,10 +240,10 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          AppColors.surfaceDim,
-                          AppColors.surfaceDim.withValues(alpha: .85),
-                          AppColors.surfaceDim.withValues(alpha: .48),
-                          AppColors.surfaceDim.withValues(alpha: 0),
+                          headerBackground,
+                          headerBackground.withValues(alpha: .85),
+                          headerBackground.withValues(alpha: .48),
+                          headerBackground.withValues(alpha: 0),
                         ],
                         stops: const [0, .35, .76, 1],
                       ),

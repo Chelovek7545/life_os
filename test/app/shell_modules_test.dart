@@ -9,6 +9,7 @@ import 'package:life_os/features/habits/presentation/todays_habits_panel.dart';
 import 'package:life_os/features/habits/presentation/habits_calendar_panel.dart';
 import 'package:life_os/features/settings/settings_screen.dart';
 import 'package:life_os/features/tasks/presentation/tasks_screen.dart';
+import 'package:life_os/features/lifegraph/presentation/widgets/pulse_dashboard_header.dart';
 import '../support/test_app.dart';
 
 Future<void> pumpShell(WidgetTester tester) async {
@@ -193,7 +194,7 @@ void main() {
       await tester.pump();
       final header = find.byTooltip('Pulse action');
       final pulseAction = find.descendant(
-        of: find.byType(AppBar),
+        of: find.byType(PulseDashboardHeader),
         matching: header,
       );
       expect(pulseAction, findsOneWidget);

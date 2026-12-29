@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
+import 'package:life_os/core/ui/settings_icon.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/lifegraph_logic.dart'
     show CanvasDisplayOptions;
@@ -33,7 +34,8 @@ class CanvasDisplayMenu extends StatelessWidget {
   Widget build(BuildContext context) => CanvasOptionsMenu(
     id: 'canvas-display',
     title: context.l10n.displaySettings,
-    icon: Icons.tune_rounded,
+    icon: Icons.settings_outlined,
+    iconWidget: const SettingsIcon(),
     controller: controller,
     onOpen: onOpen,
     onReset: () => onChanged(CanvasDisplayOptions()),
