@@ -316,12 +316,17 @@ class MockTasksDao extends _i1.Mock implements _i5.TasksDao {
     _i8.TaskSequenceDirection? direction, {
     required String? oldTaskId,
     required String? newTaskId,
+    String? newTaskTitle,
   }) =>
       (super.noSuchMethod(
             Invocation.method(
               #replaceTaskSequenceLink,
               [id, direction],
-              {#oldTaskId: oldTaskId, #newTaskId: newTaskId},
+              {
+                #oldTaskId: oldTaskId,
+                #newTaskId: newTaskId,
+                #newTaskTitle: newTaskTitle,
+              },
             ),
             returnValue: _i6.Future<void>.value(),
             returnValueForMissingStub: _i6.Future<void>.value(),

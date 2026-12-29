@@ -8,6 +8,77 @@ Future<void> tick() => Future<void>.delayed(Duration.zero);
 
 void main() {
   test(
+    'linked editor waits for saving and keeps the draft after failure',
+    () async {
+      final tasks = MemoryTasks();
+      final projects = MemoryProjectQueries();
+      final model = TasksViewModel(
+        tasks,
+        GetTasksWithProjectsUseCase(tasks, projects),
+        projects,
+      );
+      addTearDown(model.dispose);
+      final current = Task.blank().copyWith(title: 'Current');
+      final linked = Task.blank().copyWith(title: 'Linked');
+      tasks.items.addAll({current.id: current, linked.id: linked});
+      model.openTaskInEditor(current);
+      final draft = current.copyWith(title: 'Changed', description: 'Details');
+      model.draftTask = draft;
+      tasks.failWrite = true;
+      await expectLater(
+        model.saveAndOpenLinkedTask(draft, linked.id),
+        throwsStateError,
+      );
+      expect(model.draftTask, same(draft));
+      expect(model.activeTaskWithProject!.task.id, current.id);
+      expect(tasks.items[current.id]!.title, 'Current');
+
+      tasks.entered = Completer<void>();
+      tasks.writeGate = Completer<void>();
+      final opening = model.saveAndOpenLinkedTask(draft, linked.id);
+      await tasks.entered!.future;
+      expect(model.draftTask.id, current.id);
+      tasks.writeGate!.complete();
+      await opening;
+      expect(tasks.items[current.id]!.title, 'Changed');
+      expect(tasks.items[current.id]!.description, 'Details');
+      expect(model.draftTask.id, linked.id);
+      expect(model.currentUiFlags.isFormVisible, isTrue);
+    },
+  );
+
+  test(
+    'linked editor does not replace another editor opened during saving',
+    () async {
+      final tasks = MemoryTasks();
+      final projects = MemoryProjectQueries();
+      final model = TasksViewModel(
+        tasks,
+        GetTasksWithProjectsUseCase(tasks, projects),
+        projects,
+      );
+      addTearDown(model.dispose);
+      final current = Task.blank();
+      final linked = Task.blank();
+      final other = Task.blank();
+      tasks.items.addAll({
+        current.id: current,
+        linked.id: linked,
+        other.id: other,
+      });
+      model.openTaskInEditor(current);
+      tasks.entered = Completer<void>();
+      tasks.writeGate = Completer<void>();
+      final opening = model.saveAndOpenLinkedTask(current, linked.id);
+      await tasks.entered!.future;
+      model.openTaskInEditor(other);
+      tasks.writeGate!.complete();
+      await opening;
+      expect(model.draftTask.id, other.id);
+    },
+  );
+
+  test(
     'selected days query and moving one occurrence preserve other dates',
     () async {
       final tasks = MemoryTasks();

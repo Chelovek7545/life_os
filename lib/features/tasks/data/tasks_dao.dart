@@ -4,7 +4,7 @@ import 'package:life_os/features/tasks/data/extensions/tag_model_extension.dart'
 import 'package:life_os/features/tasks/data/extensions/task_model_extension.dart';
 
 import 'package:tasks_api/tasks_api.dart'
-    show Task, TaskStatus, Tag, TaskSequenceDirection;
+    show Task, TaskStatus, Tag, TaskSequenceDirection, Wrapped;
 import 'task_mutation_journal.dart';
 
 part 'tasks_dao.g.dart';
@@ -123,23 +123,40 @@ class TasksDao extends DatabaseAccessor<AppDatabase> with _$TasksDaoMixin {
     TaskSequenceDirection direction, {
     required String? oldTaskId,
     required String? newTaskId,
+    String? newTaskTitle,
   }) => _mutate(id, () async {
     final task = await getById(id);
     if (task == null) throw StateError('Задача удалена.');
-    if (oldTaskId == newTaskId) return;
+    var linkedId = newTaskId;
+    if (newTaskTitle != null) {
+      final title = newTaskTitle.trim();
+      if (title.isEmpty || newTaskId != null) {
+        throw ArgumentError(
+          'Укажите название новой задачи или ID существующей.',
+        );
+      }
+      final created = Task.blank().copyWith(
+        title: title,
+        status: TaskStatus.notStarted,
+        projectId: Wrapped(task.projectId),
+      );
+      await into(tasks).insert(created.toDrift());
+      linkedId = created.id;
+    }
+    if (oldTaskId == linkedId) return;
 
     if (direction == TaskSequenceDirection.previous) {
       final predecessors = task.predecessorIds;
       if (oldTaskId != null && !predecessors.contains(oldTaskId)) {
         throw StateError('Предыдущая задача уже изменилась.');
       }
-      await _checkPredecessors(id, [?newTaskId]);
+      await _checkPredecessors(id, [?linkedId]);
       await _writePredecessors(
         id,
         {
           for (final predecessor in predecessors)
             if (predecessor != oldTaskId) predecessor,
-          ?newTaskId,
+          ?linkedId,
         }.toList(),
       );
       return;
@@ -149,10 +166,10 @@ class TasksDao extends DatabaseAccessor<AppDatabase> with _$TasksDaoMixin {
     if (oldTaskId != null && !(old?.predecessorIds.contains(id) ?? false)) {
       throw StateError('Следующая задача уже изменилась.');
     }
-    final next = newTaskId == null ? null : await getById(newTaskId);
-    if (newTaskId != null) {
+    final next = linkedId == null ? null : await getById(linkedId);
+    if (linkedId != null) {
       if (next == null) throw StateError('Задача удалена.');
-      await _checkPredecessors(newTaskId, [id]);
+      await _checkPredecessors(linkedId, [id]);
     }
     if (old != null) {
       await _writePredecessors(

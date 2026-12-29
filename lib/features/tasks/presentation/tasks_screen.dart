@@ -1127,6 +1127,7 @@ class TasksScreenState extends State<TasksScreen> {
           workLogs: widget.workLogs,
           watchTasks: widget.viewModel.watchAllTasks,
           onSequenceChange: widget.viewModel.replaceTaskSequenceLink,
+          onOpenLinkedTask: widget.viewModel.saveAndOpenLinkedTask,
           onChanged: (draft) {
             widget.viewModel.draftTask = draft;
           },

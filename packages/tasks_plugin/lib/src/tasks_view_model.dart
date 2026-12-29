@@ -324,9 +324,32 @@ class TasksViewModel {
       _enqueue(() => _repository.updateTask(task));
   Future<void> setTaskStatus(String id, TaskStatus status) =>
       _enqueue(() => _repository.setTaskStatus(id, status));
-  Future<void> updateTaskFromEditor(Task draft) => _enqueue(() async {
+  Future<void> updateTaskFromEditor(Task draft) =>
+      _enqueue(() => _saveEditorDraft(draft));
+
+  Future<void> saveAndOpenLinkedTask(Task draft, String linkedId) =>
+      _enqueue(() async {
+        bool isCurrent() =>
+            isActive &&
+            currentUiFlags.isFormVisible &&
+            activeTaskWithProject?.task.id == draft.id;
+        if (!isCurrent()) return;
+        final linked = await _repository.getById(linkedId);
+        if (linked == null) throw StateError('Связанная задача удалена.');
+        if (!isCurrent()) return;
+        await _saveEditorDraft(draft, requireExisting: true);
+        if (isCurrent()) openTaskInEditor(linked);
+      });
+
+  Future<void> _saveEditorDraft(
+    Task draft, {
+    bool requireExisting = false,
+  }) async {
     final current = await _repository.getById(draft.id);
-    if (current == null) return;
+    if (current == null) {
+      if (requireExisting) throw StateError('Задача удалена.');
+      return;
+    }
     await _repository.updateTask(
       current.copyWith(
         title: draft.title,
@@ -341,7 +364,8 @@ class TasksViewModel {
         updatedAt: DateTime.now(),
       ),
     );
-  });
+  }
+
   Future<void> scheduleTask(String id, DateTime? startsAt, DateTime? endsAt) =>
       _enqueue(() async {
         final commands = _repository;
@@ -402,6 +426,7 @@ class TasksViewModel {
     TaskSequenceDirection direction, {
     required String? oldTaskId,
     required String? newTaskId,
+    String? newTaskTitle,
   }) => _enqueue(() {
     if (activeTaskWithProject?.task.id != id || !currentUiFlags.isFormVisible) {
       throw StateError('Редактор задачи закрыт.');
@@ -411,6 +436,7 @@ class TasksViewModel {
       direction,
       oldTaskId: oldTaskId,
       newTaskId: newTaskId,
+      newTaskTitle: newTaskTitle,
     );
   });
 

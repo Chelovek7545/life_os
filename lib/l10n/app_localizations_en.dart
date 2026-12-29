@@ -4088,6 +4088,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskPickerSearch => 'Search by title…';
 
   @override
+  String get taskPickerLinkExisting => 'Link existing task';
+
+  @override
+  String get taskPickerSearchOrCreate => 'Find or create a task…';
+
+  @override
+  String taskPickerCreate(String title) {
+    return 'Create “$title”';
+  }
+
+  @override
   String get taskAttachExistingSubtask => 'Attach existing subtask';
 
   @override

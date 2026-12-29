@@ -79,14 +79,27 @@ class MemoryTasks implements TasksApi {
     TaskSequenceDirection direction, {
     required String? oldTaskId,
     required String? newTaskId,
+    String? newTaskTitle,
   }) => _write(id, () {
+    var linkedId = newTaskId;
+    if (newTaskTitle != null) {
+      final title = newTaskTitle.trim();
+      if (title.isEmpty || newTaskId != null) throw ArgumentError();
+      final created = Task.blank().copyWith(
+        title: title,
+        status: TaskStatus.notStarted,
+        projectId: Wrapped(items[id]!.projectId),
+      );
+      items[created.id] = created;
+      linkedId = created.id;
+    }
     if (direction == TaskSequenceDirection.previous) {
       final task = items[id]!;
       items[id] = task.copyWith(
         predecessorTaskIds: {
           for (final predecessor in task.predecessorTaskIds)
             if (predecessor != oldTaskId) predecessor,
-          ?newTaskId,
+          ?linkedId,
         }.toList(),
       );
     } else {
@@ -97,10 +110,10 @@ class MemoryTasks implements TasksApi {
               .toList(),
         );
       }
-      if (newTaskId != null) {
-        items[newTaskId] = items[newTaskId]!.copyWith(
+      if (linkedId != null) {
+        items[linkedId] = items[linkedId]!.copyWith(
           predecessorTaskIds: {
-            ...items[newTaskId]!.predecessorTaskIds,
+            ...items[linkedId]!.predecessorTaskIds,
             id,
           }.toList(),
         );

@@ -4116,6 +4116,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get taskPickerSearch => 'Поиск по названию…';
 
   @override
+  String get taskPickerLinkExisting => 'Связать с существующей задачей';
+
+  @override
+  String get taskPickerSearchOrCreate => 'Найти или создать задачу…';
+
+  @override
+  String taskPickerCreate(String title) {
+    return 'Создать «$title»';
+  }
+
+  @override
   String get taskAttachExistingSubtask => 'Добавить существующую подзадачу';
 
   @override

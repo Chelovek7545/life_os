@@ -169,6 +169,51 @@ void main() {
     },
   );
   test(
+    'creating a linked task syncs atomically and rolls back stale links',
+    () async {
+      final data = await seed();
+      final root = data.root;
+      await tasks.replaceTaskSequenceLink(
+        root.id,
+        TaskSequenceDirection.previous,
+        oldTaskId: null,
+        newTaskId: null,
+        newTaskTitle: 'Before',
+      );
+      final previousId = (await tasks.getById(root.id))!.predecessorTaskId!;
+      final group = (await a.heads(previousId)).single.groupId;
+      expect(group, isNotNull);
+      expect((await a.heads(root.id)).single.groupId, group);
+      await tasks.linkTaskAfter(data.child.id, root.id);
+      await engine.exchange(a, b);
+      Future<void> replaceChild() => tasks.replaceTaskSequenceLink(
+        root.id,
+        TaskSequenceDirection.next,
+        oldTaskId: data.child.id,
+        newTaskId: null,
+        newTaskTitle: 'After',
+      );
+      await replaceChild();
+      await expectLater(replaceChild(), throwsStateError);
+      final next = (await tasks.getAllTasks()).singleWhere(
+        (t) => t.title == 'After',
+      );
+      await engine.exchange(a, b);
+      expect((await otherTasks.getById(root.id))!.predecessorTaskIds, [
+        previousId,
+      ]);
+      expect((await otherTasks.getById(previousId))!.projectId, root.projectId);
+      expect((await otherTasks.getById(next.id))!.predecessorTaskIds, [
+        root.id,
+      ]);
+      expect(
+        (await otherTasks.getById(data.child.id))!.predecessorTaskIds,
+        isEmpty,
+      );
+      expect((await b.state()).pending, isEmpty);
+    },
+  );
+  test(
     'replacing a successor syncs the detach and attach in one group',
     () async {
       final first = Task.blank();

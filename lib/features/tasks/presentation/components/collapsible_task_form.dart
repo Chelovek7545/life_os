@@ -33,6 +33,7 @@ class CollapsibleTaskForm extends StatefulWidget {
     this.workLogs,
     this.watchTasks,
     this.onSequenceChange,
+    this.onOpenLinkedTask,
     this.resetAfterSubmit = true,
   });
 
@@ -44,6 +45,7 @@ class CollapsibleTaskForm extends StatefulWidget {
   final WorkLogsApi? workLogs;
   final Stream<List<Task>> Function()? watchTasks;
   final OnTaskSequenceChange? onSequenceChange;
+  final Future<void> Function(Task draft, String linkedId)? onOpenLinkedTask;
   final bool resetAfterSubmit;
   final bool isEditMode;
   final double height;
@@ -86,6 +88,7 @@ class _CollapsibleTaskFormState extends State<CollapsibleTaskForm> {
         workLogs: widget.workLogs,
         watchTasks: widget.watchTasks,
         onSequenceChange: widget.onSequenceChange,
+        onOpenLinkedTask: widget.onOpenLinkedTask,
         resetAfterSubmit: widget.resetAfterSubmit,
         key: _formKey,
         task: widget.task,

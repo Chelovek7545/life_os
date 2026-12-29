@@ -37,6 +37,7 @@ class TaskFormContent extends StatefulWidget {
     this.workLogs,
     this.watchTasks,
     this.onSequenceChange,
+    this.onOpenLinkedTask,
     this.resetAfterSubmit = true,
   });
 
@@ -44,6 +45,7 @@ class TaskFormContent extends StatefulWidget {
   final WorkLogsApi? workLogs;
   final Stream<List<Task>> Function()? watchTasks;
   final OnTaskSequenceChange? onSequenceChange;
+  final Future<void> Function(Task draft, String linkedId)? onOpenLinkedTask;
   final bool resetAfterSubmit;
   final Stream<List<Project>> projects;
   final bool isEditMode;
@@ -77,6 +79,38 @@ class TaskFormContentState extends State<TaskFormContent> {
   bool get isEditMode => widget.isEditMode;
 
   bool _isUpdating = false;
+  bool _openingLinkedTask = false;
+
+  Future<void> _openLinkedTask(String linkedId) async {
+    if (_openingLinkedTask) return;
+    final open = widget.onOpenLinkedTask;
+    if (open == null) return;
+    setState(() => _openingLinkedTask = true);
+    try {
+      await open(_currentDraft, linkedId);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.taskSaveError)));
+      }
+    } finally {
+      if (mounted) setState(() => _openingLinkedTask = false);
+    }
+  }
+
+  Task get _currentDraft => widget.task.copyWith(
+    title: _titleController.text.trim().isEmpty
+        ? 'Untitled'
+        : _titleController.text.trim(),
+    description: _descController.text.trim(),
+    projectId: Wrapped(_selectedProjectId),
+    startsAt: Wrapped(_startsAt),
+    endsAt: Wrapped(_endsAt),
+    selectedDates: _selectedDates,
+    dueDate: Wrapped(_dueDate),
+    status: _taskStatus,
+  );
 
   void _emitChanged() {
     if (_isUpdating) return;
@@ -242,7 +276,10 @@ class TaskFormContentState extends State<TaskFormContent> {
 
   @override
   Widget build(BuildContext context) {
-    return _buildFormContent(widget.midProgress, widget.maxProgress);
+    return IgnorePointer(
+      ignoring: _openingLinkedTask,
+      child: _buildFormContent(widget.midProgress, widget.maxProgress),
+    );
   }
 
   Widget _buildFormContent(double midProgress, double maxProgress) {
@@ -665,7 +702,11 @@ class TaskFormContentState extends State<TaskFormContent> {
                     key: ValueKey(widget.task.id),
                     taskId: widget.task.id,
                     watchTasks: widget.watchTasks!,
+                    projects: widget.projects,
                     onSequenceChange: widget.onSequenceChange,
+                    onOpenLinkedTask: widget.onOpenLinkedTask == null
+                        ? null
+                        : _openLinkedTask,
                   ),
                 ],
                 if (widget.task.id.isNotEmpty && widget.isEditMode) ...[

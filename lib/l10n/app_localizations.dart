@@ -7358,6 +7358,24 @@ abstract class AppLocalizations {
   /// **'Поиск по названию…'**
   String get taskPickerSearch;
 
+  /// No description provided for @taskPickerLinkExisting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Связать с существующей задачей'**
+  String get taskPickerLinkExisting;
+
+  /// No description provided for @taskPickerSearchOrCreate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Найти или создать задачу…'**
+  String get taskPickerSearchOrCreate;
+
+  /// No description provided for @taskPickerCreate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать «{title}»'**
+  String taskPickerCreate(String title);
+
   /// No description provided for @taskAttachExistingSubtask.
   ///
   /// In ru, this message translates to:

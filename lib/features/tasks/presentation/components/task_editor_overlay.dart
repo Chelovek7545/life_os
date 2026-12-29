@@ -141,6 +141,8 @@ class _EditorSurfaceState extends State<_EditorSurface> {
             workLogs: widget.workLogs,
             watchTasks: widget.viewModel.watchAllTasks,
             onSequenceChange: widget.viewModel.replaceTaskSequenceLink,
+            onOpenLinkedTask: (draft, id) =>
+                _write(() => widget.viewModel.saveAndOpenLinkedTask(draft, id)),
             resetAfterSubmit: false,
             projects: widget.viewModel.watchProjects(),
             isEditMode: widget.editing,

@@ -57,11 +57,13 @@ class TasksRepository
     TaskSequenceDirection direction, {
     required String? oldTaskId,
     required String? newTaskId,
+    String? newTaskTitle,
   }) => _dao.replaceTaskSequenceLink(
     id,
     direction,
     oldTaskId: oldTaskId,
     newTaskId: newTaskId,
+    newTaskTitle: newTaskTitle,
   );
 
   @override

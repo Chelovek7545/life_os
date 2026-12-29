@@ -14,6 +14,115 @@ import 'today_composition_test.dart' show pumpStorage;
 
 void main() {
   testWidgets(
+    'sequence picker creates tasks and long press saves before opening a linked task',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final app = (await tester.runAsync(
+        () => createTestApp(enableObsidian: false),
+      ))!;
+      try {
+        await SettingsService.setLocale(const Locale('ru'));
+        final task = Task.blank().copyWith(title: 'Прототип');
+        final repository = app.tasksRepository;
+        await tester.runAsync(() => repository.addTask(task));
+        await tester.pumpWidget(MyApp(diContainer: app));
+        app.tasksViewModel.openTaskInEditor(task);
+        final sequence = find.byKey(const ValueKey('task-editor.sequence'));
+        final picker = find.byType(ExistingTaskPickerDialog);
+        final query = find.descendant(
+          of: picker,
+          matching: find.byType(TextField),
+        );
+        Finder step(String text) =>
+            find.descendant(of: sequence, matching: find.text(text));
+        Future<void> waitFor(Finder finder) async {
+          final timer = Stopwatch()..start();
+          do {
+            await pumpStorage(tester);
+          } while (finder.evaluate().isEmpty &&
+              timer.elapsed < const Duration(seconds: 10));
+          expect(finder, findsOneWidget);
+        }
+
+        await waitFor(sequence);
+        final title = find
+            .descendant(
+              of: find.byType(TaskFormContent),
+              matching: find.byType(TextField),
+            )
+            .first;
+        await tester.enterText(title, 'Черновик прототипа');
+        for (final (label, name) in [
+          ('Предыдущая задача', 'Подготовить'),
+          ('Следующая задача', 'Проверить'),
+        ]) {
+          await tester.ensureVisible(step(label));
+          await tester.tap(step(label));
+          await tester.pumpAndSettle();
+          expect(find.text('Найти или создать задачу…'), findsOneWidget);
+          await tester.enterText(query, '  ');
+          await tester.pump();
+          expect(
+            find.descendant(of: picker, matching: find.byType(ListTile)),
+            findsNothing,
+          );
+          await tester.enterText(query, '  $name  ');
+          await tester.pump();
+          await tester.tap(find.widgetWithText(ListTile, 'Создать «$name»'));
+          await waitFor(step(name));
+          expect(picker, findsNothing);
+          expect(find.text('Черновик прототипа'), findsOneWidget);
+        }
+        final all = (await tester.runAsync(repository.getAllTasks))!;
+        expect(all, hasLength(3));
+        final previous = all.singleWhere((t) => t.title == 'Подготовить');
+        final next = all.singleWhere((t) => t.title == 'Проверить');
+        final current = all.singleWhere((t) => t.id == task.id);
+        expect(current.title, task.title);
+        expect(current.predecessorTaskIds, [previous.id]);
+        expect(next.predecessorTaskIds, [task.id]);
+        for (final (sourceId, linkedTitle, targetId, editedTitle) in [
+          (task.id, next.title, next.id, 'Сохранённый прототип'),
+          (next.id, 'Сохранённый прототип', task.id, 'Новая проверка'),
+          (task.id, previous.title, previous.id, 'Готовый прототип'),
+        ]) {
+          await tester.ensureVisible(title);
+          await tester.enterText(title, editedTitle);
+          final linked = step(linkedTitle);
+          await tester.ensureVisible(linked);
+          await tester.longPress(linked);
+          final timer = Stopwatch()..start();
+          while (app.tasksViewModel.draftTask.id != targetId &&
+              timer.elapsed < const Duration(seconds: 10)) {
+            await pumpStorage(tester);
+          }
+          await pumpStorage(tester);
+          await tester.pumpAndSettle();
+          expect(app.tasksViewModel.draftTask.id, targetId);
+          expect(picker, findsNothing);
+          expect(
+            (await tester.runAsync(() => repository.getById(sourceId)))!.title,
+            editedTitle,
+          );
+          expect(app.tasksViewModel.currentUiFlags.isFormVisible, isTrue);
+        }
+        expect(
+          (await tester.runAsync(
+            () => repository.getById(task.id),
+          ))!.predecessorTaskIds,
+          [previous.id],
+        );
+        expect(tester.takeException(), isNull);
+      } finally {
+        await SettingsService.setLocale(null);
+        await disposeTestApp(tester, app);
+      }
+    },
+  );
+
+  testWidgets(
     'task settings replace and remove sequence links across filters',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 900);
@@ -108,6 +217,10 @@ void main() {
           find.descendant(of: picker, matching: find.text('Previous task')),
           findsOneWidget,
         );
+        expect(
+          find.widgetWithText(ListTile, 'Create “${child.title}”'),
+          findsOneWidget,
+        );
         final query = find.descendant(
           of: picker,
           matching: find.byType(TextField),
@@ -187,11 +300,10 @@ void main() {
         await tester.tap(find.widgetWithText(ListTile, previous.title));
         await pumpStorage(tester);
         expect(textInSequence(previous.title), findsOneWidget);
-        final addPredecessor = textInSequence('Добавить предыдущую задачу');
-        await tester.ensureVisible(addPredecessor);
-        await tester.tap(addPredecessor);
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(ListTile, child.title));
+        expect(textInSequence('Добавить предыдущую задачу'), findsNothing);
+        await tester.runAsync(
+          () => repository.linkTaskAfter(task.id, child.id),
+        );
         await pumpStorage(tester);
         expect(textInSequence(previous.title), findsOneWidget);
         expect(textInSequence(child.title), findsOneWidget);

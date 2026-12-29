@@ -159,12 +159,17 @@ class MockTasksRepository extends _i1.Mock implements _i5.TasksRepository {
     _i6.TaskSequenceDirection? direction, {
     required String? oldTaskId,
     required String? newTaskId,
+    String? newTaskTitle,
   }) =>
       (super.noSuchMethod(
             Invocation.method(
               #replaceTaskSequenceLink,
               [id, direction],
-              {#oldTaskId: oldTaskId, #newTaskId: newTaskId},
+              {
+                #oldTaskId: oldTaskId,
+                #newTaskId: newTaskId,
+                #newTaskTitle: newTaskTitle,
+              },
             ),
             returnValue: _i3.Future<void>.value(),
             returnValueForMissingStub: _i3.Future<void>.value(),

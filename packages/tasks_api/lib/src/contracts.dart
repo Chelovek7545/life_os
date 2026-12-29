@@ -16,11 +16,15 @@ abstract interface class TaskCommands {
   Future<void> setTaskStatus(String id, TaskStatus status);
   Future<void> moveTaskUnder(String id, String parentId);
   Future<void> linkTaskAfter(String id, String predecessorId);
+
+  /// Link an existing task by ID, create and link one by title, or unlink
+  /// when both are null. Creation and link replacement are atomic.
   Future<void> replaceTaskSequenceLink(
     String id,
     TaskSequenceDirection direction, {
     required String? oldTaskId,
     required String? newTaskId,
+    String? newTaskTitle,
   });
   Future<void> deleteTask(String id);
 }

@@ -3,6 +3,7 @@ import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:tasks_api/tasks_api.dart';
+import 'package:projects_api/projects_api.dart';
 import '../widgets/existing_task_picker_dialog.dart';
 
 typedef OnTaskSequenceChange =
@@ -11,6 +12,7 @@ typedef OnTaskSequenceChange =
       TaskSequenceDirection direction, {
       required String? oldTaskId,
       required String? newTaskId,
+      String? newTaskTitle,
     });
 
 class TaskSequenceSection extends StatefulWidget {
@@ -19,11 +21,15 @@ class TaskSequenceSection extends StatefulWidget {
     required this.taskId,
     required this.watchTasks,
     this.onSequenceChange,
+    this.onOpenLinkedTask,
+    this.projects,
   });
 
   final String taskId;
   final Stream<List<Task>> Function() watchTasks;
   final OnTaskSequenceChange? onSequenceChange;
+  final Future<void> Function(String id)? onOpenLinkedTask;
+  final Stream<List<Project>>? projects;
 
   @override
   State<TaskSequenceSection> createState() => _TaskSequenceSectionState();
@@ -73,6 +79,12 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
               onRemove: canChange && linkedId != null
                   ? () => _removeSequenceLink(task.id, direction, linkedId)
                   : null,
+              onOpen:
+                  canChange &&
+                      tasks[linkedId] != null &&
+                      widget.onOpenLinkedTask != null
+                  ? () => widget.onOpenLinkedTask!(linkedId!)
+                  : null,
             ),
           );
         }
@@ -112,7 +124,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
                     children: [
                       if (predecessors.isEmpty)
                         step(TaskSequenceDirection.previous, null)
-                      else ...[
+                      else
                         for (final (index, predecessor) in predecessors.indexed)
                           Padding(
                             padding: EdgeInsets.only(top: index == 0 ? 0 : 6),
@@ -121,28 +133,6 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
                               predecessor,
                             ),
                           ),
-                        if (widget.onSequenceChange != null)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              start: 32,
-                            ),
-                            child: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: TextButton.icon(
-                                onPressed: _removingSequenceLink
-                                    ? null
-                                    : () => _pickSequenceTask(
-                                        tasks,
-                                        task,
-                                        TaskSequenceDirection.previous,
-                                        null,
-                                      ),
-                                icon: const Icon(Icons.add, size: 18),
-                                label: Text(context.l10n.taskAddPrevious),
-                              ),
-                            ),
-                          ),
-                      ],
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: _sequenceStep(
@@ -224,6 +214,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
     String? title, {
     required VoidCallback? onPick,
     required VoidCallback? onRemove,
+    required VoidCallback? onOpen,
   }) {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
@@ -238,6 +229,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
           Expanded(
             child: InkWell(
               onTap: onPick,
+              onLongPress: onOpen,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -336,7 +328,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
           (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
         );
 
-    Future<void> apply(String? newTaskId) async {
+    Future<void> apply(String? newTaskId, {String? newTaskTitle}) async {
       if (!mounted ||
           widget.taskId != task.id ||
           widget.onSequenceChange != change) {
@@ -347,6 +339,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
         direction,
         oldTaskId: oldTaskId,
         newTaskId: newTaskId,
+        newTaskTitle: newTaskTitle,
       );
     }
 
@@ -355,9 +348,11 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
       builder: (context) => ExistingTaskPickerDialog(
         title: previous ? context.l10n.taskPrevious : context.l10n.taskNext,
         tasks: candidates,
+        projects: widget.projects,
         emptyText: context.l10n.taskNoLinkCandidates,
         errorText: context.l10n.taskLinkChangeFailed,
         onSelect: apply,
+        onCreate: (title) => apply(null, newTaskTitle: title),
         onRemove: oldTaskId == null ? null : () => apply(null),
       ),
     );
