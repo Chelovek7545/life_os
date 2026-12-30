@@ -2,6 +2,7 @@ import 'package:plugin_ui/plugin_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/app/dependency_container.dart';
 import 'package:life_os/core/theme/app_theme.dart';
+import 'package:life_os/core/theme/app_palette_generator.dart';
 import 'package:life_os/main_screen.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/features/settings/settings_service.dart';
@@ -46,6 +47,11 @@ class _UpdateRoutes extends NavigatorObserver {
 }
 
 class _MyAppState extends State<MyApp> {
+  final _appearance = Listenable.merge([
+    SettingsService.locale,
+    SettingsService.accentColor,
+    SettingsService.themeMode,
+  ]);
   DependencyContainer get diContainer => widget.diContainer;
   final _navigator = GlobalKey<NavigatorState>();
   final _routes = _UpdateRoutes();
@@ -155,15 +161,15 @@ class _MyAppState extends State<MyApp> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<Locale?>(
-    valueListenable: SettingsService.locale,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _appearance,
     child: MainScreen(diContainer: diContainer),
-    builder: (context, locale, home) => MaterialApp(
+    builder: (context, home) => MaterialApp(
       navigatorKey: _navigator,
       navigatorObservers: [_routes],
       debugShowCheckedModeBanner: false,
       title: 'Life OS',
-      locale: locale,
+      locale: SettingsService.locale.value,
       localizationsDelegates: const [
         ...AppLocalizations.localizationsDelegates,
         AppGraphUiDelegate(),
@@ -171,21 +177,13 @@ class _MyAppState extends State<MyApp> {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       scrollBehavior: const AppScrollBehavior(),
-      //      themeMode: ThemeMode.dark,
-      theme: AppTheme.darkTheme,
-      // ThemeData(
-
-      //   colorScheme: ColorScheme.fromSeed(
-      //     brightness: Brightness.dark,
-      //     seedColor:   Colors.deepPurple),
-      //   useMaterial3: true,
-      // ),
-      // darkTheme: ThemeData(
-      //   brightness: Brightness.dark,
-      //   primaryColor: Colors.black,
-      //   scaffoldBackgroundColor: Colors.black,
-      //   colorScheme: const ColorScheme.dark(primary: Colors.indigo),
-      // ),
+      themeMode: SettingsService.themeMode.value,
+      theme: AppTheme.light(
+        palette: AppPaletteGenerator.light(SettingsService.accentColor.value),
+      ),
+      darkTheme: AppTheme.dark(
+        palette: AppPaletteGenerator.dark(SettingsService.accentColor.value),
+      ),
       builder: (context, child) => PluginUiScope(
         registry: diContainer.ui,
         child: UpdateScope(

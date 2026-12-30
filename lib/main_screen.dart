@@ -1,11 +1,10 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:life_os/app/dependency_container.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/app_notifiacations.dart';
 
 class MainScreen extends StatefulWidget {
@@ -76,7 +75,7 @@ class _MainScreenState extends State<MainScreen> {
                     ),
                   ],
                 ),
-          backgroundColor: AppColors.surfaceDim,
+          backgroundColor: context.colors.surfaceDim,
           resizeToAvoidBottomInset: navigation.resizeToAvoidBottomInset,
           body: Stack(
             fit: StackFit.expand,
@@ -127,35 +126,58 @@ class _LandscapeNavRail extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surfaceDim,
-      border: Border.all(color: AppColors.borderGlass),
+      border: Border.all(color: context.colors.borderGlass),
     ),
     child: Column(
       children: [
         Expanded(
-          child: ListView.builder(
-            itemCount: destinations.length,
-            itemBuilder: (context, index) => InkWell(
-              key: ValueKey('navigation-rail:${destinations[index].id}'),
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              onTap: () => onTap(index),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                height: 74.5,
-                decoration: BoxDecoration(
-                  color: selectedIndex == index
-                      ? AppColors.surface
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                  border: Border.all(
-                    color: selectedIndex == index
-                        ? AppColors.borderGlass
-                        : Colors.transparent,
+          child: SingleChildScrollView(
+            child: SizedBox(
+              width: double.infinity,
+              height: destinations.length * 74.5,
+              child: Stack(
+                children: [
+                  if (selectedIndex >= 0 && selectedIndex < destinations.length)
+                    AnimatedPositioned(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
+                      top: selectedIndex * 74.5,
+                      left: 0,
+                      right: 0,
+                      height: 74.5,
+                      child: DecoratedBox(
+                        key: const ValueKey('navigation-rail-indicator'),
+                        decoration: BoxDecoration(
+                          color: context.colors.surface,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                          border: Border.all(color: context.colors.borderGlass),
+                        ),
+                      ),
+                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var index = 0; index < destinations.length; index++)
+                        SizedBox(
+                          height: 74.5,
+                          child: InkWell(
+                            key: ValueKey(
+                              'navigation-rail:${destinations[index].id}',
+                            ),
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                            onTap: () => onTap(index),
+                            child: Padding(
+                              padding: const EdgeInsets.all(1),
+                              child: _DestinationLabel(
+                                destination: destinations[index],
+                                selected: selectedIndex == index,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-                child: _DestinationLabel(
-                  destination: destinations[index],
-                  selected: selectedIndex == index,
-                ),
+                ],
               ),
             ),
           ),
@@ -194,7 +216,7 @@ class SlidingNavBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceDim,
-            border: Border.all(color: AppColors.borderGlass),
+            border: Border.all(color: context.colors.borderGlass),
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -210,9 +232,10 @@ class SlidingNavBar extends StatelessWidget {
                     bottom: 1,
                     width: itemWidth * .9,
                     child: DecoratedBox(
+                      key: const ValueKey('navigation-bar-indicator'),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        border: Border.all(color: AppColors.borderGlass),
+                        color: context.colors.surface,
+                        border: Border.all(color: context.colors.borderGlass),
                         borderRadius: BorderRadius.circular(AppRadius.full),
                       ),
                     ),
@@ -262,9 +285,11 @@ class _DestinationLabel extends StatelessWidget {
         Icon(
           destination.icon,
           size: 26,
-          color: selected ? AppColors.primaryContainer : AppColors.onBackground,
+          color: selected
+              ? context.colors.accentIcon
+              : context.colors.onBackground,
           shadows: selected
-              ? [const Shadow(color: Color(0x99FF4400), blurRadius: 15)]
+              ? [Shadow(color: context.colors.accentIcon, blurRadius: 15)]
               : null,
         ),
         const SizedBox(height: 2),
@@ -272,11 +297,11 @@ class _DestinationLabel extends StatelessWidget {
           destination.labelFor(context),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTypography.codeLabel.copyWith(
+          style: context.typography.codeLabel.copyWith(
             fontSize: 10,
             color: selected
-                ? AppColors.primaryContainer
-                : AppColors.onBackground,
+                ? context.colors.primaryContainer
+                : context.colors.onBackground,
           ),
         ),
         const SizedBox(height: 2),
@@ -287,7 +312,7 @@ class _DestinationLabel extends StatelessWidget {
             height: 2.5,
             width: 20,
             decoration: BoxDecoration(
-              color: AppColors.primaryContainer,
+              color: context.colors.accentFill,
               borderRadius: BorderRadius.circular(12),
             ),
           ),

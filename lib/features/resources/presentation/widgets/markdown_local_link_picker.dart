@@ -1,8 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:path/path.dart' as p;
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 
@@ -80,10 +80,10 @@ class _LocalLinkPickerState extends State<_LocalLinkPicker> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: AppColors.surface,
+    backgroundColor: context.colors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(20),
-      side: BorderSide(color: AppColors.borderGlass),
+      side: BorderSide(color: context.colors.borderGlass),
     ),
     title: Text(
       widget.notes

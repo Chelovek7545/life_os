@@ -1,7 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/canvas_attachment_preview.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:notes_api/notes_api.dart';
@@ -80,9 +79,9 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
     final storage = model.attachmentsApi;
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
+        color: context.colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.borderGlass),
+        border: Border.all(color: context.colors.borderGlass),
       ),
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -90,16 +89,16 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.perm_media_outlined,
-                color: AppColors.primary,
+                color: context.colors.primary,
                 size: 22,
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   context.l10n.canvasFiles,
-                  style: AppTypography.headlineLgMobile.copyWith(
+                  style: context.typography.headlineLgMobile.copyWith(
                     fontFamilyFallback: const ['Inter'],
                   ),
                 ),
@@ -113,14 +112,14 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
           ),
           const SizedBox(height: 16),
           TextField(
-            style: AppTypography.bodyMd,
+            style: context.typography.bodyMd,
             onChanged: (value) => setState(() => _query = value),
             decoration: InputDecoration(
               hintText: context.l10n.searchFiles,
-              hintStyle: AppTypography.bodySm,
+              hintStyle: context.typography.bodySm,
               prefixIcon: const Icon(Icons.search),
               filled: true,
-              fillColor: AppColors.inputGlass,
+              fillColor: context.colors.inputGlass,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -154,7 +153,7 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
           if (model.attachmentError != null)
             Text(
               model.attachmentError!,
-              style: const TextStyle(color: AppColors.tertiary),
+              style: TextStyle(color: context.colors.tertiary),
             )
           else if (files.isEmpty)
             Padding(
@@ -163,7 +162,7 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
                 model.attachments.isEmpty
                     ? context.l10n.noCanvasFiles
                     : context.l10n.noFilesFound,
-                style: const TextStyle(color: AppColors.onSurfaceVariant),
+                style: TextStyle(color: context.colors.onSurfaceVariant),
               ),
             )
           else
@@ -183,10 +182,10 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
                       SizedBox(
                         width: width,
                         child: Material(
-                          color: AppColors.surface,
+                          color: context.colors.surface,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
-                            side: BorderSide(color: AppColors.borderGlass),
+                            side: BorderSide(color: context.colors.borderGlass),
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
@@ -233,7 +232,7 @@ class _CanvasAttachmentsPanelState extends State<CanvasAttachmentsPanel> {
                                             Icons.insert_drive_file_outlined,
                                         },
                                         size: 18,
-                                        color: AppColors.primary,
+                                        color: context.colors.primary,
                                       ),
                                       const SizedBox(width: 8),
                                       Expanded(

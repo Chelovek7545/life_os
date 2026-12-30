@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'dart:async';
 import 'package:file_selector/file_selector.dart' show openFile;
@@ -8,8 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/unsaved_changes_dialog.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:path/path.dart' as p;
@@ -627,12 +626,12 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                                 key: const ValueKey(
                                   'resource-note-fullscreen-window',
                                 ),
-                                color: AppColors.surface,
+                                color: context.colors.surface,
                                 clipBehavior: Clip.antiAlias,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(20),
                                   side: BorderSide(
-                                    color: AppColors.borderGlass,
+                                    color: context.colors.borderGlass,
                                   ),
                                 ),
                                 child: content,
@@ -650,11 +649,11 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                   : widget.embedded
                   ? Material(
                       key: const ValueKey('resource-note-side-panel'),
-                      color: AppColors.surface,
+                      color: context.colors.surface,
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
-                        side: BorderSide(color: AppColors.borderGlass),
+                        side: BorderSide(color: context.colors.borderGlass),
                       ),
                       child: content,
                     )
@@ -663,13 +662,13 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                         horizontal: 12,
                         vertical: 16,
                       ),
-                      backgroundColor: AppColors.surface,
+                      backgroundColor: context.colors.surface,
                       surfaceTintColor: Colors.transparent,
                       elevation: 12,
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24),
-                        side: BorderSide(color: AppColors.borderGlass),
+                        side: BorderSide(color: context.colors.borderGlass),
                       ),
                       child: content,
                     ),
@@ -707,10 +706,10 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       tooltip: context.l10n.close,
       onPressed: _saving ? null : requestClose,
       style: IconButton.styleFrom(
-        foregroundColor: AppColors.onSurfaceVariant,
+        foregroundColor: context.colors.onSurfaceVariant,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: AppColors.borderGlass),
+          side: BorderSide(color: context.colors.borderGlass),
         ),
       ),
       icon: const Icon(Icons.close, size: 19),
@@ -763,7 +762,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
             const SizedBox(height: 8),
             Text(
               context.l10n.noteOriginalUnavailable,
-              style: AppTypography.bodySm,
+              style: context.typography.bodySm,
             ),
           ],
           const SizedBox(height: 12),
@@ -910,7 +909,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                 error,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodySm.copyWith(
+                style: context.typography.bodySm.copyWith(
                   color: Theme.of(context).colorScheme.error,
                 ),
               ),
@@ -928,16 +927,20 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
           ? null
           : () => _save(closeAfterSave: !widget.embedded),
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.primaryContainer,
-        foregroundColor: AppColors.surfaceDim,
-        disabledBackgroundColor: AppColors.surfaceBright,
-        disabledForegroundColor: AppColors.onSurfaceVariant.withValues(
+        backgroundColor: context.colors.accentFill,
+        foregroundColor: context.colors.isDark
+            ? context.colors.surfaceDim
+            : context.colors.onAccentFill,
+        disabledBackgroundColor: context.colors.surfaceBright,
+        disabledForegroundColor: context.colors.onSurfaceVariant.withValues(
           alpha: .52,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         minimumSize: const Size(0, 44),
         shape: const StadiumBorder(),
-        textStyle: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w600),
+        textStyle: context.typography.bodySm.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
       ),
       icon: const Icon(Icons.save_outlined, size: 18),
       label: Text(_saving ? context.l10n.savingInProgress : context.l10n.save),
@@ -958,8 +961,8 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
           location,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTypography.codeLabel.copyWith(
-            color: AppColors.onSurfaceVariant.withValues(alpha: .78),
+          style: context.typography.codeLabel.copyWith(
+            color: context.colors.onSurfaceVariant.withValues(alpha: .78),
             height: 1.4,
           ),
         ),
@@ -973,7 +976,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                       controller: _draftTitle,
                       autofocus: true,
                       enabled: !_saving,
-                      style: AppTypography.headlineLgMobile.copyWith(
+                      style: context.typography.headlineLgMobile.copyWith(
                         fontSize: 20,
                       ),
                       decoration: InputDecoration(
@@ -1000,7 +1003,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                 key: const ValueKey('resource-note-title-confirm'),
                 tooltip: context.l10n.rename,
                 icon: const Icon(Icons.check, size: 18),
-                color: AppColors.primary,
+                color: context.colors.primary,
                 onPressed: _saving || _renaming || !_validTitle
                     ? null
                     : _rename,
@@ -1009,7 +1012,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
                 key: const ValueKey('resource-note-title-cancel'),
                 tooltip: context.l10n.cancel,
                 icon: const Icon(Icons.close, size: 18),
-                color: AppColors.onSurfaceVariant,
+                color: context.colors.onSurfaceVariant,
                 onPressed: _renaming ? null : _cancelRename,
               ),
             ],
@@ -1024,8 +1027,8 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     );
   }
 
-  TextStyle get _titleStyle => AppTypography.headlineLgMobile.copyWith(
-    color: AppColors.onSurface,
+  TextStyle get _titleStyle => context.typography.headlineLgMobile.copyWith(
+    color: context.colors.onSurface,
     fontFamilyFallback: const ['Inter'],
     fontSize: 20,
     letterSpacing: -.4,
@@ -1090,19 +1093,19 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     key: const ValueKey('resource-note-unsaved'),
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     decoration: BoxDecoration(
-      color: AppColors.primaryContainer.withValues(alpha: .12),
+      color: context.colors.primaryContainer.withValues(alpha: .12),
       borderRadius: BorderRadius.circular(6),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.circle, size: 4, color: AppColors.primary),
+        Icon(Icons.circle, size: 4, color: context.colors.primary),
         const SizedBox(width: 4),
         Flexible(
           child: Text(
             context.l10n.noteUnsavedChanges,
-            style: AppTypography.bodySm.copyWith(
-              color: AppColors.primary,
+            style: context.typography.bodySm.copyWith(
+              color: context.colors.primary,
               fontSize: 11,
               height: 1.2,
             ),
@@ -1152,12 +1155,12 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     constraints: const BoxConstraints.tightFor(width: 28, height: 28),
     padding: const EdgeInsets.all(4),
     style: IconButton.styleFrom(
-      foregroundColor: AppColors.onSurfaceVariant,
-      backgroundColor: AppColors.surfaceBright,
+      foregroundColor: context.colors.onSurfaceVariant,
+      backgroundColor: context.colors.surfaceBright,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: AppColors.borderGlass),
+        side: BorderSide(color: context.colors.borderGlass),
       ),
     ),
     icon: Icon(
@@ -1174,12 +1177,14 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     final canEdit = _editable && !_saving;
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF252225), Color(0xFF1C1A1C)],
+          colors: context.colors.isDark
+              ? const [Color(0xFF252225), Color(0xFF1C1A1C)]
+              : [context.colors.surface, context.colors.surfaceContainerLow],
         ),
-        border: Border.all(color: AppColors.borderGlass),
+        border: Border.all(color: context.colors.borderGlass),
         borderRadius: BorderRadius.circular(10),
       ),
       margin: const EdgeInsets.fromLTRB(8, 8, 8, 8),
@@ -1626,7 +1631,10 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       imageDirectory: Uri.directory(p.dirname(_path)).toString(),
       padding: EdgeInsets.only(top: headerInset + 8, bottom: 8),
       contentInset: roomy ? 32 : 16,
-      emptyChild: Text(context.l10n.emptyNote, style: AppTypography.bodySm),
+      emptyChild: Text(
+        context.l10n.emptyNote,
+        style: context.typography.bodySm,
+      ),
       styleSheet: _previewStyleSheet(context, roomy: roomy),
       onTapLink: (_, address, _) {
         if (address != null) _openLink(address);
@@ -1644,9 +1652,11 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
         _previewStyle != null) {
       return _previewStyle!;
     }
-    final body = AppTypography.bodyMd.copyWith(color: AppColors.onSurface);
-    final heading = AppTypography.headlineLgMobile.copyWith(
-      color: AppColors.onSurface,
+    final body = context.typography.bodyMd.copyWith(
+      color: context.colors.onSurface,
+    );
+    final heading = context.typography.headlineLgMobile.copyWith(
+      color: context.colors.onSurface,
       fontFamilyFallback: const ['Inter'],
     );
     _previewTheme = theme;
@@ -1660,24 +1670,24 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
       h2: heading.copyWith(fontSize: 20),
       h3: heading.copyWith(fontSize: 18),
       a: body.copyWith(
-        color: AppColors.primary,
+        color: context.colors.primary,
         decoration: TextDecoration.underline,
       ),
-      code: AppTypography.codeLabel.copyWith(
+      code: context.typography.codeLabel.copyWith(
         fontSize: 14,
-        color: AppColors.onSurface,
-        backgroundColor: AppColors.surfaceBright,
+        color: context.colors.onSurface,
+        backgroundColor: context.colors.surfaceBright,
       ),
-      checkbox: const TextStyle(color: AppColors.primary),
-      blockquote: body.copyWith(color: AppColors.onSurfaceVariant),
+      checkbox: TextStyle(color: context.colors.primary),
+      blockquote: body.copyWith(color: context.colors.onSurfaceVariant),
       blockquotePadding: const EdgeInsets.symmetric(
         horizontal: 14,
         vertical: 8,
       ),
       blockquoteDecoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: .05),
-        border: const Border(
-          left: BorderSide(color: AppColors.primary, width: 2),
+        color: context.colors.primary.withValues(alpha: .05),
+        border: Border(
+          left: BorderSide(color: context.colors.primary, width: 2),
         ),
       ),
       blockSpacing: 14,
@@ -1744,53 +1754,65 @@ class _NotePane extends StatelessWidget {
   final Widget Function(double headerInset)? overlayBuilder;
 
   Widget _header({bool overlay = false}) {
-    final content = Padding(
-      padding: label == null
-          ? const EdgeInsets.fromLTRB(8, 4, 6, 4)
-          : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          if (label != null) ...[
-            IgnorePointer(
-              child: Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: IgnorePointer(
-                child: Text(
-                  label!,
-                  style: AppTypography.bodySm.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onSurface,
+    return Builder(
+      builder: (context) {
+        final content = Padding(
+          padding: label == null
+              ? const EdgeInsets.fromLTRB(8, 4, 6, 4)
+              : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              if (label != null) ...[
+                IgnorePointer(
+                  child: Icon(
+                    icon,
+                    size: 18,
+                    color: context.colors.onSurfaceVariant,
                   ),
                 ),
-              ),
-            ),
-          ] else
-            const Spacer(),
-          ?trailing,
-        ],
-      ),
-    );
-    if (overlay) return content;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: label == null ? Colors.transparent : AppColors.surfaceBright,
-        border: label == null
-            ? null
-            : Border(bottom: BorderSide(color: AppColors.borderGlass)),
-      ),
-      child: content,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: IgnorePointer(
+                    child: Text(
+                      label!,
+                      style: context.typography.bodySm.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: context.colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ] else
+                const Spacer(),
+              ?trailing,
+            ],
+          ),
+        );
+        if (overlay) return content;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: label == null
+                ? Colors.transparent
+                : context.colors.surfaceBright,
+            border: label == null
+                ? null
+                : Border(bottom: BorderSide(color: context.colors.borderGlass)),
+          ),
+          child: content,
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.surfaceContainerLow,
+    color: context.colors.surfaceContainerLow,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
       side: BorderSide(
-        color: focused ? AppColors.primaryContainer : AppColors.borderGlass,
+        color: focused
+            ? context.colors.primaryContainer
+            : context.colors.borderGlass,
       ),
     ),
     clipBehavior: Clip.antiAlias,
@@ -1869,10 +1891,10 @@ class _PreviewViewportState extends State<_PreviewViewport> {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      AppColors.surfaceContainerLow,
-                      AppColors.surfaceContainerLow.withValues(alpha: .96),
-                      AppColors.surfaceContainerLow.withValues(alpha: .75),
-                      AppColors.surfaceContainerLow.withValues(alpha: 0),
+                      context.colors.surfaceContainerLow,
+                      context.colors.surfaceContainerLow.withValues(alpha: .96),
+                      context.colors.surfaceContainerLow.withValues(alpha: .75),
+                      context.colors.surfaceContainerLow.withValues(alpha: 0),
                     ],
                     stops: [
                       0,
@@ -1923,10 +1945,10 @@ class _ModePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: ShapeDecoration(
-      color: AppColors.surfaceDim,
+      color: context.colors.surfaceDim,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: AppColors.borderGlass),
+        side: BorderSide(color: context.colors.borderGlass),
       ),
     ),
     child: Padding(
@@ -1947,19 +1969,19 @@ class _ModePicker extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     minimumSize: const Size(0, 40),
                     foregroundColor: option == mode
-                        ? AppColors.primary
-                        : AppColors.onSurfaceVariant,
+                        ? context.colors.primary
+                        : context.colors.onSurfaceVariant,
                     backgroundColor: option == mode
-                        ? AppColors.primaryContainer.withValues(alpha: .12)
+                        ? context.colors.primaryContainer.withValues(alpha: .12)
                         : Colors.transparent,
-                    overlayColor: AppColors.primary.withValues(alpha: .14),
+                    overlayColor: context.colors.primary.withValues(alpha: .14),
                     shape: const StadiumBorder(),
                     side: BorderSide(
                       color: option == mode
-                          ? AppColors.primary.withValues(alpha: .22)
+                          ? context.colors.primary.withValues(alpha: .22)
                           : Colors.transparent,
                     ),
-                    textStyle: AppTypography.bodySm.copyWith(
+                    textStyle: context.typography.bodySm.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),

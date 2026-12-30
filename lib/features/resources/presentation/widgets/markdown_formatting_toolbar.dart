@@ -1,7 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'markdown_formatting.dart';
 
@@ -45,7 +44,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
             child: Row(
               children: [
                 PopupMenuTheme(
-                  data: AppMenuStyles.popup,
+                  data: AppMenuStyles.popupFor(context.colors),
                   child: PopupMenuButton<int>(
                     key: const ValueKey('note-format-text'),
                     enabled: enabled,
@@ -68,7 +67,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceBright,
+                        color: context.colors.surfaceBright,
                         borderRadius: BorderRadius.circular(9),
                       ),
                       child: Row(
@@ -76,19 +75,19 @@ class MarkdownFormattingToolbar extends StatelessWidget {
                         children: [
                           Text(
                             context.l10n.noteParagraph,
-                            style: AppTypography.bodySm.copyWith(
+                            style: context.typography.bodySm.copyWith(
                               color: enabled
-                                  ? AppColors.onSurface
-                                  : AppColors.onSurfaceVariant.withValues(
+                                  ? context.colors.onSurface
+                                  : context.colors.onSurfaceVariant.withValues(
                                       alpha: .4,
                                     ),
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Icon(
+                          Icon(
                             Icons.keyboard_arrow_down,
                             size: 16,
-                            color: AppColors.onSurfaceVariant,
+                            color: context.colors.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -97,15 +96,15 @@ class MarkdownFormattingToolbar extends StatelessWidget {
                 ),
                 _divider(),
                 PopupMenuTheme(
-                  data: AppMenuStyles.popup,
+                  data: AppMenuStyles.popupFor(context.colors),
                   child: PopupMenuButton<MarkdownFormat>(
                     key: const ValueKey('note-format-widget'),
                     enabled: enabled,
                     tooltip: context.l10n.noteInsertWidget,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.widgets_outlined,
                       size: 19,
-                      color: AppColors.onSurface,
+                      color: context.colors.onSurface,
                     ),
                     onSelected: onAction,
                     itemBuilder: (_) => [
@@ -251,11 +250,13 @@ class MarkdownFormattingToolbar extends StatelessWidget {
     ),
   );
 
-  Widget _divider() => Container(
-    width: 1,
-    height: 22,
-    margin: const EdgeInsets.symmetric(horizontal: 6),
-    color: AppColors.borderGlass,
+  Widget _divider() => Builder(
+    builder: (context) => Container(
+      width: 1,
+      height: 22,
+      margin: const EdgeInsets.symmetric(horizontal: 6),
+      color: context.colors.borderGlass,
+    ),
   );
   Widget _format(
     BuildContext context,
@@ -274,21 +275,23 @@ class MarkdownFormattingToolbar extends StatelessWidget {
     required IconData icon,
     VoidCallback? onPressed,
     bool selected = false,
-  }) => IconButton(
-    key: key,
-    tooltip: tooltip,
-    onPressed: onPressed,
-    constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-    padding: const EdgeInsets.all(6),
-    style: IconButton.styleFrom(
-      foregroundColor: AppColors.onSurface,
-      disabledForegroundColor: AppColors.onSurface.withValues(alpha: .3),
-      backgroundColor: selected
-          ? Colors.white.withValues(alpha: .07)
-          : Colors.transparent,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+  }) => Builder(
+    builder: (context) => IconButton(
+      key: key,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+      padding: const EdgeInsets.all(6),
+      style: IconButton.styleFrom(
+        foregroundColor: context.colors.onSurface,
+        disabledForegroundColor: context.colors.onSurface.withValues(alpha: .3),
+        backgroundColor: selected
+            ? context.colors.neutralInk.withValues(alpha: .07)
+            : Colors.transparent,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      icon: Icon(icon, size: 19),
     ),
-    icon: Icon(icon, size: 19),
   );
 }

@@ -1,7 +1,7 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:tasks_api/tasks_api.dart';
 
 class TaskDrag {
@@ -51,13 +51,13 @@ class TaskDraggable extends StatelessWidget {
     final dragFeedback =
         feedback ??
         Material(
-          color: AppColors.surfaceContainerHigh,
+          color: context.colors.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(12),
           child: Container(
             width: 220,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.primary),
+              border: Border.all(color: context.colors.primary),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
@@ -135,5 +135,5 @@ class _TaskDragGestureRecognizer extends ImmediateMultiDragGestureRecognizer {
   }
 }
 
-Color taskDropFill(Color background) =>
-    Color.alphaBlend(AppColors.primary.withValues(alpha: .12), background);
+Color taskDropFill(BuildContext context, Color background) =>
+    Color.alphaBlend(context.colors.primary.withValues(alpha: .12), background);

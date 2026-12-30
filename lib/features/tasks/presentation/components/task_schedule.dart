@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/header_glass.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:life_os/l10n/l10n.dart';
@@ -10,13 +10,18 @@ const taskListMaxWidth = 820.0;
 
 enum TaskSchedule {
   once(Color(0xFFCDBCB4), Icons.check_circle_outline),
-  fixed(AppColors.primaryContainer, Icons.schedule),
-  duration(AppColors.secondary, Icons.timer_outlined),
+  fixed(Color(0xFFFF5C00), Icons.schedule),
+  duration(Color(0xFFDCB8FF), Icons.timer_outlined),
   multi(Color(0xFF8BCAB7), Icons.event_available_outlined);
 
   const TaskSchedule(this.color, this.icon);
   final Color color;
   final IconData icon;
+  Color colorFor(BuildContext context) => switch (this) {
+    fixed => context.colors.primaryContainer,
+    duration => context.colors.secondary,
+    _ => context.colors.readableAccent(color),
+  };
 
   String label(BuildContext context) => switch (this) {
     once => context.l10n.taskTypeOnce,
@@ -112,9 +117,9 @@ class TaskScheduleFilters extends StatelessWidget {
                     ].join('   ·   '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      color: AppColors.onSurface,
+                      color: context.colors.onSurface,
                     ),
                   ),
                 ),
@@ -122,8 +127,8 @@ class TaskScheduleFilters extends StatelessWidget {
                 Expanded(
                   child: LinearProgressIndicator(
                     value: total == 0 ? 0 : done / total,
-                    color: AppColors.primaryContainer,
-                    backgroundColor: Colors.white12,
+                    color: context.colors.primaryContainer,
+                    backgroundColor: context.colors.neutralInk.withAlpha(0x1F),
                     minHeight: 4,
                     borderRadius: BorderRadius.circular(4),
                   ),
@@ -155,16 +160,20 @@ class TaskScheduleFilters extends StatelessWidget {
                                     ? enabled.length ==
                                           TaskSchedule.values.length
                                     : enabled.contains(kind))
-                                ? AppColors.primaryContainer
-                                : AppColors.borderGlass,
+                                ? context.colors.primaryContainer
+                                : context.colors.borderGlass,
                           ),
                         ),
                         color:
                             (kind == null
                                 ? enabled.length == TaskSchedule.values.length
                                 : enabled.contains(kind))
-                            ? const Color(0xED402317)
-                            : AppColors.surfaceContainer.withValues(alpha: .76),
+                            ? context.colors.surfaceContainerHigh.withValues(
+                                alpha: .76,
+                              )
+                            : context.colors.surfaceContainer.withValues(
+                                alpha: .76,
+                              ),
                         child: Semantics(
                           selected: (kind == null
                               ? enabled.length == TaskSchedule.values.length
@@ -185,7 +194,7 @@ class TaskScheduleFilters extends StatelessWidget {
                                     Icon(
                                       Icons.circle,
                                       size: 7,
-                                      color: kind.color,
+                                      color: kind.colorFor(context),
                                     ),
                                     const SizedBox(width: 7),
                                   ],
@@ -197,8 +206,8 @@ class TaskScheduleFilters extends StatelessWidget {
                                               ? enabled.length ==
                                                     TaskSchedule.values.length
                                               : enabled.contains(kind))
-                                          ? AppColors.primary
-                                          : AppColors.onSurface,
+                                          ? context.colors.primary
+                                          : context.colors.onSurface,
                                       fontSize: 13,
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -206,9 +215,9 @@ class TaskScheduleFilters extends StatelessWidget {
                                   const SizedBox(width: 7),
                                   Text(
                                     '${kind == null ? items.length : counts[kind] ?? 0}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
-                                      color: Colors.white60,
+                                      color: context.colors.mutedInk(0x99),
                                       fontFamily: 'JetBrainsMono',
                                     ),
                                   ),

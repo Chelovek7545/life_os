@@ -1,8 +1,9 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'sync_ui_style.dart';
 
 class SyncRadar extends StatefulWidget {
   const SyncRadar({
@@ -52,6 +53,7 @@ class _SyncRadarState extends State<SyncRadar>
       dimension: 112,
       child: CustomPaint(
         painter: _RadarPainter(
+          context.colors,
           _sweep,
           receiving: widget.receiving,
           deviceIds: widget.deviceIds,
@@ -62,8 +64,14 @@ class _SyncRadarState extends State<SyncRadar>
 }
 
 class _RadarPainter extends CustomPainter {
-  _RadarPainter(this.sweep, {required this.receiving, required this.deviceIds})
-    : super(repaint: sweep);
+  final AppPalette colors;
+
+  _RadarPainter(
+    this.colors,
+    this.sweep, {
+    required this.receiving,
+    required this.deviceIds,
+  }) : super(repaint: sweep);
 
   final Animation<double> sweep;
   final bool receiving;
@@ -75,7 +83,7 @@ class _RadarPainter extends CustomPainter {
     final radius = size.shortestSide / 2 - 4;
     if (radius <= 0) return;
     final rect = Rect.fromCircle(center: center, radius: radius);
-    final tint = SyncUi.peach;
+    final tint = colors.primary;
     final grid = Paint()
       ..color = tint.withValues(alpha: receiving ? .27 : .19)
       ..style = PaintingStyle.stroke;
@@ -129,6 +137,7 @@ class _RadarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RadarPainter oldDelegate) =>
+      oldDelegate.colors != colors ||
       sweep != oldDelegate.sweep ||
       receiving != oldDelegate.receiving ||
       !listEquals(deviceIds, oldDelegate.deviceIds);

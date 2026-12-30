@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:habits_api/habits_api.dart';
 import 'package:habits_plugin/habits_panels.dart'
@@ -29,7 +30,7 @@ class HabitCalendarMap extends StatelessWidget {
       children: [
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: habitPanelCard(radius: 18),
+          decoration: habitPanelCard(context, radius: 18),
           child: Row(
             children: [
               HabitIconBadge(
@@ -43,8 +44,8 @@ class HabitCalendarMap extends StatelessWidget {
                   habit.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.colors.neutralInk,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
@@ -126,15 +127,15 @@ class _HabitMonthGrid extends StatelessWidget {
             padding: const EdgeInsets.only(left: 6, bottom: 8),
             child: Text(
               monthLabel,
-              style: const TextStyle(
-                color: habitPanelLabel,
+              style: TextStyle(
+                color: habitPanelLabelFor(context),
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
           DecoratedBox(
-            decoration: habitPanelCard(radius: 18),
+            decoration: habitPanelCard(context, radius: 18),
             child: Material(
               type: MaterialType.transparency,
               child: Padding(
@@ -152,8 +153,8 @@ class _HabitMonthGrid extends StatelessWidget {
                             child: Text(
                               weekdays[day % DateTime.daysPerWeek],
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: habitPanelLabel,
+                              style: TextStyle(
+                                color: habitPanelLabelFor(context),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -205,7 +206,7 @@ class _HabitMonthGrid extends StatelessWidget {
     final completed = completedDateKeys.contains(dateKey);
     final ringColor = habit.schedule.isScheduledOn(date)
         ? accent.withValues(alpha: date.isAfter(today) ? .36 : .60)
-        : Colors.white24;
+        : context.colors.neutralInk.withAlpha(0x3D);
     final label = MaterialLocalizations.of(context).formatCompactDate(date);
 
     return Semantics(
@@ -228,7 +229,7 @@ class _HabitMonthGrid extends StatelessWidget {
                 color: completed ? accent : null,
                 border: Border.all(
                   color: isToday
-                      ? Colors.white
+                      ? context.colors.neutralInk
                       : completed
                       ? accent
                       : ringColor,

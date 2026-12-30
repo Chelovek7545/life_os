@@ -1,7 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/ui/app_dropdown_menu.dart';
@@ -17,12 +16,12 @@ class WorkspaceEditor {
     required this.label,
     required this.icon,
     required this.builder,
-    this.backgroundColor = AppColors.surfaceContainerLow,
+    this.backgroundColor,
   });
   final String id;
   final String label;
   final IconData icon;
-  final Color backgroundColor;
+  final Color? backgroundColor;
   final Widget Function(BuildContext, String paneId) builder;
 }
 
@@ -56,7 +55,7 @@ class WorkspaceScreen extends StatelessWidget {
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
                       key: const ValueKey('workspace-area-selector'),
-                      dropdownColor: AppMenuStyles.surface,
+                      dropdownColor: context.colors.surfaceContainerHigh,
                       borderRadius: AppMenuStyles.radius,
                       value: controller.selectedId,
                       isExpanded: true,
@@ -234,7 +233,8 @@ class WorkspaceScreen extends StatelessWidget {
             padding: EdgeInsets.all(AppSpacing.md),
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: editor.backgroundColor,
+              color:
+                  editor.backgroundColor ?? context.colors.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Column(
@@ -263,7 +263,8 @@ class WorkspaceScreen extends StatelessWidget {
                                   width: null,
                                   expandedInsets: EdgeInsets.zero,
                                   leadingIcon: Icon(editor.icon, size: 18),
-                                  inputDecorationTheme: AppButtonStyles
+                                  inputDecorationTheme: context
+                                      .buttons
                                       .baseInputDecoration
                                       .copyWith(
                                         isDense: true,
@@ -281,7 +282,7 @@ class WorkspaceScreen extends StatelessWidget {
                                       DropdownMenuEntry(
                                         value: editor.id,
                                         label: editor.label,
-                                        style: AppButtonStyles.baseButtonStyle
+                                        style: context.buttons.baseButtonStyle
                                             .copyWith(
                                               padding: WidgetStatePropertyAll(
                                                 EdgeInsets.all(AppSpacing.md),

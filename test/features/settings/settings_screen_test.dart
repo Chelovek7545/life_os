@@ -18,6 +18,7 @@ void main() {
     late AppPlugin plugin;
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
+      await SettingsService.themeModeStore.load();
       SettingsService.showLibraryObsidianVault.value = true;
       ui = PluginUiRegistry();
       vault = ObsidianVault();
@@ -48,6 +49,11 @@ void main() {
 
       expect(find.text('ОСНОВНЫЕ'), findsOneWidget);
       expect(find.text('ПРЕДПОЧТЕНИЯ'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('ИНТЕГРАЦИЯ С OBSIDIAN'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('ИНТЕГРАЦИЯ С OBSIDIAN'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('О СИСТЕМЕ'),
@@ -57,10 +63,11 @@ void main() {
       expect(find.text('О СИСТЕМЕ'), findsOneWidget);
     });
 
-    testWidgets('renders theme toggle', (tester) async {
+    testWidgets('renders theme selector', (tester) async {
       await tester.pumpWidget(app());
 
-      expect(find.text('Тёмная тема'), findsOneWidget);
+      expect(find.text('Тема оформления'), findsOneWidget);
+      expect(find.text('Тёмная'), findsOneWidget);
       expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
     });
 
@@ -93,6 +100,13 @@ void main() {
     testWidgets('renders obsidian vault path row', (tester) async {
       await tester.pumpWidget(app());
 
+      await tester.scrollUntilVisible(
+        find.text('Путь к хранилищу Obsidian (Vault)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('Путь к хранилищу Obsidian (Vault)'), findsOneWidget);
       final row = find.ancestor(
         of: find.text('Путь к хранилищу Obsidian (Vault)'),
@@ -121,6 +135,12 @@ void main() {
       'Obsidian path editor follows the language and keeps its draft',
       (tester) async {
         await tester.pumpWidget(app());
+        await tester.scrollUntilVisible(
+          find.text('Путь к хранилищу Obsidian (Vault)'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Путь к хранилищу Obsidian (Vault)'));
         await tester.pumpAndSettle();
         final field = find.byType(TextField);
@@ -176,6 +196,7 @@ void main() {
 
       expect(find.text('О программе'), findsOneWidget);
       expect(find.byIcon(Icons.info_outline), findsOneWidget);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('О программе'));
       await tester.pumpAndSettle();
       expect(find.text('0.2.5'), findsOneWidget);
@@ -257,6 +278,7 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+        await tester.pumpAndSettle();
         await tester.tap(toggle);
         await tester.pumpAndSettle();
         expect(SettingsService.showLibraryObsidianVault.value, isTrue);

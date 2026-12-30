@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:tasks_api/tasks_api.dart';
@@ -11,6 +15,31 @@ import '../support/test_app.dart';
 import 'today_composition_test.dart' show pumpStorage;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    // The cross-year picker header exceeds 390 dp with the test-only Ahem
+    // glyphs. Use the actual Material font for its date labels.
+    final config = File('.dart_tool/package_config.json').absolute;
+    final packages =
+        (jsonDecode(await config.readAsString())
+                as Map<String, dynamic>)['packages']
+            as List;
+    final flutter = packages.cast<Map<String, dynamic>>().singleWhere(
+      (package) => package['name'] == 'flutter',
+    );
+    final packageDirectory = Directory.fromUri(
+      config.uri.resolve(flutter['rootUri'] as String),
+    );
+    final font = File.fromUri(
+      packageDirectory.uri.resolve(
+        '../../bin/cache/artifacts/material_fonts/roboto-regular.ttf',
+      ),
+    );
+    await (FontLoader('Roboto')..addFont(
+          Future.value(ByteData.sublistView(await font.readAsBytes())),
+        ))
+        .load();
+  });
   testWidgets(
     'date period includes boundary days and overlapping tasks and resets on mobile',
     (tester) async {

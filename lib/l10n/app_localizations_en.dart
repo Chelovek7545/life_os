@@ -9,6 +9,66 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get themeSaveError =>
+      'Couldn\'t save the theme. The last saved theme has been restored.';
+
+  @override
+  String get appTheme => 'App theme';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeSystemHelp => 'Follow device settings';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get accentColor => 'Accent color';
+
+  @override
+  String get accentColorHelp =>
+      'Changes apply immediately and are saved. Interface shades adapt for readability.';
+
+  @override
+  String get accentCustomColor => 'Custom color';
+
+  @override
+  String get accentPreview => 'Preview';
+
+  @override
+  String get accentReset => 'Reset to orange';
+
+  @override
+  String get accentSaveError =>
+      'Couldn\'t save the color. The last saved color has been restored.';
+
+  @override
+  String get accentOrange => 'Orange';
+
+  @override
+  String get accentBlue => 'Blue';
+
+  @override
+  String get accentViolet => 'Violet';
+
+  @override
+  String get accentGreen => 'Green';
+
+  @override
+  String get accentCyan => 'Cyan';
+
+  @override
+  String get accentRose => 'Rose';
+
+  @override
+  String get accentAmber => 'Amber';
+
+  @override
   String get noteChooseNoteLink => 'Link to note';
 
   @override

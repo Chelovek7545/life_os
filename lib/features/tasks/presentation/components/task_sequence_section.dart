@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:projects_api/projects_api.dart';
@@ -95,7 +95,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.link_rounded, color: AppColors.primary),
+                  Icon(Icons.link_rounded, color: context.colors.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -117,7 +117,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
                     bottom: 24,
                     child: Container(
                       width: 1,
-                      color: AppColors.primary.withValues(alpha: .44),
+                      color: context.colors.primary.withValues(alpha: .44),
                     ),
                   ),
                   Column(
@@ -142,7 +142,9 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
                             alignment: AlignmentDirectional.centerStart,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: .11),
+                                color: context.colors.primary.withValues(
+                                  alpha: .11,
+                                ),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Padding(
@@ -152,8 +154,8 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
                                 ),
                                 child: Text(
                                   context.l10n.taskCurrent,
-                                  style: const TextStyle(
-                                    color: AppColors.primary,
+                                  style: TextStyle(
+                                    color: context.colors.primary,
                                     fontWeight: FontWeight.w600,
                                     fontSize: 12,
                                   ),
@@ -195,12 +197,14 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
         CircleAvatar(
           radius: 12,
           backgroundColor: current
-              ? AppColors.primary
-              : const Color(0xFF503B33),
+              ? context.colors.primary
+              : (context.colors.isDark
+                    ? const Color(0xFF503B33)
+                    : context.colors.inputBorderGlass),
           child: Icon(
             icon,
             size: current ? 8 : 15,
-            color: current ? AppColors.surface : AppColors.primary,
+            color: current ? context.colors.surface : context.colors.primary,
           ),
         ),
         const SizedBox(width: 8),
@@ -218,10 +222,10 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
   }) {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: AppColors.borderGlass),
+      side: BorderSide(color: context.colors.borderGlass),
     );
     return Material(
-      color: AppColors.surfaceBright,
+      color: context.colors.surfaceBright,
       shape: shape,
       clipBehavior: Clip.antiAlias,
       child: Row(
@@ -259,7 +263,7 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
                         title == null
                             ? Icons.add_rounded
                             : Icons.swap_horiz_rounded,
-                        color: AppColors.primary,
+                        color: context.colors.primary,
                         size: 20,
                       ),
                   ],
@@ -359,10 +363,10 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
   }
 
   TextStyle? get _sectionTitle => Theme.of(context).textTheme.titleMedium
-      ?.copyWith(color: AppColors.onSurface, fontWeight: FontWeight.w700);
+      ?.copyWith(color: context.colors.onSurface, fontWeight: FontWeight.w700);
 
   TextStyle? get _secondaryText => Theme.of(context).textTheme.bodySmall
-      ?.copyWith(color: AppColors.onSurface.withValues(alpha: .72));
+      ?.copyWith(color: context.colors.onSurface.withValues(alpha: .72));
 
   Widget _sequenceCard({required Key key, required Widget child}) => Container(
     key: key,
@@ -371,10 +375,13 @@ class _TaskSequenceSectionState extends State<TaskSequenceSection> {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [AppColors.surfaceBright, AppColors.surfaceContainerLow],
+        colors: [
+          context.colors.surfaceBright,
+          context.colors.surfaceContainerLow,
+        ],
       ),
       borderRadius: BorderRadius.circular(AppRadius.xl),
-      border: Border.all(color: AppColors.borderGlass),
+      border: Border.all(color: context.colors.borderGlass),
     ),
     child: child,
   );

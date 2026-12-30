@@ -1,6 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/settings_icon.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/lifegraph_logic.dart'
@@ -55,7 +54,7 @@ class CanvasDisplayMenu extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
               child: Text(
                 context.l10n.saveCanvasDisplaySettingsHelp,
-                style: AppTypography.bodySm.copyWith(fontSize: 12),
+                style: context.typography.bodySm.copyWith(fontSize: 12),
               ),
             ),
           ]),
@@ -79,7 +78,7 @@ class CanvasDisplayMenu extends StatelessWidget {
             height: 1,
             indent: 12,
             endIndent: 12,
-            color: AppColors.borderGlass,
+            color: context.colors.borderGlass,
           ),
           _slider(
             context,
@@ -133,7 +132,7 @@ class CanvasDisplayMenu extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
             child: Text(
               context.l10n.canvasExperimentalEngineHelp,
-              style: AppTypography.bodySm.copyWith(fontSize: 12),
+              style: context.typography.bodySm.copyWith(fontSize: 12),
             ),
           ),
           if (!value.experimentalEngine) ...[
@@ -148,7 +147,7 @@ class CanvasDisplayMenu extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
               child: Text(
                 context.l10n.canvasPassiveCardsHelp,
-                style: AppTypography.bodySm.copyWith(fontSize: 12),
+                style: context.typography.bodySm.copyWith(fontSize: 12),
               ),
             ),
           ],
@@ -203,16 +202,18 @@ class CanvasDisplayMenu extends StatelessWidget {
     ),
   );
 
-  Widget _group(List<Widget> children) => Material(
-    color: AppColors.surfaceGlass,
-    clipBehavior: Clip.antiAlias,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: AppColors.borderGlass),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
+  Widget _group(List<Widget> children) => Builder(
+    builder: (context) => Material(
+      color: context.colors.surfaceGlass,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: context.colors.borderGlass),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
     ),
   );
 
@@ -234,13 +235,13 @@ class CanvasDisplayMenu extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
+            Icon(icon, size: 18, color: context.colors.onSurfaceVariant),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 title,
-                style: AppTypography.bodySm.copyWith(
-                  color: AppColors.onSurface,
+                style: context.typography.bodySm.copyWith(
+                  color: context.colors.onSurface,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -252,16 +253,16 @@ class CanvasDisplayMenu extends StatelessWidget {
             padding: const EdgeInsets.only(left: 28, top: 4),
             child: Text(
               help,
-              style: AppTypography.bodySm.copyWith(fontSize: 12),
+              style: context.typography.bodySm.copyWith(fontSize: 12),
             ),
           ),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             trackHeight: 3,
-            activeTrackColor: AppColors.primary,
-            inactiveTrackColor: AppColors.borderGlass,
-            thumbColor: AppColors.primary,
-            overlayColor: AppColors.primary.withValues(alpha: .1),
+            activeTrackColor: context.colors.primary,
+            inactiveTrackColor: context.colors.borderGlass,
+            thumbColor: context.colors.primary,
+            overlayColor: context.colors.primary.withValues(alpha: .1),
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
           ),
           child: Slider(
@@ -284,24 +285,26 @@ class CanvasDisplayMenu extends StatelessWidget {
     String title,
     bool enabled,
     ValueChanged<bool> onChanged,
-  ) => SwitchListTile(
-    key: ValueKey('canvas-display-$id'),
-    secondary: Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
-    title: Text(
-      title,
-      style: AppTypography.bodySm.copyWith(
-        color: AppColors.onSurface,
-        fontSize: 13,
+  ) => Builder(
+    builder: (context) => SwitchListTile(
+      key: ValueKey('canvas-display-$id'),
+      secondary: Icon(icon, size: 18, color: context.colors.onSurfaceVariant),
+      title: Text(
+        title,
+        style: context.typography.bodySm.copyWith(
+          color: context.colors.onSurface,
+          fontSize: 13,
+        ),
       ),
+      value: enabled,
+      onChanged: onChanged,
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      visualDensity: VisualDensity.compact,
+      activeThumbColor: context.colors.primary,
+      activeTrackColor: context.colors.primary.withValues(alpha: .3),
+      inactiveTrackColor: context.colors.inputGlass,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
-    value: enabled,
-    onChanged: onChanged,
-    dense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-    visualDensity: VisualDensity.compact,
-    activeThumbColor: AppColors.primary,
-    activeTrackColor: AppColors.primary.withValues(alpha: .3),
-    inactiveTrackColor: AppColors.inputGlass,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
   );
 }

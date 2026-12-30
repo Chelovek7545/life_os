@@ -1,7 +1,7 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/core/utils/color_format.dart';
 import 'package:tasks_api/tasks_api.dart' show Task;
@@ -56,7 +56,7 @@ class _MiniTaskFormState extends State<MiniTaskForm> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return GlassPanel(
-      color: AppColors.surface.withValues(alpha: 0.4),
+      color: context.colors.surface.withValues(alpha: 0.4),
       blurLevel: 20,
       borderRadius: 16,
       padding: const EdgeInsets.all(12),
@@ -92,13 +92,13 @@ class _MiniTaskFormState extends State<MiniTaskForm> {
                   hintText: l10n.chooseProject,
                   width: widget.width,
                   textStyle: Theme.of(context).textTheme.bodySmall,
-                  trailingIcon: const Icon(
+                  trailingIcon: Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    color: AppColors.primary,
+                    color: context.colors.primary,
                   ),
-                  selectedTrailingIcon: const Icon(
+                  selectedTrailingIcon: Icon(
                     Icons.keyboard_arrow_up_rounded,
-                    color: AppColors.primary,
+                    color: context.colors.primary,
                   ),
                   inputDecorationTheme: InputDecorationTheme(
                     isDense: true,

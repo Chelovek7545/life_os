@@ -818,7 +818,9 @@ class GraphCardPainter extends CustomPainter with ChangeNotifier {
         Color.lerp(accent, Colors.white, .18 * plusHover)!,
         Icons.add,
         17,
-        const Color(0xFF08161B),
+        palette.foregroundOnAccent(
+          Color.lerp(accent, Colors.white, .18 * plusHover)!,
+        ),
         border: palette.surfaceDim,
         width: 3,
         shadow: const BoxShadow(
@@ -836,7 +838,9 @@ class GraphCardPainter extends CustomPainter with ChangeNotifier {
         Color.lerp(palette.surfaceContainerHigh, state.accent, collapse)!,
         state.collapsed ? Icons.chevron_right : Icons.expand_more,
         14,
-        state.collapsed ? const Color(0xFF08161B) : palette.onSurface,
+        state.collapsed
+            ? palette.foregroundOnAccent(state.accent)
+            : palette.onSurface,
         border: palette.surfaceContainer,
         width: 2.5,
         shadow: const BoxShadow(

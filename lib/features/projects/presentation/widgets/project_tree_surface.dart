@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 class ProjectTreeSurface extends StatefulWidget {
   const ProjectTreeSurface({
@@ -35,18 +35,21 @@ class _ProjectTreeSurfaceState extends State<ProjectTreeSurface> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: widget.muted
-              ? [AppColors.surfaceContainerLow, AppColors.surface]
-              : [AppColors.surfaceBright, AppColors.surfaceContainerLow],
+              ? [context.colors.surfaceContainerLow, context.colors.surface]
+              : [
+                  context.colors.surfaceBright,
+                  context.colors.surfaceContainerLow,
+                ],
         ),
         border: Border.all(
           color: active
-              ? AppColors.primary.withValues(alpha: .42)
-              : AppColors.inputBorderGlass,
+              ? context.colors.primary.withValues(alpha: .42)
+              : context.colors.inputBorderGlass,
         ),
         boxShadow: [
           if (active)
             BoxShadow(
-              color: AppColors.primaryContainer.withValues(alpha: .14),
+              color: context.colors.primaryContainer.withValues(alpha: .14),
               blurRadius: 20,
               spreadRadius: -7,
             ),
@@ -60,8 +63,8 @@ class _ProjectTreeSurfaceState extends State<ProjectTreeSurface> {
           onTap: widget.onTap,
           onHover: (value) => setState(() => _hovered = value),
           onFocusChange: (value) => setState(() => _focused = value),
-          hoverColor: AppColors.primary.withValues(alpha: .04),
-          focusColor: AppColors.primary.withValues(alpha: .08),
+          hoverColor: context.colors.primary.withValues(alpha: .04),
+          focusColor: context.colors.primary.withValues(alpha: .08),
           child: Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
             child: widget.child,

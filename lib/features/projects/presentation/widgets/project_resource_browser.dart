@@ -1,9 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/core/ui/canvas_attachment_preview.dart';
 import 'package:life_os/features/lifegraph/presentation/widgets/canvas_visuals.dart'
@@ -181,9 +181,9 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                AppColors.surface.withValues(alpha: .45),
-                                AppColors.surface.withValues(alpha: .72),
-                                AppColors.surface.withValues(alpha: 0),
+                                context.colors.surface.withValues(alpha: .45),
+                                context.colors.surface.withValues(alpha: .72),
+                                context.colors.surface.withValues(alpha: 0),
                               ],
                               stops: const [0, .65, 1],
                             ),
@@ -268,7 +268,7 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
     ],
   );
   Widget _sidebar() => Container(
-    decoration: _surface(24),
+    decoration: _surface(context, 24),
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
     child: ListView(
       children: [
@@ -277,16 +277,16 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
         if (_tags.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
-            child: Divider(height: 1, color: AppColors.borderGlass),
+            child: Divider(height: 1, color: context.colors.borderGlass),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.sell_outlined,
                   size: 19,
-                  color: AppColors.onSurfaceVariant,
+                  color: context.colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 12),
                 Text(
@@ -309,7 +309,7 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
                   ),
                   Text(
                     '${widget.items.where((r) => r.tags.contains(tag)).length}',
-                    style: _muted,
+                    style: _muted(context),
                   ),
                 ],
               ),
@@ -321,13 +321,13 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
 
   Widget _navRow(_Category c) => Material(
     color: _category == c
-        ? AppColors.primary.withValues(alpha: .13)
+        ? context.colors.primary.withValues(alpha: .13)
         : Colors.transparent,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
       side: BorderSide(
         color: _category == c
-            ? AppColors.primary.withValues(alpha: .22)
+            ? context.colors.primary.withValues(alpha: .22)
             : Colors.transparent,
       ),
     ),
@@ -338,13 +338,17 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
         child: Row(
           children: [
-            Icon(_categoryIcon(c), size: 21, color: AppColors.onSurfaceVariant),
+            Icon(
+              _categoryIcon(c),
+              size: 21,
+              color: context.colors.onSurfaceVariant,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(_label(c), style: const TextStyle(fontSize: 13)),
             ),
             const SizedBox(width: 4),
-            Text('${_count(c)}', style: _muted),
+            Text('${_count(c)}', style: _muted(context)),
           ],
         ),
       ),
@@ -358,14 +362,14 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
     IconData? icon,
   }) => Material(
     color: selected
-        ? AppColors.primary.withValues(alpha: .12)
-        : AppColors.surfaceGlass,
+        ? context.colors.primary.withValues(alpha: .12)
+        : context.colors.surfaceGlass,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
       side: BorderSide(
         color: selected
-            ? AppColors.primary.withValues(alpha: .3)
-            : AppColors.borderGlass,
+            ? context.colors.primary.withValues(alpha: .3)
+            : context.colors.borderGlass,
       ),
     ),
     child: InkWell(
@@ -377,7 +381,7 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 16, color: AppColors.onSurfaceVariant),
+              Icon(icon, size: 16, color: context.colors.onSurfaceVariant),
               const SizedBox(width: 8),
             ],
             Flexible(
@@ -387,7 +391,9 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
-                  color: selected ? AppColors.primary : AppColors.onSurface,
+                  color: selected
+                      ? context.colors.primary
+                      : context.colors.onSurface,
                 ),
               ),
             ),
@@ -411,7 +417,7 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
           Container(
             width: 44,
             height: 44,
-            decoration: _surface(12),
+            decoration: _surface(context, 12),
             child: IconButton(
               key: const ValueKey('resources.sidebar.toggle'),
               tooltip: _showSidebar
@@ -422,7 +428,7 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
                 _showSidebar ? Icons.menu_open : Icons.view_sidebar_outlined,
                 size: 20,
               ),
-              color: AppColors.onSurfaceVariant,
+              color: context.colors.onSurfaceVariant,
             ),
           ),
           const SizedBox(width: 8),
@@ -433,24 +439,28 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
                 decoration: InputDecoration(
                   hintText: context.l10n.resourceSearch,
                   isDense: true,
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     Icons.search,
                     size: 21,
-                    color: AppColors.onSurfaceVariant,
+                    color: context.colors.onSurfaceVariant,
                   ),
                   filled: true,
-                  fillColor: AppColors.surfaceBright.withValues(alpha: .64),
+                  fillColor: context.colors.surfaceBright.withValues(
+                    alpha: .64,
+                  ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 14,
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: AppColors.inputBorderGlass),
+                    borderSide: BorderSide(
+                      color: context.colors.inputBorderGlass,
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.primary),
+                    borderSide: BorderSide(color: context.colors.primary),
                   ),
                 ),
                 style: const TextStyle(fontSize: 14),
@@ -489,7 +499,7 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
     enabled: !widget.busy,
     tooltip: context.l10n.resourceAddFile,
     onSelected: (action) => widget.onAction(action),
-    color: AppColors.surfaceContainer,
+    color: context.colors.surfaceContainer,
     surfaceTintColor: Colors.transparent,
     elevation: 10,
     menuPadding: const EdgeInsets.all(6),
@@ -497,7 +507,7 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
     offset: const Offset(0, 8),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: AppColors.borderGlass),
+      side: BorderSide(color: context.colors.borderGlass),
     ),
     itemBuilder: (_) => [
       _addMenuItem(
@@ -538,14 +548,22 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
       height: 46,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        gradient: const LinearGradient(
-          colors: [Color(0xFFDDA271), Color(0xFFB8734B)],
+        gradient: LinearGradient(
+          colors: context.colors.usesOriginalDarkAccent
+              ? const [Color(0xFFDDA271), Color(0xFFB8734B)]
+              : context.colors.vibrantGradient.colors,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(color: AppColors.primary.withValues(alpha: .4)),
+        border: Border.all(color: context.colors.primary.withValues(alpha: .4)),
       ),
-      child: const Icon(Icons.add, color: AppColors.surfaceDim, size: 25),
+      child: Icon(
+        Icons.add,
+        color: context.colors.usesOriginalDarkAccent
+            ? context.colors.surfaceDim
+            : context.colors.onAccentFill,
+        size: 25,
+      ),
     ),
   );
 
@@ -557,12 +575,12 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
     value: value,
     child: Row(
       children: [
-        Icon(icon, size: 20, color: AppColors.onSurfaceVariant),
+        Icon(icon, size: 20, color: context.colors.onSurfaceVariant),
         const SizedBox(width: 12),
         Flexible(
           child: Text(
             label,
-            style: const TextStyle(fontSize: 13, color: AppColors.onSurface),
+            style: TextStyle(fontSize: 13, color: context.colors.onSurface),
           ),
         ),
       ],
@@ -587,10 +605,10 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
                 padding: const EdgeInsets.fromLTRB(2, 22, 2, 12),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.push_pin_outlined,
                       size: 19,
-                      color: AppColors.onSurfaceVariant,
+                      color: context.colors.onSurfaceVariant,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -632,7 +650,7 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
                     ),
                   ),
                 ),
-                Text('${items.length}', style: _muted),
+                Text('${items.length}', style: _muted(context)),
               ],
             ),
           ),
@@ -649,7 +667,9 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
                     Icon(
                       _categoryIcon(_category),
                       size: 36,
-                      color: AppColors.onSurfaceVariant.withValues(alpha: .5),
+                      color: context.colors.onSurfaceVariant.withValues(
+                        alpha: .5,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -657,7 +677,7 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
                           ? context.l10n.projectNoResources
                           : context.l10n.resourceNoMatches,
                       textAlign: TextAlign.center,
-                      style: _muted,
+                      style: _muted(context),
                     ),
                   ],
                 ),
@@ -717,12 +737,19 @@ class _ProjectResourceBrowserState extends State<ProjectResourceBrowser> {
   }
 }
 
-const _muted = TextStyle(fontSize: 12, color: Color(0xFFA8A09D));
-BoxDecoration _surface(double radius) => BoxDecoration(
+TextStyle _muted(BuildContext context) => TextStyle(
+  fontSize: 12,
+  color: context.colors.isDark
+      ? const Color(0xFFA8A09D)
+      : context.colors.onSurfaceVariant,
+);
+BoxDecoration _surface(BuildContext context, double radius) => BoxDecoration(
   borderRadius: BorderRadius.circular(radius),
-  border: Border.all(color: AppColors.borderGlass),
-  gradient: const LinearGradient(
-    colors: [Color(0xFF211F1F), Color(0xFF171616)],
+  border: Border.all(color: context.colors.borderGlass),
+  gradient: LinearGradient(
+    colors: context.colors.isDark
+        ? const [Color(0xFF211F1F), Color(0xFF171616)]
+        : [context.colors.surface, context.colors.surfaceContainerLow],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   ),
@@ -783,28 +810,28 @@ class _ResourceCardState extends State<_ResourceCard> {
       child: Icon(
         widget.icon,
         size: 38,
-        color: AppColors.onSurfaceVariant.withValues(alpha: .65),
+        color: context.colors.onSurfaceVariant.withValues(alpha: .65),
       ),
     );
   }
 
   Widget _menu(BuildContext context) => PopupMenuButton<String>(
     enabled: !widget.busy,
-    color: AppColors.surfaceContainer,
+    color: context.colors.surfaceContainer,
     surfaceTintColor: Colors.transparent,
     elevation: 10,
     menuPadding: const EdgeInsets.all(6),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: AppColors.borderGlass),
+      side: BorderSide(color: context.colors.borderGlass),
     ),
     position: PopupMenuPosition.under,
     onSelected: widget.onAction,
     tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
-    icon: const Icon(
+    icon: Icon(
       Icons.more_vert,
       size: 20,
-      color: AppColors.onSurfaceVariant,
+      color: context.colors.onSurfaceVariant,
     ),
     itemBuilder: (_) => [
       PopupMenuItem(
@@ -846,8 +873,10 @@ class _ResourceCardState extends State<_ResourceCard> {
             icon,
             size: 19,
             color: destructive
-                ? const Color(0xFFED857A)
-                : AppColors.onSurfaceVariant,
+                ? (context.colors.isDark
+                      ? const Color(0xFFED857A)
+                      : Theme.of(context).colorScheme.error)
+                : context.colors.onSurfaceVariant,
           ),
           const SizedBox(width: 12),
           Flexible(
@@ -856,8 +885,10 @@ class _ResourceCardState extends State<_ResourceCard> {
               style: TextStyle(
                 fontSize: 13,
                 color: destructive
-                    ? const Color(0xFFED857A)
-                    : AppColors.onSurface,
+                    ? (context.colors.isDark
+                          ? const Color(0xFFED857A)
+                          : Theme.of(context).colorScheme.error)
+                    : context.colors.onSurface,
               ),
             ),
           ),
@@ -880,14 +911,14 @@ class _ResourceCardState extends State<_ResourceCard> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: AppColors.secondary.withValues(alpha: .12),
+            color: context.colors.secondary.withValues(alpha: .12),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             '# $tag',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10, color: AppColors.secondary),
+            style: TextStyle(fontSize: 10, color: context.colors.secondary),
           ),
         ),
     ],
@@ -900,11 +931,11 @@ class _ResourceCardState extends State<_ResourceCard> {
       r.title,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 14,
         height: 1.25,
         fontWeight: FontWeight.w600,
-        color: AppColors.onSurface,
+        color: context.colors.onSurface,
       ),
     );
     return MouseRegion(
@@ -912,13 +943,13 @@ class _ResourceCardState extends State<_ResourceCard> {
       onExit: (_) => setState(() => _hover = false),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        decoration: _surface(16).copyWith(border: null),
+        decoration: _surface(context, 16).copyWith(border: null),
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: _hover
-                ? AppColors.primary.withValues(alpha: .35)
-                : AppColors.borderGlass,
+                ? context.colors.primary.withValues(alpha: .35)
+                : context.colors.borderGlass,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -959,18 +990,18 @@ class _ResourceCardState extends State<_ResourceCard> {
                                 _metadata(context),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: _muted,
+                                style: _muted(context),
                               ),
                             ],
                           ),
                         ),
                         if (widget.pinned)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(left: 6),
                             child: Icon(
                               Icons.push_pin,
                               size: 15,
-                              color: AppColors.primary,
+                              color: context.colors.primary,
                             ),
                           ),
                         _menu(context),
@@ -993,18 +1024,18 @@ class _ResourceCardState extends State<_ResourceCard> {
                                 child: Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: AppColors.surface.withValues(
+                                    color: context.colors.surface.withValues(
                                       alpha: .8,
                                     ),
                                     borderRadius: BorderRadius.circular(9),
                                     border: Border.all(
-                                      color: AppColors.borderGlass,
+                                      color: context.colors.borderGlass,
                                     ),
                                   ),
                                   child: Icon(
                                     widget.icon,
                                     size: 18,
-                                    color: AppColors.onSurface,
+                                    color: context.colors.onSurface,
                                   ),
                                 ),
                               ),
@@ -1025,8 +1056,10 @@ class _ResourceCardState extends State<_ResourceCard> {
                                 widget.icon,
                                 size: 26,
                                 color: r.path.toLowerCase().endsWith('.pdf')
-                                    ? const Color(0xFFED857A)
-                                    : AppColors.onSurfaceVariant,
+                                    ? (context.colors.isDark
+                                          ? const Color(0xFFED857A)
+                                          : Theme.of(context).colorScheme.error)
+                                    : context.colors.onSurfaceVariant,
                               ),
                               const Spacer(),
                               _menu(context),
@@ -1053,7 +1086,9 @@ class _ResourceCardState extends State<_ResourceCard> {
                                     r.previewText!.trim(),
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
-                                    style: _muted.copyWith(height: 1.45),
+                                    style: _muted(
+                                      context,
+                                    ).copyWith(height: 1.45),
                                   ),
                                 ),
                               ],
@@ -1065,7 +1100,7 @@ class _ResourceCardState extends State<_ResourceCard> {
                                       _metadata(context),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: _muted,
+                                      style: _muted(context),
                                     ),
                                   ),
                                   if (widget.pinned)
@@ -1075,12 +1110,12 @@ class _ResourceCardState extends State<_ResourceCard> {
                                         onTap: widget.busy
                                             ? null
                                             : () => widget.onAction('pin'),
-                                        child: const Padding(
+                                        child: Padding(
                                           padding: EdgeInsets.only(left: 8),
                                           child: Icon(
                                             Icons.push_pin,
                                             size: 17,
-                                            color: AppColors.primary,
+                                            color: context.colors.primary,
                                           ),
                                         ),
                                       ),

@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -12,9 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:path/path.dart' as p;
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'markdown_note_rename_dialog.dart';
 import 'markdown_folder_dialog.dart';
@@ -23,41 +22,59 @@ import 'resource_card.dart';
 
 part 'resource_library_browser.dart';
 
-const _accent = AppColors.primaryContainer;
-const _ink = Color(0xFFF4F3F2);
-const _muted = Color(0xFFB5B2B2);
+Color _ink(BuildContext context) =>
+    context.colors.isDark ? const Color(0xFFF4F3F2) : context.colors.onSurface;
+Color _muted(BuildContext context) => context.colors.isDark
+    ? const Color(0xFFB5B2B2)
+    : context.colors.onSurfaceVariant;
 
-BoxDecoration _tileDecoration(bool highlighted) => BoxDecoration(
-  borderRadius: BorderRadius.circular(24),
-  border: Border.all(
-    color: highlighted ? _accent : Colors.white.withValues(alpha: .065),
-    width: highlighted ? 1.2 : 1,
-  ),
-  gradient: LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: highlighted
-        ? [
-            const Color(0xFF512A1C),
-            const Color(0xFF171719),
-            const Color(0xFF121214),
-          ]
-        : [
-            const Color(0xFF242324),
-            const Color(0xFF19191B),
-            const Color(0xFF121214),
-          ],
-  ),
-  boxShadow: [
-    BoxShadow(
-      color: highlighted
-          ? _accent.withValues(alpha: .1)
-          : Colors.black.withValues(alpha: .1),
-      blurRadius: 20,
-      offset: const Offset(0, 6),
-    ),
-  ],
-);
+BoxDecoration _tileDecoration(BuildContext context, bool highlighted) =>
+    BoxDecoration(
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(
+        color: highlighted
+            ? context.colors.primaryContainer
+            : context.colors.neutralInk.withValues(alpha: .065),
+        width: highlighted ? 1.2 : 1,
+      ),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors:
+            (!context.colors.isDark ||
+                (highlighted && !context.colors.usesOriginalDarkAccent))
+            ? [
+                Color.alphaBlend(
+                  context.colors.primaryContainer.withValues(
+                    alpha: highlighted ? .10 : .025,
+                  ),
+                  context.colors.surface,
+                ),
+                context.colors.surfaceContainerLow,
+                context.colors.surface,
+              ]
+            : highlighted
+            ? [
+                const Color(0xFF512A1C),
+                const Color(0xFF171719),
+                const Color(0xFF121214),
+              ]
+            : [
+                const Color(0xFF242324),
+                const Color(0xFF19191B),
+                const Color(0xFF121214),
+              ],
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: highlighted
+              ? context.colors.primaryContainer.withValues(alpha: .1)
+              : Colors.black.withValues(alpha: .1),
+          blurRadius: 20,
+          offset: const Offset(0, 6),
+        ),
+      ],
+    );
 
 class MarkdownNotesPanel extends StatefulWidget {
   const MarkdownNotesPanel({
@@ -320,8 +337,10 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
               : () => _openFolder(path);
           final style = accepting
               ? TextButton.styleFrom(
-                  backgroundColor: _accent.withValues(alpha: .16),
-                  foregroundColor: _accent,
+                  backgroundColor: context.colors.accentFill.withValues(
+                    alpha: .16,
+                  ),
+                  foregroundColor: context.colors.primaryContainer,
                 )
               : null;
           return root
@@ -585,15 +604,19 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
         final padding = roomy ? 24.0 : 16.0;
         final title = Row(
           children: [
-            const Icon(Icons.edit_square, size: 22, color: _accent),
+            Icon(
+              Icons.edit_square,
+              size: 22,
+              color: context.colors.primaryContainer,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 widget.libraryItems == null
                     ? context.l10n.graphMarkdownNotes
                     : context.l10n.resourceNotes,
-                style: AppTypography.bodyMd.copyWith(
-                  color: _ink,
+                style: context.typography.bodyMd.copyWith(
+                  color: _ink(context),
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
                   height: 1.3,
@@ -606,13 +629,13 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
           key: const ValueKey('markdown-search'),
           controller: _search,
           onChanged: (_) => setState(() {}),
-          style: AppTypography.bodySm.copyWith(color: _ink),
+          style: context.typography.bodySm.copyWith(color: _ink(context)),
           decoration: InputDecoration(
             hintText: widget.libraryItems == null
                 ? context.l10n.searchNotesHint
                 : context.l10n.librarySearchHint,
-            hintStyle: const TextStyle(color: _muted),
-            prefixIcon: const Icon(Icons.search, color: _muted, size: 22),
+            hintStyle: TextStyle(color: _muted(context)),
+            prefixIcon: Icon(Icons.search, color: _muted(context), size: 22),
             suffixIcon: query.isEmpty
                 ? null
                 : IconButton(
@@ -625,18 +648,24 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                   ),
             isDense: true,
             filled: true,
-            fillColor: Colors.black.withValues(alpha: .16),
+            fillColor: context.colors.isDark
+                ? Colors.black.withValues(alpha: .16)
+                : context.colors.inputGlass,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 14,
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(28),
-              borderSide: const BorderSide(color: Color(0xFF3A3838)),
+              borderSide: BorderSide(
+                color: context.colors.isDark
+                    ? const Color(0xFF3A3838)
+                    : context.colors.inputBorderGlass,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(28),
-              borderSide: const BorderSide(color: _accent),
+              borderSide: BorderSide(color: context.colors.primaryContainer),
             ),
           ),
         );
@@ -649,21 +678,32 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: widget.onCreate == null
+                colors: !context.colors.usesOriginalDarkAccent
+                    ? (widget.onCreate == null
+                          ? [
+                              context.colors.surfaceContainerHigh,
+                              context.colors.surfaceContainer,
+                            ]
+                          : context.colors.vibrantGradient.colors)
+                    : widget.onCreate == null
                     ? [const Color(0xFF353232), const Color(0xFF242222)]
                     : [const Color(0xFFFF720B), const Color(0xFFAF3900)],
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: widget.onCreate == null
-                    ? const Color(0xFF454141)
-                    : _accent,
+                    ? (context.colors.isDark
+                          ? const Color(0xFF454141)
+                          : context.colors.borderGlass)
+                    : context.colors.primaryContainer,
               ),
               boxShadow: widget.onCreate == null
                   ? []
                   : [
                       BoxShadow(
-                        color: _accent.withValues(alpha: .2),
+                        color: context.colors.primaryContainer.withValues(
+                          alpha: .2,
+                        ),
                         blurRadius: 18,
                         spreadRadius: 1,
                       ),
@@ -679,7 +719,12 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                     : _create,
                 icon: Icon(
                   Icons.add,
-                  color: _ink.withValues(alpha: _creating ? .5 : 1),
+                  color:
+                      (context.colors.usesOriginalDarkAccent ||
+                                  widget.onCreate == null
+                              ? _ink(context)
+                              : context.colors.onAccentFill)
+                          .withValues(alpha: _creating ? .5 : 1),
                   size: 27,
                 ),
               ),
@@ -691,12 +736,19 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
           padding: EdgeInsets.all(padding),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF171616), Color(0xFF0D0D0E)],
+              colors: context.colors.isDark
+                  ? const [Color(0xFF171616), Color(0xFF0D0D0E)]
+                  : [
+                      context.colors.surface,
+                      context.colors.surfaceContainerLow,
+                    ],
             ),
-            border: Border.all(color: Colors.white.withValues(alpha: .08)),
+            border: Border.all(
+              color: context.colors.neutralInk.withValues(alpha: .08),
+            ),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: .16),
@@ -719,9 +771,9 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                       IconButton(
                         tooltip: context.l10n.newNotesFolder,
                         onPressed: _createFolder,
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.create_new_folder_outlined,
-                          color: _muted,
+                          color: _muted(context),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -738,9 +790,9 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                       IconButton(
                         tooltip: context.l10n.newNotesFolder,
                         onPressed: _createFolder,
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.create_new_folder_outlined,
-                          color: _muted,
+                          color: _muted(context),
                         ),
                       ),
                     create,
@@ -756,8 +808,8 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                         : AndroidGraphFiles.displayPath(_currentDirectory),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodySm.copyWith(
-                      color: _muted,
+                    style: context.typography.bodySm.copyWith(
+                      color: _muted(context),
                       fontSize: 12,
                     ),
                   ),
@@ -784,10 +836,10 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                                   ),
                                 )
                                 .indexed) ...[
-                          const Icon(
+                          Icon(
                             Icons.chevron_right,
                             size: 16,
-                            color: _muted,
+                            color: _muted(context),
                           ),
                           _folderBreadcrumb(
                             p.joinAll([
@@ -845,7 +897,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                 padding: const EdgeInsets.symmetric(vertical: 22),
                 child: Divider(
                   height: 1,
-                  color: Colors.white.withValues(alpha: .08),
+                  color: context.colors.neutralInk.withValues(alpha: .08),
                 ),
               ),
               if (widget.state.error != null)
@@ -869,10 +921,12 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                   ),
                 ),
               if (widget.state.isLoading && entries.isEmpty)
-                const SizedBox(
+                SizedBox(
                   height: 260,
                   child: Center(
-                    child: CircularProgressIndicator(color: _accent),
+                    child: CircularProgressIndicator(
+                      color: context.colors.primaryContainer,
+                    ),
                   ),
                 )
               else if (entries.isEmpty)
@@ -886,7 +940,7 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                           query.isEmpty
                               ? Icons.note_alt_outlined
                               : Icons.search_off,
-                          color: _muted,
+                          color: _muted(context),
                           size: 36,
                         ),
                         const SizedBox(height: 14),
@@ -896,8 +950,8 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                               : query.isEmpty
                               ? context.l10n.noMarkdownNotes
                               : context.l10n.nothingFound,
-                          style: const TextStyle(
-                            color: _ink,
+                          style: TextStyle(
+                            color: _ink(context),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -908,8 +962,8 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
                                 ? context.l10n.noMarkdownNotesHelp
                                 : context.l10n.searchMarkdownAgainHelp,
                             textAlign: TextAlign.center,
-                            style: AppTypography.bodySm.copyWith(
-                              color: _muted,
+                            style: context.typography.bodySm.copyWith(
+                              color: _muted(context),
                               fontSize: 12,
                             ),
                           ),
@@ -1134,10 +1188,10 @@ class _MarkdownNotesPanelState extends State<MarkdownNotesPanel> {
         TextButton.icon(
           key: const ValueKey('notes.filters-reset'),
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.onSurfaceVariant,
+            foregroundColor: context.colors.onSurfaceVariant,
             minimumSize: const Size(0, 40),
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            textStyle: AppTypography.bodySm.copyWith(fontSize: 12),
+            textStyle: context.typography.bodySm.copyWith(fontSize: 12),
             shape: const StadiumBorder(),
           ),
           icon: const Icon(Icons.restart_alt, size: 16),
@@ -1177,10 +1231,10 @@ class _NotePropertyFilter extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = value != null;
     final caption = options[value] ?? allLabel;
-    final color = active ? AppColors.primary : AppColors.onSurface;
+    final color = active ? context.colors.primary : context.colors.onSurface;
     final entries = options.entries.toList();
     final menuWidth = math.min(320.0, MediaQuery.sizeOf(context).width - 32);
-    final textStyle = AppTypography.bodySm.copyWith(
+    final textStyle = context.typography.bodySm.copyWith(
       color: color,
       fontSize: 13,
       fontWeight: FontWeight.w500,
@@ -1189,16 +1243,16 @@ class _NotePropertyFilter extends StatelessWidget {
     final control = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: PopupMenuTheme(
-        data: AppMenuStyles.popup,
+        data: AppMenuStyles.popupFor(context.colors),
         child: Material(
           color: active
-              ? AppColors.primary.withValues(alpha: .08)
-              : AppColors.surfaceBright.withValues(alpha: glass ? .72 : 1),
+              ? context.colors.primary.withValues(alpha: .08)
+              : context.colors.surfaceBright.withValues(alpha: glass ? .72 : 1),
           shape: StadiumBorder(
             side: BorderSide(
               color: active
-                  ? AppColors.primary.withValues(alpha: .35)
-                  : AppColors.inputBorderGlass,
+                  ? context.colors.primary.withValues(alpha: .35)
+                  : context.colors.inputBorderGlass,
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -1213,10 +1267,15 @@ class _NotePropertyFilter extends StatelessWidget {
             onSelected: (index) =>
                 onChanged(index < 0 ? null : entries[index].key),
             itemBuilder: (_) => [
-              _item(-1, allLabel, selected: !active, all: true),
+              _item(context, -1, allLabel, selected: !active, all: true),
               const PopupMenuDivider(height: 8),
               for (final (index, entry) in entries.indexed)
-                _item(index, entry.value, selected: entry.key == value),
+                _item(
+                  context,
+                  index,
+                  entry.value,
+                  selected: entry.key == value,
+                ),
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1246,6 +1305,7 @@ class _NotePropertyFilter extends StatelessWidget {
   }
 
   PopupMenuItem<int> _item(
+    BuildContext context,
     int index,
     String caption, {
     required bool selected,
@@ -1256,7 +1316,7 @@ class _NotePropertyFilter extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
-        color: selected ? AppColors.primary.withValues(alpha: .08) : null,
+        color: selected ? context.colors.primary.withValues(alpha: .08) : null,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -1264,7 +1324,9 @@ class _NotePropertyFilter extends StatelessWidget {
           Icon(
             all ? Icons.filter_alt_off_outlined : icon,
             size: 17,
-            color: selected ? AppColors.primary : AppColors.onSurfaceVariant,
+            color: selected
+                ? context.colors.primary
+                : context.colors.onSurfaceVariant,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1272,16 +1334,18 @@ class _NotePropertyFilter extends StatelessWidget {
               caption,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.bodySm.copyWith(
+              style: context.typography.bodySm.copyWith(
                 fontSize: 13,
                 height: 1.4,
-                color: selected ? AppColors.primary : AppColors.onSurface,
+                color: selected
+                    ? context.colors.primary
+                    : context.colors.onSurface,
               ),
             ),
           ),
           const SizedBox(width: 12),
           if (selected)
-            const Icon(Icons.check, size: 17, color: AppColors.primary)
+            Icon(Icons.check, size: 17, color: context.colors.primary)
           else
             const SizedBox(width: 17),
         ],
@@ -1330,7 +1394,7 @@ class _MarkdownFolderCardState extends State<_MarkdownFolderCard> {
           : (details) => widget.onContextMenu!(details.globalPosition),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        decoration: _tileDecoration(_hovered || widget.dropHighlighted)
+        decoration: _tileDecoration(context, _hovered || widget.dropHighlighted)
             .copyWith(
               borderRadius: BorderRadius.circular(widget.compact ? 18 : 24),
             ),
@@ -1351,8 +1415,8 @@ class _MarkdownFolderCardState extends State<_MarkdownFolderCard> {
                               : Icons.folder_outlined,
                           size: 36,
                           color: _hovered || widget.dropHighlighted
-                              ? _accent
-                              : AppColors.onSurfaceVariant,
+                              ? context.colors.primaryContainer
+                              : context.colors.onSurfaceVariant,
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -1364,8 +1428,8 @@ class _MarkdownFolderCardState extends State<_MarkdownFolderCard> {
                                 p.basename(widget.path),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTypography.bodyMd.copyWith(
-                                  color: _ink,
+                                style: context.typography.bodyMd.copyWith(
+                                  color: _ink(context),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -1375,18 +1439,18 @@ class _MarkdownFolderCardState extends State<_MarkdownFolderCard> {
                                     context.l10n.libraryItemCount(widget.count),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTypography.bodySm.copyWith(
-                                  color: _muted,
+                                style: context.typography.bodySm.copyWith(
+                                  color: _muted(context),
                                   fontSize: 12,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right,
                           size: 18,
-                          color: _muted,
+                          color: _muted(context),
                         ),
                       ],
                     )
@@ -1401,8 +1465,8 @@ class _MarkdownFolderCardState extends State<_MarkdownFolderCard> {
                                   : Icons.folder_outlined,
                               size: 56,
                               color: _hovered || widget.dropHighlighted
-                                  ? _accent
-                                  : AppColors.onSurfaceVariant,
+                                  ? context.colors.primaryContainer
+                                  : context.colors.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -1411,8 +1475,8 @@ class _MarkdownFolderCardState extends State<_MarkdownFolderCard> {
                           p.basename(widget.path),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodyMd.copyWith(
-                            color: _ink,
+                          style: context.typography.bodyMd.copyWith(
+                            color: _ink(context),
                             fontWeight: FontWeight.w700,
                             height: 1.15,
                           ),
@@ -1433,8 +1497,8 @@ class _MarkdownFolderCardState extends State<_MarkdownFolderCard> {
                                     ].join(' · ')),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodySm.copyWith(
-                            color: _muted,
+                          style: context.typography.bodySm.copyWith(
+                            color: _muted(context),
                             fontSize: 12,
                           ),
                         ),
@@ -1511,18 +1575,22 @@ class _MarkdownNoteDragPreview extends StatelessWidget {
         key: const ValueKey('markdown-note-drag-feedback'),
         width: 220,
         padding: const EdgeInsets.all(16),
-        decoration: _tileDecoration(true),
+        decoration: _tileDecoration(context, true),
         child: Row(
           children: [
-            const Icon(Icons.description_outlined, color: _accent, size: 22),
+            Icon(
+              Icons.description_outlined,
+              color: context.colors.primaryContainer,
+              size: 22,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 p.basenameWithoutExtension(note.absolutePath),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodyMd.copyWith(
-                  color: _ink,
+                style: context.typography.bodyMd.copyWith(
+                  color: _ink(context),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1574,7 +1642,7 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
         cursor: SystemMouseCursors.click,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          decoration: _tileDecoration(highlighted),
+          decoration: _tileDecoration(context, highlighted),
           child: Material(
             type: MaterialType.transparency,
             borderRadius: BorderRadius.circular(24),
@@ -1597,9 +1665,11 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: _ink,
-                                    fontSize: AppTypography.bodyMd.fontSize,
-                                    fontFamily: AppTypography.bodyMd.fontFamily,
+                                    color: _ink(context),
+                                    fontSize:
+                                        context.typography.bodyMd.fontSize,
+                                    fontFamily:
+                                        context.typography.bodyMd.fontFamily,
                                     fontWeight: FontWeight.w700,
                                     height: 1.15,
                                   ),
@@ -1610,9 +1680,9 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                                 ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(
+                        Icon(
                           Icons.description_outlined,
-                          color: _muted,
+                          color: _muted(context),
                           size: 23,
                         ),
                       ],
@@ -1624,9 +1694,9 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: _ink,
-                          fontSize: AppTypography.bodyMd.fontSize,
-                          fontFamily: AppTypography.bodyMd.fontFamily,
+                          color: _ink(context),
+                          fontSize: context.typography.bodyMd.fontSize,
+                          fontFamily: context.typography.bodyMd.fontFamily,
                           fontWeight: FontWeight.w700,
                           height: 1.15,
                         ),
@@ -1641,8 +1711,8 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                         widget.tags.map((t) => '#$t').join('  '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodySm.copyWith(
-                          color: AppColors.primary,
+                        style: context.typography.bodySm.copyWith(
+                          color: context.colors.primary,
                           fontSize: 12,
                         ),
                       ),
@@ -1654,20 +1724,20 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                             _dateLabel(context, widget.note.modifiedAt),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTypography.bodySm.copyWith(
-                              color: _muted,
+                            style: context.typography.bodySm.copyWith(
+                              color: _muted(context),
                               fontSize: 12,
                             ),
                           ),
                         ),
                         PopupMenuTheme(
-                          data: AppMenuStyles.popup,
+                          data: AppMenuStyles.popupFor(context.colors),
                           child: PopupMenuButton<String>(
                             tooltip: context.l10n.noteActions,
                             position: PopupMenuPosition.under,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.more_horiz,
-                              color: AppColors.onSurfaceVariant,
+                              color: context.colors.onSurfaceVariant,
                               size: 22,
                             ),
                             onSelected: (action) async {
@@ -1724,7 +1794,7 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
                                   height: 9,
                                   indent: 12,
                                   endIndent: 12,
-                                  color: AppColors.borderGlass,
+                                  color: context.colors.borderGlass,
                                 ),
                                 _noteMenuItem(
                                   'delete',
@@ -1754,18 +1824,22 @@ class _MarkdownFileCardState extends State<_MarkdownFileCard> {
     String title, {
     bool danger = false,
   }) {
-    final color = danger ? const Color(0xFFFFB4AB) : AppColors.onSurface;
+    final color = danger
+        ? (context.colors.isDark
+              ? const Color(0xFFFFB4AB)
+              : Theme.of(context).colorScheme.error)
+        : context.colors.onSurface;
     return PopupMenuItem(
       value: value,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: danger ? color : AppColors.primary),
+          Icon(icon, size: 18, color: danger ? color : context.colors.primary),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
               title,
-              style: AppTypography.bodySm.copyWith(color: color),
+              style: context.typography.bodySm.copyWith(color: color),
             ),
           ),
         ],
@@ -1796,9 +1870,11 @@ class _FolderBadge extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: Color.lerp(color, Colors.white, .65),
-          fontSize: AppTypography.bodySm.fontSize! - 2,
-          fontFamily: AppTypography.bodySm.fontFamily,
+          color: context.colors.isDark
+              ? Color.lerp(color, context.colors.neutralInk, .65)
+              : context.colors.readableAccent(color),
+          fontSize: context.typography.bodySm.fontSize! - 2,
+          fontFamily: context.typography.bodySm.fontFamily,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -1838,7 +1914,9 @@ class _MarkdownPreview extends StatelessWidget {
                       ? Icons.check_box_rounded
                       : Icons.check_box_outline_blank,
                   size: 17,
-                  color: done ? _accent : _muted,
+                  color: done
+                      ? context.colors.primaryContainer
+                      : _muted(context),
                 ),
               ),
             ),
@@ -1848,7 +1926,7 @@ class _MarkdownPreview extends StatelessWidget {
               text: check[2],
               style: TextStyle(
                 decoration: done ? TextDecoration.lineThrough : null,
-                color: done ? _muted : null,
+                color: done ? _muted(context) : null,
               ),
             ),
           );
@@ -1856,8 +1934,8 @@ class _MarkdownPreview extends StatelessWidget {
           spans.add(
             TextSpan(
               text: '${heading[1]}  ',
-              style: const TextStyle(
-                color: _accent,
+              style: TextStyle(
+                color: context.colors.primaryContainer,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1865,7 +1943,10 @@ class _MarkdownPreview extends StatelessWidget {
           spans.add(
             TextSpan(
               text: heading[2],
-              style: const TextStyle(fontWeight: FontWeight.w600, color: _ink),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: _ink(context),
+              ),
             ),
           );
         } else {
@@ -1877,7 +1958,7 @@ class _MarkdownPreview extends StatelessWidget {
       final lineHeight =
           MediaQuery.textScalerOf(
             context,
-          ).scale(AppTypography.bodySm.fontSize!) *
+          ).scale(context.typography.bodySm.fontSize!) *
           1.4;
       final maxLines = math.max(
         1,
@@ -1894,7 +1975,10 @@ class _MarkdownPreview extends StatelessWidget {
             ),
             maxLines: maxLines,
             overflow: TextOverflow.ellipsis,
-            style: AppTypography.bodySm.copyWith(color: _muted, height: 1.4),
+            style: context.typography.bodySm.copyWith(
+              color: _muted(context),
+              height: 1.4,
+            ),
           ),
         ),
       );

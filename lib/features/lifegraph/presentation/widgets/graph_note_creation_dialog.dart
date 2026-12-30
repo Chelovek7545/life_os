@@ -1,7 +1,7 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'graph_theme.dart';
 
 enum GraphNoteCreation { sticker, obsidian, markdownLibrary, markdownFile }
@@ -22,15 +22,27 @@ Future<GraphNoteCreation?> showGraphNoteCreationDialog(
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF242123), Color(0xFF171619), Color(0xFF211B1B)],
+            colors: context.colors.isDark
+                ? const [
+                    Color(0xFF242123),
+                    Color(0xFF171619),
+                    Color(0xFF211B1B),
+                  ]
+                : [
+                    context.colors.surface,
+                    context.colors.surfaceContainerLow,
+                    context.colors.surface,
+                  ],
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: .15)),
+          border: Border.all(
+            color: context.colors.neutralInk.withValues(alpha: .15),
+          ),
           boxShadow: [
             BoxShadow(
-              color: AppGraphThemes.dark.shadow,
+              color: AppGraphThemes.of(context).shadow,
               blurRadius: 34,
               offset: const Offset(0, 14),
             ),
@@ -61,7 +73,7 @@ class GraphNoteCreationOptions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppGraphThemes.dark;
+    final palette = AppGraphThemes.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(18),
       child: LayoutBuilder(
@@ -78,7 +90,7 @@ class GraphNoteCreationOptions extends StatelessWidget {
           final height = math.max(104.0, scaler.scale(72) + 32);
           final heading = Text(
             context.l10n.addGraphNote,
-            style: AppTypography.bodyMd.copyWith(
+            style: context.typography.bodyMd.copyWith(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: palette.text,
@@ -87,8 +99,10 @@ class GraphNoteCreationOptions extends StatelessWidget {
           );
           final subtitle = Text(
             context.l10n.chooseNoteSource,
-            style: AppTypography.bodySm.copyWith(
-              color: const Color(0xFFB8B5BE),
+            style: context.typography.bodySm.copyWith(
+              color: (context.colors.isDark
+                  ? const Color(0xFFB8B5BE)
+                  : context.colors.onSurfaceVariant),
               fontSize: 12,
             ),
           );
@@ -96,8 +110,10 @@ class GraphNoteCreationOptions extends StatelessWidget {
             tooltip: context.l10n.close,
             onPressed: onClose,
             style: IconButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: .05),
-              foregroundColor: const Color(0xFFB8B5BE),
+              backgroundColor: context.colors.neutralInk.withValues(alpha: .05),
+              foregroundColor: (context.colors.isDark
+                  ? const Color(0xFFB8B5BE)
+                  : context.colors.onSurfaceVariant),
             ),
             icon: const Icon(Icons.close_rounded, size: 18),
           );
@@ -114,7 +130,9 @@ class GraphNoteCreationOptions extends StatelessWidget {
             child: Icon(
               Icons.note_alt_outlined,
               size: narrow ? 22 : 26,
-              color: const Color(0xFFFF9753),
+              color: (context.colors.usesOriginalDarkAccent
+                  ? const Color(0xFFFF9753)
+                  : context.colors.primaryContainer),
             ),
           );
           Widget tile(
@@ -131,11 +149,13 @@ class GraphNoteCreationOptions extends StatelessWidget {
             compact: !wide && !twoColumns,
             onTap: () => onSelected(choice),
           );
-          const iconColor = Color(0xFFAAA8BA);
+          final iconColor = context.colors.isDark
+              ? const Color(0xFFAAA8BA)
+              : context.colors.onSurfaceVariant;
           final tiles = [
             tile(
               context.l10n.blankSticker,
-              const Icon(Icons.crop_free_rounded, size: 26, color: iconColor),
+              Icon(Icons.crop_free_rounded, size: 26, color: iconColor),
               GraphNoteCreation.sticker,
               primary: true,
             ),
@@ -150,16 +170,12 @@ class GraphNoteCreationOptions extends StatelessWidget {
             ),
             tile(
               context.l10n.fromMarkdownLibrary,
-              const Icon(
-                Icons.file_download_outlined,
-                size: 28,
-                color: iconColor,
-              ),
+              Icon(Icons.file_download_outlined, size: 28, color: iconColor),
               GraphNoteCreation.markdownLibrary,
             ),
             tile(
               context.l10n.createMarkdown,
-              const Icon(Icons.note_add_outlined, size: 28, color: iconColor),
+              Icon(Icons.note_add_outlined, size: 28, color: iconColor),
               GraphNoteCreation.markdownFile,
               enabled: canCreateMarkdown,
             ),
@@ -271,12 +287,12 @@ class _CreationTileState extends State<_CreationTile> {
   Widget build(BuildContext context) {
     final highlighted =
         widget.enabled && (widget.primary || _hovered || _focused);
-    final accent = AppGraphThemes.dark.accentFor(0);
+    final accent = AppGraphThemes.of(context).accentFor(0);
     final label = Text(
       widget.label,
       textAlign: widget.compact ? TextAlign.start : TextAlign.center,
-      style: AppTypography.bodySm.copyWith(
-        color: AppGraphThemes.dark.text,
+      style: context.typography.bodySm.copyWith(
+        color: AppGraphThemes.of(context).text,
         fontWeight: FontWeight.w600,
         height: 1.35,
       ),
@@ -295,7 +311,17 @@ class _CreationTileState extends State<_CreationTile> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: highlighted
+              colors: !context.colors.usesOriginalDarkAccent
+                  ? [
+                      Color.alphaBlend(
+                        context.colors.primaryContainer.withValues(
+                          alpha: highlighted ? .12 : .025,
+                        ),
+                        context.colors.surface,
+                      ),
+                      context.colors.surfaceContainerLow,
+                    ]
+                  : highlighted
                   ? [
                       const Color(0xFF54372C),
                       const Color(0xFF2B2221),
@@ -305,8 +331,10 @@ class _CreationTileState extends State<_CreationTile> {
             ),
             border: Border.all(
               color: highlighted
-                  ? const Color(0xFFED8A49)
-                  : Colors.white.withValues(alpha: .10),
+                  ? (context.colors.usesOriginalDarkAccent
+                        ? const Color(0xFFED8A49)
+                        : context.colors.primaryContainer)
+                  : context.colors.neutralInk.withValues(alpha: .10),
               width: highlighted ? 1.4 : 1,
             ),
             boxShadow: highlighted

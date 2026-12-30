@@ -1,11 +1,14 @@
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/ui/settings_icon.dart';
+import 'package:life_os/core/ui/glassPopUpMenuButton.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:life_os/core/updates/app_update_service.dart';
 import 'app_updates_settings.dart';
+import 'accent_color_settings.dart';
 
 class SettingsButton extends StatelessWidget {
   const SettingsButton({super.key, this.visualDensity});
@@ -34,9 +37,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static final _githubUrl = Uri.https('github.com', '/Chelovek7545/life_os');
 
   // Локальные состояния настроек
-  final bool _isDarkMode = false;
   final bool _notificationsEnabled = true;
   bool _changingLanguage = false;
+  bool _savingTheme = false;
+  final _themeFocus = FocusNode(debugLabel: 'Theme mode');
+  final _themeMenuKey = GlobalKey<PopupMenuButtonState<PopUpMenuAction>>();
+
+  @override
+  void dispose() {
+    _themeFocus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,18 +59,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // --- СЕКЦИЯ: ВНЕШНИЙ ВИД И УВЕДОМЛЕНИЯ ---
           _buildSectionHeader(context, l10n.generalSettings),
 
-          SwitchListTile(
-            secondary: const Icon(Icons.dark_mode_outlined),
-            title: Text(l10n.darkTheme),
-            subtitle: Text(l10n.darkThemeHelp),
-            value: _isDarkMode,
-            onChanged: (bool value) {
-              // setState(() {
-              //   _isDarkMode = value;
-              // });
-              // TODO: Вызов метода контроллера темы / AppState
-            },
-          ),
+          const AccentColorSettings(),
+
+          _themeSelector(),
 
           SwitchListTile(
             secondary: const Icon(Icons.notifications_active_outlined),
@@ -78,22 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // --- СЕКЦИЯ: ЯЗЫК И РЕГИОН ---
           _buildSectionHeader(context, l10n.preferences),
 
-          ListTile(
-            leading: const Icon(Icons.language_outlined),
-            title: Text(l10n.appLanguage),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(switch (SettingsService.locale.value?.languageCode) {
-                  'ru' => 'Русский',
-                  'en' => 'English',
-                  _ => l10n.systemLanguage,
-                }, style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
-                const Icon(Icons.chevron_right),
-              ],
-            ),
-            onTap: _changingLanguage ? null : _showLanguageDialog,
-          ),
+          _languageSelector(),
 
           const Divider(),
 
@@ -157,6 +144,152 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  String _themeLabel(BuildContext context, ThemeMode mode) => switch (mode) {
+    ThemeMode.system => context.l10n.themeSystem,
+    ThemeMode.light => context.l10n.themeLight,
+    ThemeMode.dark => context.l10n.themeDark,
+  };
+
+  IconData _themeIcon(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => Icons.brightness_auto_outlined,
+    ThemeMode.light => Icons.light_mode_outlined,
+    ThemeMode.dark => Icons.dark_mode_outlined,
+  };
+
+  Widget _themeSelector() => ValueListenableBuilder<ThemeMode>(
+    valueListenable: SettingsService.themeMode,
+    builder: (context, mode, _) => LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked =
+            constraints.maxWidth < 600 ||
+            MediaQuery.textScalerOf(context).scale(14) > 18;
+        Widget field(double width) => SizedBox(
+          width: width,
+          child: GlassPopUpMenuButton(
+            key: const ValueKey('theme-mode-dropdown'),
+            buttonKey: _themeMenuKey,
+            enabled: !_savingTheme,
+            tooltip: mode == ThemeMode.system
+                ? context.l10n.themeSystemHelp
+                : context.l10n.appTheme,
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 6),
+            constraints: BoxConstraints.tightFor(width: width),
+            overflowActions: [
+              for (final option in [
+                ThemeMode.system,
+                ThemeMode.light,
+                ThemeMode.dark,
+              ])
+                PopUpMenuAction(
+                  key: ValueKey('theme-mode-${option.name}'),
+                  icon: _themeIcon(option),
+                  label: _themeLabel(context, option),
+                  selected: option == mode,
+                  onTap: () => _saveTheme(option),
+                ),
+            ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: context.colors.inputGlass,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: context.colors.inputBorderGlass),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _themeLabel(context, mode),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.typography.bodySm,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: context.colors.primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        return ListTile(
+          key: const ValueKey('settings-theme-mode'),
+          focusNode: _themeFocus,
+          titleAlignment: ListTileTitleAlignment.top,
+          leading: Icon(_themeIcon(mode)),
+          title: Text(context.l10n.appTheme),
+          subtitle: stacked
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 4),
+                  child: LayoutBuilder(
+                    builder: (_, fieldConstraints) => Align(
+                      alignment: Alignment.centerLeft,
+                      child: field(
+                        fieldConstraints.maxWidth.clamp(0.0, 320.0).toDouble(),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+          trailing: stacked ? null : field(180),
+          onTap: _savingTheme
+              ? null
+              : () => _themeMenuKey.currentState?.showButtonMenu(),
+        );
+      },
+    ),
+  );
+
+  Widget _languageSelector() => LayoutBuilder(
+    builder: (context, constraints) {
+      final label = switch (SettingsService.locale.value?.languageCode) {
+        'ru' => 'Русский',
+        'en' => 'English',
+        _ => context.l10n.systemLanguage,
+      };
+      final stacked =
+          constraints.maxWidth < 600 &&
+          MediaQuery.textScalerOf(context).scale(14) > 18;
+      return ListTile(
+        leading: const Icon(Icons.language_outlined),
+        title: Text(context.l10n.appLanguage),
+        subtitle: stacked ? Text(label) : null,
+        trailing: stacked
+            ? const Icon(Icons.chevron_right)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+        onTap: _changingLanguage ? null : _showLanguageDialog,
+      );
+    },
+  );
+
+  Future<void> _saveTheme(ThemeMode mode) async {
+    setState(() => _savingTheme = true);
+    try {
+      await SettingsService.setThemeMode(mode);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.themeSaveError)));
+    } finally {
+      if (mounted) setState(() => _savingTheme = false);
+    }
   }
 
   Future<void> _openGitHub() async {

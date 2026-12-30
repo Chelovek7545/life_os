@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 
 import 'package:plugin_ui/plugin_ui.dart';
@@ -7,10 +8,7 @@ import 'package:graph_api/graph_api.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/features/tasks/presentation/task_status_visuals.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/utils/color_format.dart';
@@ -130,7 +128,7 @@ class _PulseScreenState extends State<PulseScreen> {
           Row(mainAxisSize: MainAxisSize.min, children: panels),
     );
     return Scaffold(
-      backgroundColor: PulseStyle.background,
+      backgroundColor: context.colors.surfaceDim,
       floatingActionButton: isLandscape ? quickEntry : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: Stack(
@@ -420,8 +418,8 @@ class _GoalTile extends StatelessWidget {
                 goal.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.onSurface,
+                style: TextStyle(
+                  color: context.colors.onSurface,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -429,8 +427,8 @@ class _GoalTile extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 sphereName.isEmpty ? context.l10n.noSphere : sphereName,
-                style: const TextStyle(
-                  color: AppColors.onSurfaceVariant,
+                style: TextStyle(
+                  color: context.colors.onSurfaceVariant,
                   fontSize: 11.5,
                 ),
               ),
@@ -442,7 +440,11 @@ class _GoalTile extends StatelessWidget {
     if (dashboard) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: PulseStyle.surface(raised: true, radius: 11),
+        decoration: PulseStyle.surfaceFor(
+          context.colors,
+          raised: true,
+          radius: 11,
+        ),
         child: label,
       );
     }
@@ -532,7 +534,7 @@ class SpheresPanel extends StatelessWidget {
               Expanded(
                 child: Text(
                   context.l10n.spheres,
-                  style: AppTypography.headlineLg,
+                  style: context.typography.headlineLg,
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -540,8 +542,13 @@ class SpheresPanel extends StatelessWidget {
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                style: AppButtonStyles.menuButtonStyle(),
-                icon: const Icon(Icons.add, color: Colors.white),
+                style: context.buttons.menuButtonStyle(),
+                icon: Icon(
+                  Icons.add,
+                  color: context.colors.isDark
+                      ? Colors.white
+                      : context.colors.onAccentFill,
+                ),
                 tooltip: context.l10n.newSphere,
                 onPressed: onCreate,
               ),
@@ -607,7 +614,9 @@ class _GoalsSectionState extends State<_GoalsSection> {
                       child: Center(
                         child: Text(
                           context.l10n.noGoals,
-                          style: TextStyle(color: Colors.white38),
+                          style: TextStyle(
+                            color: context.colors.mutedInk(0x62),
+                          ),
                         ),
                       ),
                     );
@@ -649,7 +658,7 @@ class _GoalsSectionState extends State<_GoalsSection> {
               Expanded(
                 child: Text(
                   context.l10n.goals,
-                  style: AppTypography.headlineLg,
+                  style: context.typography.headlineLg,
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -670,13 +679,13 @@ class _GoalsSectionState extends State<_GoalsSection> {
             style: ButtonStyle(
               backgroundColor: WidgetStateProperty.resolveWith(
                 (states) => states.contains(WidgetState.selected)
-                    ? PulseStyle.accent
+                    ? context.colors.primary
                     : Colors.transparent,
               ),
               foregroundColor: WidgetStateProperty.resolveWith(
                 (states) => states.contains(WidgetState.selected)
-                    ? PulseStyle.panel
-                    : PulseStyle.muted,
+                    ? context.colors.surface
+                    : context.colors.onSurfaceVariant,
               ),
             ),
             onSelectionChanged: (value) =>
@@ -735,8 +744,8 @@ class StatsPanel extends StatelessWidget {
               if (activeTask != null) ...[
                 Text(
                   context.l10n.statsNow,
-                  style: const TextStyle(
-                    color: AppColors.onSurfaceVariant,
+                  style: TextStyle(
+                    color: context.colors.onSurfaceVariant,
                     fontSize: 11.5,
                     letterSpacing: 0.8,
                   ),
@@ -751,8 +760,8 @@ class StatsPanel extends StatelessWidget {
               ],
               Text(
                 context.l10n.today,
-                style: const TextStyle(
-                  color: AppColors.onSurfaceVariant,
+                style: TextStyle(
+                  color: context.colors.onSurfaceVariant,
                   fontSize: 11.5,
                   letterSpacing: 0.8,
                 ),
@@ -786,7 +795,7 @@ class StatsPanel extends StatelessWidget {
                 context.l10n.statistics,
                 style: compact
                     ? Theme.of(context).textTheme.titleLarge
-                    : AppTypography.headlineLg,
+                    : context.typography.headlineLg,
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -843,7 +852,7 @@ class _ActiveTaskCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainer,
+            color: context.colors.surfaceContainer,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: status.color.withValues(alpha: 0.5)),
           ),
@@ -880,8 +889,8 @@ class _ActiveTaskCard extends StatelessWidget {
                       task.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.onSurface,
+                      style: TextStyle(
+                        color: context.colors.onSurface,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -894,8 +903,8 @@ class _ActiveTaskCard extends StatelessWidget {
                 children: [
                   Text(
                     '$start – $end',
-                    style: const TextStyle(
-                      color: AppColors.onSurfaceVariant,
+                    style: TextStyle(
+                      color: context.colors.onSurfaceVariant,
                       fontSize: 11.5,
                     ),
                   ),
@@ -955,8 +964,8 @@ class _TodayTimeline extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Text(
           context.l10n.noTasksToday,
-          style: const TextStyle(
-            color: AppColors.onSurfaceVariant,
+          style: TextStyle(
+            color: context.colors.onSurfaceVariant,
             fontSize: 13,
           ),
         ),
@@ -1001,12 +1010,12 @@ class _TimelineRow extends StatelessWidget {
     final done = task.status == TaskStatus.done;
     final active = !done && _isTaskActiveNow(task);
     final accent = task.status.color;
-    final lineColor = AppColors.borderGlass;
+    final lineColor = context.colors.borderGlass;
     final dotColor = done
         ? accent
         : active
         ? accent
-        : AppColors.surfaceContainerHigh;
+        : context.colors.surfaceContainerHigh;
 
     return IntrinsicHeight(
       child: Row(
@@ -1020,7 +1029,7 @@ class _TimelineRow extends StatelessWidget {
                 TimeOfDay.fromDateTime(task.startsAt!).format(context),
                 textAlign: TextAlign.right,
                 style: TextStyle(
-                  color: active ? accent : AppColors.onSurfaceVariant,
+                  color: active ? accent : context.colors.onSurfaceVariant,
                   fontSize: 11.5,
                   fontWeight: active ? FontWeight.w600 : FontWeight.normal,
                 ),
@@ -1074,12 +1083,12 @@ class _TimelineRow extends StatelessWidget {
                               ? TextDecoration.lineThrough
                               : TextDecoration.none,
                           decorationThickness: 1.5,
-                          decorationColor: AppColors.onSurfaceVariant,
+                          decorationColor: context.colors.onSurfaceVariant,
                           color: done
-                              ? AppColors.onSurfaceVariant
+                              ? context.colors.onSurfaceVariant
                               : active
-                              ? AppColors.onSurface
-                              : AppColors.onSurface,
+                              ? context.colors.onSurface
+                              : context.colors.onSurface,
                           fontSize: 14,
                           fontWeight: active
                               ? FontWeight.w600
@@ -1117,7 +1126,9 @@ class _TimelineRow extends StatelessWidget {
               tooltip: done ? context.l10n.reopenTask : context.l10n.markDone,
               icon: Icon(
                 done ? Icons.check_circle : Icons.check_circle_outline,
-                color: done ? task.status.color : AppColors.onSurfaceVariant,
+                color: done
+                    ? task.status.color
+                    : context.colors.onSurfaceVariant,
                 size: 20,
               ),
               onPressed: () => onComplete!(task),
@@ -1178,7 +1189,7 @@ class _WeekBarsState extends State<_WeekBars> {
           padding: const EdgeInsets.only(bottom: 8),
           decoration: BoxDecoration(
             border: Border(
-              bottom: BorderSide(color: AppColors.surfaceContainerHigh),
+              bottom: BorderSide(color: context.colors.surfaceContainerHigh),
             ),
           ),
           child: Row(
@@ -1187,8 +1198,8 @@ class _WeekBarsState extends State<_WeekBars> {
               Expanded(
                 child: Text(
                   context.l10n.statsWeeklyCompleted.toUpperCase(),
-                  style: const TextStyle(
-                    color: AppColors.onSurfaceVariant,
+                  style: TextStyle(
+                    color: context.colors.onSurfaceVariant,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.4,
@@ -1198,13 +1209,13 @@ class _WeekBarsState extends State<_WeekBars> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.10),
+                  color: context.colors.primary.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   context.l10n.statsDailyAverage(avg),
-                  style: const TextStyle(
-                    color: AppColors.primary,
+                  style: TextStyle(
+                    color: context.colors.primary,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1226,7 +1237,7 @@ class _WeekBarsState extends State<_WeekBars> {
                     for (var i = 0; i < 3; i++)
                       Container(
                         height: 1,
-                        color: AppColors.onSurfaceVariant.withValues(
+                        color: context.colors.onSurfaceVariant.withValues(
                           alpha: 0.2,
                         ),
                       ),
@@ -1296,13 +1307,13 @@ class _WeekBarsState extends State<_WeekBars> {
 
     final Color barColor;
     if (count == 0) {
-      barColor = AppColors.surfaceContainerHigh;
+      barColor = context.colors.surfaceContainerHigh;
     } else if (isToday) {
-      barColor = AppColors.primary;
+      barColor = context.colors.primary;
     } else if (hovered) {
-      barColor = AppColors.onSurfaceVariant;
+      barColor = context.colors.onSurfaceVariant;
     } else {
-      barColor = AppColors.onSurfaceVariant.withValues(alpha: 0.9);
+      barColor = context.colors.onSurfaceVariant.withValues(alpha: 0.9);
     }
 
     return MouseRegion(
@@ -1315,8 +1326,11 @@ class _WeekBarsState extends State<_WeekBars> {
           Text(
             '$count',
             style: TextStyle(
-              color: (isToday ? AppColors.primary : AppColors.onSurfaceVariant)
-                  .withValues(alpha: showLabel ? 1 : 0),
+              color:
+                  (isToday
+                          ? context.colors.primary
+                          : context.colors.onSurfaceVariant)
+                      .withValues(alpha: showLabel ? 1 : 0),
               fontSize: 10,
               fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
             ),
@@ -1333,7 +1347,7 @@ class _WeekBarsState extends State<_WeekBars> {
               boxShadow: isToday && count > 0
                   ? [
                       BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.3),
+                        color: context.colors.primary.withValues(alpha: 0.3),
                         blurRadius: 15,
                       ),
                     ]
@@ -1345,7 +1359,9 @@ class _WeekBarsState extends State<_WeekBars> {
           Text(
             context.dateFormat('E').format(day).toUpperCase(),
             style: TextStyle(
-              color: isToday ? AppColors.primary : AppColors.onSurfaceVariant,
+              color: isToday
+                  ? context.colors.primary
+                  : context.colors.onSurfaceVariant,
               fontSize: 9.5,
               fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
             ),
@@ -1356,14 +1372,14 @@ class _WeekBarsState extends State<_WeekBars> {
           SizedBox(
             height: 4,
             child: isToday
-                ? const Center(
+                ? Center(
                     child: SizedBox(
                       width: 4,
                       height: 4,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: AppColors.primary,
+                          color: context.colors.primary,
                         ),
                       ),
                     ),
@@ -1396,8 +1412,8 @@ class _SphereTile extends StatelessWidget {
     final color = parseHexColor(sphere.color);
     return Material(
       color: dashboard
-          ? PulseStyle.panelRaised
-          : AppColors.surfaceContainerHigh,
+          ? context.colors.surfaceBright
+          : context.colors.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -1429,8 +1445,8 @@ class _SphereTile extends StatelessWidget {
                       sphere.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.onSurface,
+                      style: TextStyle(
+                        color: context.colors.onSurface,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1442,8 +1458,8 @@ class _SphereTile extends StatelessWidget {
                           context,
                         ).formatCompactDate(sphere.createdAt),
                       ),
-                      style: const TextStyle(
-                        color: AppColors.onSurfaceVariant,
+                      style: TextStyle(
+                        color: context.colors.onSurfaceVariant,
                         fontSize: 11.5,
                       ),
                     ),
@@ -1495,13 +1511,13 @@ class _SphereNodeCount extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
             text,
-            style: const TextStyle(
-              color: AppColors.onSurfaceVariant,
+            style: TextStyle(
+              color: context.colors.onSurfaceVariant,
               fontSize: 11.5,
             ),
           ),
@@ -1522,16 +1538,23 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.public_rounded, size: 64, color: Colors.white38),
+          Icon(
+            Icons.public_rounded,
+            size: 64,
+            color: context.colors.mutedInk(0x62),
+          ),
           const SizedBox(height: 16),
           Text(
             context.l10n.noSpheres,
-            style: const TextStyle(color: Colors.white70, fontSize: 18),
+            style: TextStyle(
+              color: context.colors.mutedInk(0xB3),
+              fontSize: 18,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             context.l10n.createFirstSphere,
-            style: const TextStyle(color: Colors.white38),
+            style: TextStyle(color: context.colors.mutedInk(0x62)),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(

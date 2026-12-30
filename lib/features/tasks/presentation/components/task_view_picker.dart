@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/header_glass.dart';
 import 'package:life_os/l10n/l10n.dart';
 
@@ -37,9 +37,9 @@ class _TaskViewPickerState extends State<TaskViewPicker> {
           width: _open ? 132 : 44,
           height: 44,
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainer.withValues(alpha: .76),
+            color: context.colors.surfaceContainer.withValues(alpha: .76),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.borderGlass),
+            border: Border.all(color: context.colors.borderGlass),
           ),
           clipBehavior: Clip.hardEdge,
           child: SingleChildScrollView(
@@ -56,8 +56,8 @@ class _TaskViewPickerState extends State<TaskViewPicker> {
                       isSelected: widget.selected == i,
                       style: IconButton.styleFrom(
                         foregroundColor: widget.selected == i
-                            ? AppColors.primaryContainer
-                            : AppColors.onSurface,
+                            ? context.colors.primaryContainer
+                            : context.colors.onSurface,
                       ),
                       onPressed: () {
                         if (!_open) {

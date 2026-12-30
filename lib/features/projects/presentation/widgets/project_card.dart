@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:projects_plugin/projects_logic.dart';
 import 'package:tasks_api/tasks_api.dart' show Task, TaskStatus;
@@ -112,10 +112,10 @@ class _ProjectCardState extends State<ProjectCard> {
         ? context.l10n.projectCompleted
         : context.l10n.projectActive;
     final statusColor = archived
-        ? AppColors.onSurfaceVariant
+        ? context.colors.onSurfaceVariant
         : completed
-        ? AppColors.primary
-        : AppColors.secondary;
+        ? context.colors.primary
+        : context.colors.secondary;
     final highlighted = _hovered || _expanded || widget.selected;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -132,26 +132,26 @@ class _ProjectCardState extends State<ProjectCard> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: highlighted
-                    ? const [
-                        AppColors.surfaceContainerHigh,
-                        AppColors.surfaceContainerLow,
+                    ? [
+                        context.colors.surfaceContainerHigh,
+                        context.colors.surfaceContainerLow,
                       ]
-                    : const [
-                        AppColors.surfaceBright,
-                        AppColors.surfaceContainerLow,
+                    : [
+                        context.colors.surfaceBright,
+                        context.colors.surfaceContainerLow,
                       ],
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: highlighted
-                    ? AppColors.primaryContainer
-                    : AppColors.borderGlass,
+                    ? context.colors.primaryContainer
+                    : context.colors.borderGlass,
                 width: 1,
               ),
               boxShadow: [
                 BoxShadow(
                   color: highlighted
-                      ? AppColors.primaryContainer.withValues(alpha: 0.10)
+                      ? context.colors.primaryContainer.withValues(alpha: 0.10)
                       : Colors.black.withValues(alpha: 0.12),
                   blurRadius: highlighted ? 20 : 12,
                   offset: const Offset(0, 5),
@@ -196,7 +196,7 @@ class _ProjectCardState extends State<ProjectCard> {
         .map((tag) => tag.name)
         .toSet()
         .take(3);
-    const secondary = AppColors.onSurfaceVariant;
+    final secondary = context.colors.onSurfaceVariant;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,7 +213,9 @@ class _ProjectCardState extends State<ProjectCard> {
               ),
               child: Icon(
                 Icons.folder_outlined,
-                color: Color.lerp(widget.color, Colors.white, 0.35),
+                color: context.colors.isDark
+                    ? Color.lerp(widget.color, Colors.white, 0.35)
+                    : context.colors.readableAccent(widget.color),
                 size: 27,
               ),
             ),
@@ -226,7 +228,7 @@ class _ProjectCardState extends State<ProjectCard> {
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.onSurface,
+                  color: context.colors.onSurface,
                 ),
               ),
             ),
@@ -252,7 +254,7 @@ class _ProjectCardState extends State<ProjectCard> {
               child: PopupMenuButton<String>(
                 tooltip: context.l10n.projectActions,
                 padding: EdgeInsets.zero,
-                icon: const Icon(
+                icon: Icon(
                   Icons.more_horiz_rounded,
                   color: secondary,
                   size: 23,
@@ -305,17 +307,17 @@ class _ProjectCardState extends State<ProjectCard> {
               : widget.description,
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 14, height: 1.55, color: secondary),
+          style: TextStyle(fontSize: 14, height: 1.55, color: secondary),
         ),
         const SizedBox(height: 18),
         Row(
           children: [
             Text(
               '${(progress * 100).round()}%',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: AppColors.onSurface,
+                color: context.colors.onSurface,
               ),
             ),
             const SizedBox(width: 12),
@@ -339,10 +341,7 @@ class _ProjectCardState extends State<ProjectCard> {
                             total == 0
                                 ? context.l10n.noTasks
                                 : context.l10n.projectTaskCount(done, total),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: secondary,
-                            ),
+                            style: TextStyle(fontSize: 13, color: secondary),
                           ),
                         ),
                         if (total > 0 && widget.onOpen == null) ...[
@@ -369,18 +368,14 @@ class _ProjectCardState extends State<ProjectCard> {
           child: LinearProgressIndicator(
             value: progress,
             minHeight: 7,
-            color: AppColors.primary,
-            backgroundColor: Colors.white.withValues(alpha: 0.09),
+            color: context.colors.primary,
+            backgroundColor: context.colors.neutralInk.withValues(alpha: 0.09),
           ),
         ),
         const SizedBox(height: 20),
         Row(
           children: [
-            const Icon(
-              Icons.calendar_today_outlined,
-              size: 17,
-              color: secondary,
-            ),
+            Icon(Icons.calendar_today_outlined, size: 17, color: secondary),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -391,7 +386,7 @@ class _ProjectCardState extends State<ProjectCard> {
                           context,
                         ).formatCompactDate(widget.dueDate!),
                       ),
-                style: const TextStyle(fontSize: 12, color: secondary),
+                style: TextStyle(fontSize: 12, color: secondary),
               ),
             ),
           ],
@@ -402,7 +397,7 @@ class _ProjectCardState extends State<ProjectCard> {
             context.l10n.projectSubprojectCount(
               widget.branchProgress!.subprojects,
             ),
-            style: const TextStyle(fontSize: 12, color: secondary),
+            style: TextStyle(fontSize: 12, color: secondary),
           ),
         ],
         if (tags.isNotEmpty) ...[
@@ -419,17 +414,19 @@ class _ProjectCardState extends State<ProjectCard> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.06),
+                      color: context.colors.neutralInk.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.04),
+                        color: context.colors.neutralInk.withValues(
+                          alpha: 0.04,
+                        ),
                       ),
                     ),
                     child: Text(
                       tag,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, color: secondary),
+                      style: TextStyle(fontSize: 11, color: secondary),
                     ),
                   ),
                 )
@@ -438,13 +435,13 @@ class _ProjectCardState extends State<ProjectCard> {
         ],
         if (_expanded) ...[
           const SizedBox(height: 16),
-          Divider(color: AppColors.borderGlass),
+          Divider(color: context.colors.borderGlass),
           for (final task in tasks)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
               controlAffinity: ListTileControlAffinity.leading,
-              activeColor: AppColors.primaryContainer,
+              activeColor: context.colors.primaryContainer,
               value: task.isCompleted,
               onChanged: (_) => _perform(
                 () => widget.viewModel.setTaskStatus(

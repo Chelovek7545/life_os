@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 
 /// Типы уведомлений и их стили
@@ -125,9 +125,7 @@ class _AnimatedToastWidgetState extends State<_AnimatedToastWidget>
     _offsetAnimation = Tween<Offset>(
       begin: beginOffset,
       end: Offset.zero,
-    ).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
-    );
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
 
     _fadeAnimation = CurvedAnimation(
       parent: _controller,
@@ -182,7 +180,7 @@ class _AnimatedToastWidgetState extends State<_AnimatedToastWidget>
                   //   ],
                   // ),
                   //borderRadius: AppRadius.xl,
-                  color: AppColors.surfaceContainer.withValues(alpha: 0.9),
+                  color: context.colors.surfaceContainer.withValues(alpha: 0.9),
                   borderColor: widget.type.borderColor.withAlpha(100),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -224,6 +222,5 @@ extension AppNotificationExtension on BuildContext {
   void showSuccessToast(String message) =>
       AppNotification.showSuccess(this, message);
 
-  void showInfoToast(String message) =>
-      AppNotification.showInfo(this, message);
+  void showInfoToast(String message) => AppNotification.showInfo(this, message);
 }

@@ -1,10 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:path/path.dart' as p;
@@ -228,7 +227,7 @@ class _LinksPanelState extends State<LinksPanel> {
             children: [
               Expanded(child: _browser(state, directory)),
               if (selected != null) ...[
-                VerticalDivider(width: 1, color: AppColors.borderGlass),
+                VerticalDivider(width: 1, color: context.colors.borderGlass),
                 SizedBox(
                   width: (constraints.maxWidth * .4).clamp(340, 430),
                   child: _details(selected, state, directory),
@@ -240,11 +239,11 @@ class _LinksPanelState extends State<LinksPanel> {
       );
       final panel = Material(
         key: const ValueKey('library-links-panel'),
-        color: AppColors.surface,
+        color: context.colors.surface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: AppColors.borderGlass),
+          side: BorderSide(color: context.colors.borderGlass),
         ),
         child: widget.onClose == null
             ? SizedBox(height: 680, child: content)
@@ -299,7 +298,7 @@ class _LinksPanelState extends State<LinksPanel> {
             padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
             child: Row(
               children: [
-                const Icon(Icons.link_rounded, color: AppColors.primary),
+                Icon(Icons.link_rounded, color: context.colors.primary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -307,14 +306,14 @@ class _LinksPanelState extends State<LinksPanel> {
                     children: [
                       Text(
                         context.l10n.libraryLinks,
-                        style: AppTypography.headlineLgMobile.copyWith(
+                        style: context.typography.headlineLgMobile.copyWith(
                           fontFamilyFallback: const ['Inter'],
-                          color: AppColors.onSurface,
+                          color: context.colors.onSurface,
                         ),
                       ),
                       Text(
                         context.l10n.linksSubtitle,
-                        style: AppTypography.bodySm.copyWith(fontSize: 12),
+                        style: context.typography.bodySm.copyWith(fontSize: 12),
                       ),
                     ],
                   ),
@@ -326,7 +325,7 @@ class _LinksPanelState extends State<LinksPanel> {
                 ),
                 PopupMenuButton<String>(
                   tooltip: context.l10n.newLink,
-                  icon: const Icon(Icons.add_rounded, color: AppColors.primary),
+                  icon: Icon(Icons.add_rounded, color: context.colors.primary),
                   onSelected: (action) async {
                     if (action == 'link') {
                       await _edit(directory);
@@ -382,7 +381,7 @@ class _LinksPanelState extends State<LinksPanel> {
                         : p.relative(directory, from: state.rootPath),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodySm,
+                    style: context.typography.bodySm,
                   ),
                 ),
                 IconButton(
@@ -393,7 +392,7 @@ class _LinksPanelState extends State<LinksPanel> {
                     _favorites
                         ? Icons.star_rounded
                         : Icons.star_outline_rounded,
-                    color: _favorites ? AppColors.primary : null,
+                    color: _favorites ? context.colors.primary : null,
                   ),
                 ),
               ],
@@ -440,7 +439,7 @@ class _LinksPanelState extends State<LinksPanel> {
               ],
             ),
           ),
-          Divider(height: 1, color: AppColors.borderGlass),
+          Divider(height: 1, color: context.colors.borderGlass),
           if (_busy || state.loading)
             const LinearProgressIndicator(minHeight: 2),
           if (state.error != null)
@@ -448,7 +447,7 @@ class _LinksPanelState extends State<LinksPanel> {
               padding: const EdgeInsets.all(12),
               child: Text(
                 state.error!,
-                style: const TextStyle(color: AppColors.primary),
+                style: TextStyle(color: context.colors.primary),
               ),
             ),
           Expanded(
@@ -456,7 +455,7 @@ class _LinksPanelState extends State<LinksPanel> {
                 ? Center(
                     child: Text(
                       context.l10n.linkEmpty,
-                      style: AppTypography.bodySm,
+                      style: context.typography.bodySm,
                     ),
                   )
                 : _gallery
@@ -518,7 +517,7 @@ class _LinksPanelState extends State<LinksPanel> {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              const Icon(Icons.folder_outlined, color: AppColors.primary),
+              Icon(Icons.folder_outlined, color: context.colors.primary),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -536,13 +535,15 @@ class _LinksPanelState extends State<LinksPanel> {
   );
   Widget _surface({required Widget child, bool selected = false}) => Material(
     color: selected
-        ? AppColors.primaryContainer.withValues(alpha: .12)
-        : AppColors.surfaceContainerLow,
+        ? context.colors.primaryContainer.withValues(alpha: .12)
+        : context.colors.surfaceContainerLow,
     clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
       side: BorderSide(
-        color: selected ? AppColors.primaryContainer : AppColors.borderGlass,
+        color: selected
+            ? context.colors.primaryContainer
+            : context.colors.borderGlass,
       ),
     ),
     child: child,
@@ -573,8 +574,8 @@ class _LinksPanelState extends State<LinksPanel> {
                           _title(link),
                           maxLines: gallery ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodySm.copyWith(
-                            color: AppColors.onSurface,
+                          style: context.typography.bodySm.copyWith(
+                            color: context.colors.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -582,7 +583,9 @@ class _LinksPanelState extends State<LinksPanel> {
                           data?.uri.host ?? context.l10n.linkInvalid,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodySm.copyWith(fontSize: 12),
+                          style: context.typography.bodySm.copyWith(
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
@@ -603,8 +606,8 @@ class _LinksPanelState extends State<LinksPanel> {
                             : Icons.star_outline_rounded,
                         size: 19,
                         color: data.favorite
-                            ? AppColors.primaryContainer
-                            : AppColors.onSurfaceVariant,
+                            ? context.colors.primaryContainer
+                            : context.colors.onSurfaceVariant,
                       ),
                     ),
                   _actions(link, state),
@@ -617,7 +620,7 @@ class _LinksPanelState extends State<LinksPanel> {
                     data!.description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodySm.copyWith(fontSize: 12),
+                    style: context.typography.bodySm.copyWith(fontSize: 12),
                   ),
                 ),
               if (data?.tags.isNotEmpty == true)
@@ -637,7 +640,7 @@ class _LinksPanelState extends State<LinksPanel> {
                 DateFormat.yMMMd(
                   context.l10n.localeName,
                 ).add_Hm().format(link.modifiedAt.toLocal()),
-                style: AppTypography.bodySm.copyWith(fontSize: 11),
+                style: context.typography.bodySm.copyWith(fontSize: 11),
               ),
             ],
           ),
@@ -666,22 +669,22 @@ class _LinksPanelState extends State<LinksPanel> {
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     constraints: const BoxConstraints(maxWidth: 180),
     decoration: BoxDecoration(
-      color: AppColors.surfaceBright,
+      color: context.colors.surfaceBright,
       borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: AppColors.borderGlass),
+      border: Border.all(color: context.colors.borderGlass),
     ),
     child: Text(
       text,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: AppTypography.bodySm.copyWith(fontSize: 11),
+      style: context.typography.bodySm.copyWith(fontSize: 11),
     ),
   );
   Widget _siteIcon(LinkMetadata? data) => Container(
     width: 36,
     height: 36,
     decoration: BoxDecoration(
-      color: AppColors.primary.withValues(alpha: .1),
+      color: context.colors.primary.withValues(alpha: .1),
       borderRadius: BorderRadius.circular(10),
     ),
     child: Center(
@@ -689,7 +692,7 @@ class _LinksPanelState extends State<LinksPanel> {
           ? const Icon(Icons.link_off_rounded, size: 20)
           : Text(
               data.uri.host.substring(0, 1).toUpperCase(),
-              style: AppTypography.headlineLgMobile.copyWith(fontSize: 21),
+              style: context.typography.headlineLgMobile.copyWith(fontSize: 21),
             ),
     ),
   );
@@ -744,10 +747,10 @@ class _LinksPanelState extends State<LinksPanel> {
           padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.link_rounded,
                 size: 18,
-                color: AppColors.onSurfaceVariant,
+                color: context.colors.onSurfaceVariant,
               ),
               const Spacer(),
               if (data != null)
@@ -764,8 +767,8 @@ class _LinksPanelState extends State<LinksPanel> {
                         ? Icons.star_rounded
                         : Icons.star_outline_rounded,
                     color: data.favorite
-                        ? AppColors.primaryContainer
-                        : AppColors.onSurfaceVariant,
+                        ? context.colors.primaryContainer
+                        : context.colors.onSurfaceVariant,
                   ),
                 ),
               _actions(link, state),
@@ -803,17 +806,17 @@ class _LinksPanelState extends State<LinksPanel> {
                               children: [
                                 Text(
                                   _title(link),
-                                  style: AppTypography.headlineLgMobile
+                                  style: context.typography.headlineLgMobile
                                       .copyWith(
                                         fontSize: 20,
                                         fontFamilyFallback: const ['Inter'],
-                                        color: AppColors.onSurface,
+                                        color: context.colors.onSurface,
                                       ),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
                                   data.uri.host,
-                                  style: AppTypography.bodySm,
+                                  style: context.typography.bodySm,
                                 ),
                               ],
                             ),
@@ -836,8 +839,9 @@ class _LinksPanelState extends State<LinksPanel> {
                           Expanded(
                             child: FilledButton.icon(
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.primaryContainer,
-                                foregroundColor: AppColors.surfaceDim,
+                                backgroundColor:
+                                    context.colors.primaryContainer,
+                                foregroundColor: context.colors.surfaceDim,
                               ),
                               onPressed: () => _run(() async {
                                 if (!await launchUrl(
@@ -876,12 +880,12 @@ class _LinksPanelState extends State<LinksPanel> {
                       if (data.description.isNotEmpty) ...[
                         Text(
                           context.l10n.linkDescription,
-                          style: AppTypography.bodySm,
+                          style: context.typography.bodySm,
                         ),
                         SelectableText(
                           data.description,
-                          style: AppTypography.bodySm.copyWith(
-                            color: AppColors.onSurface,
+                          style: context.typography.bodySm.copyWith(
+                            color: context.colors.onSurface,
                           ),
                         ),
                       ],
@@ -915,7 +919,7 @@ class _LinksPanelState extends State<LinksPanel> {
                           Expanded(
                             child: Text(
                               '${context.l10n.linkRelatedNotes} (${data.notes.length})',
-                              style: AppTypography.bodySm,
+                              style: context.typography.bodySm,
                             ),
                           ),
                           IconButton(
@@ -926,10 +930,10 @@ class _LinksPanelState extends State<LinksPanel> {
                         ],
                       ),
                       for (final path in data.notes) _relatedNote(path),
-                      Divider(height: 1, color: AppColors.borderGlass),
+                      Divider(height: 1, color: context.colors.borderGlass),
                       Text(
                         '${context.l10n.linkAdded} · ${DateFormat.yMMMd(context.l10n.localeName).format((data.createdAt ?? link.modifiedAt).toLocal())}',
-                        style: AppTypography.bodySm,
+                        style: context.typography.bodySm,
                       ),
                     ],
             ),
@@ -944,17 +948,17 @@ class _LinksPanelState extends State<LinksPanel> {
     child: Column(
       spacing: 12,
       children: [
-        const Icon(Icons.language_rounded, size: 48, color: AppColors.primary),
+        Icon(Icons.language_rounded, size: 48, color: context.colors.primary),
         Text(
           data.uri.host,
-          style: AppTypography.bodyMd,
+          style: context.typography.bodyMd,
           textAlign: TextAlign.center,
         ),
         Text(
           data.url,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: AppTypography.bodySm.copyWith(fontSize: 12),
+          style: context.typography.bodySm.copyWith(fontSize: 12),
         ),
       ],
     ),

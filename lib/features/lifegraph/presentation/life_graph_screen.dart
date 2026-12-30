@@ -1,3 +1,5 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'package:life_os/core/updates/update_scope.dart';
 import 'package:life_os/features/resources/presentation/resource_file_opener.dart';
@@ -19,11 +21,9 @@ import 'package:flutter/services.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:path/path.dart' as p;
 import 'package:life_os/core/ui/hierarchy/build_note_hierarchy.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/core/ui/scroll/header_glass.dart';
 import 'package:life_os/features/settings/settings_service.dart';
@@ -478,7 +478,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: AppColors.surfaceDim,
+        backgroundColor: context.colors.surfaceDim,
         body: SafeArea(
           child: CallbackShortcuts(
             bindings: widget.viewModel.isIndependentCanvas
@@ -522,7 +522,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                     top: 16,
                     left: 16,
                     child: graph.ControlButton(
-                      theme: AppGraphThemes.dark,
+                      theme: AppGraphThemes.of(context),
                       icon: Icons.arrow_back_rounded,
                       tooltip: context.l10n.back,
                       onTap: () => Navigator.maybePop(context),
@@ -598,7 +598,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                   onViewportChanged: independent
                       ? _onCanvasViewportChanged
                       : null,
-                  theme: AppGraphThemes.dark,
+                  theme: AppGraphThemes.of(context),
                   showControls: !independent,
                   showGrid: !independent || _display.grid,
                   straightEdges: independent && _display.straight,
@@ -633,9 +633,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
               ),
             ),
             if (stale)
-              const Positioned.fill(
+              Positioned.fill(
                 child: Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
+                  child: CircularProgressIndicator(
+                    color: context.colors.primary,
+                  ),
                 ),
               ),
             if (independent) ...[
@@ -649,7 +651,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                       _childDraft.value != null,
                   onDraftChanged: (data) {
                     final draft = _childDraft.value;
-                    if (draft == null || draft.parentId != null || draft.saving) {
+                    if (draft == null ||
+                        draft.parentId != null ||
+                        draft.saving) {
                       return;
                     }
                     setState(() {
@@ -751,8 +755,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: .05),
-                border: Border.all(color: AppColors.primary, width: 2),
+                color: context.colors.primary.withValues(alpha: .05),
+                border: Border.all(color: context.colors.primary, width: 2),
               ),
               child: Center(
                 child: CanvasToolSurface(
@@ -837,7 +841,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         VoidCallback? action, {
         bool active = false,
       }) => graph.ControlButton(
-        theme: AppGraphThemes.dark,
+        theme: AppGraphThemes.of(context),
         icon: icon,
         tooltip: title,
         onTap: action,
@@ -921,9 +925,9 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           child: Container(
             padding: EdgeInsets.symmetric(vertical: 4, horizontal: 6),
             decoration: BoxDecoration(
-              color: AppColors.surfaceContainer.withValues(alpha: 0.85),
+              color: context.colors.surfaceContainer.withValues(alpha: 0.85),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.borderGlass),
+              border: Border.all(color: context.colors.borderGlass),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x33000000),
@@ -939,8 +943,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                   valueListenable: _camera.scale,
                   builder: (context, value, _) => Text(
                     '${(value * 100).round()}%',
-                    style: const TextStyle(
-                      color: canvasToolInk,
+                    style: TextStyle(
+                      color: context.colors.onSurfaceVariant,
                       fontSize: 12,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
@@ -1158,13 +1162,12 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                               child: HeaderGlass(
                                 child: Material(
                                   key: const ValueKey('canvas-insertion-panel'),
-                                  color: AppColors.surfaceContainer.withValues(
-                                    alpha: .94,
-                                  ),
+                                  color: context.colors.surfaceContainer
+                                      .withValues(alpha: .94),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(24),
                                     side: BorderSide(
-                                      color: AppColors.borderGlass,
+                                      color: context.colors.borderGlass,
                                     ),
                                   ),
                                   child: _insertionPanel == _InsertionPanel.note
@@ -1242,8 +1245,8 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
                                 ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: canvasToolInk,
+                          style: TextStyle(
+                            color: context.colors.onSurfaceVariant,
                             fontSize: 12,
                           ),
                         ),
@@ -1940,7 +1943,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     if (source?.sourceId == 'canvas') {
       return graph.DefaultNoteCard(
         state: state,
-        theme: AppGraphThemes.dark,
+        theme: AppGraphThemes.of(context),
         title: state.note.text,
         preview: Center(
           child: Icon(
@@ -1958,7 +1961,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     if (source?.sourceId == 'unsupported') {
       return graph.DefaultNoteCard(
         state: state,
-        theme: AppGraphThemes.dark,
+        theme: AppGraphThemes.of(context),
         title: context.l10n.unsupportedCanvasCard,
         preview: const InvalidCanvasData(),
         onContextMenu: state.selected && state.selectionCount > 1
@@ -1973,7 +1976,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
           canvasAttachmentKind(source.path) == CanvasAttachmentKind.spreadsheet;
       return graph.DefaultNoteCard(
         state: state,
-        theme: AppGraphThemes.dark,
+        theme: AppGraphThemes.of(context),
         title: p.basename(source.path),
         interactivePreview: tablePreview && _canvasTool != _CanvasTool.hand,
         preview:
@@ -2004,7 +2007,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     }
     return graph.DefaultNoteCard(
       state: state,
-      theme: AppGraphThemes.dark,
+      theme: AppGraphThemes.of(context),
       editOnTap: true,
       preview: CanvasNotePreview(
         text: state.text,
@@ -2391,14 +2394,20 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
       final path = await showMarkdownNoteDialog(
         context,
         noteSuggestions: model.notesRepository is NotesLibrarySourcesApi
-            ? () => (model.notesRepository as NotesLibrarySourcesApi).graphMarkdownState.notes : null,
+            ? () => (model.notesRepository as NotesLibrarySourcesApi)
+                  .graphMarkdownState
+                  .notes
+            : null,
         fileSuggestions: model.notesRepository is CanvasAttachmentsApi
-            ? () => (model.notesRepository as CanvasAttachmentsApi).listAttachments() : null,
+            ? () => (model.notesRepository as CanvasAttachmentsApi)
+                  .listAttachments()
+            : null,
         links: model.notesRepository is LinksLibraryApi
             ? model.notesRepository as LinksLibraryApi
             : null,
         pathChanges: model.notesRepository is MarkdownNoteRenameApi
-            ? (model.notesRepository as MarkdownNoteRenameApi).watchNoteRenames()
+            ? (model.notesRepository as MarkdownNoteRenameApi)
+                  .watchNoteRenames()
             : null,
         titleExists: model.markdownNoteTitleExists,
         onSave: (value) =>
@@ -3256,8 +3265,11 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
         await (source as ObsidianLibraryApi).loadObsidianLibrary();
       } catch (error) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(context.l10n.obsidianReadError(error.toString()))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(context.l10n.obsidianReadError(error.toString())),
+            ),
+          );
         }
         return;
       }
@@ -3284,7 +3296,7 @@ class _LifeGraphScreenState extends State<LifeGraphScreen> {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceContainer,
+        backgroundColor: context.colors.surfaceContainer,
         title: Text(markdown ? context.l10n.markdownLibrary : 'Obsidian Vault'),
         content: SizedBox(
           width: 500,
@@ -3365,11 +3377,11 @@ class _SphereDropdown extends StatelessWidget {
           ),
           child: DropdownButton<String>(
             value: viewModel.currentSphereId,
-            dropdownColor: AppMenuStyles.surface,
+            dropdownColor: context.colors.surfaceContainerHigh,
             borderRadius: AppMenuStyles.radius,
-            style: AppTypography.codeLabel,
+            style: context.typography.codeLabel,
             underline: const SizedBox(),
-            icon: const Icon(Icons.arrow_drop_down, color: Colors.white),
+            icon: Icon(Icons.arrow_drop_down, color: context.colors.neutralInk),
             items: spheres
                 .map((s) => DropdownMenuItem(value: s.id, child: Text(s.name)))
                 .toList(),
@@ -3394,9 +3406,9 @@ class _StatsChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainer.withValues(alpha: 0.85),
+        color: context.colors.surfaceContainer.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderGlass),
+        border: Border.all(color: context.colors.borderGlass),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33000000),
@@ -3407,9 +3419,9 @@ class _StatsChip extends StatelessWidget {
       ),
       child: Text(
         context.l10n.graphCountHint(context.l10n.sphereNodeCount(nodes)),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10.5,
-          color: AppColors.onSurfaceVariant,
+          color: context.colors.onSurfaceVariant,
           letterSpacing: 0.3,
         ),
       ),
@@ -3426,15 +3438,18 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.account_tree_rounded,
             size: 64,
-            color: Colors.white38,
+            color: context.colors.mutedInk(0x62),
           ),
           const SizedBox(height: 16),
           Text(
             context.l10n.emptySphere,
-            style: TextStyle(color: Colors.white70, fontSize: 18),
+            style: TextStyle(
+              color: context.colors.mutedInk(0xB3),
+              fontSize: 18,
+            ),
           ),
         ],
       ),
@@ -3480,8 +3495,9 @@ class _GraphSplashState extends State<_GraphSplash>
             height: 90,
             child: AnimatedBuilder(
               animation: _ctrl,
-              builder: (_, _) =>
-                  CustomPaint(painter: _SplashGraph(_ctrl.value)),
+              builder: (_, _) => CustomPaint(
+                painter: _SplashGraph(context.colors, _ctrl.value),
+              ),
             ),
           ),
           const SizedBox(height: 18),
@@ -3490,7 +3506,7 @@ class _GraphSplashState extends State<_GraphSplash>
             style: TextStyle(
               fontSize: 12,
               letterSpacing: 0.5,
-              color: AppColors.onSurfaceVariant,
+              color: context.colors.onSurfaceVariant,
             ),
           ),
         ],
@@ -3500,9 +3516,11 @@ class _GraphSplashState extends State<_GraphSplash>
 }
 
 class _SplashGraph extends CustomPainter {
+  final AppPalette colors;
+
   final double t;
 
-  const _SplashGraph(this.t);
+  const _SplashGraph(this.colors, this.t);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -3519,7 +3537,7 @@ class _SplashGraph extends CustomPainter {
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
-      ..color = AppColors.borderGlass;
+      ..color = colors.borderGlass;
     for (var i = 0; i < 3; i++) {
       canvas.drawLine(pts[i], pts[(i + 1) % 3], line);
     }
@@ -3528,12 +3546,12 @@ class _SplashGraph extends CustomPainter {
       canvas.drawCircle(
         pts[i],
         9 + 3 * pulse,
-        Paint()..color = AppColors.primary.withValues(alpha: 0.14),
+        Paint()..color = colors.primary.withValues(alpha: 0.14),
       );
       canvas.drawCircle(
         pts[i],
         4.5 + 1.8 * pulse,
-        Paint()..color = AppColors.primary,
+        Paint()..color = colors.primary,
       );
     }
   }
@@ -3556,8 +3574,8 @@ class _SaveBadge extends StatelessWidget {
       builder: (context, status, _) {
         final color = switch (status) {
           GraphSaveStatus.failed => Colors.redAccent,
-          GraphSaveStatus.draft => AppColors.onSurfaceVariant,
-          GraphSaveStatus.saving => AppColors.primary,
+          GraphSaveStatus.draft => context.colors.onSurfaceVariant,
+          GraphSaveStatus.saving => context.colors.primary,
           GraphSaveStatus.saved => const Color(0xFF4CAF50),
         };
         final label = switch (status) {
@@ -3580,9 +3598,9 @@ class _SaveBadge extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainer.withValues(alpha: 0.85),
+            color: context.colors.surfaceContainer.withValues(alpha: 0.85),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.borderGlass),
+            border: Border.all(color: context.colors.borderGlass),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x33000000),
@@ -3602,9 +3620,9 @@ class _SaveBadge extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10.5,
-                  color: AppColors.onSurfaceVariant,
+                  color: context.colors.onSurfaceVariant,
                   letterSpacing: 0.3,
                 ),
               ),

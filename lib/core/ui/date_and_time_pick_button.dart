@@ -1,8 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:life_os/l10n/l10n.dart';
 
@@ -53,11 +51,13 @@ Widget dateAndTimePickButton(
           constraints: const BoxConstraints(minHeight: 192),
           child: OutlinedButton(
             style: OutlinedButton.styleFrom(
-              overlayColor: AppColors.inputGlass,
+              overlayColor: context.colors.inputGlass,
               padding: EdgeInsets.all(16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            
+
             onPressed: chooseDate,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -72,7 +72,7 @@ Widget dateAndTimePickButton(
                         Icon(
                           Icons.calendar_today,
                           size: 16,
-                          color: AppColors.secondary,
+                          color: context.colors.secondary,
                         ),
                         AnimatedSize(
                           // плавно меняет ширину от 0 до размера иконки
@@ -84,7 +84,7 @@ Widget dateAndTimePickButton(
                               ? Padding(
                                   padding: EdgeInsets.only(left: 4),
                                   child: IconButton(
-                                    style: AppButtonStyles.activeButtonStyle
+                                    style: context.buttons.activeButtonStyle
                                         .copyWith(
                                           padding: WidgetStateProperty.all(
                                             EdgeInsets.all(16),
@@ -94,7 +94,7 @@ Widget dateAndTimePickButton(
                                     icon: Icon(
                                       Icons.close,
                                       size: 14,
-                                      color: Colors.white70,
+                                      color: context.colors.mutedInk(0xB3),
                                     ),
                                   ),
                                 )
@@ -106,9 +106,9 @@ Widget dateAndTimePickButton(
 
                     Text(
                       label,
-                      style: AppTypography.codeLabel.copyWith(
+                      style: context.typography.codeLabel.copyWith(
                         fontSize: 14,
-                        color: AppColors.secondary,
+                        color: context.colors.secondary,
                       ),
                     ),
                   ],
@@ -124,18 +124,21 @@ Widget dateAndTimePickButton(
                       Text(
                         date == null
                             ? l10n.taskNoDate
-                            : MaterialLocalizations.of(context)
-                                  .formatCompactDate(date),
-                        style: AppTypography.codeLabel.copyWith(
-                          color: date == null ? Colors.white54 : Colors.white,
+                            : MaterialLocalizations.of(
+                                context,
+                              ).formatCompactDate(date),
+                        style: context.typography.codeLabel.copyWith(
+                          color: date == null
+                              ? context.colors.mutedInk(0x8A)
+                              : context.colors.neutralInk,
                         ),
                       ),
                       SizedBox(height: AppMargins.xs),
                       TextButton(
                         style: TextButton.styleFrom(
-                          textStyle: AppTypography.codeLabel.copyWith(
+                          textStyle: context.typography.codeLabel.copyWith(
                             fontSize: 26,
-                            color: Colors.white,
+                            color: context.colors.neutralInk,
                           ),
                         ),
                         onPressed: date != null ? chooseTime : null,

@@ -20,6 +20,13 @@ class GraphComponentPalette extends ThemeExtension<GraphComponentPalette> {
   final Color onSurfaceVariant;
   final Color borderGlass;
 
+  Color foregroundOnAccent(
+    Color accent, {
+    Color dark = const Color(0xFF08161B),
+  }) => surface.computeLuminance() < .5
+      ? dark
+      : (accent.computeLuminance() > .179 ? Colors.black : Colors.white);
+
   static GraphComponentPalette of(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;

@@ -1,8 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart'
     show PulseScreenViewModel;
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 /// Диалог создания сферы. Владеет собственным [TextEditingController] и
 /// освобождает его в [dispose] — после полного удаления роута диалога
@@ -29,7 +29,7 @@ class _CreateSphereDialogState extends State<CreateSphereDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.surfaceContainer,
+      backgroundColor: context.colors.surfaceContainer,
       title: Text(context.l10n.newSphere),
       content: TextField(
         controller: _controller,

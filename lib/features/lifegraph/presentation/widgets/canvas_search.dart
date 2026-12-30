@@ -1,11 +1,10 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/l10n/l10n.dart';
 
@@ -209,12 +208,12 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
             curve: Curves.easeInOutCubic,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: AppGraphThemes.dark.controlsBg,
+              color: AppGraphThemes.of(context).controlsBg,
               borderRadius: BorderRadius.circular(19),
               border: Border.all(
                 color: _expanded
-                    ? AppColors.primary.withValues(alpha: .5)
-                    : AppGraphThemes.dark.border,
+                    ? context.colors.primary.withValues(alpha: .5)
+                    : AppGraphThemes.of(context).border,
               ),
             ),
             child: _expanded
@@ -231,7 +230,7 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                                 ? Icons.find_in_page_outlined
                                 : Icons.search,
                             size: 19,
-                            color: AppColors.primary,
+                            color: context.colors.primary,
                           ),
                         ),
                         Expanded(
@@ -261,8 +260,8 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                               controller: _text,
                               focusNode: _focus,
                               textInputAction: TextInputAction.search,
-                              style: AppTypography.bodySm.copyWith(
-                                color: AppColors.onSurface,
+                              style: context.typography.bodySm.copyWith(
+                                color: context.colors.onSurface,
                                 height: 1.2,
                               ),
                               decoration: InputDecoration(
@@ -275,10 +274,9 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                                 hintText: widget.controller.notesOnly
                                     ? context.l10n.searchNotes
                                     : context.l10n.titleOrText,
-                                hintStyle: AppTypography.bodySm.copyWith(
-                                  color: AppColors.onSurfaceVariant.withValues(
-                                    alpha: .65,
-                                  ),
+                                hintStyle: context.typography.bodySm.copyWith(
+                                  color: context.colors.onSurfaceVariant
+                                      .withValues(alpha: .65),
                                 ),
                               ),
                               onChanged: (_) {
@@ -305,10 +303,10 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                             width: 32,
                             height: 36,
                           ),
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close,
                             size: 16,
-                            color: AppColors.onSurfaceVariant,
+                            color: context.colors.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -316,7 +314,7 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                     ),
                   )
                 : graph.ControlButton(
-                    theme: AppGraphThemes.dark,
+                    theme: AppGraphThemes.of(context),
                     icon: Icons.search,
                     tooltip: context.l10n.searchCanvas,
                     size: 38,
@@ -372,7 +370,7 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                 child: GlassPanel(
                   key: const ValueKey('canvas-search-results'),
                   borderRadius: 16,
-                  color: AppColors.surface.withValues(alpha: .93),
+                  color: context.colors.surface.withValues(alpha: .93),
                   child: Material(
                     color: Colors.transparent,
                     clipBehavior: Clip.antiAlias,
@@ -386,7 +384,7 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                               padding: const EdgeInsets.all(20),
                               child: Text(
                                 context.l10n.nothingFound,
-                                style: AppTypography.bodySm,
+                                style: context.typography.bodySm,
                               ),
                             )
                           : ListView.builder(
@@ -403,7 +401,7 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                                   child: Ink(
                                     decoration: BoxDecoration(
                                       color: index == _active
-                                          ? AppColors.primary.withValues(
+                                          ? context.colors.primary.withValues(
                                               alpha: .1,
                                             )
                                           : Colors.transparent,
@@ -425,7 +423,10 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                                             Icon(
                                               canvasKindIcon(card.kind),
                                               size: 19,
-                                              color: canvasKindColor(card.kind),
+                                              color: canvasKindColor(
+                                                card.kind,
+                                                context.colors,
+                                              ),
                                             ),
                                             const SizedBox(width: 12),
                                             Expanded(
@@ -440,9 +441,12 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                                                     maxLines: 1,
                                                     overflow:
                                                         TextOverflow.ellipsis,
-                                                    style: AppTypography.bodySm
+                                                    style: context
+                                                        .typography
+                                                        .bodySm
                                                         .copyWith(
-                                                          color: AppColors
+                                                          color: context
+                                                              .colors
                                                               .onSurface,
                                                           fontWeight:
                                                               FontWeight.w600,
@@ -456,10 +460,13 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                                                     maxLines: 1,
                                                     overflow:
                                                         TextOverflow.ellipsis,
-                                                    style: AppTypography.bodySm
+                                                    style: context
+                                                        .typography
+                                                        .bodySm
                                                         .copyWith(
                                                           fontSize: 11,
-                                                          color: AppColors
+                                                          color: context
+                                                              .colors
                                                               .onSurfaceVariant,
                                                         ),
                                                   ),
@@ -467,10 +474,12 @@ class _CanvasSearchControlState extends State<CanvasSearchControl> {
                                               ),
                                             ),
                                             const SizedBox(width: 8),
-                                            const Icon(
+                                            Icon(
                                               Icons.north_west,
                                               size: 14,
-                                              color: AppColors.onSurfaceVariant,
+                                              color: context
+                                                  .colors
+                                                  .onSurfaceVariant,
                                             ),
                                           ],
                                         ),
@@ -512,7 +521,7 @@ class _SearchPreviewState extends State<_SearchPreview> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.surfaceDim,
+    backgroundColor: context.colors.surfaceDim,
     body: Align(
       alignment: Alignment.topRight,
       child: Padding(

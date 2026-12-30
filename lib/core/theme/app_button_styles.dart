@@ -1,9 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_spacing.dart';
+import 'app_palette.dart';
+import 'app_spacing.dart';
 
 class AppButtonStyles {
-  static ButtonStyle get saveButton => FilledButton.styleFrom(
+  static PaletteButtonStyles get _defaults =>
+      PaletteButtonStyles(AppPalette.dark);
+  static ButtonStyle get saveButton => _defaults.saveButton;
+  static ButtonStyle menuButtonStyle({Color? bgColor}) =>
+      _defaults.menuButtonStyle(bgColor: bgColor);
+  static ButtonStyle get baseButtonStyle => _defaults.baseButtonStyle;
+  static ButtonStyle get activeButtonStyle => _defaults.activeButtonStyle;
+  static InputDecorationTheme get baseInputDecoration =>
+      _defaults.baseInputDecoration;
+}
+
+class PaletteButtonStyles {
+  const PaletteButtonStyles(this.colors);
+  final AppPalette colors;
+  ButtonStyle get saveButton => FilledButton.styleFrom(
     //minimumSize: const Size(double.infinity, 48),
     minimumSize: const Size(0, 0), // Убираем минимальный размер
     // Максимальный размер (опционально)
@@ -19,12 +33,11 @@ class AppButtonStyles {
       vertical: AppSpacing.lg,
     ),
 
-    backgroundColor: AppColors.primaryContainer,
+    backgroundColor: colors.accentFill,
+    foregroundColor: colors.onAccentFill,
   );
 
-  static ButtonStyle menuButtonStyle({
-    Color bgColor = AppColors.surfaceContainerHigh,
-  }) =>
+  ButtonStyle menuButtonStyle({Color? bgColor}) =>
       OutlinedButton.styleFrom(
         minimumSize: const Size(0, 0), // Убираем минимальный размер
         // Максимальный размер (опционально)
@@ -33,9 +46,12 @@ class AppButtonStyles {
         // Tap target size
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 
-        backgroundColor: bgColor.withAlpha(10),
+        backgroundColor: (bgColor ?? colors.surfaceContainerHigh).withAlpha(10),
         // foregroundColor: Colors.white,
-        side: BorderSide(color: bgColor.withAlpha(200), width: 1.2),
+        side: BorderSide(
+          color: (bgColor ?? colors.surfaceContainerHigh).withAlpha(200),
+          width: 1.2,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
@@ -45,12 +61,12 @@ class AppButtonStyles {
         ),
       ).copyWith(
         overlayColor: WidgetStatePropertyAll(
-          Colors.white.withValues(alpha: 0.06),
+          colors.onBackground.withValues(alpha: 0.06),
         ),
-        iconColor: const WidgetStatePropertyAll(Color(0xFFFFB39B)),
+        iconColor: WidgetStatePropertyAll(colors.buttonIcon),
       );
 
-  static ButtonStyle get baseButtonStyle =>
+  ButtonStyle get baseButtonStyle =>
       OutlinedButton.styleFrom(
         minimumSize: const Size(0, 0), // Убираем минимальный размер
         // Максимальный размер (опционально)
@@ -59,9 +75,14 @@ class AppButtonStyles {
         // Tap target size
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 
-        backgroundColor: AppColors.surfaceContainerLowest,
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: Color(0xFF2A2A2A), width: 1.2),
+        backgroundColor: colors.surfaceContainerLowest,
+        foregroundColor: colors.onBackground,
+        side: BorderSide(
+          color: colors.isDark
+              ? const Color(0xFF2A2A2A)
+              : colors.inputBorderGlass,
+          width: 1.2,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
@@ -69,32 +90,34 @@ class AppButtonStyles {
         ),
       ).copyWith(
         overlayColor: WidgetStatePropertyAll(
-          Colors.white.withValues(alpha: 0.06),
+          colors.onBackground.withValues(alpha: 0.06),
         ),
-        iconColor: const WidgetStatePropertyAll(Color(0xFFFFB39B)),
+        iconColor: WidgetStatePropertyAll(colors.buttonIcon),
       );
-  static ButtonStyle get activeButtonStyle => OutlinedButton.styleFrom(
+  ButtonStyle get activeButtonStyle => OutlinedButton.styleFrom(
     minimumSize: const Size(0, 0), // Убираем минимальный размер
     // Максимальный размер (опционально)
     maximumSize: const Size(double.infinity, double.infinity),
-    backgroundColor: AppColors.primary.withAlpha(100),
-    foregroundColor: AppColors.primary,
-    side: const BorderSide(color: AppColors.primary, width: 1.2),
+    backgroundColor: colors.isDark
+        ? colors.primary.withAlpha(100)
+        : colors.primary.withValues(alpha: .12),
+    foregroundColor: colors.primary,
+    side: BorderSide(color: colors.primary, width: 1.2),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     // Tap target size
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     padding: EdgeInsets.all(AppSpacing.xl),
   );
 
-  static InputDecorationTheme get baseInputDecoration => InputDecorationTheme(
+  InputDecorationTheme get baseInputDecoration => InputDecorationTheme(
     filled: true,
-    fillColor: AppColors.surface, // Темный фон контейнера
+    fillColor: colors.surface, // Темный фон контейнера
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    hoverColor: AppColors.surfaceBright,
+    hoverColor: colors.surfaceBright,
     // Настройка скругления и границ
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.lg), // Большое скругление
-      borderSide: BorderSide(color: AppColors.surfaceBright, width: 1),
+      borderSide: BorderSide(color: colors.surfaceBright, width: 1),
     ),
     enabledBorder:
         //InputBorder.none,
@@ -105,7 +128,7 @@ class AppButtonStyles {
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.lg),
       // При фокусе можно подсветить границу цветом primary
-      borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+      borderSide: BorderSide(color: colors.primary, width: 1.5),
     ),
   );
 }

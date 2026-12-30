@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/updates/update_scope.dart';
 import 'package:life_os/l10n/l10n.dart';
@@ -5,9 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:graph_components/graph_components.dart';
 import 'package:graph_ui/graph_ui.dart' show GraphPresentedForm;
 import 'package:graph_api/graph_api.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 
 class CanvasEntityEditorPanel extends StatelessWidget {
   const CanvasEntityEditorPanel({
@@ -126,35 +125,35 @@ class _CanvasEntityEditor extends StatelessWidget {
           borderSide: BorderSide(color: color, width: width),
         );
     return Material(
-      color: AppColors.surface,
+      color: context.colors.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: AppColors.borderGlass),
+        side: BorderSide(color: context.colors.borderGlass),
       ),
       child: Theme(
         data: theme.copyWith(
           inputDecorationTheme: InputDecorationThemeData(
             filled: true,
-            fillColor: AppColors.inputGlass,
+            fillColor: context.colors.inputGlass,
             contentPadding: const EdgeInsets.all(AppSpacing.lg),
-            labelStyle: AppTypography.bodySm,
-            hintStyle: AppTypography.bodySm,
-            enabledBorder: border(AppColors.inputBorderGlass),
-            border: border(AppColors.inputBorderGlass),
-            focusedBorder: border(AppColors.primaryContainer, width: 1.5),
+            labelStyle: context.typography.bodySm,
+            hintStyle: context.typography.bodySm,
+            enabledBorder: border(context.colors.inputBorderGlass),
+            border: border(context.colors.inputBorderGlass),
+            focusedBorder: border(context.colors.primaryContainer, width: 1.5),
           ),
           textTheme: theme.textTheme.copyWith(
-            bodyLarge: AppTypography.bodyMd.copyWith(
-              color: AppColors.onSurface,
+            bodyLarge: context.typography.bodyMd.copyWith(
+              color: context.colors.onSurface,
             ),
-            bodyMedium: AppTypography.bodyMd.copyWith(
-              color: AppColors.onSurface,
+            bodyMedium: context.typography.bodyMd.copyWith(
+              color: context.colors.onSurface,
             ),
           ),
           colorScheme: theme.colorScheme.copyWith(
-            primary: AppColors.primary,
-            onSurface: AppColors.onSurface,
+            primary: context.colors.primary,
+            onSurface: context.colors.onSurface,
           ),
         ),
         child: LayoutBuilder(
@@ -162,7 +161,7 @@ class _CanvasEntityEditor extends StatelessWidget {
             final showIcon =
                 constraints.maxWidth >= 390 &&
                 MediaQuery.textScalerOf(context).scale(24) <= 30;
-            final buttonText = AppTypography.bodySm.copyWith(
+            final buttonText = context.typography.bodySm.copyWith(
               fontWeight: FontWeight.w600,
             );
             final header = Padding(
@@ -175,11 +174,11 @@ class _CanvasEntityEditor extends StatelessWidget {
                       height: 44,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: AppColors.primaryContainer.withValues(
+                        color: context.colors.primaryContainer.withValues(
                           alpha: .12,
                         ),
                         border: Border.all(
-                          color: AppColors.primaryContainer.withValues(
+                          color: context.colors.primaryContainer.withValues(
                             alpha: .22,
                           ),
                         ),
@@ -187,7 +186,7 @@ class _CanvasEntityEditor extends StatelessWidget {
                       ),
                       child: Icon(
                         content.icon,
-                        color: AppColors.primary,
+                        color: context.colors.primary,
                         size: 22,
                       ),
                     ),
@@ -198,9 +197,9 @@ class _CanvasEntityEditor extends StatelessWidget {
                       header: true,
                       child: Text(
                         content.title,
-                        style: AppTypography.headlineLgMobile.copyWith(
+                        style: context.typography.headlineLgMobile.copyWith(
                           fontSize: constraints.maxWidth < 320 ? 20 : 24,
-                          color: AppColors.onSurface,
+                          color: context.colors.onSurface,
                           fontFamilyFallback: const ['Inter'],
                         ),
                       ),
@@ -211,8 +210,8 @@ class _CanvasEntityEditor extends StatelessWidget {
                     tooltip: context.l10n.closeEditor,
                     onPressed: content.onClose,
                     style: IconButton.styleFrom(
-                      backgroundColor: AppColors.surfaceBright,
-                      foregroundColor: AppColors.onSurfaceVariant,
+                      backgroundColor: context.colors.surfaceBright,
+                      foregroundColor: context.colors.onSurfaceVariant,
                       minimumSize: const Size.square(44),
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
@@ -227,8 +226,10 @@ class _CanvasEntityEditor extends StatelessWidget {
             );
             final footer = DecoratedBox(
               decoration: BoxDecoration(
-                color: AppColors.surfaceContainerLow,
-                border: Border(top: BorderSide(color: AppColors.borderGlass)),
+                color: context.colors.surfaceContainerLow,
+                border: Border(
+                  top: BorderSide(color: context.colors.borderGlass),
+                ),
               ),
               child: Padding(
                 padding: EdgeInsets.all(padding),
@@ -241,8 +242,8 @@ class _CanvasEntityEditor extends StatelessWidget {
                         liveRegion: true,
                         child: Text(
                           error,
-                          style: AppTypography.bodySm.copyWith(
-                            color: AppColors.tertiary,
+                          style: context.typography.bodySm.copyWith(
+                            color: context.colors.tertiary,
                           ),
                         ),
                       ),
@@ -254,8 +255,8 @@ class _CanvasEntityEditor extends StatelessWidget {
                         TextButton(
                           onPressed: content.onClose,
                           style: TextButton.styleFrom(
-                            foregroundColor: AppColors.onSurface,
-                            backgroundColor: AppColors.surfaceBright,
+                            foregroundColor: context.colors.onSurface,
+                            backgroundColor: context.colors.surfaceBright,
                             minimumSize: const Size(0, 48),
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppSpacing.lg,
@@ -269,8 +270,10 @@ class _CanvasEntityEditor extends StatelessWidget {
                         FilledButton(
                           onPressed: content.onSave,
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.primaryContainer,
-                            foregroundColor: AppColors.surfaceDim,
+                            backgroundColor: context.colors.accentFill,
+                            foregroundColor: context.colors.isDark
+                                ? context.colors.surfaceDim
+                                : context.colors.onAccentFill,
                             minimumSize: const Size(0, 48),
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppSpacing.lg,
@@ -299,7 +302,10 @@ class _CanvasEntityEditor extends StatelessWidget {
                 ),
               ),
             );
-            final divider = Divider(height: 1, color: AppColors.borderGlass);
+            final divider = Divider(
+              height: 1,
+              color: context.colors.borderGlass,
+            );
             if (constraints.maxHeight < 320 ||
                 (constraints.maxHeight < 460 &&
                     MediaQuery.textScalerOf(context).scale(16) > 24)) {

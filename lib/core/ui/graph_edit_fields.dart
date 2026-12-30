@@ -1,9 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 
 Widget graphEditSelect<T>({
@@ -11,27 +10,31 @@ Widget graphEditSelect<T>({
   required T value,
   required Map<T, String> options,
   required ValueChanged<T> onChanged,
-}) => DropdownButtonFormField<T>(
-  initialValue: value,
-  decoration: InputDecoration(labelText: label),
-  isExpanded: true,
-  dropdownColor: AppMenuStyles.surface,
-  borderRadius: AppMenuStyles.radius,
-  items: [
-    for (final entry in options.entries)
-      DropdownMenuItem(
-        value: entry.key,
-        child: Text(
-          entry.value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.bodyMd.copyWith(color: AppColors.onSurface),
+}) => Builder(
+  builder: (context) => DropdownButtonFormField<T>(
+    initialValue: value,
+    decoration: InputDecoration(labelText: label),
+    isExpanded: true,
+    dropdownColor: context.colors.surfaceContainerHigh,
+    borderRadius: AppMenuStyles.radius,
+    items: [
+      for (final entry in options.entries)
+        DropdownMenuItem(
+          value: entry.key,
+          child: Text(
+            entry.value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.typography.bodyMd.copyWith(
+              color: context.colors.onSurface,
+            ),
+          ),
         ),
-      ),
-  ],
-  onChanged: (selection) {
-    if (selection != null) onChanged(selection);
-  },
+    ],
+    onChanged: (selection) {
+      if (selection != null) onChanged(selection);
+    },
+  ),
 );
 
 class GraphEditDateField extends StatelessWidget {
@@ -80,7 +83,7 @@ class GraphEditDateField extends StatelessWidget {
     final time = withTime && date != null
         ? OutlinedButton.icon(
             onPressed: () => _pickTime(context, date),
-            style: _buttonStyle,
+            style: _buttonStyle(context),
             icon: const Icon(Icons.schedule_outlined, size: 18),
             label: Text(
               date.isDateOnly
@@ -98,7 +101,7 @@ class GraphEditDateField extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppSpacing.xs,
           children: [
-            Text(label, style: AppTypography.bodySm),
+            Text(label, style: context.typography.bodySm),
             Row(
               spacing: AppSpacing.xs,
               children: [
@@ -107,7 +110,7 @@ class GraphEditDateField extends StatelessWidget {
                     message: context.l10n.pickNamedDate(label),
                     child: OutlinedButton.icon(
                       onPressed: () => _pickDate(context, date),
-                      style: _buttonStyle,
+                      style: _buttonStyle(context),
                       icon: const Icon(Icons.calendar_today_outlined, size: 18),
                       label: Text(
                         date == null
@@ -125,7 +128,7 @@ class GraphEditDateField extends StatelessWidget {
                     onPressed: () => onChanged(null),
                     tooltip: context.l10n.clearNamedDate(label),
                     style: IconButton.styleFrom(
-                      foregroundColor: AppColors.onSurfaceVariant,
+                      foregroundColor: context.colors.onSurfaceVariant,
                       minimumSize: const Size.square(44),
                     ),
                     icon: const Icon(Icons.close_rounded, size: 18),
@@ -139,7 +142,7 @@ class GraphEditDateField extends StatelessWidget {
     );
   }
 
-  ButtonStyle get _buttonStyle =>
+  ButtonStyle _buttonStyle(BuildContext context) =>
       OutlinedButton.styleFrom(
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.symmetric(
@@ -147,18 +150,18 @@ class GraphEditDateField extends StatelessWidget {
           vertical: AppSpacing.sm,
         ),
         minimumSize: const Size(0, 48),
-        foregroundColor: AppColors.onSurface,
-        backgroundColor: AppColors.inputGlass,
+        foregroundColor: context.colors.onSurface,
+        backgroundColor: context.colors.inputGlass,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
         ),
-        textStyle: AppTypography.bodySm,
+        textStyle: context.typography.bodySm,
       ).copyWith(
         side: WidgetStateProperty.resolveWith(
           (states) => BorderSide(
             color: states.contains(WidgetState.focused)
-                ? AppColors.primaryContainer
-                : AppColors.inputBorderGlass,
+                ? context.colors.primaryContainer
+                : context.colors.inputBorderGlass,
           ),
         ),
       );

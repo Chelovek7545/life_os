@@ -1,8 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
+import 'package:life_os/core/theme/app_palette.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 import 'note_widget.dart';
@@ -31,7 +31,7 @@ class WidgetChart extends StatelessWidget {
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppColors.borderGlass),
+      border: Border.all(color: context.colors.borderGlass),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -40,10 +40,12 @@ class WidgetChart extends StatelessWidget {
       children: [
         Text(
           chart.label,
-          style: AppTypography.bodyMd.copyWith(fontWeight: FontWeight.w600),
+          style: context.typography.bodyMd.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         if (chart.points.isEmpty)
-          Text(context.l10n.noteWidgetNoData, style: AppTypography.bodySm)
+          Text(context.l10n.noteWidgetNoData, style: context.typography.bodySm)
         else
           switch (chart.kind) {
             NoteChartKind.line => _Line(points: chart.points, accent: accent),
@@ -88,7 +90,7 @@ class _BarsState extends State<_Bars> {
                   Expanded(
                     child: Text(
                       _name(context, p.key),
-                      style: AppTypography.bodySm,
+                      style: context.typography.bodySm,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -96,7 +98,7 @@ class _BarsState extends State<_Bars> {
                     child: Text(
                       _number(p.value),
                       textAlign: TextAlign.end,
-                      style: AppTypography.bodyMd,
+                      style: context.typography.bodyMd,
                     ),
                   ),
                 ],
@@ -112,7 +114,7 @@ class _BarsState extends State<_Bars> {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(4),
-                              color: AppColors.borderGlass,
+                              color: context.colors.borderGlass,
                             ),
                           ),
                         ),
@@ -125,7 +127,7 @@ class _BarsState extends State<_Bars> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(3),
                               color: p.value < 0
-                                  ? AppColors.tertiary
+                                  ? context.colors.tertiary
                                   : widget.accent,
                             ),
                           ),
@@ -136,8 +138,8 @@ class _BarsState extends State<_Bars> {
                             width: 1,
                             top: 0,
                             bottom: 0,
-                            child: const ColoredBox(
-                              color: AppColors.onSurfaceVariant,
+                            child: ColoredBox(
+                              color: context.colors.onSurfaceVariant,
                             ),
                           ),
                       ],
@@ -211,7 +213,7 @@ class _Shares extends StatelessWidget {
                             fit: BoxFit.scaleDown,
                             child: Text(
                               _number(total),
-                              style: AppTypography.bodyMd,
+                              style: context.typography.bodyMd,
                             ),
                           ),
                         ),
@@ -233,13 +235,16 @@ class _Shares extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(_name(context, p.key), style: AppTypography.bodySm),
+                child: Text(
+                  _name(context, p.key),
+                  style: context.typography.bodySm,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '${_number(p.value)} · ${_number((p.value / total * 1000).round() / 10)}%',
-                  style: AppTypography.bodySm,
+                  style: context.typography.bodySm,
                   textAlign: TextAlign.end,
                 ),
               ),
@@ -313,7 +318,7 @@ class _LineState extends State<_Line> {
               child: Text(
                 '${_name(context, points[current].key)} · ${_number(points[current].value)}',
                 textAlign: TextAlign.center,
-                style: AppTypography.bodyMd.copyWith(color: widget.accent),
+                style: context.typography.bodyMd.copyWith(color: widget.accent),
               ),
             ),
             IconButton(
@@ -325,7 +330,7 @@ class _LineState extends State<_Line> {
             ),
           ],
         ),
-        if (low != high) Text(_number(high), style: AppTypography.bodySm),
+        if (low != high) Text(_number(high), style: context.typography.bodySm),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: LayoutBuilder(
@@ -340,25 +345,32 @@ class _LineState extends State<_Line> {
               ),
               child: CustomPaint(
                 size: Size(constraints.maxWidth, 120),
-                painter: _Trend(values, low, high, current, widget.accent),
+                painter: _Trend(
+                  context.colors,
+                  values,
+                  low,
+                  high,
+                  current,
+                  widget.accent,
+                ),
               ),
             ),
           ),
         ),
-        if (low != high) Text(_number(low), style: AppTypography.bodySm),
+        if (low != high) Text(_number(low), style: context.typography.bodySm),
         if (points.length > 1)
           Row(
             children: [
               Expanded(
                 child: Text(
                   _name(context, points.first.key),
-                  style: AppTypography.bodySm,
+                  style: context.typography.bodySm,
                 ),
               ),
               Expanded(
                 child: Text(
                   _name(context, points.last.key),
-                  style: AppTypography.bodySm,
+                  style: context.typography.bodySm,
                   textAlign: TextAlign.end,
                 ),
               ),
@@ -370,7 +382,16 @@ class _LineState extends State<_Line> {
 }
 
 class _Trend extends CustomPainter {
-  _Trend(this.values, this.low, this.high, this.current, this.accent);
+  final AppPalette colors;
+
+  _Trend(
+    this.colors,
+    this.values,
+    this.low,
+    this.high,
+    this.current,
+    this.accent,
+  );
   final List<double> values;
   final double low, high;
   final int current;
@@ -379,7 +400,7 @@ class _Trend extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final grid = Paint()
-      ..color = AppColors.borderGlass
+      ..color = colors.borderGlass
       ..strokeWidth = 1;
     double y(double v) =>
         low == high ? size.height / 2 : (high - v) / (high - low) * size.height;
@@ -390,7 +411,7 @@ class _Trend extends CustomPainter {
       canvas.drawLine(
         Offset(0, y(0)),
         Offset(size.width, y(0)),
-        grid..color = AppColors.onSurfaceVariant,
+        grid..color = colors.onSurfaceVariant,
       );
     }
     final positions = [
@@ -418,12 +439,13 @@ class _Trend extends CustomPainter {
     canvas.drawCircle(
       positions[current],
       3,
-      paint..color = AppColors.surfaceContainer,
+      paint..color = colors.surfaceContainer,
     );
   }
 
   @override
   bool shouldRepaint(_Trend oldDelegate) =>
+      oldDelegate.colors != colors ||
       oldDelegate.values != values ||
       oldDelegate.current != current ||
       oldDelegate.accent != accent;

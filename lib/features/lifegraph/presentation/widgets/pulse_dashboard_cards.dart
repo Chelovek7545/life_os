@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -55,7 +56,11 @@ class PulseTodayCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 DecoratedBox(
-                  decoration: PulseStyle.surface(raised: true, radius: 16),
+                  decoration: PulseStyle.surfaceFor(
+                    context.colors,
+                    raised: true,
+                    radius: 16,
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -81,7 +86,7 @@ class PulseTodayCard extends StatelessWidget {
                 ? Center(
                     child: Text(
                       context.l10n.noTasksToday,
-                      style: const TextStyle(color: PulseStyle.muted),
+                      style: TextStyle(color: context.colors.onSurfaceVariant),
                     ),
                   )
                 : StreamBuilder(
@@ -109,7 +114,7 @@ class PulseTodayCard extends StatelessWidget {
                                   materialTapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
                                   visualDensity: VisualDensity.compact,
-                                  activeColor: PulseStyle.orange,
+                                  activeColor: context.colors.primaryContainer,
                                   value: task.isCompleted,
                                   onChanged: onToggle == null
                                       ? null
@@ -125,8 +130,8 @@ class PulseTodayCard extends StatelessWidget {
                                           ? TextDecoration.lineThrough
                                           : null,
                                       color: task.isCompleted
-                                          ? PulseStyle.muted
-                                          : PulseStyle.text,
+                                          ? context.colors.onSurfaceVariant
+                                          : context.colors.onSurface,
                                     ),
                                   ),
                                 ),
@@ -162,7 +167,9 @@ class _ProjectBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rgb = int.tryParse(hex.replaceFirst('#', ''), radix: 16);
-    final accent = rgb == null ? PulseStyle.accent : Color(0xFF000000 | rgb);
+    final accent = rgb == null
+        ? context.colors.primary
+        : Color(0xFF000000 | rgb);
     return Container(
       margin: const EdgeInsetsDirectional.only(start: 6),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -176,7 +183,7 @@ class _ProjectBadge extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 11,
-          color: Color.lerp(accent, PulseStyle.text, .35),
+          color: Color.lerp(accent, context.colors.onSurface, .35),
         ),
       ),
     );
@@ -213,7 +220,11 @@ class PulseNowCard extends StatelessWidget {
               child: Material(
                 color: Colors.transparent,
                 child: Ink(
-                  decoration: PulseStyle.surface(raised: true, radius: 13),
+                  decoration: PulseStyle.surfaceFor(
+                    context.colors,
+                    raised: true,
+                    radius: 13,
+                  ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(13),
                     onTap: task == null || onOpen == null
@@ -238,10 +249,11 @@ class PulseNowCard extends StatelessWidget {
                               children: [
                                 CircleAvatar(
                                   radius: 19,
-                                  backgroundColor: PulseStyle.orange.withValues(
-                                    alpha: .27,
-                                  ),
-                                  foregroundColor: PulseStyle.text,
+                                  backgroundColor: context
+                                      .colors
+                                      .primaryContainer
+                                      .withValues(alpha: .27),
+                                  foregroundColor: context.colors.onSurface,
                                   child: Icon(
                                     task == null
                                         ? Icons.adjust
@@ -301,7 +313,7 @@ class _FocusDetails extends StatelessWidget {
         ].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: PulseStyle.muted, fontSize: 12),
+        style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 12),
       );
     },
   );
@@ -355,9 +367,11 @@ class _PulsePerformanceCardState extends State<PulsePerformanceCard> {
               trailing: wide
                   ? SegmentedButton<_Range>(
                       style: SegmentedButton.styleFrom(
-                        selectedBackgroundColor: PulseStyle.panelRaised,
-                        selectedForegroundColor: PulseStyle.accent,
-                        side: const BorderSide(color: PulseStyle.border),
+                        selectedBackgroundColor: context.colors.surfaceBright,
+                        selectedForegroundColor: context.colors.primary,
+                        side: BorderSide(
+                          color: context.colors.surfaceContainerHigh,
+                        ),
                         textStyle: const TextStyle(fontSize: 12),
                         visualDensity: VisualDensity.compact,
                       ),
@@ -469,7 +483,7 @@ class _PulsePerformanceCardState extends State<PulsePerformanceCard> {
     ).format(done / data.days);
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: PulseStyle.surface(radius: 12),
+      decoration: PulseStyle.surfaceFor(context.colors, radius: 12),
       child: Row(
         spacing: 10,
         children: [
@@ -492,7 +506,7 @@ class _PulsePerformanceCardState extends State<PulsePerformanceCard> {
     return Container(
       height: 100,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-      decoration: PulseStyle.surface(radius: 12),
+      decoration: PulseStyle.surfaceFor(context.colors, radius: 12),
       child: Row(
         spacing: 4,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -517,7 +531,9 @@ class _PulsePerformanceCardState extends State<PulsePerformanceCard> {
                   Container(
                     height: math.max(2, 39 * count / peak),
                     decoration: BoxDecoration(
-                      color: count == 0 ? PulseStyle.border : PulseStyle.accent,
+                      color: count == 0
+                          ? context.colors.surfaceContainerHigh
+                          : context.colors.primary,
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(5),
                       ),
@@ -531,9 +547,9 @@ class _PulsePerformanceCardState extends State<PulsePerformanceCard> {
                       child: Text(
                         data.labels[index],
                         maxLines: 1,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 9,
-                          color: PulseStyle.muted,
+                          color: context.colors.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -562,7 +578,7 @@ class _Metric extends StatelessWidget {
         label,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: PulseStyle.muted, fontSize: 12),
+        style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 12),
       ),
       const SizedBox(height: 4),
       FittedBox(

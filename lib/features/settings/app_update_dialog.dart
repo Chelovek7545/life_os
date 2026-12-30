@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/core/updates/pulse_release.dart';
 import 'package:life_os/core/updates/app_update_service.dart';
@@ -119,8 +119,8 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         insetPadding: const EdgeInsets.all(16),
         child: GlassPanel(
           constraints: const BoxConstraints(maxWidth: 432),
-          color: AppColors.surfaceContainer.withValues(alpha: .94),
-          borderColor: AppColors.inputBorderGlass,
+          color: context.colors.surfaceContainer.withValues(alpha: .94),
+          borderColor: context.colors.inputBorderGlass,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
             child: Column(
@@ -132,8 +132,8 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                     Expanded(
                       child: Text(
                         l.updatesWindow,
-                        style: AppTypography.bodySm.copyWith(
-                          color: AppColors.onSurface,
+                        style: context.typography.bodySm.copyWith(
+                          color: context.colors.onSurface,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -152,7 +152,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                   child: Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: AppTypography.headlineMd.copyWith(fontSize: 22),
+                    style: context.typography.headlineMd.copyWith(fontSize: 22),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -164,7 +164,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                   children: [
                     Text(
                       'v${widget.service.version}',
-                      style: AppTypography.codeLabel.copyWith(
+                      style: context.typography.codeLabel.copyWith(
                         color: Colors.white70,
                       ),
                     ),
@@ -176,8 +176,8 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                       ),
                       Text(
                         'v${snapshot.data!.version}',
-                        style: AppTypography.codeLabel.copyWith(
-                          color: AppColors.primary,
+                        style: context.typography.codeLabel.copyWith(
+                          color: context.colors.primary,
                         ),
                       ),
                     ],
@@ -187,7 +187,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: AppTypography.bodySm.copyWith(color: Colors.white70),
+                  style: context.typography.bodySm.copyWith(
+                    color: Colors.white70,
+                  ),
                 ),
                 if (_linkFailed) ...[
                   const SizedBox(height: 8),
@@ -197,7 +199,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                   ),
                 ],
                 const SizedBox(height: 22),
-                Divider(color: AppColors.borderGlass, height: 1),
+                Divider(color: context.colors.borderGlass, height: 1),
                 const SizedBox(height: 16),
                 OverflowBar(
                   alignment: MainAxisAlignment.end,
@@ -261,11 +263,11 @@ class _PulseIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = warning ? AppColors.primary : AppColors.secondary;
+    final accent = warning ? context.colors.primary : context.colors.secondary;
     return SizedBox(
       height: 96,
       child: CustomPaint(
-        painter: const _PulseTrace(),
+        painter: _PulseTrace(context.colors),
         child: Center(
           child: AnimatedSwitcher(
             duration: MediaQuery.disableAnimationsOf(context)
@@ -281,8 +283,8 @@ class _PulseIndicator extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    AppColors.primaryContainer.withValues(alpha: .22),
-                    AppColors.secondaryContainer.withValues(alpha: .26),
+                    context.colors.primaryContainer.withValues(alpha: .22),
+                    context.colors.secondaryContainer.withValues(alpha: .26),
                   ],
                 ),
                 border: Border.all(color: accent.withValues(alpha: .32)),
@@ -297,16 +299,18 @@ class _PulseIndicator extends StatelessWidget {
                 alignment: Alignment.center,
                 children: [
                   if (checking)
-                    const SizedBox.expand(
+                    SizedBox.expand(
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppColors.primary,
+                        color: context.colors.primary,
                       ),
                     ),
                   Icon(
                     icon,
                     size: 34,
-                    color: warning ? AppColors.primary : AppColors.onSurface,
+                    color: warning
+                        ? context.colors.primary
+                        : context.colors.onSurface,
                   ),
                 ],
               ),
@@ -319,7 +323,9 @@ class _PulseIndicator extends StatelessWidget {
 }
 
 class _PulseTrace extends CustomPainter {
-  const _PulseTrace();
+  final AppPalette colors;
+
+  const _PulseTrace(this.colors);
   @override
   void paint(Canvas canvas, Size size) {
     final width = size.width / 2 - 43;
@@ -343,11 +349,11 @@ class _PulseTrace extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeJoin = StrokeJoin.round
         ..strokeWidth = 1.6
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           colors: [
             Colors.transparent,
-            AppColors.primaryContainer,
-            AppColors.secondary,
+            colors.primaryContainer,
+            colors.secondary,
             Colors.transparent,
           ],
           stops: [0, .33, .67, 1],
@@ -356,5 +362,6 @@ class _PulseTrace extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PulseTrace oldDelegate) => false;
+  bool shouldRepaint(_PulseTrace oldDelegate) =>
+      oldDelegate.colors != colors || false;
 }

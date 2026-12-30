@@ -1,10 +1,10 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:habits_plugin/habits_logic.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/features/tasks/presentation/components/task_calendar.dart';
 import 'planner_sidebar.dart';
 
@@ -86,8 +86,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
               child: Container(
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
-                  border: Border.all(color: AppColors.borderGlass),
+                  color: context.colors.surfaceContainer,
+                  border: Border.all(color: context.colors.borderGlass),
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Column(

@@ -1,6 +1,7 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:projects_plugin/projects_logic.dart';
@@ -52,7 +53,7 @@ class ProjectTreeRow extends StatelessWidget {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primary.withValues(alpha: .13),
+                          color: context.colors.primary.withValues(alpha: .13),
                           blurRadius: 16,
                           spreadRadius: -7,
                         ),
@@ -63,8 +64,8 @@ class ProjectTreeRow extends StatelessWidget {
                           ? Icons.folder_open_outlined
                           : Icons.folder_outlined,
                       color: project.isArchived
-                          ? AppColors.onSurfaceVariant
-                          : AppColors.primary,
+                          ? context.colors.onSurfaceVariant
+                          : context.colors.primary,
                       size: 20,
                     ),
                   ),
@@ -86,8 +87,8 @@ class ProjectTreeRow extends StatelessWidget {
                             ? FontWeight.w600
                             : FontWeight.w500,
                         color: project.isArchived
-                            ? AppColors.onSurfaceVariant
-                            : AppColors.onSurface,
+                            ? context.colors.onSurfaceVariant
+                            : context.colors.onSurface,
                       ),
                     ),
                   ),
@@ -99,11 +100,11 @@ class ProjectTreeRow extends StatelessWidget {
                     '${(progress.fraction * 100).round()}%',
                     key: ValueKey('project.tree.progress.${project.id}'),
                     textAlign: TextAlign.end,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.onSurface,
+                      color: context.colors.onSurface,
                     ),
                   ),
                 ),
@@ -115,8 +116,8 @@ class ProjectTreeRow extends StatelessWidget {
                       value: progress.fraction,
                       minHeight: 6,
                       borderRadius: BorderRadius.circular(8),
-                      color: AppColors.primary,
-                      backgroundColor: AppColors.surfaceContainerHigh,
+                      color: context.colors.primary,
+                      backgroundColor: context.colors.surfaceContainerHigh,
                     ),
                   ),
                 ],
@@ -160,6 +161,7 @@ class ProjectTreeBranch extends StatelessWidget {
     final inset = rootIndent + visible.length * step;
     final content = CustomPaint(
       painter: _BranchGuides(
+        context.colors,
         visible,
         step,
         divider,
@@ -189,7 +191,7 @@ class ProjectTreeBranch extends StatelessWidget {
                 : context.l10n.projectExpand,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
-            color: AppColors.onSurface,
+            color: context.colors.onSurface,
             onPressed: onToggle,
             icon: Icon(
               expanded
@@ -205,7 +207,10 @@ class ProjectTreeBranch extends StatelessWidget {
 }
 
 class _BranchGuides extends CustomPainter {
+  final AppPalette colors;
+
   _BranchGuides(
+    this.colors,
     this.branch,
     this.step,
     this.divider,
@@ -228,7 +233,7 @@ class _BranchGuides extends CustomPainter {
       canvas.scale(-1, 1);
     }
     final paint = Paint()
-      ..color = AppColors.onSurfaceVariant.withValues(alpha: .28)
+      ..color = colors.onSurfaceVariant.withValues(alpha: .28)
       ..strokeWidth = 1;
     final center = size.height / 2;
     for (var level = 0; level < branch.length; level++) {
@@ -254,7 +259,7 @@ class _BranchGuides extends CustomPainter {
       }
     }
     if (divider) {
-      paint.color = AppColors.inputBorderGlass;
+      paint.color = colors.inputBorderGlass;
       canvas.drawLine(
         Offset(rootIndent + branch.length * step, size.height - .5),
         Offset(size.width, size.height - .5),
@@ -265,6 +270,7 @@ class _BranchGuides extends CustomPainter {
 
   @override
   bool shouldRepaint(_BranchGuides oldDelegate) =>
+      oldDelegate.colors != colors ||
       step != oldDelegate.step ||
       divider != oldDelegate.divider ||
       direction != oldDelegate.direction ||

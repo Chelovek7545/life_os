@@ -1,7 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 class TelegramBotToggleButton extends StatelessWidget {
@@ -27,8 +26,8 @@ class TelegramBotToggleButton extends StatelessWidget {
         key: const ValueKey('telegram_bot_toggle'),
         style:
             (running
-                    ? AppButtonStyles.activeButtonStyle
-                    : AppButtonStyles.baseButtonStyle)
+                    ? context.buttons.activeButtonStyle
+                    : context.buttons.baseButtonStyle)
                 .copyWith(
                   minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
                   padding: WidgetStatePropertyAll(
@@ -36,7 +35,7 @@ class TelegramBotToggleButton extends StatelessWidget {
                   ),
                 ),
         onPressed: onPressed,
-        child: Text('TG', style: AppTypography.codeLabel),
+        child: Text('TG', style: context.typography.codeLabel),
       ),
     ),
   );

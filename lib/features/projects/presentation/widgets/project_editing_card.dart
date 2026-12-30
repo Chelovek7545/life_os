@@ -1,8 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/features/projects/presentation/widgets/project_color_picker.dart';
@@ -54,15 +54,16 @@ class EditProjectCard extends StatefulWidget {
 }
 
 class _EditProjectCardState extends State<EditProjectCard> {
-  static const _controlFill = Color(0xFF1B1C20);
-  static const _orange = AppColors.primaryContainer;
+  Color get _controlFill => context.colors.isDark
+      ? const Color(0xFF1B1C20)
+      : context.colors.surfaceContainerLow;
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.project?.name);
   late final _description = TextEditingController(
     text: widget.project?.description,
   );
   late Color _color = widget.project == null
-      ? _orange
+      ? context.colors.primaryContainer
       : parseHexColor(widget.project!.color);
   String? _changedColor;
   late DateTime? _dueDate = widget.project?.dueDate;
@@ -129,7 +130,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
   InputDecoration _input(String label, {IconData? icon}) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(15),
-      borderSide: BorderSide(color: AppColors.borderGlass),
+      borderSide: BorderSide(color: context.colors.borderGlass),
     );
     return InputDecoration(
       labelText: label,
@@ -139,7 +140,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
       border: border,
       enabledBorder: border,
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: _orange),
+        borderSide: BorderSide(color: context.colors.primaryContainer),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
     );
@@ -171,7 +172,9 @@ class _EditProjectCardState extends State<EditProjectCard> {
       ),
       child: Icon(
         Icons.folder_outlined,
-        color: Color.lerp(_color, Colors.white, .4),
+        color: context.colors.isDark
+            ? Color.lerp(_color, Colors.white, .4)
+            : context.colors.readableAccent(_color),
         size: iconSize,
       ),
     );
@@ -184,7 +187,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
         TextFormField(
           controller: _name,
           readOnly: _saving,
-          cursorColor: _orange,
+          cursorColor: context.colors.primaryContainer,
           textInputAction: TextInputAction.next,
           decoration: _input(context.l10n.projectName),
           validator: (value) => value == null || value.trim().isEmpty
@@ -194,7 +197,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
         TextFormField(
           controller: _description,
           readOnly: _saving,
-          cursorColor: _orange,
+          cursorColor: context.colors.primaryContainer,
           decoration: _input(
             context.l10n.taskDescription,
           ).copyWith(alignLabelWithHint: true),
@@ -267,7 +270,7 @@ class _EditProjectCardState extends State<EditProjectCard> {
       isExpanded: true,
       icon: const Icon(Icons.expand_more, size: 20),
       borderRadius: AppMenuStyles.radius,
-      dropdownColor: AppMenuStyles.surface,
+      dropdownColor: context.colors.surfaceContainerHigh,
       items: [
         DropdownMenuItem(
           value: false,
@@ -321,13 +324,17 @@ class _EditProjectCardState extends State<EditProjectCard> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 labelStyle: TextStyle(
-                  color: enabled ? AppColors.onSurface : theme.disabledColor,
+                  color: enabled
+                      ? context.colors.onSurface
+                      : theme.disabledColor,
                   fontWeight: FontWeight.w600,
                 ),
                 avatar: Icon(
                   template.icon,
                   size: 18,
-                  color: enabled ? AppColors.onSurface : theme.disabledColor,
+                  color: enabled
+                      ? context.colors.onSurface
+                      : theme.disabledColor,
                 ),
                 selected: _template == template,
                 showCheckmark: false,
@@ -336,11 +343,13 @@ class _EditProjectCardState extends State<EditProjectCard> {
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 backgroundColor: _controlFill,
-                selectedColor: _orange.withValues(alpha: .28),
+                selectedColor: context.colors.primaryContainer.withValues(
+                  alpha: .28,
+                ),
                 side: BorderSide(
                   color: _template == template
-                      ? _orange
-                      : AppColors.borderGlass,
+                      ? context.colors.primaryContainer
+                      : context.colors.borderGlass,
                 ),
                 onSelected: enabled ? (_) => _selectTemplate(template) : null,
               ),
@@ -358,14 +367,24 @@ class _EditProjectCardState extends State<EditProjectCard> {
       color: Colors.transparent,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF1F1815), Color(0xFF101013), Color(0xFF151215)],
+            colors: context.colors.isDark
+                ? const [
+                    Color(0xFF1F1815),
+                    Color(0xFF101013),
+                    Color(0xFF151215),
+                  ]
+                : [
+                    context.colors.surface,
+                    context.colors.surfaceContainerLow,
+                    context.colors.surface,
+                  ],
             stops: [0, .35, 1],
           ),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.borderGlass),
+          border: Border.all(color: context.colors.borderGlass),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -434,8 +453,8 @@ class _EditProjectCardState extends State<EditProjectCard> {
                         FilledButton(
                           onPressed: _saving ? null : _save,
                           style: FilledButton.styleFrom(
-                            backgroundColor: _orange,
-                            foregroundColor: Colors.white,
+                            backgroundColor: context.colors.accentFill,
+                            foregroundColor: context.colors.onAccentFill,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 20,
                               vertical: 14,

@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 
@@ -22,7 +23,7 @@ class PulseDashboardHeader extends StatelessWidget {
     final l10n = context.l10n;
     final calendar = DecoratedBox(
       key: const ValueKey('pulse.header.date'),
-      decoration: PulseStyle.surface(radius: 12),
+      decoration: PulseStyle.surfaceFor(context.colors, radius: 12),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -54,7 +55,7 @@ class PulseDashboardHeader extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               tooltip: tooltip,
               icon: Icon(icon, size: 20),
-              color: PulseStyle.accent,
+              color: context.colors.primary,
               onPressed: () {
                 final day = DateTime(date.year, date.month, date.day + step);
                 if (day.year >= 1900 && day.year <= 2200) onDate(day);
@@ -70,7 +71,7 @@ class PulseDashboardHeader extends StatelessWidget {
           final greeting = Text(
             key: const ValueKey('pulse.header.greeting'),
             l10n.pulseGreeting,
-            style: PulseStyle.heading.copyWith(fontSize: 24),
+            style: PulseStyle.headingFor(context.colors).copyWith(fontSize: 24),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           );

@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 
 class GlassPanel extends StatelessWidget {
@@ -10,10 +10,9 @@ class GlassPanel extends StatelessWidget {
   final Color? borderColor;
   final double blurLevel;
   final bool hasBlur;
-  final Color? color; 
+  final Color? color;
   final BoxConstraints? constraints;
-  const GlassPanel(
-    {
+  const GlassPanel({
     super.key,
     required this.child,
     this.padding,
@@ -21,7 +20,8 @@ class GlassPanel extends StatelessWidget {
     this.borderColor,
     this.blurLevel = 8,
     this.hasBlur = true,
-    this.color, this.constraints,
+    this.color,
+    this.constraints,
   });
 
   @override
@@ -31,11 +31,11 @@ class GlassPanel extends StatelessWidget {
       constraints: constraints,
       decoration: BoxDecoration(
         color: blurAllowed
-            ? color ?? AppColors.surfaceGlass
-            : AppColors.surfaceContainer.withValues(alpha: 0.9),
+            ? color ?? context.colors.surfaceGlass
+            : context.colors.surfaceContainer.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
-          color: borderColor ?? AppColors.borderGlass,
+          color: borderColor ?? context.colors.borderGlass,
           width: 1.0,
         ),
       ),

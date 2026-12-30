@@ -1,10 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'sync_ui_style.dart';
 import 'sync_diff_icon.dart';
 import 'package:sync_plugin/sync_logic.dart';
-
-const _success = SyncUi.green;
 
 class SyncProgress extends StatelessWidget {
   const SyncProgress({
@@ -30,22 +29,22 @@ class SyncProgress extends StatelessWidget {
       LocalSyncPhase.connecting => (
         context.l10n.syncConnecting,
         Icons.link_rounded,
-        SyncUi.peach,
+        context.colors.primary,
       ),
       LocalSyncPhase.transferring => (
         context.l10n.syncTransferring,
         Icons.sync_rounded,
-        SyncUi.peach,
+        context.colors.primary,
       ),
       LocalSyncPhase.applying => (
         context.l10n.syncSavingFiles,
         Icons.save_outlined,
-        SyncUi.peach,
+        context.colors.primary,
       ),
       LocalSyncPhase.complete => (
         context.l10n.syncCompleted,
         Icons.check_rounded,
-        _success,
+        SyncUi.of(context).green,
       ),
       LocalSyncPhase.failed => (
         context.l10n.syncInterrupted,
@@ -57,7 +56,11 @@ class SyncProgress extends StatelessWidget {
         Icons.stop_circle_outlined,
         theme.colorScheme.onSurfaceVariant,
       ),
-      null => (context.l10n.syncReady, Icons.sync_alt_rounded, SyncUi.peach),
+      null => (
+        context.l10n.syncReady,
+        Icons.sync_alt_rounded,
+        context.colors.primary,
+      ),
     };
     final summary = switch (transfer) {
       SyncTransferProgress(total: 0) when phase == LocalSyncPhase.complete =>
@@ -76,7 +79,7 @@ class SyncProgress extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: tint.withValues(alpha: .24)),
-            color: SyncUi.surface,
+            color: context.colors.surfaceContainer,
           ),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -224,12 +227,12 @@ class _SyncStageRow extends StatelessWidget {
       (true, _, _) => (
         context.l10n.syncChooseNotesFolder,
         Icons.folder_open_outlined,
-        SyncUi.peach,
+        context.colors.primary,
       ),
       (_, true, _) => (
         context.l10n.syncInProgress,
         Icons.sync_rounded,
-        SyncUi.peach,
+        context.colors.primary,
       ),
       _ when total == 0 && wasPlanned => (
         context.l10n.syncUnchanged,
@@ -239,7 +242,7 @@ class _SyncStageRow extends StatelessWidget {
       (_, _, true) => (
         context.l10n.syncSectionReady,
         Icons.check_circle_outline,
-        _success,
+        SyncUi.of(context).green,
       ),
       _
           when phase == LocalSyncPhase.failed ||
@@ -252,7 +255,7 @@ class _SyncStageRow extends StatelessWidget {
       _ when isFileSection && total > 0 && done == total => (
         context.l10n.syncWaitingToSave,
         Icons.drive_file_move_outlined,
-        SyncUi.peach,
+        context.colors.primary,
       ),
       _ => (context.l10n.syncWaiting, Icons.circle_outlined, muted),
     };
@@ -260,16 +263,22 @@ class _SyncStageRow extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: active ? SyncUi.peach.withValues(alpha: .24) : SyncUi.border,
+          color: active
+              ? context.colors.primary.withValues(alpha: .24)
+              : SyncUi.of(context).border,
         ),
-        color: SyncUi.surface,
+        color: context.colors.surfaceContainer,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Row(
           spacing: 10,
           children: [
-            SyncDiffIcon(icon, size: 19, color: active ? SyncUi.peach : muted),
+            SyncDiffIcon(
+              icon,
+              size: 19,
+              color: active ? context.colors.primary : muted,
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 enum UnsavedChangesDecision { save, discard, keepEditing }
@@ -40,8 +40,10 @@ Future<UnsavedChangesDecision?> showUnsavedChangesDialog(
                 ? () => Navigator.pop(context, UnsavedChangesDecision.save)
                 : null,
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primaryContainer,
-              foregroundColor: AppColors.surfaceDim,
+              backgroundColor: context.colors.accentFill,
+              foregroundColor: context.colors.isDark
+                  ? context.colors.surfaceDim
+                  : context.colors.onAccentFill,
             ),
             child: Text(context.l10n.save),
           ),

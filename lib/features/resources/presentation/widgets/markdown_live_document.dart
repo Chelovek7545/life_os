@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 int markdownBodyStart(String source) {
   final opening = RegExp(r'^\uFEFF?---[ \t]*\r?\n').firstMatch(source);
@@ -33,6 +33,7 @@ bool markdownInsideCode(String source, int offset) {
 /// Bullet/checkbox glyphs occupy the same number of code units as their source.
 /// EditableText owns selection/IME; the controller owns the original Markdown.
 class MarkdownLiveDocument {
+  AppPalette _palette = AppPalette.dark;
   String? _source;
   TextStyle? _style;
   List<_Line> _lines = const [];
@@ -42,8 +43,11 @@ class MarkdownLiveDocument {
     TextSelection selection,
     TextStyle? style, {
     required bool focused,
+    AppPalette? palette,
   }) {
-    if (_source != source || _style != style) {
+    final colors = palette ?? AppPalette.dark;
+    if (_source != source || _style != style || _palette != colors) {
+      _palette = colors;
       _source = source;
       _style = style;
       var offset = 0;
@@ -101,10 +105,10 @@ class MarkdownLiveDocument {
       final bullet = RegExp(r'^(\s*)[-+*] ').firstMatch(text);
       final task = RegExp(r'^(\s*[-+*] )\[([ xX])\] ').firstMatch(text);
       if (line.code) {
-        lineStyle = const TextStyle(
+        lineStyle = TextStyle(
           fontFamily: 'JetBrainsMono',
           fontSize: 14,
-          backgroundColor: AppColors.surfaceBright,
+          backgroundColor: _palette.surfaceBright,
         );
       } else if (heading != null) {
         final level = heading[1]!.trim().length;
@@ -114,8 +118,8 @@ class MarkdownLiveDocument {
           height: 1.6,
         );
       } else if (quote != null) {
-        lineStyle = const TextStyle(
-          color: AppColors.onSurfaceVariant,
+        lineStyle = TextStyle(
+          color: _palette.onSurfaceVariant,
           fontStyle: FontStyle.italic,
         );
       }
@@ -137,7 +141,7 @@ class MarkdownLiveDocument {
           parts.add(
             TextSpan(
               text: '${task[2] == ' ' ? '☐' : '☑'}\u200b\u200b',
-              style: const TextStyle(color: AppColors.primary),
+              style: TextStyle(color: _palette.primary),
             ),
           );
           parts.add(const TextSpan(text: ' '));
@@ -151,7 +155,7 @@ class MarkdownLiveDocument {
           parts.add(
             TextSpan(
               text: '•',
-              style: const TextStyle(color: AppColors.primary),
+              style: TextStyle(color: _palette.primary),
             ),
           );
           text = text.substring(indent + 1);
@@ -183,7 +187,7 @@ class MarkdownLiveDocument {
     letterSpacing: 0,
     color: Colors.transparent,
   );
-  static const marker = TextStyle(color: AppColors.primary);
+  TextStyle get marker => TextStyle(color: _palette.primary);
   static final _tokens = RegExp(
     r'(`+)([^`\n]+)\1|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*([^*\n]+)\*|_([^_\n]+)_|<u>(.+?)</u>|\[([^\]\n]+)\]\(([^)\n]+)\)',
   );
@@ -207,9 +211,9 @@ class MarkdownLiveDocument {
         group = 2;
         before = match[1]!.length;
         after = before;
-        style = const TextStyle(
+        style = TextStyle(
           fontFamily: 'JetBrainsMono',
-          backgroundColor: AppColors.surfaceBright,
+          backgroundColor: _palette.surfaceBright,
         );
       } else if (match[3] != null || match[4] != null) {
         group = match[3] != null ? 3 : 4;
@@ -235,8 +239,8 @@ class MarkdownLiveDocument {
         group = 9;
         before = 1;
         after = match[0]!.length - match[9]!.length - 1;
-        style = const TextStyle(
-          color: AppColors.primary,
+        style = TextStyle(
+          color: _palette.primary,
           decoration: TextDecoration.underline,
         );
       }

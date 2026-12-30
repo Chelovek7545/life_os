@@ -1,8 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tasks_api/tasks_api.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'duration_task_layout.dart';
 
@@ -211,9 +211,9 @@ class _DurationTaskStripState extends State<DurationTaskStrip> {
                       context.l10n.newTask,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.onSurface,
+                        color: context.colors.onSurface,
                       ),
                     ),
                   ),
@@ -261,9 +261,9 @@ class _DurationTaskStripState extends State<DurationTaskStrip> {
                   enabled: !_creatingSaving,
                   textInputAction: TextInputAction.done,
                   textAlignVertical: TextAlignVertical.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.onSurface,
+                    color: context.colors.onSurface,
                   ),
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (_) => _submitCreation(),
@@ -392,7 +392,7 @@ class _DurationTaskStripState extends State<DurationTaskStrip> {
               task.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: AppColors.onSurface),
+              style: TextStyle(fontSize: 12, color: context.colors.onSurface),
             ),
           ),
         ),
@@ -489,11 +489,11 @@ class _DurationTaskStripState extends State<DurationTaskStrip> {
                 width: 18,
                 child: Opacity(
                   opacity: hidden ? 0 : 1,
-                  child: const Center(
+                  child: Center(
                     child: Icon(
                       Icons.drag_handle,
                       size: 14,
-                      color: AppColors.primary,
+                      color: context.colors.primary,
                     ),
                   ),
                 ),
@@ -528,9 +528,9 @@ class _DurationTaskStripState extends State<DurationTaskStrip> {
                       context
                           .dateFormat('E d')
                           .format(DateUtils.addDaysToDate(first, i)),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
-                        color: Colors.white60,
+                        color: context.colors.mutedInk(0x99),
                       ),
                     ),
                   ),
@@ -544,7 +544,10 @@ class _DurationTaskStripState extends State<DurationTaskStrip> {
               top: 0,
               bottom: 0,
               child: IgnorePointer(
-                child: Container(width: 1, color: Colors.white10),
+                child: Container(
+                  width: 1,
+                  color: context.colors.neutralInk.withAlpha(0x1A),
+                ),
               ),
             ),
           if (_creationEnd == null)
@@ -558,7 +561,10 @@ class _DurationTaskStripState extends State<DurationTaskStrip> {
                       : layout.placements.isEmpty
                       ? context.l10n.taskNoDuration
                       : '',
-                  style: const TextStyle(fontSize: 11, color: Colors.white38),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: context.colors.mutedInk(0x62),
+                  ),
                 ),
               ),
             ),
@@ -582,11 +588,19 @@ class _DurationTaskStripState extends State<DurationTaskStrip> {
                   height: 30,
                   child: Material(
                     color: _movingTaskId == task.id
-                        ? const Color(0xFF38594A)
-                        : const Color(0xFF24382F),
+                        ? (context.colors.isDark
+                              ? const Color(0xFF38594A)
+                              : const Color(0xFFDCECE4))
+                        : (context.colors.isDark
+                              ? const Color(0xFF24382F)
+                              : context.colors.surfaceContainerLow),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(9),
-                      side: const BorderSide(color: Color(0xFF8BCAB7)),
+                      side: BorderSide(
+                        color: context.colors.readableAccent(
+                          const Color(0xFF8BCAB7),
+                        ),
+                      ),
                     ),
                     child: Row(
                       children: [

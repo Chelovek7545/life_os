@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 
 abstract final class PulseStyle {
   static const background = AppColors.surfaceDim;
@@ -14,18 +16,26 @@ abstract final class PulseStyle {
   static const controlText = TextStyle(fontFamily: 'Inter', fontSize: 13);
 
   static BoxDecoration surface({bool raised = false, double radius = 16}) =>
-      BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: border),
-        color: raised ? panelRaised : panel,
-      );
+      surfaceFor(AppPalette.dark, raised: raised, radius: radius);
 
-  static TextStyle get heading => AppTypography.bodyMd.copyWith(
-    fontSize: 19,
-    height: 1.2,
-    fontWeight: FontWeight.w600,
-    color: text,
+  static BoxDecoration surfaceFor(
+    AppPalette colors, {
+    bool raised = false,
+    double radius = 16,
+  }) => BoxDecoration(
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: colors.surfaceContainerHigh),
+    color: raised ? colors.surfaceBright : colors.surface,
   );
+
+  static TextStyle get heading => headingFor(AppPalette.dark);
+  static TextStyle headingFor(AppPalette colors) =>
+      AppTypography.bodyMd.copyWith(
+        fontSize: 19,
+        height: 1.2,
+        fontWeight: FontWeight.w600,
+        color: colors.onSurface,
+      );
 }
 
 class PulsePanelHeader extends StatelessWidget {
@@ -46,11 +56,11 @@ class PulsePanelHeader extends StatelessWidget {
     child: Row(
       spacing: 9,
       children: [
-        Icon(icon, size: 22, color: PulseStyle.accent),
+        Icon(icon, size: 22, color: context.colors.primary),
         Expanded(
           child: Text(
             title,
-            style: PulseStyle.heading,
+            style: PulseStyle.headingFor(context.colors),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -65,12 +75,14 @@ class PulseWave extends StatelessWidget {
   const PulseWave({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      const IgnorePointer(child: CustomPaint(painter: _PulseWavePainter()));
+  Widget build(BuildContext context) => IgnorePointer(
+    child: CustomPaint(painter: _PulseWavePainter(context.colors)),
+  );
 }
 
 class _PulseWavePainter extends CustomPainter {
-  const _PulseWavePainter();
+  const _PulseWavePainter(this.colors);
+  final AppPalette colors;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -95,8 +107,8 @@ class _PulseWavePainter extends CustomPainter {
           center: const Alignment(.1, -.02),
           radius: .72,
           colors: [
-            PulseStyle.orange.withValues(alpha: .24),
-            PulseStyle.orange.withValues(alpha: 0),
+            colors.primaryContainer.withValues(alpha: .24),
+            colors.primaryContainer.withValues(alpha: 0),
           ],
         ).createShader(bounds),
     );
@@ -107,14 +119,15 @@ class _PulseWavePainter extends CustomPainter {
         ..strokeWidth = 1.3
         ..shader = LinearGradient(
           colors: [
-            PulseStyle.accent.withValues(alpha: 0),
-            PulseStyle.orange.withValues(alpha: .85),
-            PulseStyle.accent.withValues(alpha: 0),
+            colors.primary.withValues(alpha: 0),
+            colors.primaryContainer.withValues(alpha: .85),
+            colors.primary.withValues(alpha: 0),
           ],
         ).createShader(bounds),
     );
   }
 
   @override
-  bool shouldRepaint(_PulseWavePainter oldDelegate) => false;
+  bool shouldRepaint(_PulseWavePainter oldDelegate) =>
+      oldDelegate.colors != colors;
 }

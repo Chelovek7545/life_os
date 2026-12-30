@@ -1,9 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/widget_previews.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/semantic_tag.dart';
 import 'package:core_contracts/core_contracts.dart' show Wrapped;
 import 'package:tasks_api/tasks_api.dart'
@@ -166,10 +165,10 @@ class _TaskCardState extends State<TaskCard>
           ? null
           : Semantics(
               label: context.l10n.taskTypeMulti,
-              child: const Icon(
+              child: Icon(
                 Icons.event_available_outlined,
                 size: 18,
-                color: Color(0xFF8BCAB7),
+                color: context.colors.readableAccent(const Color(0xFF8BCAB7)),
               ),
             ));
   Widget _buildCompactHeader() {
@@ -177,8 +176,8 @@ class _TaskCardState extends State<TaskCard>
     final projectTitle = widget.projectTitle;
     final indicator = _effectiveIndicator;
     final metadataColor = widget.isOverdue
-        ? AppColors.primaryContainer
-        : AppColors.onSurfaceVariant;
+        ? context.colors.primaryContainer
+        : context.colors.onSurfaceVariant;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
@@ -200,13 +199,13 @@ class _TaskCardState extends State<TaskCard>
                   widget.task.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodyMd.copyWith(
+                  style: context.typography.bodyMd.copyWith(
                     fontSize: 14,
                     height: 1.3,
                     fontWeight: FontWeight.w600,
                     color: widget.isOverdue
-                        ? AppColors.primaryContainer
-                        : Colors.white,
+                        ? context.colors.primaryContainer
+                        : context.colors.neutralInk,
                   ),
                 ),
               ),
@@ -214,7 +213,7 @@ class _TaskCardState extends State<TaskCard>
               Icon(
                 Icons.drag_indicator,
                 size: 16,
-                color: AppColors.onSurfaceVariant.withValues(alpha: 0.4),
+                color: context.colors.onSurfaceVariant.withValues(alpha: 0.4),
               ),
             ],
           ),
@@ -240,7 +239,7 @@ class _TaskCardState extends State<TaskCard>
                               text: MaterialLocalizations.of(
                                 context,
                               ).formatCompactDate(dueDate),
-                              style: AppTypography.codeLabel.copyWith(
+                              style: context.typography.codeLabel.copyWith(
                                 fontSize: 10,
                                 color: metadataColor,
                               ),
@@ -251,10 +250,12 @@ class _TaskCardState extends State<TaskCard>
                             TextSpan(text: projectTitle),
                         ],
                       ),
-                      style: AppTypography.bodySm.copyWith(
+                      style: context.typography.bodySm.copyWith(
                         fontSize: 11,
                         height: 1.25,
-                        color: AppColors.onSurfaceVariant.withValues(alpha: .8),
+                        color: context.colors.onSurfaceVariant.withValues(
+                          alpha: .8,
+                        ),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -289,8 +290,8 @@ class _TaskCardState extends State<TaskCard>
             borderRadius: BorderRadius.circular(AppRadius.lg),
             boxShadow: widget.isOverdue
                 ? [
-                    const BoxShadow(
-                      color: AppColors.overdueGlow,
+                    BoxShadow(
+                      color: context.colors.overdueGlow,
                       blurRadius: 15,
                       spreadRadius: -8,
                     ),
@@ -307,7 +308,7 @@ class _TaskCardState extends State<TaskCard>
                   borderColor: widget.isSelected
                       ? _selectedBorder
                       : widget.isOverdue
-                      ? AppColors.primaryContainer
+                      ? context.colors.primaryContainer
                       : null,
                   child: Container(
                     padding: widget.compact
@@ -343,20 +344,24 @@ class _TaskCardState extends State<TaskCard>
                                       children: [
                                         Text(
                                           widget.task.title,
-                                          style: AppTypography.bodyMd.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                            color: widget.isOverdue
-                                                ? AppColors.primaryContainer
-                                                : Colors.white,
-                                          ),
+                                          style: context.typography.bodyMd
+                                              .copyWith(
+                                                fontWeight: FontWeight.w600,
+                                                color: widget.isOverdue
+                                                    ? context
+                                                          .colors
+                                                          .primaryContainer
+                                                    : context.colors.neutralInk,
+                                              ),
                                         ),
                                         const SizedBox(height: 4),
                                         if (widget.projectTitle != null)
                                           Text(
                                             widget.projectTitle!,
-                                            style: AppTypography.bodySm
+                                            style: context.typography.bodySm
                                                 .copyWith(
-                                                  color: AppColors
+                                                  color: context
+                                                      .colors
                                                       .onSurfaceVariant
                                                       .withValues(alpha: 0.7),
                                                 ),
@@ -369,8 +374,11 @@ class _TaskCardState extends State<TaskCard>
                                                 Icons.schedule,
                                                 size: 12,
                                                 color: widget.isOverdue
-                                                    ? AppColors.primaryContainer
-                                                    : AppColors
+                                                    ? context
+                                                          .colors
+                                                          .primaryContainer
+                                                    : context
+                                                          .colors
                                                           .onSurfaceVariant,
                                               ),
                                               const SizedBox(width: 4),
@@ -381,12 +389,16 @@ class _TaskCardState extends State<TaskCard>
                                                 ).formatCompactDate(
                                                   widget.task.dueDate!,
                                                 ),
-                                                style: AppTypography.codeLabel
+                                                style: context
+                                                    .typography
+                                                    .codeLabel
                                                     .copyWith(
                                                       color: widget.isOverdue
-                                                          ? AppColors
+                                                          ? context
+                                                                .colors
                                                                 .primaryContainer
-                                                          : AppColors
+                                                          : context
+                                                                .colors
                                                                 .onSurfaceVariant,
                                                     ),
                                               ),
@@ -403,12 +415,14 @@ class _TaskCardState extends State<TaskCard>
                                                       ),
                                                   decoration: BoxDecoration(
                                                     color: widget.isOverdue
-                                                        ? AppColors
+                                                        ? context
+                                                              .colors
                                                               .primaryContainer
                                                               .withValues(
                                                                 alpha: 0.2,
                                                               )
-                                                        : AppColors
+                                                        : context
+                                                              .colors
                                                               .surfaceGlass,
                                                     borderRadius:
                                                         BorderRadius.circular(
@@ -443,7 +457,7 @@ class _TaskCardState extends State<TaskCard>
                                     onTap: widget.onTap,
                                     child: Icon(
                                       Icons.drag_indicator,
-                                      color: AppColors.onSurfaceVariant
+                                      color: context.colors.onSurfaceVariant
                                           .withValues(alpha: 0.4),
                                     ),
                                   ),
@@ -467,14 +481,15 @@ class _TaskCardState extends State<TaskCard>
                         BoxShadow(
                           color:
                               widget.leftBorderColor ??
-                              AppColors.onSurfaceVariant,
+                              context.colors.onSurfaceVariant,
                           blurRadius: widget.compact ? 8 : 13,
                           spreadRadius: -2,
                           offset: Offset(3, 0),
                         ),
                       ],
                       color:
-                          widget.leftBorderColor ?? AppColors.onSurfaceVariant,
+                          widget.leftBorderColor ??
+                          context.colors.onSurfaceVariant,
                       borderRadius: BorderRadius.circular(AppRadius.full),
                     ),
                   ),
@@ -502,19 +517,19 @@ class _TaskCardState extends State<TaskCard>
                               decoration: BoxDecoration(
                                 boxShadow: [
                                   BoxShadow(
-                                    color: AppColors.primaryContainer,
+                                    color: context.colors.primaryContainer,
                                     blurRadius: _controller.value * 40,
                                   ),
                                 ],
-                                color: AppColors.primaryContainer,
+                                color: context.colors.primaryContainer,
                                 borderRadius: BorderRadius.circular(
                                   AppRadius.md,
                                 ),
                               ),
                               alignment: Alignment.center,
-                              child: const Icon(
+                              child: Icon(
                                 Icons.delete_outlined,
-                                color: Colors.white,
+                                color: context.colors.neutralInk,
                                 size: 28,
                               ),
                             ),
@@ -559,20 +574,22 @@ class CheckDot extends StatelessWidget {
         height: 24,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isCompleted ? AppColors.primaryContainer : Colors.transparent,
+          color: isCompleted
+              ? context.colors.primaryContainer
+              : Colors.transparent,
           border: Border.all(
             color: isCompleted
-                ? AppColors.primaryContainer
+                ? context.colors.primaryContainer
                 : (isSelected
                       ? _selectedBorder
                       : isOverdue
-                      ? AppColors.primaryContainer
-                      : AppColors.borderGlass),
+                      ? context.colors.primaryContainer
+                      : context.colors.borderGlass),
             width: 2,
           ),
         ),
         child: isCompleted
-            ? const Icon(Icons.check, size: 14, color: Colors.white)
+            ? Icon(Icons.check, size: 14, color: context.colors.neutralInk)
             : null,
       ),
     );

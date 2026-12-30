@@ -1,6 +1,6 @@
 //TO DO: Доделать
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 
 class PillChecker extends StatefulWidget {
@@ -35,9 +35,9 @@ class _PillCheckerState extends State<PillChecker> {
     return Container(
       padding: EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
+        color: context.colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderGlass),
+        border: Border.all(color: context.colors.borderGlass),
       ),
       child: Row(
         children: List.generate(widget.options.length, (index) {
@@ -55,13 +55,13 @@ class _PillCheckerState extends State<PillChecker> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? AppColors.primaryContainer
+                        ? context.colors.accentFill
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: isSelected
                           ? Colors.transparent
-                          : Colors.white.withValues(alpha: 0.1),
+                          : context.colors.neutralInk.withValues(alpha: 0.1),
                     ),
                   ),
                   child: Center(
@@ -70,7 +70,11 @@ class _PillCheckerState extends State<PillChecker> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: isSelected ? Colors.white : AppColors.onSurface,
+                        color: isSelected
+                            ? (context.colors.isDark
+                                  ? Colors.white
+                                  : context.colors.onAccentFill)
+                            : context.colors.onSurface,
                       ),
                     ),
                   ),

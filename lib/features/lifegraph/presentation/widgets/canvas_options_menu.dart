@@ -1,10 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:graph_canvas/graph_canvas.dart' as graph;
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/l10n/l10n.dart';
 
@@ -42,7 +41,7 @@ class CanvasOptionsMenu extends StatelessWidget {
       useRootOverlay: true,
       builder: (_, menu, _) => graph.ControlButton(
         key: ValueKey('$id-button'),
-        theme: AppGraphThemes.dark,
+        theme: AppGraphThemes.of(context),
         icon: icon,
         iconWidget: iconWidget,
         tooltip: title,
@@ -120,7 +119,7 @@ class CanvasOptionsMenu extends StatelessWidget {
                       ),
                       child: GlassPanel(
                         key: ValueKey('$id-panel'),
-                        color: AppColors.surface.withValues(alpha: .90),
+                        color: context.colors.surface.withValues(alpha: .90),
                         child: Material(
                           color: Colors.transparent,
                           clipBehavior: Clip.antiAlias,
@@ -148,7 +147,7 @@ class CanvasOptionsMenu extends StatelessWidget {
         child: Row(
           children: [
             IconTheme.merge(
-              data: const IconThemeData(size: 19, color: AppColors.primary),
+              data: IconThemeData(size: 19, color: context.colors.primary),
               child: iconWidget ?? Icon(icon),
             ),
             const SizedBox(width: 10),
@@ -157,8 +156,8 @@ class CanvasOptionsMenu extends StatelessWidget {
                 header: true,
                 child: Text(
                   title,
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.onSurface,
+                  style: context.typography.bodySm.copyWith(
+                    color: context.colors.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -169,8 +168,8 @@ class CanvasOptionsMenu extends StatelessWidget {
               tooltip: context.l10n.close,
               onPressed: controller.close,
               style: IconButton.styleFrom(
-                backgroundColor: AppColors.surfaceBright,
-                foregroundColor: AppColors.onSurfaceVariant,
+                backgroundColor: context.colors.surfaceBright,
+                foregroundColor: context.colors.onSurfaceVariant,
                 minimumSize: const Size.square(32),
                 shape: const CircleBorder(),
               ),
@@ -179,7 +178,7 @@ class CanvasOptionsMenu extends StatelessWidget {
           ],
         ),
       ),
-      Divider(height: 1, color: AppColors.borderGlass),
+      Divider(height: 1, color: context.colors.borderGlass),
       Flexible(
         child: SingleChildScrollView(
           key: ValueKey('$id-scroll'),
@@ -188,7 +187,7 @@ class CanvasOptionsMenu extends StatelessWidget {
           child: contentBuilder(context),
         ),
       ),
-      Divider(height: 1, color: AppColors.borderGlass),
+      Divider(height: 1, color: context.colors.borderGlass),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Align(
@@ -199,8 +198,8 @@ class CanvasOptionsMenu extends StatelessWidget {
             icon: const Icon(Icons.restart_alt_rounded, size: 18),
             label: Text(context.l10n.reset),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.onSurfaceVariant,
-              textStyle: AppTypography.bodySm,
+              foregroundColor: context.colors.onSurfaceVariant,
+              textStyle: context.typography.bodySm,
             ),
           ),
         ),

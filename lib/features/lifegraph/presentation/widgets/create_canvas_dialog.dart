@@ -1,8 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_api/graph_api.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 
 import 'canvas_visuals.dart';
@@ -127,16 +127,22 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
           constraints: BoxConstraints(maxWidth: _structured ? 800 : 520),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              border: Border.all(color: canvasStroke),
+              border: Border.all(color: canvasStrokeFor(context)),
               borderRadius: BorderRadius.circular(20),
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF242123),
-                  Color(0xFF171619),
-                  Color(0xFF211B1B),
-                ],
+                colors: context.colors.isDark
+                    ? const [
+                        Color(0xFF242123),
+                        Color(0xFF171619),
+                        Color(0xFF211B1B),
+                      ]
+                    : [
+                        context.colors.surface,
+                        context.colors.surfaceContainerLow,
+                        context.colors.surface,
+                      ],
               ),
             ),
             child: Column(
@@ -168,7 +174,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                                     context.l10n.canvasChooseStart,
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: canvasMuted,
+                                      color: canvasMutedFor(context),
                                     ),
                                   ),
                                 ],
@@ -216,7 +222,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                     ),
                   ),
                 ),
-                const Divider(height: 1, color: canvasStroke),
+                Divider(height: 1, color: canvasStrokeFor(context)),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
                   child: Wrap(
@@ -230,9 +236,9 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                           context.l10n.canvasWillAdd(
                             context.l10n.canvasCardCount(_selectedIds.length),
                           ),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: canvasMuted,
+                            color: canvasMutedFor(context),
                           ),
                         ),
                       OutlinedButton(
@@ -243,7 +249,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                       ),
                       FilledButton(
                         onPressed: canSave ? _save : null,
-                        style: canvasPrimaryButton(),
+                        style: canvasPrimaryButton(context),
                         child: _saving
                             ? const SizedBox.square(
                                 dimension: 18,
@@ -320,7 +326,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: structure?.root?.id,
-              dropdownColor: AppMenuStyles.surface,
+              dropdownColor: context.colors.surfaceContainerHigh,
               borderRadius: AppMenuStyles.radius,
               isExpanded: true,
               hint: Text(context.l10n.canvasSourceKinds),
@@ -397,8 +403,10 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
         Container(
           height: height,
           decoration: BoxDecoration(
-            color: const Color(0x420D0B0B),
-            border: Border.all(color: canvasStroke),
+            color: (context.colors.isDark
+                ? const Color(0x420D0B0B)
+                : context.colors.inputGlass),
+            border: Border.all(color: canvasStrokeFor(context)),
             borderRadius: BorderRadius.circular(11),
           ),
           child: Scrollbar(
@@ -466,8 +474,8 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                         semanticLabel: node.title,
                         value: value,
                         tristate: true,
-                        activeColor: AppColors.primary,
-                        checkColor: AppColors.surfaceDim,
+                        activeColor: context.colors.primary,
+                        checkColor: context.colors.surfaceDim,
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         onChanged: _saving ? null : (_) => toggle(),
@@ -475,7 +483,7 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                       Icon(
                         canvasKindIcon(node.kind),
                         size: 15,
-                        color: canvasKindColor(node.kind),
+                        color: canvasKindColor(node.kind, context.colors),
                       ),
                       const SizedBox(width: 7),
                       Expanded(
@@ -527,12 +535,14 @@ class _CreateCanvasDialogState extends State<CreateCanvasDialog> {
                   children: [
                     TextSpan(
                       text: '● ',
-                      style: TextStyle(color: canvasKindColor(kind)),
+                      style: TextStyle(
+                        color: canvasKindColor(kind, context.colors),
+                      ),
                     ),
                     TextSpan(text: canvasKindLabel(context, kind)),
                   ],
                 ),
-                style: const TextStyle(fontSize: 10, color: canvasMuted),
+                style: TextStyle(fontSize: 10, color: canvasMutedFor(context)),
               ),
           ],
         ),
@@ -569,16 +579,24 @@ class _ModeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.primary : canvasMuted;
+    final color = selected ? context.colors.primary : canvasMutedFor(context);
     return Semantics(
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? const Color(0x18FF5C00) : const Color(0x0AFFFFFF),
+        color: selected
+            ? (context.colors.usesOriginalDarkAccent
+                  ? const Color(0x18FF5C00)
+                  : context.colors.primaryContainer.withAlpha(0x18))
+            : context.colors.neutralInk.withAlpha(0x0A),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(13),
           side: BorderSide(
-            color: selected ? const Color(0x66FF8B52) : canvasStroke,
+            color: selected
+                ? (context.colors.usesOriginalDarkAccent
+                      ? const Color(0x66FF8B52)
+                      : context.colors.primaryContainer.withAlpha(0x66))
+                : canvasStrokeFor(context),
           ),
         ),
         child: InkWell(
@@ -604,9 +622,9 @@ class _ModeTile extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         subtitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: canvasMuted,
+                          color: canvasMutedFor(context),
                         ),
                       ),
                     ],

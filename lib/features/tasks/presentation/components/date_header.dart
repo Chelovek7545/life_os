@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
 import 'package:life_os/l10n/l10n.dart';
@@ -30,7 +30,7 @@ class DateHeader extends StatelessWidget {
     final dateLabel =
         title ??
         MaterialLocalizations.of(context).formatCompactDate(anchorDate);
-    final dateStyle = AppTypography.headlineMd.copyWith(
+    final dateStyle = context.typography.headlineMd.copyWith(
       fontFamily: 'Inter',
       fontSize: 18,
     );
@@ -48,7 +48,7 @@ class DateHeader extends StatelessWidget {
       return size;
     }
 
-    final labelSize = measure(todayLabel, AppTypography.codeLabel);
+    final labelSize = measure(todayLabel, context.typography.codeLabel);
     final dateSize = measure(dateLabel, dateStyle);
     final contentHeight = labelSize.height + AppMargins.xs + dateSize.height;
     Widget dateText() => FittedBox(
@@ -78,9 +78,9 @@ class DateHeader extends StatelessWidget {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 tooltip: previousLabel ?? l10n.previousDay,
-                icon: const Icon(
+                icon: Icon(
                   Icons.chevron_left,
-                  color: Colors.white70,
+                  color: context.colors.mutedInk(0xB3),
                   size: 22,
                 ),
                 onPressed:
@@ -137,7 +137,7 @@ class DateHeader extends StatelessWidget {
                                       fit: BoxFit.scaleDown,
                                       child: Text(
                                         todayLabel,
-                                        style: AppTypography.codeLabel,
+                                        style: context.typography.codeLabel,
                                       ),
                                     )
                                   : const SizedBox.shrink(
@@ -174,9 +174,9 @@ class DateHeader extends StatelessWidget {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 tooltip: nextLabel ?? l10n.nextDay,
-                icon: const Icon(
+                icon: Icon(
                   Icons.chevron_right,
-                  color: Colors.white70,
+                  color: context.colors.mutedInk(0xB3),
                   size: 22,
                 ),
                 onPressed:

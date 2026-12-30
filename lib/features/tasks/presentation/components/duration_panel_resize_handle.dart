@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 class DurationPanelResizeHandle extends StatelessWidget {
   const DurationPanelResizeHandle({super.key, required this.onResize});
@@ -20,7 +20,7 @@ class DurationPanelResizeHandle extends StatelessWidget {
             width: 40,
             height: 3,
             decoration: BoxDecoration(
-              color: AppColors.onSurfaceVariant,
+              color: context.colors.onSurfaceVariant,
               borderRadius: BorderRadius.circular(3),
             ),
           ),

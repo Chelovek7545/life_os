@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 enum NodeType { project, task, subtask, folder, note }
 
@@ -26,7 +26,7 @@ class HierarchyNode {
 }
 
 /// Оптимизированное дерево иерархии.
-/// Преобразует иерархию в плоский список видимых узлов, устраняя 
+/// Преобразует иерархию в плоский список видимых узлов, устраняя
 /// глубокую вложенность Widget Tree и избыточные вызовы rebuild.
 class HierarchyColumn extends StatefulWidget {
   final List<HierarchyNode> nodes;
@@ -44,7 +44,7 @@ class HierarchyColumn extends StatefulWidget {
     this.draggableBuilder,
     this.onNodeTap,
     this.trailingBuilder,
-    this.emptyText = 'Нет проектов', 
+    this.emptyText = 'Нет проектов',
     required this.height,
   });
 
@@ -93,12 +93,14 @@ class _HierarchyColumnState extends State<HierarchyColumn> {
       final bool hasChildren = node.children.isNotEmpty;
       final bool isExpanded = _expandedIds.contains(node.id);
 
-      items.add(_FlatItem(
-        node: node,
-        level: level,
-        hasChildren: hasChildren,
-        isExpanded: isExpanded,
-      ));
+      items.add(
+        _FlatItem(
+          node: node,
+          level: level,
+          hasChildren: hasChildren,
+          isExpanded: isExpanded,
+        ),
+      );
 
       if (hasChildren && isExpanded) {
         items.addAll(_buildFlatList(node.children, level + 1));
@@ -130,19 +132,19 @@ class _HierarchyColumnState extends State<HierarchyColumn> {
         itemCount: flatItems.length,
         itemBuilder: (context, index) {
           final item = flatItems[index];
-          return           
-            _NodeTile(
-              key: ValueKey(item.node.id),
-              item: item,
-              indent: widget.indent,
-              onToggle: () => _toggle(item.node.id),
-              onTap: widget.onNodeTap != null
-                  ? () => widget.onNodeTap!(item.node)
-                  : null,
-              trailing: widget.trailingBuilder?.call(item.node),
-              draggableBuilder: widget.draggableBuilder,
-            );
-        })
+          return _NodeTile(
+            key: ValueKey(item.node.id),
+            item: item,
+            indent: widget.indent,
+            onToggle: () => _toggle(item.node.id),
+            onTap: widget.onNodeTap != null
+                ? () => widget.onNodeTap!(item.node)
+                : null,
+            trailing: widget.trailingBuilder?.call(item.node),
+            draggableBuilder: widget.draggableBuilder,
+          );
+        },
+      ),
     );
   }
 }
@@ -187,7 +189,7 @@ class _NodeTile extends StatelessWidget {
     Widget tile = InkWell(
       onTap: item.hasChildren ? onToggle : onTap,
       borderRadius: BorderRadius.circular(8),
-      hoverColor: AppColors.surfaceContainerHigh,
+      hoverColor: context.colors.surfaceContainerHigh,
       child: Padding(
         padding: EdgeInsets.only(
           left: 8.0 + (level * indent),
@@ -204,8 +206,8 @@ class _NodeTile extends StatelessWidget {
                     : Icons.keyboard_arrow_right,
                 size: 18,
                 color: level == 0
-                    ? AppColors.primary
-                    : AppColors.onSurfaceVariant,
+                    ? context.colors.primary
+                    : context.colors.onSurfaceVariant,
               )
             else
               const SizedBox(width: 18),
@@ -224,17 +226,14 @@ class _NodeTile extends StatelessWidget {
                       ? FontWeight.w600
                       : FontWeight.w400,
                   color: level == 0
-                      ? AppColors.onSurface
+                      ? context.colors.onSurface
                       : level == 1
-                          ? AppColors.onSurface.withValues(alpha: 0.85)
-                          : AppColors.onSurfaceVariant,
+                      ? context.colors.onSurface.withValues(alpha: 0.85)
+                      : context.colors.onSurfaceVariant,
                 ),
               ),
             ),
-            if (trailing != null) ...[
-              const SizedBox(width: 4),
-              trailing!,
-            ],
+            if (trailing != null) ...[const SizedBox(width: 4), trailing!],
           ],
         ),
       ),
@@ -248,44 +247,50 @@ class _NodeTile extends StatelessWidget {
   }
 
   Widget _buildNodeIcon(HierarchyNode node, bool isExpanded) {
-    switch (node.type) {
-      case NodeType.project:
-        return Icon(
-          node.icon ?? Icons.folder,
-          size: 18,
-          color: node.dotColor ?? AppColors.primary,
-        );
-      case NodeType.folder:
-        return Icon(
-          node.icon ??
-              (isExpanded
-                  ? Icons.folder_open_rounded
-                  : Icons.folder_rounded),
-          size: 18,
-          color: node.dotColor ?? Colors.amber.shade600,
-        );
-      case NodeType.note:
-        return Icon(
-          node.icon ?? Icons.description_outlined,
-          size: 18,
-          color: node.dotColor ?? AppColors.primaryContainer,
-        );
-      case NodeType.task:
-        return Icon(
-          node.icon ?? Icons.check_box_outline_blank,
-          size: 16,
-          color: node.dotColor ?? AppColors.onSurfaceVariant,
-        );
-      case NodeType.subtask:
-        return Container(
-          width: 6,
-          height: 6,
-          margin: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: node.dotColor ?? AppColors.primary.withValues(alpha: 0.5),
-            shape: BoxShape.circle,
-          ),
-        );
-    }
+    return Builder(
+      builder: (context) {
+        switch (node.type) {
+          case NodeType.project:
+            return Icon(
+              node.icon ?? Icons.folder,
+              size: 18,
+              color: node.dotColor ?? context.colors.primary,
+            );
+          case NodeType.folder:
+            return Icon(
+              node.icon ??
+                  (isExpanded
+                      ? Icons.folder_open_rounded
+                      : Icons.folder_rounded),
+              size: 18,
+              color: node.dotColor ?? Colors.amber.shade600,
+            );
+          case NodeType.note:
+            return Icon(
+              node.icon ?? Icons.description_outlined,
+              size: 18,
+              color: node.dotColor ?? context.colors.primaryContainer,
+            );
+          case NodeType.task:
+            return Icon(
+              node.icon ?? Icons.check_box_outline_blank,
+              size: 16,
+              color: node.dotColor ?? context.colors.onSurfaceVariant,
+            );
+          case NodeType.subtask:
+            return Container(
+              width: 6,
+              height: 6,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                color:
+                    node.dotColor ??
+                    context.colors.primary.withValues(alpha: 0.5),
+                shape: BoxShape.circle,
+              ),
+            );
+        }
+      },
+    );
   }
 }

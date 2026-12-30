@@ -6,6 +6,7 @@ import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/theme/app_text_styles.dart';
 import 'app_colors.dart';
+import 'app_palette.dart';
 
 const _white = Color(0xFFFAFAFA); // zinc-50
 const _dark = Color(0xFF18181B); // zinc-900
@@ -401,44 +402,100 @@ final textTheme = ThemeData.light().textTheme
     );
 
 class AppTheme {
-  static ThemeData get darkTheme {
+  static ThemeData get darkTheme => dark();
+  static ThemeData get lightTheme => light();
+
+  /// Собирает тёмную тему с локальной палитрой без изменения AppColors.
+  static ThemeData dark({AppPalette? palette}) =>
+      _build(palette ?? AppPalette.dark);
+  static ThemeData light({AppPalette? palette}) =>
+      _build(palette ?? AppPalette.light);
+
+  static ThemeData _build(AppPalette colors) {
+    final dark = colors.isDark;
+    final switchTrack = colors.readableAccent(
+      colors.accentFill,
+      background: colors.surfaceContainerLowest,
+      minimumContrast: 3,
+    );
+    final typography = textTheme.apply(
+      bodyColor: colors.onSurface,
+      displayColor: colors.onSurface,
+    );
     return ThemeData(
       extensions: [
+        colors,
         GraphComponentPalette(
-          surface: AppColors.surface,
-          surfaceBright: AppColors.surfaceBright,
-          surfaceDim: AppColors.surfaceDim,
-          surfaceContainer: AppColors.surfaceContainer,
-          surfaceContainerHigh: AppColors.surfaceContainerHigh,
-          onSurface: AppColors.onSurface,
-          onSurfaceVariant: AppColors.onSurfaceVariant,
-          borderGlass: AppColors.borderGlass,
+          surface: colors.surface,
+          surfaceBright: colors.surfaceBright,
+          surfaceDim: colors.surfaceDim,
+          surfaceContainer: colors.surfaceContainer,
+          surfaceContainerHigh: colors.surfaceContainerHigh,
+          onSurface: colors.onSurface,
+          onSurfaceVariant: colors.onSurfaceVariant,
+          borderGlass: colors.borderGlass,
         ),
       ],
+      switchTheme: dark
+          ? null
+          : SwitchThemeData(
+              trackColor: WidgetStateProperty.resolveWith(
+                (states) =>
+                    states.contains(WidgetState.selected) &&
+                        !states.contains(WidgetState.disabled)
+                    ? switchTrack
+                    : null,
+              ),
+              thumbColor: WidgetStateProperty.resolveWith(
+                (states) =>
+                    states.contains(WidgetState.selected) &&
+                        !states.contains(WidgetState.disabled)
+                    ? colors.surfaceContainerLowest
+                    : null,
+              ),
+            ),
+      sliderTheme: dark
+          ? null
+          : SliderThemeData(
+              activeTrackColor: colors.accentIcon,
+              thumbColor: colors.accentIcon,
+              overlayColor: colors.accentFill.withValues(alpha: .12),
+              valueIndicatorColor: colors.accentFill,
+              valueIndicatorTextStyle: typography.bodySmall?.copyWith(
+                color: colors.onAccentFill,
+              ),
+            ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? _white : Colors.transparent,
+          (s) => s.contains(WidgetState.selected)
+              ? (dark ? _white : colors.accentFill)
+              : Colors.transparent,
         ),
-        checkColor: WidgetStateProperty.all(_dark),
-        side: const BorderSide(color: Color(0xFF52525B), width: 1.5),
+        checkColor: WidgetStateProperty.all(dark ? _dark : colors.onAccentFill),
+        side: BorderSide(
+          color: dark ? const Color(0xFF52525B) : colors.onSurfaceVariant,
+          width: 1.5,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected)
-              ? _white
-              : const Color(0xFF52525B),
+              ? (dark ? _white : colors.accentIcon)
+              : (dark ? const Color(0xFF52525B) : colors.onSurfaceVariant),
         ),
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
 
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.surfaceGlass,
-        selectedColor: const Color(0x29FFFFFF),
-        side: BorderSide(color: AppColors.borderGlass),
+        backgroundColor: colors.surfaceGlass,
+        selectedColor: dark
+            ? const Color(0x29FFFFFF)
+            : colors.accentFill.withValues(alpha: .12),
+        side: BorderSide(color: colors.borderGlass),
         shape: StadiumBorder(),
-        labelStyle: textTheme.labelLarge,
+        labelStyle: typography.labelLarge,
 
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
@@ -457,36 +514,41 @@ class AppTheme {
 
       //Чтобы были одинаковые отступы и т.д
       visualDensity: VisualDensity.standard,
-      brightness: Brightness.dark,
-      //scaffoldBackgroundColor: AppColors.scaffoldBackgroundColor,
-      primaryColor: AppColors.primary,
+      brightness: colors.brightness,
+      //scaffoldBackgroundColor: colors.scaffoldBackgroundColor,
+      primaryColor: colors.primary,
       colorScheme:
           ColorScheme.fromSeed(
-            seedColor: AppColors.primaryContainer,
-            brightness: Brightness.dark,
+            seedColor: colors.accentFill,
+            brightness: colors.brightness,
           ).copyWith(
-            primary: AppColors.primary,
-            onPrimary: Colors.white,
-            primaryContainer: AppColors.primaryContainer,
-            onPrimaryContainer: Colors.white,
-            secondary: AppColors.secondary,
+            primary: colors.primary,
+            onPrimary: colors.onPrimary,
+            primaryContainer: colors.accentFill,
+            onPrimaryContainer: colors.onAccentFill,
+            secondary: colors.secondary,
 
-            surface: AppColors.surface,
-            surfaceBright: AppColors.surfaceBright,
-            surfaceDim: AppColors.surfaceDim,
-            onSurface: AppColors.onSurface,
-            onSurfaceVariant: AppColors.onSurfaceVariant,
+            surface: colors.surface,
+            surfaceBright: colors.surfaceBright,
+            surfaceDim: colors.surfaceDim,
+            onSurface: colors.onSurface,
+            onSurfaceVariant: colors.onSurfaceVariant,
 
-            surfaceContainerHigh: AppColors.surfaceContainerHigh,
-            surfaceContainerLow: AppColors.surfaceContainerLow,
+            surfaceContainerHigh: colors.surfaceContainerHigh,
+            surfaceContainerLow: colors.surfaceContainerLow,
+            surfaceContainer: dark ? null : colors.surfaceContainer,
+            surfaceContainerLowest: dark ? null : colors.surfaceContainerLowest,
+            surfaceContainerHighest: dark ? null : colors.surfaceContainerHigh,
+            secondaryContainer: dark ? null : colors.secondaryContainer,
+            tertiary: dark ? null : colors.tertiary,
 
-            outline: AppColors.inputBorderGlass,
-            outlineVariant: AppColors.borderGlass,
+            outline: colors.inputBorderGlass,
+            outlineVariant: colors.borderGlass,
           ),
       // Настройка глобального текстового филда под стиль Glass
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.inputGlass,
+        fillColor: colors.inputGlass,
 
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(
@@ -496,86 +558,89 @@ class AppTheme {
 
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppColors.inputBorderGlass),
+          borderSide: BorderSide(color: colors.inputBorderGlass),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppColors.inputBorderGlass),
+          borderSide: BorderSide(color: colors.inputBorderGlass),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primaryContainer),
+          borderSide: BorderSide(color: colors.primaryContainer),
         ),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.surfaceContainerLow,
+        color: colors.surfaceContainerLow,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: AppColors.borderGlass,
-            width: 1,
-          ),
+          side: BorderSide(color: colors.borderGlass, width: 1),
         ),
       ),
-      popupMenuTheme: AppMenuStyles.popup,
+      popupMenuTheme: AppMenuStyles.popupFor(colors),
       dropdownMenuTheme: DropdownMenuThemeData(
-        menuStyle: AppMenuStyles.dropdown,
+        menuStyle: AppMenuStyles.dropdownFor(colors),
       ),
-      menuTheme: MenuThemeData(style: AppMenuStyles.dropdown),
-      menuButtonTheme: AppMenuStyles.item,
+      menuTheme: MenuThemeData(style: AppMenuStyles.dropdownFor(colors)),
+      menuButtonTheme: AppMenuStyles.itemFor(colors),
 
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryContainer,
-          foregroundColor: Colors.white,
+          backgroundColor: colors.accentFill,
+          foregroundColor: colors.onAccentFill,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          textStyle: AppTypography.codeLabel,
+          textStyle: AppTypography.codeLabel.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
         ),
       ),
 
       textTheme: TextTheme(
-        displayLarge: AppTypography.displayXL,
+        displayLarge: AppTypography.displayXL.copyWith(color: colors.primary),
         headlineLarge: Platform.isAndroid
-            ? AppTypography.headlineLgMobile
-            : AppTypography.headlineLg,
-        bodyMedium: AppTypography.bodyMd,
-        bodySmall: AppTypography.bodySm,
-        labelMedium: AppTypography.codeLabel,
+            ? AppTypography.headlineLgMobile.copyWith(color: colors.primary)
+            : AppTypography.headlineLg.copyWith(color: colors.onBackground),
+        bodyMedium: AppTypography.bodyMd.copyWith(color: colors.onBackground),
+        bodySmall: AppTypography.bodySm.copyWith(
+          color: colors.onSurfaceVariant,
+        ),
+        labelMedium: AppTypography.codeLabel.copyWith(
+          color: colors.onSurfaceVariant,
+        ),
       ),
 
       //NEWWWW
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.surface,
+        backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md + 4),
-          side: BorderSide(color: AppColors.borderGlass),
+          side: BorderSide(color: colors.borderGlass),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.fixed,
-        closeIconColor: AppColors.onSurface,
-        backgroundColor: AppColors.surfaceContainer,
+        closeIconColor: colors.onSurface,
+        backgroundColor: colors.surfaceContainer,
         showCloseIcon: true,
-        contentTextStyle: textTheme.bodyMedium,
+        contentTextStyle: typography.bodyMedium,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadiusGeometry.circular(AppRadius.md),
-          side: BorderSide(color: AppColors.borderGlass),
+          side: BorderSide(color: colors.borderGlass),
         ),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: AppColors.onSurface,
+          color: colors.onSurface,
           borderRadius: BorderRadius.circular(6),
         ),
-        textStyle: TextStyle(color: AppColors.surfaceContainer, fontSize: 12),
+        textStyle: TextStyle(color: colors.surfaceContainer, fontSize: 12),
       ),
 
       // progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -586,17 +651,21 @@ class AppTheme {
       // Кнопки: filled = primary, elevated = secondary, outlined = outline, text = ghost
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.surfaceBright,
-          foregroundColor: AppColors.onBackground,
-          disabledBackgroundColor: _dark.withValues(alpha: .6),
-          disabledForegroundColor: _white.withValues(alpha: .3),
-          overlayColor: AppColors.onSurfaceVariant.withValues(alpha: .08),
+          backgroundColor: colors.surfaceBright,
+          foregroundColor: colors.onBackground,
+          disabledBackgroundColor: dark
+              ? _dark.withValues(alpha: .6)
+              : colors.onSurface.withValues(alpha: .12),
+          disabledForegroundColor: dark
+              ? _white.withValues(alpha: .3)
+              : colors.onSurface.withValues(alpha: .38),
+          overlayColor: colors.onSurfaceVariant.withValues(alpha: .08),
           elevation: 0,
           minimumSize: const Size(64, 40),
           padding: _btnPad,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.full),
-            side: BorderSide(width: 1, color: AppColors.inputBorderGlass),
+            side: BorderSide(width: 1, color: colors.inputBorderGlass),
           ),
           textStyle: _btnText,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -618,9 +687,11 @@ class AppTheme {
       // ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: _white,
-          overlayColor: Colors.white10,
-          side: const BorderSide(color: _border),
+          foregroundColor: dark ? _white : colors.onSurface,
+          overlayColor: dark
+              ? Colors.white10
+              : colors.onSurface.withValues(alpha: .06),
+          side: BorderSide(color: dark ? _border : colors.inputBorderGlass),
           minimumSize: const Size(64, 40),
           padding: _btnPad,
           shape: StadiumBorder(),
@@ -631,8 +702,8 @@ class AppTheme {
 
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: _white,
-          overlayColor: AppColors.primary,
+          foregroundColor: dark ? _white : colors.primary,
+          overlayColor: colors.primary,
           minimumSize: const Size(0, 36),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           shape: StadiumBorder(),

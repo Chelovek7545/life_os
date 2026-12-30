@@ -31,18 +31,18 @@ LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
   colors: [
-    AppColors.surfaceDim,
-    AppColors.surfaceDim.withValues(alpha: .85),
-    AppColors.surfaceDim.withValues(alpha: .48),
-    AppColors.surfaceDim.withValues(alpha: 0),
+    context.colors.surfaceDim,
+    context.colors.surfaceDim.withValues(alpha: .85),
+    context.colors.surfaceDim.withValues(alpha: .48),
+    context.colors.surfaceDim.withValues(alpha: 0),
   ],
   stops: const [0, .35, .76, 1],
 )
 ```
 
 У CanvasesPanel внутри виджета Pulse (`dashboard: true`) базовый цвет градиента —
-`PulseStyle.panel` (`AppColors.surface`), совпадающий с фоном карточки. У отдельной
-панели Canvases и ResourceLibraryBrowser используется `AppColors.surfaceDim`.
+`context.colors.surface`, совпадающий с фоном карточки. У отдельной
+панели Canvases и ResourceLibraryBrowser используется `context.colors.surfaceDim`.
 Прозрачности и stops остаются теми же.
 
 Градиент занимает **всю высоту шапки плюс 24 dp снизу**. Он постоянный:
@@ -121,7 +121,7 @@ BackdropGroup(
 проверки того, что фильтры действительно видят карточки под ней. Проверенная
 схема ресурсов использует `BackdropGroup` напрямую, без такой обёртки.
 
-Для `AppScrollBehavior` библиотеки используйте `fadeColor: AppColors.surfaceDim`,
+Для `AppScrollBehavior` библиотеки используйте `fadeColor: context.colors.surfaceDim`,
 `fadeStart: false`, `stretchOverscroll: false`. Нижнее затухание остаётся цветовым
 overlay, а шапка не получает верхнюю маску или растяжение вместе с карточками.
 

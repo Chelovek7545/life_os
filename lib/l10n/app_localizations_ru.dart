@@ -9,6 +9,66 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get themeSaveError =>
+      'Не удалось сохранить тему. Восстановлен предыдущий сохранённый вариант.';
+
+  @override
+  String get appTheme => 'Тема оформления';
+
+  @override
+  String get themeSystem => 'Системная';
+
+  @override
+  String get themeSystemHelp => 'Следовать настройкам устройства';
+
+  @override
+  String get themeLight => 'Светлая';
+
+  @override
+  String get themeDark => 'Тёмная';
+
+  @override
+  String get accentColor => 'Акцентный цвет';
+
+  @override
+  String get accentColorHelp =>
+      'Цвет применяется сразу и сохраняется. Оттенки интерфейса подстраиваются для читаемости.';
+
+  @override
+  String get accentCustomColor => 'Свой цвет';
+
+  @override
+  String get accentPreview => 'Предпросмотр';
+
+  @override
+  String get accentReset => 'Вернуть оранжевый';
+
+  @override
+  String get accentSaveError =>
+      'Не удалось сохранить цвет. Восстановлен предыдущий сохранённый вариант.';
+
+  @override
+  String get accentOrange => 'Оранжевый';
+
+  @override
+  String get accentBlue => 'Синий';
+
+  @override
+  String get accentViolet => 'Фиолетовый';
+
+  @override
+  String get accentGreen => 'Зелёный';
+
+  @override
+  String get accentCyan => 'Голубой';
+
+  @override
+  String get accentRose => 'Розовый';
+
+  @override
+  String get accentAmber => 'Янтарный';
+
+  @override
   String get noteChooseNoteLink => 'Ссылка на заметку';
 
   @override

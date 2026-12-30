@@ -1,9 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:life_os/l10n/l10n.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/fixed_fade_mask.dart';
 import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
@@ -225,8 +225,8 @@ class TaskCalendarState extends State<TaskCalendar> {
                 accentColor: item.project != null
                     ? parseHexColor(item.project!.color)
                     : widget.isWeek
-                    ? AppColors.primaryContainer
-                    : AppColors.onSurface,
+                    ? context.colors.primaryContainer
+                    : context.colors.onSurface,
               ),
         ],
         weekStart: widget.isWeek ? getWeekStart(date) : null,

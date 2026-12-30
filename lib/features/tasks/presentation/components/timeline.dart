@@ -1,3 +1,5 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:projects_api/projects_api.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -8,11 +10,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
+
 import 'package:flutter/services.dart';
 
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/ui/fixed_fade_mask.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
@@ -26,8 +26,6 @@ import 'package:tasks_api/tasks_api.dart' show Task;
 import 'mini_task_form.dart';
 import 'calendar_task_hint.dart';
 
-const _orange = Color(0xFFFF5C00);
-
 const _startHour = 0;
 const _endHour = 24;
 
@@ -38,9 +36,14 @@ const _maxHourHeight = 240.0;
 
 const _leftLabelWidth = 52.0;
 const _minDayWidth = 150.0;
-const _weekGridLine = Color(0x17FFFFFF);
-const _weekGridSurface = Color(0xFF191717);
-const _weekPanelTint = Color(0xB3211E1E);
+Color _weekGridLine(BuildContext context) => context.colors.isDark
+    ? const Color(0x17FFFFFF)
+    : context.colors.onSurface.withAlpha(0x17);
+Color _weekGridSurface(BuildContext context) =>
+    context.colors.isDark ? const Color(0xFF191717) : context.colors.surface;
+Color _weekPanelTint(BuildContext context) => context.colors.isDark
+    ? const Color(0xB3211E1E)
+    : context.colors.surfaceContainerLow.withAlpha(0xB3);
 
 const _snapMinutes = 15;
 const _resizeHandleHeight = 18.0;
@@ -342,9 +345,11 @@ class _TimelineBodyState extends State<TimelineBody>
           radius: 12,
           child: Container(
             decoration: BoxDecoration(
-              color: week == null ? AppColors.surfaceGlass : _weekPanelTint,
+              color: week == null
+                  ? context.colors.surfaceGlass
+                  : _weekPanelTint(context),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.borderGlass),
+              border: Border.all(color: context.colors.borderGlass),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -354,9 +359,11 @@ class _TimelineBodyState extends State<TimelineBody>
                     padding: const EdgeInsets.only(left: 12, top: 4),
                     child: Text(
                       context.l10n.taskTypeDuration,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF8BCAB7),
+                        color: context.colors.readableAccent(
+                          const Color(0xFF8BCAB7),
+                        ),
                       ),
                     ),
                   ),
@@ -370,8 +377,8 @@ class _TimelineBodyState extends State<TimelineBody>
                               padding: const EdgeInsets.only(left: 12),
                               child: Text(
                                 context.l10n.taskNoDuration,
-                                style: const TextStyle(
-                                  color: Colors.white38,
+                                style: TextStyle(
+                                  color: context.colors.mutedInk(0x62),
                                   fontSize: 12,
                                 ),
                               ),
@@ -435,13 +442,13 @@ class _TimelineBodyState extends State<TimelineBody>
         decoration: BoxDecoration(
           color: Colors.transparent,
           border: DateUtils.isSameDay(day, _hoveredPanelDay)
-              ? Border.all(color: AppColors.primary)
+              ? Border.all(color: context.colors.primary)
               : null,
           borderRadius: BorderRadius.circular(8),
         ),
         child: ColoredBox(
           color: DateUtils.isSameDay(day, _hoveredPanelDay)
-              ? taskDropFill(Colors.transparent)
+              ? taskDropFill(context, Colors.transparent)
               : Colors.transparent,
           child: ListView.builder(
             primary: false,
@@ -470,9 +477,9 @@ class _TimelineBodyState extends State<TimelineBody>
       //color: AppColors.surfaceContainerHigh,
       child: GlassPanel(
         key: _dayPanelKey,
-        borderColor: _hoveredPanelDay == null ? null : AppColors.primary,
+        borderColor: _hoveredPanelDay == null ? null : context.colors.primary,
         borderRadius: 16,
-        color: week == null ? null : _weekPanelTint,
+        color: week == null ? null : _weekPanelTint(context),
         padding: EdgeInsets.zero,
         child: Column(
           children: [
@@ -484,9 +491,9 @@ class _TimelineBodyState extends State<TimelineBody>
                   alignment: Alignment.centerLeft,
                   child: Text(
                     context.l10n.tasksForDay,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.onSurface,
+                      color: context.colors.onSurface,
                     ),
                   ),
                 ),
@@ -555,7 +562,7 @@ class _TimelineBodyState extends State<TimelineBody>
                       width: 40,
                       height: 3,
                       decoration: BoxDecoration(
-                        color: AppColors.onSurfaceVariant,
+                        color: context.colors.onSurfaceVariant,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -570,7 +577,11 @@ class _TimelineBodyState extends State<TimelineBody>
   }
 
   Widget _dateOnlyCard(Task task, {bool compact = false}) => Material(
-    color: task.isCompleted ? const Color(0x802C2929) : const Color(0xD9322E2E),
+    color: context.colors.isDark
+        ? (task.isCompleted ? const Color(0x802C2929) : const Color(0xD9322E2E))
+        : context.colors.surfaceContainerHigh.withValues(
+            alpha: task.isCompleted ? .5 : .85,
+          ),
     borderRadius: BorderRadius.circular(10),
     child: InkWell(
       key: ValueKey('timeline.date-only.${task.id}'),
@@ -597,8 +608,8 @@ class _TimelineBodyState extends State<TimelineBody>
                       ? Icons.check_circle
                       : Icons.radio_button_unchecked,
                   color: task.isCompleted
-                      ? AppColors.primary
-                      : AppColors.onSurfaceVariant,
+                      ? context.colors.primary
+                      : context.colors.onSurfaceVariant,
                 ),
               ),
             ),
@@ -607,10 +618,12 @@ class _TimelineBodyState extends State<TimelineBody>
                 padding: const EdgeInsets.only(right: 5),
                 child: CalendarTaskHint(
                   message: context.l10n.taskTypeMulti,
-                  child: const Icon(
+                  child: Icon(
                     Icons.event_available_outlined,
                     size: 14,
-                    color: Color(0xFF8BCAB7),
+                    color: context.colors.readableAccent(
+                      const Color(0xFF8BCAB7),
+                    ),
                   ),
                 ),
               ),
@@ -624,8 +637,8 @@ class _TimelineBodyState extends State<TimelineBody>
                   style: TextStyle(
                     fontSize: 12,
                     color: task.isCompleted
-                        ? AppColors.onSurfaceVariant
-                        : AppColors.onSurface,
+                        ? context.colors.onSurfaceVariant
+                        : context.colors.onSurface,
                     decoration: task.isCompleted
                         ? TextDecoration.lineThrough
                         : null,
@@ -643,12 +656,12 @@ class _TimelineBodyState extends State<TimelineBody>
                     context,
                   ).formatCompactDate(task.endsAt!),
                 ),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.only(left: 4),
                   child: Icon(
                     Icons.date_range_outlined,
                     size: 15,
-                    color: AppColors.primary,
+                    color: context.colors.primary,
                   ),
                 ),
               ),
@@ -674,7 +687,9 @@ class _TimelineBodyState extends State<TimelineBody>
         key: const ValueKey('timeline.unscheduled'),
         padding: const EdgeInsets.all(8),
         borderRadius: 16,
-        color: const Color(0xF0232020),
+        color: (context.colors.isDark
+            ? const Color(0xF0232020)
+            : context.colors.surfaceContainerLow.withAlpha(0xF0)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1192,9 +1207,9 @@ class _TimelineBodyState extends State<TimelineBody>
       child: IgnorePointer(
         child: Container(
           decoration: BoxDecoration(
-            color: taskDropFill(Colors.transparent),
+            color: taskDropFill(context, Colors.transparent),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.primary),
+            border: Border.all(color: context.colors.primary),
           ),
           child: Padding(
             padding: const EdgeInsets.all(4),
@@ -1208,15 +1223,18 @@ class _TimelineBodyState extends State<TimelineBody>
                     '${start.format(context)} – ${end.format(context)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    style: TextStyle(
+                      color: context.colors.mutedInk(0xB3),
+                      fontSize: 11,
+                    ),
                   ),
                   if (_dropTask != null && height >= 40)
                     Text(
                       _dropTask!.task.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: context.colors.neutralInk,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1249,9 +1267,11 @@ class _TimelineBodyState extends State<TimelineBody>
       child: IgnorePointer(
         child: Container(
           decoration: BoxDecoration(
-            color: _orange.withValues(alpha: 0.12),
+            color: context.colors.primaryContainer.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _orange.withValues(alpha: 0.7)),
+            border: Border.all(
+              color: context.colors.primaryContainer.withValues(alpha: 0.7),
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.all(4),
@@ -1259,7 +1279,10 @@ class _TimelineBodyState extends State<TimelineBody>
               alignment: Alignment.topLeft,
               child: Text(
                 '${start.format(context)} – ${end.format(context)}',
-                style: const TextStyle(color: Colors.white70, fontSize: 11),
+                style: TextStyle(
+                  color: context.colors.mutedInk(0xB3),
+                  fontSize: 11,
+                ),
               ),
             ),
           ),
@@ -2033,10 +2056,10 @@ class _TimelineBodyState extends State<TimelineBody>
 
     return Stack(
       children: [
-        const Positioned.fill(
+        Positioned.fill(
           child: ColoredBox(
             key: ValueKey('timeline.week-background'),
-            color: AppColors.surfaceDim,
+            color: context.colors.surfaceDim,
           ),
         ),
         // ─── Таймлайн: зум ВЫСОТЫ ───
@@ -2097,7 +2120,10 @@ class _TimelineBodyState extends State<TimelineBody>
                                     Positioned.fill(
                                       child: IgnorePointer(
                                         child: CustomPaint(
-                                          painter: _WeekTaskLinksPainter(links),
+                                          painter: _WeekTaskLinksPainter(
+                                            context.colors,
+                                            links,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -2287,13 +2313,18 @@ class _TimelineBodyState extends State<TimelineBody>
               child: Text(
                 '${hour.toString().padLeft(2, '0')}:00',
                 textAlign: TextAlign.right,
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
+                style: TextStyle(
+                  color: context.colors.mutedInk(0x62),
+                  fontSize: 11,
+                ),
               ),
             ),
             const SizedBox(width: 8),
-            const Expanded(
+            Expanded(
               child: ColoredBox(
-                color: Color(0xFF2A2A2A),
+                color: context.colors.isDark
+                    ? const Color(0xFF2A2A2A)
+                    : context.colors.borderGlass,
                 child: SizedBox(height: 1),
               ),
             ),
@@ -2313,7 +2344,7 @@ class _TimelineBodyState extends State<TimelineBody>
         child: Text(
           '${hour.toString().padLeft(2, '0')}:00',
           textAlign: TextAlign.right,
-          style: const TextStyle(color: Colors.white70, fontSize: 11),
+          style: TextStyle(color: context.colors.mutedInk(0xB3), fontSize: 11),
         ),
       );
     });
@@ -2325,8 +2356,8 @@ class _TimelineBodyState extends State<TimelineBody>
         top: index * _hourHeight,
         left: 0,
         right: 0,
-        child: const ColoredBox(
-          color: _weekGridLine,
+        child: ColoredBox(
+          color: _weekGridLine(context),
           child: SizedBox(height: 1),
         ),
       );
@@ -2348,7 +2379,7 @@ class _TimelineBodyState extends State<TimelineBody>
           top: 0,
           bottom: 0,
           width: columnWidth,
-          child: const ColoredBox(color: Color(0x0BFFFFFF)),
+          child: ColoredBox(color: context.colors.neutralInk.withAlpha(0x0B)),
         ),
       for (var i = 0; i < _weekTotalDays; i++)
         Positioned(
@@ -2356,7 +2387,7 @@ class _TimelineBodyState extends State<TimelineBody>
           top: 0,
           bottom: 0,
           width: 1,
-          child: const ColoredBox(color: _weekGridLine),
+          child: ColoredBox(color: _weekGridLine(context)),
         ),
     ];
   }
@@ -2371,14 +2402,19 @@ class _TimelineBodyState extends State<TimelineBody>
       child: Row(
         children: [
           SizedBox(width: includeGutterOffset ? _leftLabelWidth + 4 : 0),
-          const DecoratedBox(
-            decoration: BoxDecoration(color: _orange, shape: BoxShape.circle),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: context.colors.primaryContainer,
+              shape: BoxShape.circle,
+            ),
             child: SizedBox(width: 10, height: 10),
           ),
           Expanded(
             child: CustomPaint(
               size: const Size(double.infinity, 1.5),
-              painter: const _DashedLinePainter(color: _orange),
+              painter: _DashedLinePainter(
+                color: context.colors.primaryContainer,
+              ),
             ),
           ),
         ],
@@ -2398,15 +2434,21 @@ class _TimelineBodyState extends State<TimelineBody>
       top: y - 4,
       left: (todayIndex - now.weekday + 1) * columnWidth,
       width: 7 * columnWidth,
-      child: const IgnorePointer(
+      child: IgnorePointer(
         child: Row(
           children: [
             DecoratedBox(
-              decoration: BoxDecoration(color: _orange, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: context.colors.primaryContainer,
+                shape: BoxShape.circle,
+              ),
               child: SizedBox(width: 8, height: 8),
             ),
             Expanded(
-              child: ColoredBox(color: _orange, child: SizedBox(height: 1)),
+              child: ColoredBox(
+                color: context.colors.primaryContainer,
+                child: SizedBox(height: 1),
+              ),
             ),
           ],
         ),
@@ -2518,8 +2560,14 @@ class _EventTile extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color.alphaBlend(accent.withValues(alpha: .28), _weekGridSurface),
-            Color.alphaBlend(accent.withValues(alpha: .12), _weekGridSurface),
+            Color.alphaBlend(
+              accent.withValues(alpha: .28),
+              _weekGridSurface(context),
+            ),
+            Color.alphaBlend(
+              accent.withValues(alpha: .12),
+              _weekGridSurface(context),
+            ),
           ],
         ),
         boxShadow: [
@@ -2547,7 +2595,7 @@ class _EventTile extends StatelessWidget {
                   ),
                   padding: EdgeInsets.zero,
                   iconSize: math.min(15, height - 2),
-                  color: accent,
+                  color: context.colors.readableAccent(accent),
                   onPressed: onToggleTask,
                   icon: Icon(
                     event.isCompleted ? Icons.check_circle : Icons.task_alt,
@@ -2574,7 +2622,7 @@ class _EventTile extends StatelessWidget {
                                 fontSize: 12,
                                 height: 1.1,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.onSurface,
+                                color: context.colors.onSurface,
                                 decoration: event.isCompleted
                                     ? TextDecoration.lineThrough
                                     : null,
@@ -2585,10 +2633,10 @@ class _EventTile extends StatelessWidget {
                                 '${start.format(context)} – ${end.format(context)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   height: 1.1,
-                                  color: Colors.white70,
+                                  color: context.colors.mutedInk(0xB3),
                                 ),
                               ),
                           ],
@@ -2635,7 +2683,7 @@ class _EventTile extends StatelessWidget {
           ClipRRect(
             borderRadius: borderRadius,
             child: Container(
-              color: AppColors.surfaceContainerLow,
+              color: context.colors.surfaceContainerLow,
 
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
@@ -2647,17 +2695,17 @@ class _EventTile extends StatelessWidget {
                     end: Alignment.bottomCenter,
                     colors: [
                       if (event.isCompleted)
-                        Colors.white.withOpacity(0.05)
+                        context.colors.neutralInk.withOpacity(0.05)
                       else
                         accent.withOpacity(0.22),
-                      Colors.white.withOpacity(0.06),
+                      context.colors.neutralInk.withOpacity(0.06),
                       Colors.black.withOpacity(0.01),
                     ],
                   ),
                   border: Border.all(
                     color: isInteracting
                         ? accent.withOpacity(0.95)
-                        : Colors.white.withOpacity(
+                        : context.colors.neutralInk.withOpacity(
                             event.isCompleted ? 0.08 : 0.14,
                           ),
                     width: isInteracting ? 1.5 : 1,
@@ -2710,8 +2758,11 @@ class _EventTile extends StatelessWidget {
                                     decorationColor: accent.withOpacity(0.8),
                                     decorationThickness: 1.6,
                                     color: event.isCompleted
-                                        ? Colors.white.withOpacity(0.65)
-                                        : Colors.white,
+                                        ? (context.colors.isDark
+                                              ? context.colors.neutralInk
+                                                    .withOpacity(0.65)
+                                              : context.colors.onSurfaceVariant)
+                                        : context.colors.neutralInk,
                                     fontWeight: event.isCompleted
                                         ? FontWeight.w400
                                         : FontWeight.w600,
@@ -2725,9 +2776,11 @@ class _EventTile extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: Colors.white.withOpacity(
-                                      isInteracting ? 0.8 : 0.55,
-                                    ),
+                                    color: context.colors.isDark
+                                        ? context.colors.neutralInk.withOpacity(
+                                            isInteracting ? 0.8 : 0.55,
+                                          )
+                                        : context.colors.onSurfaceVariant,
                                     fontSize: 11.5,
                                     fontWeight: isInteracting
                                         ? FontWeight.w600
@@ -2739,9 +2792,9 @@ class _EventTile extends StatelessWidget {
                           ),
                         ),
                         if (showDragHandle)
-                          const Icon(
+                          Icon(
                             Icons.drag_indicator,
-                            color: Colors.white24,
+                            color: context.colors.neutralInk.withAlpha(0x3D),
                             size: 16,
                           ),
                       ],
@@ -2769,7 +2822,9 @@ class _EventTile extends StatelessWidget {
                 width: compact ? 20 : 34,
                 height: compact ? (height >= 42 ? 2 : 0) : 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(isInteracting ? 0.55 : 0.16),
+                  color: context.colors.neutralInk.withOpacity(
+                    isInteracting ? 0.55 : 0.16,
+                  ),
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
@@ -2978,7 +3033,7 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-            icon: Icon(icon, color: Colors.white70, size: 20),
+            icon: Icon(icon, color: context.colors.mutedInk(0xB3), size: 20),
             onPressed: onPressed,
           ),
         ),
@@ -3074,8 +3129,9 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                                                   key: const ValueKey(
                                                     'this_week_text',
                                                   ),
-                                                  style:
-                                                      AppTypography.codeLabel,
+                                                  style: context
+                                                      .typography
+                                                      .codeLabel,
                                                 )
                                               : const SizedBox.shrink(
                                                   key: ValueKey('empty_space'),
@@ -3084,8 +3140,8 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                                         const SizedBox(height: 2),
                                         Text(
                                           '${formatDate.format(displayedWeek)} – ${formatDate.format(weekEnd)}',
-                                          style: const TextStyle(
-                                            color: Colors.white,
+                                          style: TextStyle(
+                                            color: context.colors.neutralInk,
                                             fontSize: 16,
                                             fontWeight: FontWeight.w600,
                                           ),
@@ -3141,7 +3197,7 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
         Padding(
           padding: const EdgeInsets.only(left: _leftLabelWidth, bottom: 10),
           child: SizedBox(
-            height: 64,
+            height: math.max(64, MediaQuery.textScalerOf(context).scale(64)),
             child: _buildWeekDayStrip(context, visibleStart, today, hasNav),
           ),
         ),
@@ -3151,6 +3207,9 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
   }
 
   static final _dayPillBlur = ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10);
+
+  double get _dayPillExtent =>
+      math.max(30, MediaQuery.textScalerOf(context).scale(19) * 1.3);
 
   Widget _buildWeekDayStrip(
     BuildContext context,
@@ -3232,17 +3291,19 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                 child: Container(
                   decoration: BoxDecoration(
                     color: isToday
-                        ? _orange.withValues(alpha: .11 + .04 * membership)
-                        : Colors.white.withValues(
+                        ? context.colors.primaryContainer.withValues(
+                            alpha: .11 + .04 * membership,
+                          )
+                        : context.colors.neutralInk.withValues(
                             alpha: .025 + .035 * membership,
                           ),
                     borderRadius: radius,
                     border: Border.all(
                       color: isToday
-                          ? _orange
+                          ? context.colors.primaryContainer
                           : isAnchor
-                          ? Colors.white.withValues(alpha: .6)
-                          : AppColors.borderGlass,
+                          ? context.colors.neutralInk.withValues(alpha: .6)
+                          : context.colors.borderGlass,
                     ),
                   ),
                   child: Column(
@@ -3256,8 +3317,10 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: isToday
-                                ? _orange
-                                : Colors.white.withValues(alpha: .88),
+                                ? context.colors.primaryContainer
+                                : context.colors.neutralInk.withValues(
+                                    alpha: .88,
+                                  ),
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),
@@ -3265,23 +3328,27 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                       ),
                       const SizedBox(height: 2),
                       Container(
-                        width: 30,
-                        height: 30,
+                        width: _dayPillExtent,
+                        height: _dayPillExtent,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: isToday
                               ? LinearGradient(
                                   colors: [
-                                    _orange,
-                                    _orange.withValues(alpha: .85),
+                                    context.colors.accentFill,
+                                    context.colors.accentFill.withValues(
+                                      alpha: .85,
+                                    ),
                                   ],
                                 )
                               : null,
                           boxShadow: isToday
                               ? [
                                   BoxShadow(
-                                    color: _orange.withValues(alpha: .35),
+                                    color: context.colors.accentFill.withValues(
+                                      alpha: .35,
+                                    ),
                                     blurRadius: 10,
                                     offset: const Offset(0, 3),
                                   ),
@@ -3290,8 +3357,10 @@ class _WeekGridHeaderState extends State<_WeekGridHeader> {
                         ),
                         child: Text(
                           '${date.day}',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: isToday && !context.colors.isDark
+                                ? context.colors.onAccentFill
+                                : context.colors.neutralInk,
                             fontWeight: FontWeight.w500,
                             fontSize: 19,
                           ),
@@ -3336,11 +3405,13 @@ class _GlassBox extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Colors.white.withOpacity(0.10),
-                Colors.white.withOpacity(0.04),
+                context.colors.neutralInk.withOpacity(0.10),
+                context.colors.neutralInk.withOpacity(0.04),
               ],
             ),
-            border: Border.all(color: Colors.white.withOpacity(0.14)),
+            border: Border.all(
+              color: context.colors.neutralInk.withOpacity(0.14),
+            ),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x33000000),
@@ -3525,17 +3596,19 @@ class _FlexibleSnapScrollPhysics extends ScrollPhysics {
 }
 
 class _WeekTaskLinksPainter extends CustomPainter {
-  const _WeekTaskLinksPainter(this.links);
+  final AppPalette colors;
+
+  const _WeekTaskLinksPainter(this.colors, this.links);
 
   final List<(Rect, Rect)> links;
 
   @override
   void paint(Canvas canvas, Size size) {
     final line = Paint()
-      ..color = AppColors.primary.withValues(alpha: .85)
+      ..color = colors.primary.withValues(alpha: .85)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.25;
-    final dot = Paint()..color = AppColors.primary;
+    final dot = Paint()..color = colors.primary;
     for (final (parent, child) in links) {
       final forward = parent.center.dx < child.center.dx;
       final start = forward ? parent.centerRight : parent.centerLeft;
@@ -3551,7 +3624,7 @@ class _WeekTaskLinksPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WeekTaskLinksPainter oldDelegate) =>
-      oldDelegate.links != links;
+      oldDelegate.colors != colors || oldDelegate.links != links;
 }
 
 class _DashedLinePainter extends CustomPainter {

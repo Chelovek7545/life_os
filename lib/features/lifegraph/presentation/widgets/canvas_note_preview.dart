@@ -1,7 +1,7 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:graph_canvas/graph_canvas.dart' show GraphCanvasLabel;
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:path/path.dart' as p;
 
 class CanvasNotePreview extends StatelessWidget {
@@ -12,8 +12,8 @@ class CanvasNotePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const body = TextStyle(
-      color: AppColors.onSurface,
+    final body = TextStyle(
+      color: context.colors.onSurface,
       fontSize: 13.5,
       height: 1.35,
     );
@@ -23,7 +23,7 @@ class CanvasNotePreview extends StatelessWidget {
         child: Text(
           GraphCanvasLabel.notePlaceholder.text(context),
           style: body.copyWith(
-            color: AppColors.onSurfaceVariant.withValues(alpha: .7),
+            color: context.colors.onSurfaceVariant.withValues(alpha: .7),
           ),
         ),
       );
@@ -44,35 +44,35 @@ class CanvasNotePreview extends StatelessWidget {
         h5: body.copyWith(fontWeight: FontWeight.w600),
         h6: body.copyWith(fontWeight: FontWeight.w600),
         a: body.copyWith(
-          color: AppColors.primary,
+          color: context.colors.primary,
           decoration: TextDecoration.underline,
         ),
         code: body.copyWith(
           fontFamily: 'JetBrainsMono',
-          backgroundColor: AppColors.surfaceBright,
+          backgroundColor: context.colors.surfaceBright,
         ),
         codeblockPadding: const EdgeInsets.all(8),
         codeblockDecoration: BoxDecoration(
-          color: AppColors.surfaceBright,
+          color: context.colors.surfaceBright,
           borderRadius: BorderRadius.circular(4),
         ),
-        checkbox: const TextStyle(color: AppColors.primary),
+        checkbox: TextStyle(color: context.colors.primary),
         listBullet: body,
         listIndent: 18,
         tableBody: body,
         tableHead: body.copyWith(fontWeight: FontWeight.w600),
-        tableBorder: TableBorder.all(color: AppColors.borderGlass),
+        tableBorder: TableBorder.all(color: context.colors.borderGlass),
         tableCellsPadding: const EdgeInsets.all(6),
-        blockquote: body.copyWith(color: AppColors.onSurfaceVariant),
+        blockquote: body.copyWith(color: context.colors.onSurfaceVariant),
         blockquotePadding: const EdgeInsets.symmetric(
           horizontal: 10,
           vertical: 6,
         ),
         blockquoteDecoration: BoxDecoration(
-          border: const Border(
-            left: BorderSide(color: AppColors.primary, width: 2),
+          border: Border(
+            left: BorderSide(color: context.colors.primary, width: 2),
           ),
-          color: AppColors.primary.withValues(alpha: .05),
+          color: context.colors.primary.withValues(alpha: .05),
         ),
         blockSpacing: 8,
       ),

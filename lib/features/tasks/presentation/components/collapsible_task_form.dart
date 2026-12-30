@@ -1,9 +1,7 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'package:tasks_api/tasks_api.dart' show WorkLogsApi, Task;
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/ui/collapsible_sheet.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
@@ -151,7 +149,7 @@ class _DragHeader extends StatelessWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: context.colors.neutralInk.withAlpha(0x3D),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -173,12 +171,12 @@ class _DragHeader extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: FilledButton(
                 key: const ValueKey('task-editor.save'),
-                style: AppButtonStyles.saveButton,
+                style: context.buttons.saveButton,
                 onPressed: onSave,
                 child: Text(
                   l10n.save,
-                  style: AppTypography.bodySm.copyWith(
-                    color: Colors.white,
+                  style: context.typography.bodySm.copyWith(
+                    color: context.colors.neutralInk,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -209,7 +207,7 @@ class _PanelHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.borderGlass)),
+        border: Border(bottom: BorderSide(color: context.colors.borderGlass)),
       ),
       child: Row(
         children: [
@@ -230,12 +228,12 @@ class _PanelHeader extends StatelessWidget {
           ),
           FilledButton(
             key: const ValueKey('task-editor.save'),
-            style: AppButtonStyles.saveButton,
+            style: context.buttons.saveButton,
             onPressed: onSave,
             child: Text(
               l10n.save,
-              style: AppTypography.bodySm.copyWith(
-                color: Colors.white,
+              style: context.typography.bodySm.copyWith(
+                color: context.colors.neutralInk,
                 fontWeight: FontWeight.w700,
               ),
             ),

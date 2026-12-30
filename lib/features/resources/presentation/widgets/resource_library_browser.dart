@@ -148,11 +148,11 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
       return IconButton.filled(
         key: const ValueKey('markdown-create'),
         tooltip: context.l10n.resourceNewNote,
-        style: IconButton.styleFrom(backgroundColor: _accent),
+        style: IconButton.styleFrom(backgroundColor: context.colors.accentFill),
         onPressed: widget.onCreate == null || _creating
             ? null
             : () => _addResource(LibraryFilter.notes),
-        icon: const Icon(Icons.add, color: Colors.white),
+        icon: Icon(Icons.add, color: context.colors.onAccentFill),
       );
     }
     return PopupMenuButton<LibraryFilter>(
@@ -191,13 +191,22 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
         width: 48,
         height: 48,
         decoration: BoxDecoration(
-          color: _accent,
+          color: context.colors.accentFill,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
-            BoxShadow(color: _accent.withValues(alpha: .16), blurRadius: 16),
+            BoxShadow(
+              color: context.colors.primaryContainer.withValues(alpha: .16),
+              blurRadius: 16,
+            ),
           ],
         ),
-        child: const Icon(Icons.add, color: Colors.white, size: 28),
+        child: Icon(
+          Icons.add,
+          color: context.colors.isDark
+              ? Colors.white
+              : context.colors.onAccentFill,
+          size: 28,
+        ),
       ),
     );
   }
@@ -212,10 +221,14 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: _accent.withValues(alpha: .10),
+              color: context.colors.primaryContainer.withValues(alpha: .10),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Icon(Icons.folder_outlined, color: _accent, size: 29),
+            child: Icon(
+              Icons.folder_outlined,
+              color: context.colors.primaryContainer,
+              size: 29,
+            ),
           ),
         ),
         const SizedBox(width: 14),
@@ -227,7 +240,7 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
                 context.l10n.resourceNotes,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: _ink,
+                  color: _ink(context),
                 ),
               ),
               const SizedBox(height: 4),
@@ -235,7 +248,7 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
                 context.l10n.librarySubtitle,
                 style: Theme.of(
                   context,
-                ).textTheme.bodySmall?.copyWith(color: _muted),
+                ).textTheme.bodySmall?.copyWith(color: _muted(context)),
               ),
             ],
           ),
@@ -248,15 +261,19 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
       child: TextField(
         key: const ValueKey('markdown-search'),
         controller: _search,
-        style: const TextStyle(color: _ink),
+        style: TextStyle(color: _ink(context)),
         onChanged: (_) => _update(() {}),
         decoration: InputDecoration(
           hintText: context.l10n.librarySearchHint,
-          hintStyle: const TextStyle(color: _muted),
+          hintStyle: TextStyle(color: _muted(context)),
           isDense: true,
           filled: true,
-          fillColor: AppColors.inputGlass,
-          prefixIcon: const Icon(Icons.search_rounded, size: 22, color: _muted),
+          fillColor: context.colors.inputGlass,
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 22,
+            color: _muted(context),
+          ),
           suffixIcon: _search.text.isEmpty
               ? null
               : IconButton(
@@ -266,15 +283,15 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
                 ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
-            borderSide: BorderSide(color: AppColors.borderGlass),
+            borderSide: BorderSide(color: context.colors.borderGlass),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
-            borderSide: BorderSide(color: AppColors.borderGlass),
+            borderSide: BorderSide(color: context.colors.borderGlass),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
-            borderSide: BorderSide(color: AppColors.primaryContainer),
+            borderSide: BorderSide(color: context.colors.primaryContainer),
           ),
         ),
       ),
@@ -333,16 +350,22 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
                 : Icon(
                     _icon(kind),
                     size: 18,
-                    color: _kind == kind ? _accent : _muted,
+                    color: _kind == kind
+                        ? context.colors.primaryContainer
+                        : _muted(context),
                   ),
-            labelStyle: const TextStyle(color: _ink),
+            labelStyle: TextStyle(color: _ink(context)),
             showCheckmark: false,
             shape: const StadiumBorder(),
             side: BorderSide(
-              color: _kind == kind ? _accent : AppColors.borderGlass,
+              color: _kind == kind
+                  ? context.colors.primaryContainer
+                  : context.colors.borderGlass,
             ),
-            selectedColor: _accent.withValues(alpha: .20),
-            backgroundColor: AppColors.surfaceContainerLow.withValues(
+            selectedColor: context.colors.primaryContainer.withValues(
+              alpha: .20,
+            ),
+            backgroundColor: context.colors.surfaceContainerLow.withValues(
               alpha: .72,
             ),
             onSelected: (_) => _navigate(kind, null),
@@ -363,12 +386,14 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
                       ? Icons.delete_rounded
                       : Icons.delete_outline_rounded,
                   size: 18,
-                  color: nonempty ? _accent : _muted,
+                  color: nonempty
+                      ? context.colors.primaryContainer
+                      : _muted(context),
                 ),
-                labelStyle: const TextStyle(color: _ink),
+                labelStyle: TextStyle(color: _ink(context)),
                 shape: const StadiumBorder(),
-                side: BorderSide(color: AppColors.borderGlass),
-                backgroundColor: AppColors.surfaceContainerLow.withValues(
+                side: BorderSide(color: context.colors.borderGlass),
+                backgroundColor: context.colors.surfaceContainerLow.withValues(
                   alpha: .72,
                 ),
                 onPressed: trash.onOpen,
@@ -427,13 +452,15 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
   Widget _toolFrame(Widget child, {Key? key}) => HeaderGlass(
     child: Material(
       key: key,
-      color: AppColors.surfaceBright.withValues(alpha: .72),
-      shape: StadiumBorder(side: BorderSide(color: AppColors.inputBorderGlass)),
+      color: context.colors.surfaceBright.withValues(alpha: .72),
+      shape: StadiumBorder(
+        side: BorderSide(color: context.colors.inputBorderGlass),
+      ),
       clipBehavior: Clip.antiAlias,
       child: IconButtonTheme(
         data: IconButtonThemeData(
           style: IconButton.styleFrom(
-            foregroundColor: _ink,
+            foregroundColor: _ink(context),
             minimumSize: const Size(42, 42),
           ),
         ),
@@ -476,13 +503,19 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
         height: 44,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: .16),
-          border: Border.all(color: const Color(0xFF3A3838)),
+          color: context.colors.isDark
+              ? Colors.black.withValues(alpha: .16)
+              : context.colors.inputGlass,
+          border: Border.all(
+            color: (context.colors.isDark
+                ? const Color(0xFF3A3838)
+                : context.colors.inputBorderGlass),
+          ),
           borderRadius: BorderRadius.circular(24),
         ),
         child: Row(
           children: [
-            const Icon(Icons.folder_outlined, color: _muted, size: 21),
+            Icon(Icons.folder_outlined, color: _muted(context), size: 21),
             const SizedBox(width: 10),
             Expanded(
               child: SingleChildScrollView(
@@ -498,10 +531,10 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
                     ),
                     if (_kind != LibraryFilter.all && !p.equals(_folder, _root))
                       for (final segment in _breadcrumbPaths()) ...[
-                        const Icon(
+                        Icon(
                           Icons.chevron_right,
                           size: 16,
-                          color: _muted,
+                          color: _muted(context),
                         ),
                         _browserBreadcrumb(segment, p.basename(segment)),
                       ],
@@ -540,14 +573,14 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.swap_vert, size: 20, color: _muted),
+                  Icon(Icons.swap_vert, size: 20, color: _muted(context)),
                   if (width >= 500) ...[
                     const SizedBox(width: 6),
                     Text(
                       _sortLabel(_librarySort),
-                      style: const TextStyle(color: _ink),
+                      style: TextStyle(color: _ink(context)),
                     ),
-                    const Icon(Icons.expand_more, size: 18, color: _muted),
+                    Icon(Icons.expand_more, size: 18, color: _muted(context)),
                   ],
                 ],
               ),
@@ -562,9 +595,9 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
                 key: const ValueKey('library-grid'),
                 tooltip: context.l10n.resourceGridView,
                 isSelected: !_libraryList,
-                selectedIcon: const Icon(
+                selectedIcon: Icon(
                   Icons.grid_view_rounded,
-                  color: _accent,
+                  color: context.colors.primaryContainer,
                 ),
                 onPressed: () => _update(() => _libraryList = false),
                 icon: const Icon(Icons.grid_view_rounded),
@@ -572,15 +605,15 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
               Container(
                 width: 1,
                 height: 22,
-                color: AppColors.inputBorderGlass,
+                color: context.colors.inputBorderGlass,
               ),
               IconButton(
                 key: const ValueKey('library-list'),
                 tooltip: context.l10n.resourceListView,
                 isSelected: _libraryList,
-                selectedIcon: const Icon(
+                selectedIcon: Icon(
                   Icons.view_list_outlined,
-                  color: _accent,
+                  color: context.colors.primaryContainer,
                 ),
                 onPressed: () => _update(() => _libraryList = true),
                 icon: const Icon(Icons.view_list_outlined),
@@ -624,9 +657,13 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
               ? const ValueKey('library-root')
               : ValueKey('library-path:$path'),
           style: TextButton.styleFrom(
-            foregroundColor: accepting ? _accent : _ink,
-            disabledForegroundColor: _ink,
-            backgroundColor: accepting ? _accent.withValues(alpha: .16) : null,
+            foregroundColor: accepting
+                ? context.colors.primaryContainer
+                : _ink(context),
+            disabledForegroundColor: _ink(context),
+            backgroundColor: accepting
+                ? context.colors.primaryContainer.withValues(alpha: .16)
+                : null,
           ),
           onPressed: _kind == LibraryFilter.all
               ? null
@@ -771,10 +808,14 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                AppColors.surfaceDim,
-                                AppColors.surfaceDim.withValues(alpha: .85),
-                                AppColors.surfaceDim.withValues(alpha: .48),
-                                AppColors.surfaceDim.withValues(alpha: 0),
+                                context.colors.surfaceDim,
+                                context.colors.surfaceDim.withValues(
+                                  alpha: .85,
+                                ),
+                                context.colors.surfaceDim.withValues(
+                                  alpha: .48,
+                                ),
+                                context.colors.surfaceDim.withValues(alpha: 0),
                               ],
                               stops: const [0, .35, .76, 1],
                             ),
@@ -1068,17 +1109,23 @@ extension _ResourceLibraryBrowser on _MarkdownNotesPanelState {
           child: Container(
             width: 220,
             padding: const EdgeInsets.all(16),
-            decoration: _tileDecoration(true),
+            decoration: _tileDecoration(context, true),
             child: Row(
               children: [
-                Icon(_icon(item.kind), size: 22, color: _accent),
+                Icon(
+                  _icon(item.kind),
+                  size: 22,
+                  color: context.colors.primaryContainer,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     item.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodyMd.copyWith(color: _ink),
+                    style: context.typography.bodyMd.copyWith(
+                      color: _ink(context),
+                    ),
                   ),
                 ),
               ],

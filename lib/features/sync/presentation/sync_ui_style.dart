@@ -1,3 +1,5 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 
 /// Shared styling for the local-sync panels and their dialogs.
@@ -22,25 +24,69 @@ abstract final class SyncUi {
     physics: const ClampingScrollPhysics(),
   );
 
+  static SyncPaletteStyles of(BuildContext context) =>
+      SyncPaletteStyles(context.colors);
+  static SyncPaletteStyles get _defaults => SyncPaletteStyles(AppPalette.dark);
   static TextStyle type(
     double size, {
-    Color color = text,
+    Color? color,
+    FontWeight weight = FontWeight.w400,
+  }) => _defaults.type(size, color: color, weight: weight);
+  static ButtonStyle capsule({bool primary = false}) =>
+      _defaults.capsule(primary: primary);
+  static BoxDecoration card({Color? color}) => _defaults.card(color: color);
+  static ThemeData theme(ThemeData base) => SyncPaletteStyles(
+    base.extension<AppPalette>() ?? AppPalette.dark,
+  ).theme(base);
+}
+
+class SyncPaletteStyles {
+  const SyncPaletteStyles(this.colors);
+  final AppPalette colors;
+  Color get background => colors.surfaceDim;
+  Color get panel => colors.surface;
+  Color get editor => colors.surfaceContainerLow;
+  Color get surface => colors.surfaceContainer;
+  Color get button => colors.surfaceBright;
+  Color get text => colors.onSurface;
+  Color get peach => colors.primary;
+  Color get orange => colors.primaryContainer;
+  Color get purple => colors.secondary;
+  Color get muted => colors.isDark ? SyncUi.muted : colors.onSurfaceVariant;
+  Color get green => colors.readableAccent(SyncUi.green);
+  Color get border => colors.isDark ? SyncUi.border : colors.borderGlass;
+  Color get changed => colors.isDark
+      ? SyncUi.changed
+      : Color.alphaBlend(orange.withValues(alpha: .08), panel);
+  Color get selected => colors.isDark
+      ? SyncUi.selected
+      : Color.alphaBlend(green.withValues(alpha: .08), panel);
+  Color get emblem => colors.isDark
+      ? const Color(0xFF2C1C15)
+      : Color.alphaBlend(colors.accentFill.withValues(alpha: .09), panel);
+  TextStyle type(
+    double size, {
+    Color? color,
     FontWeight weight = FontWeight.w400,
   }) => TextStyle(
     fontFamily: 'Inter',
     fontSize: size,
     height: 1.5,
-    color: color,
+    color: color ?? text,
     fontWeight: weight,
   );
 
-  static ButtonStyle capsule({bool primary = false}) => TextButton.styleFrom(
-    foregroundColor: primary ? background : text,
-    disabledForegroundColor: (primary ? background : muted).withValues(
-      alpha: .42,
-    ),
-    backgroundColor: primary ? orange : button,
-    disabledBackgroundColor: primary ? orange.withValues(alpha: .42) : button,
+  ButtonStyle capsule({bool primary = false}) => TextButton.styleFrom(
+    foregroundColor: primary
+        ? (colors.isDark ? background : colors.onAccentFill)
+        : text,
+    disabledForegroundColor:
+        (primary ? (colors.isDark ? background : colors.onAccentFill) : muted)
+            .withValues(alpha: .42),
+    backgroundColor: primary ? colors.accentFill : button,
+    disabledBackgroundColor: primary
+        ? colors.accentFill.withValues(alpha: .42)
+        : button,
     textStyle: type(
       primary ? 14 : 12,
       weight: primary ? FontWeight.w600 : FontWeight.w400,
@@ -50,32 +96,46 @@ abstract final class SyncUi {
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(primary ? 18 : 17),
-      side: primary ? BorderSide.none : const BorderSide(color: border),
+      side: primary ? BorderSide.none : BorderSide(color: border),
     ),
   );
 
-  static BoxDecoration card({Color color = surface}) => BoxDecoration(
-    color: color,
+  BoxDecoration card({Color? color}) => BoxDecoration(
+    color: color ?? surface,
     borderRadius: BorderRadius.circular(16),
     border: Border.all(color: border),
   );
 
-  static ThemeData theme(ThemeData base) {
-    final scheme = const ColorScheme.dark(
-      primary: orange,
-      onPrimary: background,
-      secondary: peach,
-      onSecondary: background,
-      surface: panel,
-      onSurface: text,
-      onSurfaceVariant: muted,
-      outline: border,
-      outlineVariant: border,
-      error: Color(0xFFFFB4AB),
-      onError: background,
-      surfaceContainerHighest: button,
-      surfaceContainer: surface,
-    );
+  ThemeData theme(ThemeData base) {
+    final scheme = colors.isDark
+        ? ColorScheme.dark(
+            primary: orange,
+            onPrimary: background,
+            secondary: peach,
+            onSecondary: background,
+            surface: panel,
+            onSurface: text,
+            onSurfaceVariant: muted,
+            outline: border,
+            outlineVariant: border,
+            error: Color(0xFFFFB4AB),
+            onError: background,
+            surfaceContainerHighest: button,
+            surfaceContainer: surface,
+          )
+        : base.colorScheme.copyWith(
+            primary: orange,
+            onPrimary: colors.onPrimaryContainer,
+            secondary: peach,
+            onSecondary: colors.onPrimary,
+            surface: panel,
+            onSurface: text,
+            onSurfaceVariant: muted,
+            outline: border,
+            outlineVariant: border,
+            surfaceContainerHighest: button,
+            surfaceContainer: surface,
+          );
     final typography = TextTheme(
       headlineSmall: type(24, weight: FontWeight.w600),
       titleLarge: type(
@@ -93,16 +153,16 @@ abstract final class SyncUi {
     );
     final fieldBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: border),
+      borderSide: BorderSide(color: border),
     );
     return base.copyWith(
-      brightness: Brightness.dark,
+      brightness: colors.brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: panel,
       canvasColor: panel,
       dividerColor: border,
       textTheme: typography,
-      iconTheme: const IconThemeData(color: muted, size: 18),
+      iconTheme: IconThemeData(color: muted, size: 18),
       primaryTextTheme: typography,
       appBarTheme: AppBarTheme(
         backgroundColor: panel,
@@ -116,7 +176,7 @@ abstract final class SyncUi {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: border),
+          side: BorderSide(color: border),
         ),
         titleTextStyle: type(20, weight: FontWeight.w600),
         contentTextStyle: type(13),
@@ -156,7 +216,7 @@ abstract final class SyncUi {
         enabledBorder: fieldBorder,
         disabledBorder: fieldBorder,
         focusedBorder: fieldBorder.copyWith(
-          borderSide: const BorderSide(color: orange),
+          borderSide: BorderSide(color: orange),
         ),
         labelStyle: type(12, color: muted),
         hintStyle: type(12, color: muted),
@@ -169,7 +229,7 @@ abstract final class SyncUi {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: border),
+          side: BorderSide(color: border),
         ),
       ),
       chipTheme: ChipThemeData(
@@ -177,25 +237,33 @@ abstract final class SyncUi {
         selectedColor: changed,
         labelStyle: type(12),
         secondaryLabelStyle: type(12, color: peach),
-        side: const BorderSide(color: border),
+        side: BorderSide(color: border),
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         showCheckmark: false,
       ),
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? text : muted,
-        ),
-        trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? orange : button,
-        ),
-        trackOutlineColor: const WidgetStatePropertyAll(border),
-      ),
-      checkboxTheme: CheckboxThemeData(
-        side: const BorderSide(color: muted),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-      ),
-      expansionTileTheme: const ExpansionTileThemeData(
+      switchTheme: colors.isDark
+          ? SwitchThemeData(
+              thumbColor: WidgetStateProperty.resolveWith(
+                (states) =>
+                    states.contains(WidgetState.selected) ? text : muted,
+              ),
+              trackColor: WidgetStateProperty.resolveWith(
+                (states) =>
+                    states.contains(WidgetState.selected) ? orange : button,
+              ),
+              trackOutlineColor: WidgetStatePropertyAll(border),
+            )
+          : base.switchTheme,
+      checkboxTheme:
+          (colors.isDark ? const CheckboxThemeData() : base.checkboxTheme)
+              .copyWith(
+                side: BorderSide(color: muted),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+      expansionTileTheme: ExpansionTileThemeData(
         iconColor: muted,
         collapsedIconColor: muted,
         textColor: text,
@@ -217,10 +285,10 @@ abstract final class SyncUi {
         textStyle: type(12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: border),
+          side: BorderSide(color: border),
         ),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
+      progressIndicatorTheme: ProgressIndicatorThemeData(
         color: orange,
         linearTrackColor: button,
         circularTrackColor: button,
@@ -238,7 +306,7 @@ class SyncUiScope extends StatelessWidget {
   Widget build(BuildContext context) => Theme(
     data: SyncUi.theme(Theme.of(context)),
     child: DefaultTextStyle(
-      style: SyncUi.type(13),
+      style: SyncUi.of(context).type(13),
       child: ScrollConfiguration(behavior: SyncUi.scrollBehavior, child: child),
     ),
   );

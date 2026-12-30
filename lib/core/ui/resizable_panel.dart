@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 class ResizablePanel extends StatefulWidget {
   final Widget child;
@@ -33,8 +33,10 @@ class _ResizablePanelState extends State<ResizablePanel> {
 
   void _onDragUpdate(DragUpdateDetails details) {
     setState(() {
-      _width = (_width - details.delta.dx)
-          .clamp(widget.minWidth, widget.maxWidth);
+      _width = (_width - details.delta.dx).clamp(
+        widget.minWidth,
+        widget.maxWidth,
+      );
     });
     widget.onWidthChanged?.call(_width);
   }
@@ -65,7 +67,7 @@ class _ResizablePanelState extends State<ResizablePanel> {
                     width: 2,
                     decoration: BoxDecoration(
                       color: _isHovering
-                          ? AppColors.secondary.withValues(alpha: 0.4)
+                          ? context.colors.secondary.withValues(alpha: 0.4)
                           : Colors.grey.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(2),
                     ),

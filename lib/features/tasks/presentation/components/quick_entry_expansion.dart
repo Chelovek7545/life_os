@@ -1,8 +1,9 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 /// A single surface that grows from the live FAB bounds into its content.
 /// The content keeps its final layout and is revealed by the expanding clip.
@@ -52,7 +53,7 @@ class QuickEntryExpansion extends StatelessWidget {
           ),
         );
         return CustomPaint(
-          painter: _ExpansionPainter(geometry),
+          painter: _ExpansionPainter(context.colors, geometry),
           child: ClipPath(
             key: const ValueKey('pulse.quick-task.panel'),
             clipper: _ExpansionClipper(geometry),
@@ -85,10 +86,12 @@ class QuickEntryExpansion extends StatelessWidget {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.edit_note_rounded,
                                   size: 24,
-                                  color: Colors.black,
+                                  color: context.colors.isDark
+                                      ? Colors.black
+                                      : context.colors.onAccentFill,
                                 ),
                                 if (geometry.source.width > 70) ...[
                                   const SizedBox(width: 8),
@@ -100,7 +103,11 @@ class QuickEntryExpansion extends StatelessWidget {
                                       style: Theme.of(context)
                                           .textTheme
                                           .labelLarge
-                                          ?.copyWith(color: Colors.black),
+                                          ?.copyWith(
+                                            color: context.colors.isDark
+                                                ? Colors.black
+                                                : context.colors.onAccentFill,
+                                          ),
                                     ),
                                   ),
                                 ],
@@ -193,7 +200,9 @@ class _ExpansionClipper extends CustomClipper<Path> {
 }
 
 class _ExpansionPainter extends CustomPainter {
-  _ExpansionPainter(this.geometry) : super(repaint: geometry);
+  final AppPalette colors;
+
+  _ExpansionPainter(this.colors, this.geometry) : super(repaint: geometry);
   final _ExpansionGeometry geometry;
 
   @override
@@ -212,12 +221,19 @@ class _ExpansionPainter extends CustomPainter {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            for (final color in const [
-              Color(0xFF242123),
-              Color(0xFF171619),
-              Color(0xFF211B1B),
-            ])
-              Color.lerp(AppColors.primaryContainer, color, geometry.progress)!,
+            for (final color
+                in colors.isDark
+                    ? const [
+                        Color(0xFF242123),
+                        Color(0xFF171619),
+                        Color(0xFF211B1B),
+                      ]
+                    : [
+                        colors.surface,
+                        colors.surfaceContainerLow,
+                        colors.surface,
+                      ])
+              Color.lerp(colors.accentFill, color, geometry.progress)!,
           ],
         ).createShader(geometry.rect),
     );
@@ -225,8 +241,8 @@ class _ExpansionPainter extends CustomPainter {
       shape.deflate(.5),
       Paint()
         ..color = Color.lerp(
-          AppColors.primaryContainer,
-          Colors.white.withValues(alpha: .15),
+          colors.accentFill,
+          colors.neutralInk.withValues(alpha: .15),
           geometry.progress,
         )!
         ..style = PaintingStyle.stroke,
@@ -237,5 +253,5 @@ class _ExpansionPainter extends CustomPainter {
   bool hitTest(Offset position) => geometry.shape.contains(position);
   @override
   bool shouldRepaint(_ExpansionPainter oldDelegate) =>
-      oldDelegate.geometry != geometry;
+      oldDelegate.colors != colors || oldDelegate.geometry != geometry;
 }

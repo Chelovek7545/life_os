@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:plugin_runtime/plugin_runtime.dart';
@@ -10,7 +11,6 @@ import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:tasks_plugin/tasks_panels.dart';
 import 'package:habits_api/habits_api.dart';
 import 'package:habits_plugin/habits_logic.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/ui/task_drag.dart';
 import 'package:life_os/core/utils/color_format.dart';
@@ -238,7 +238,7 @@ AppPlugin createWorkspacePlugin({
                 id: 'dayCalendar',
                 label: l10n.workspaceDayCalendar,
                 icon: Icons.calendar_view_day_outlined,
-                backgroundColor: AppColors.surfaceDim,
+                backgroundColor: context.colors.surfaceDim,
                 builder: (_, id) => !active()
                     ? const SizedBox.shrink()
                     : TaskCalendar(

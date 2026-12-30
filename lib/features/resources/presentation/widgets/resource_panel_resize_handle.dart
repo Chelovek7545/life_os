@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 class ResourcePanelResizeHandle extends StatefulWidget {
@@ -83,8 +83,8 @@ class _ResourcePanelResizeHandleState extends State<ResourcePanelResizeHandle> {
                 height: 48,
                 decoration: BoxDecoration(
                   color: _hovered || _focused || _dragging
-                      ? AppColors.primary
-                      : AppColors.borderGlass,
+                      ? context.colors.primary
+                      : context.colors.borderGlass,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),

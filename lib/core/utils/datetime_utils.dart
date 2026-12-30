@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 const TimeOfDay _clearTimeSentinel = TimeOfDay(hour: -1, minute: -1);
@@ -52,7 +52,7 @@ class _TimePickerClearOverlayState extends State<_TimePickerClearOverlay> {
             top: _surface!.top - 44,
             child: Center(
               child: ElevatedButton(
-                style: AppButtonStyles.baseButtonStyle,
+                style: context.buttons.baseButtonStyle,
                 key: const Key('clear-time-picker'),
                 onPressed: widget.onClear,
                 child: Text(context.l10n.clearTime),

@@ -1,6 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:projects_plugin/projects_logic.dart';
@@ -31,7 +30,7 @@ class ProjectOverviewHeader extends StatelessWidget {
           constraints.maxWidth >= 640 &&
           MediaQuery.textScalerOf(context).scale(14) <= 21;
       final percentage = '${(progress.fraction * 100).round()}%';
-      final glow = AppColors.primaryContainer.withValues(alpha: .09);
+      final glow = context.colors.primaryContainer.withValues(alpha: .09);
       final ringSize = MediaQuery.textScalerOf(context).scale(20) > 30
           ? 104.0
           : wide
@@ -57,10 +56,10 @@ class ProjectOverviewHeader extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: .1),
+                      color: context.colors.primary.withValues(alpha: .1),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: AppColors.primary.withValues(alpha: .25),
+                        color: context.colors.primary.withValues(alpha: .25),
                       ),
                       boxShadow: [
                         BoxShadow(
@@ -70,9 +69,9 @@ class ProjectOverviewHeader extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.folder_outlined,
-                      color: AppColors.primary,
+                      color: context.colors.primary,
                       size: 25,
                     ),
                   ),
@@ -85,9 +84,9 @@ class ProjectOverviewHeader extends StatelessWidget {
                           project.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.headlineLgMobile.copyWith(
+                          style: context.typography.headlineLgMobile.copyWith(
                             fontSize: wide ? 24 : 20,
-                            color: AppColors.onSurface,
+                            color: context.colors.onSurface,
                             fontFamilyFallback: const ['Inter'],
                           ),
                         ),
@@ -98,15 +97,15 @@ class ProjectOverviewHeader extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceGlass,
+                            color: context.colors.surfaceGlass,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             context.l10n.projectTypeLabel,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 12,
-                              color: AppColors.onSurfaceVariant,
+                              color: context.colors.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -122,11 +121,11 @@ class ProjectOverviewHeader extends StatelessWidget {
                   project.description,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 13,
                     height: 1.4,
-                    color: AppColors.onSurfaceVariant,
+                    color: context.colors.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -140,11 +139,13 @@ class ProjectOverviewHeader extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      AppColors.surfaceContainerHigh.withValues(alpha: .65),
-                      AppColors.surfaceContainer.withValues(alpha: .85),
+                      context.colors.surfaceContainerHigh.withValues(
+                        alpha: .65,
+                      ),
+                      context.colors.surfaceContainer.withValues(alpha: .85),
                     ],
                   ),
-                  border: Border.all(color: AppColors.inputBorderGlass),
+                  border: Border.all(color: context.colors.inputBorderGlass),
                   boxShadow: [
                     BoxShadow(
                       color: glow.withValues(alpha: .035),
@@ -183,27 +184,29 @@ class ProjectOverviewHeader extends StatelessWidget {
                                       value: progress.fraction,
                                       strokeWidth: 6,
                                       strokeCap: StrokeCap.round,
-                                      color: AppColors.primary,
+                                      color: context.colors.primary,
                                       backgroundColor:
-                                          AppColors.surfaceContainerHigh,
+                                          context.colors.surfaceContainerHigh,
                                     ),
                                   ),
                                   Container(
                                     width: ringSize - 16,
                                     height: ringSize - 16,
                                     padding: const EdgeInsets.all(4),
-                                    decoration: const BoxDecoration(
+                                    decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: AppColors.surfaceContainer,
+                                      color: context.colors.surfaceContainer,
                                     ),
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: Text(
                                         percentage,
-                                        style: AppTypography.headlineLgMobile
+                                        style: context
+                                            .typography
+                                            .headlineLgMobile
                                             .copyWith(
                                               fontSize: wide ? 24 : 20,
-                                              color: AppColors.onSurface,
+                                              color: context.colors.onSurface,
                                             ),
                                       ),
                                     ),
@@ -220,11 +223,11 @@ class ProjectOverviewHeader extends StatelessWidget {
                             children: [
                               Text(
                                 context.l10n.projectProgressTitle,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'Inter',
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.onSurface,
+                                  color: context.colors.onSurface,
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -233,10 +236,10 @@ class ProjectOverviewHeader extends StatelessWidget {
                                   progress.completed,
                                   progress.total,
                                 ),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   height: 1.4,
-                                  color: AppColors.onSurfaceVariant,
+                                  color: context.colors.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -300,7 +303,7 @@ class ProjectOverviewHeader extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     child: Row(
       children: [
-        const Icon(Icons.folder_outlined, color: AppColors.primary, size: 24),
+        Icon(Icons.folder_outlined, color: context.colors.primary, size: 24),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
@@ -310,9 +313,9 @@ class ProjectOverviewHeader extends StatelessWidget {
                 project.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.headlineLgMobile.copyWith(
+                style: context.typography.headlineLgMobile.copyWith(
                   fontSize: 18,
-                  color: AppColors.onSurface,
+                  color: context.colors.onSurface,
                   fontFamilyFallback: const ['Inter'],
                 ),
               ),
@@ -322,11 +325,11 @@ class ProjectOverviewHeader extends StatelessWidget {
                 key: const ValueKey('projects.details.progress'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 12,
                   height: 1.35,
-                  color: AppColors.onSurfaceVariant,
+                  color: context.colors.onSurfaceVariant,
                 ),
               ),
             ],
@@ -338,13 +341,13 @@ class ProjectOverviewHeader extends StatelessWidget {
   );
 
   List<Widget> _actions(BuildContext context) {
-    final glow = AppColors.primaryContainer.withValues(alpha: .09);
+    final glow = context.colors.primaryContainer.withValues(alpha: .09);
     return [
       PopupMenuButton<String>(
         tooltip: context.l10n.projectActions,
-        icon: const Icon(
+        icon: Icon(
           Icons.more_horiz_rounded,
-          color: AppColors.onSurfaceVariant,
+          color: context.colors.onSurfaceVariant,
         ),
         onSelected: (action) {
           if (action == 'create') onCreateTask?.call();
@@ -366,8 +369,10 @@ class ProjectOverviewHeader extends StatelessWidget {
           key: const ValueKey('projects.details.close'),
           tooltip: context.l10n.close,
           style: IconButton.styleFrom(
-            backgroundColor: AppColors.primaryContainer.withValues(alpha: .28),
-            foregroundColor: AppColors.onSurface,
+            backgroundColor: context.colors.primaryContainer.withValues(
+              alpha: .28,
+            ),
+            foregroundColor: context.colors.onSurface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -379,55 +384,59 @@ class ProjectOverviewHeader extends StatelessWidget {
     ];
   }
 
-  Widget _stat(IconData icon, int value, String label) => Container(
-    width: 100,
-    padding: const EdgeInsetsDirectional.only(start: 16),
-    margin: const EdgeInsetsDirectional.only(start: 12),
-    decoration: BoxDecoration(
-      border: BorderDirectional(
-        start: BorderSide(color: AppColors.inputBorderGlass),
+  Widget _stat(IconData icon, int value, String label) => Builder(
+    builder: (context) => Container(
+      width: 100,
+      padding: const EdgeInsetsDirectional.only(start: 16),
+      margin: const EdgeInsetsDirectional.only(start: 12),
+      decoration: BoxDecoration(
+        border: BorderDirectional(
+          start: BorderSide(color: context.colors.inputBorderGlass),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: context.colors.onSurfaceVariant),
+          const SizedBox(height: 6),
+          Text(
+            '$value',
+            style: TextStyle(
+              fontFamily: 'JetBrainsMono',
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: context.colors.onSurface,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: context.colors.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  );
+
+  Widget _metric(IconData icon, String label) => Builder(
+    builder: (context) => Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 20, color: AppColors.onSurfaceVariant),
-        const SizedBox(height: 6),
-        Text(
-          '$value',
-          style: const TextStyle(
-            fontFamily: 'JetBrainsMono',
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.onSurface,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.onSurfaceVariant,
+        Icon(icon, size: 16, color: context.colors.onSurfaceVariant),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: context.colors.onSurfaceVariant,
+            ),
           ),
         ),
       ],
     ),
-  );
-
-  Widget _metric(IconData icon, String label) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 16, color: AppColors.onSurfaceVariant),
-      const SizedBox(width: 6),
-      Flexible(
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.onSurfaceVariant,
-          ),
-        ),
-      ),
-    ],
   );
 }

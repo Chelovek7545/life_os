@@ -1,10 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:notes_api/notes_api.dart';
 import 'package:projects_api/projects_api.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 class NotePropertiesPanel extends StatefulWidget {
@@ -30,8 +29,12 @@ class NotePropertiesPanel extends StatefulWidget {
 }
 
 class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
-  static const _text = Color(0xFFD8D3D1);
-  static const _muted = Color(0xFFB7B0AE);
+  Color get _text => context.colors.isDark
+      ? const Color(0xFFD8D3D1)
+      : context.colors.onSurface;
+  Color get _muted => context.colors.isDark
+      ? const Color(0xFFB7B0AE)
+      : context.colors.onSurfaceVariant;
   late Stream<List<Project>>? _projects = widget.projects?.watchAllProjects();
   final _tag = TextEditingController();
   final _tagFocus = FocusNode();
@@ -192,11 +195,20 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
               padding: EdgeInsets.all(padding),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(widget.compact ? 10 : 14),
-                border: Border.all(color: const Color(0xFF383335)),
-                gradient: const LinearGradient(
+                border: Border.all(
+                  color: (context.colors.isDark
+                      ? const Color(0xFF383335)
+                      : context.colors.borderGlass),
+                ),
+                gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF242123), Color(0xFF1D1B1D)],
+                  colors: context.colors.isDark
+                      ? const [Color(0xFF242123), Color(0xFF1D1B1D)]
+                      : [
+                          context.colors.surfaceContainerLow,
+                          context.colors.surface,
+                        ],
                 ),
                 boxShadow: [
                   BoxShadow(
@@ -237,7 +249,9 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
                             width: 1,
                             height: 64,
                             margin: const EdgeInsets.symmetric(horizontal: 16),
-                            color: Colors.white.withValues(alpha: .08),
+                            color: context.colors.neutralInk.withValues(
+                              alpha: .08,
+                            ),
                           ),
                           Expanded(flex: 2, child: dates),
                         ],
@@ -250,7 +264,9 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Divider(
                               height: 1,
-                              color: Colors.white.withValues(alpha: .08),
+                              color: context.colors.neutralInk.withValues(
+                                alpha: .08,
+                              ),
                             ),
                           ),
                           dates,
@@ -271,8 +287,11 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
         )
       : child;
 
-  TextStyle get _labelStyle =>
-      AppTypography.bodySm.copyWith(color: _muted, fontSize: 12, height: 1.25);
+  TextStyle get _labelStyle => context.typography.bodySm.copyWith(
+    color: _muted,
+    fontSize: 12,
+    height: 1.25,
+  );
 
   Widget _tagInput(
     NoteProperties properties,
@@ -426,12 +445,16 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
     VoidCallback? onPressed,
   }) => DecoratedBox(
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF302B2D), Color(0xFF252124)],
+        colors: context.colors.isDark
+            ? const [Color(0xFF302B2D), Color(0xFF252124)]
+            : [context.colors.surface, context.colors.surfaceContainerLow],
       ),
-      border: Border.all(color: Colors.white.withValues(alpha: .08)),
+      border: Border.all(
+        color: context.colors.neutralInk.withValues(alpha: .08),
+      ),
       borderRadius: BorderRadius.circular(10),
     ),
     child: IconButton(
@@ -464,12 +487,12 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
       padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
       decoration: BoxDecoration(
         color: accent
-            ? AppColors.primaryContainer.withValues(alpha: .075)
-            : Colors.white.withValues(alpha: .025),
+            ? context.colors.primaryContainer.withValues(alpha: .075)
+            : context.colors.neutralInk.withValues(alpha: .025),
         border: Border.all(
           color: accent
-              ? AppColors.primaryContainer.withValues(alpha: .32)
-              : Colors.white.withValues(alpha: .1),
+              ? context.colors.primaryContainer.withValues(alpha: .32)
+              : context.colors.neutralInk.withValues(alpha: .1),
         ),
         borderRadius: BorderRadius.circular(10),
       ),
@@ -602,12 +625,12 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
         ),
         child: Material(
           key: ValueKey('note-$kind-suggestions'),
-          color: AppColors.surfaceContainerHigh,
+          color: context.colors.surfaceContainerHigh,
           elevation: 8,
           shadowColor: Colors.black54,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: AppColors.borderGlass),
+            side: BorderSide(color: context.colors.borderGlass),
           ),
           clipBehavior: Clip.antiAlias,
           child: ListView.builder(
@@ -623,7 +646,7 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
                 child: Ink(
                   decoration: BoxDecoration(
                     color: highlighted
-                        ? AppColors.primary.withValues(alpha: .1)
+                        ? context.colors.primary.withValues(alpha: .1)
                         : null,
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -638,7 +661,7 @@ class _NotePropertiesPanelState extends State<NotePropertiesPanel> {
                       ),
                       child: Row(
                         children: [
-                          Icon(icon, size: 15, color: AppColors.primary),
+                          Icon(icon, size: 15, color: context.colors.primary),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(

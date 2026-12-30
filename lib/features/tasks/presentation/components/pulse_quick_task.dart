@@ -1,11 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/app_notifiacations.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/core/utils/color_format.dart';
@@ -89,7 +87,7 @@ class _PulseQuickTaskActionState extends State<PulseQuickTaskAction> {
       final route = RawDialogRoute<int>(
         barrierDismissible: true,
         barrierLabel: context.l10n.close,
-        barrierColor: AppColors.surfaceDim.withValues(
+        barrierColor: context.colors.surfaceDim.withValues(
           alpha: MediaQuery.orientationOf(context) == Orientation.landscape
               ? .25
               : .75,
@@ -183,10 +181,12 @@ class _PulseQuickTaskActionState extends State<PulseQuickTaskAction> {
                 extendedIconLabelSpacing: 8 * extension,
                 extendedPadding: const EdgeInsets.symmetric(horizontal: 16),
                 onPressed: _open,
-                backgroundColor: AppColors.primaryContainer,
-                foregroundColor: Colors.black,
+                backgroundColor: context.colors.accentFill,
+                foregroundColor: context.colors.isDark
+                    ? Colors.black
+                    : context.colors.onAccentFill,
                 shape: StadiumBorder(
-                  side: const BorderSide(color: AppColors.primaryContainer),
+                  side: BorderSide(color: context.colors.primaryContainer),
                 ),
                 icon: icon,
                 label: ClipRect(
@@ -208,7 +208,7 @@ class _PulseQuickTaskActionState extends State<PulseQuickTaskAction> {
     if (MediaQuery.sizeOf(context).width < 600) {
       return IconButton(
         tooltip: context.l10n.quickTaskTitle,
-        color: AppColors.primary,
+        color: context.colors.primary,
         onPressed: _open,
         icon: icon,
       );
@@ -217,9 +217,9 @@ class _PulseQuickTaskActionState extends State<PulseQuickTaskAction> {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       child: TextButton.icon(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          backgroundColor: AppColors.surfaceContainerLow,
-          side: BorderSide(color: AppColors.borderGlass),
+          foregroundColor: context.colors.primary,
+          backgroundColor: context.colors.surfaceContainerLow,
+          side: BorderSide(color: context.colors.borderGlass),
         ),
         onPressed: _open,
         icon: icon,
@@ -536,9 +536,9 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
           title: Text(project.name),
           subtitle: details.isEmpty ? null : Text(details.join(' · ')),
           trailing: selected?.id == project.id
-              ? const Icon(
+              ? Icon(
                   Icons.check_rounded,
-                  color: AppColors.primary,
+                  color: context.colors.primary,
                   size: 18,
                 )
               : null,
@@ -568,9 +568,9 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
             leading: const Icon(Icons.remove_circle_outline),
             title: Text(context.l10n.noProject),
             trailing: draft.projectName == null
-                ? const Icon(
+                ? Icon(
                     Icons.check_rounded,
-                    color: AppColors.primary,
+                    color: context.colors.primary,
                     size: 18,
                   )
                 : null,
@@ -607,14 +607,14 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
           Row(
             spacing: AppSpacing.sm,
             children: [
-              const Icon(Icons.bolt_rounded, color: AppColors.primaryContainer),
+              Icon(Icons.bolt_rounded, color: context.colors.primaryContainer),
               Expanded(
                 child: Text(
                   context.l10n.quickTaskTitle,
-                  style: AppTypography.bodyMd.copyWith(
+                  style: context.typography.bodyMd.copyWith(
                     fontSize: 22,
                     height: 1.2,
-                    color: AppColors.primary,
+                    color: context.colors.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -638,15 +638,15 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
             Row(
               spacing: AppSpacing.sm,
               children: [
-                const Icon(
+                Icon(
                   Icons.layers_outlined,
                   size: 18,
-                  color: AppColors.primary,
+                  color: context.colors.primary,
                 ),
                 Expanded(
                   child: Text(
                     context.l10n.quickTaskDraftCount(drafts.length),
-                    style: AppTypography.bodySm.copyWith(
+                    style: context.typography.bodySm.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -706,7 +706,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
                 constraints: const BoxConstraints(
                   maxWidth: QuickEntryExpansion.maxWidth,
                 ),
-                backgroundColor: AppColors.surfaceContainerLow,
+                backgroundColor: context.colors.surfaceContainerLow,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
                 ),
@@ -714,17 +714,23 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(24),
-                    gradient: const LinearGradient(
+                    gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF242123),
-                        Color(0xFF171619),
-                        Color(0xFF211B1B),
-                      ],
+                      colors: context.colors.isDark
+                          ? const [
+                              Color(0xFF242123),
+                              Color(0xFF171619),
+                              Color(0xFF211B1B),
+                            ]
+                          : [
+                              context.colors.surface,
+                              context.colors.surfaceContainerLow,
+                              context.colors.surface,
+                            ],
                     ),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: .15),
+                      color: context.colors.neutralInk.withValues(alpha: .15),
                     ),
                   ),
                   child: SizedBox(
@@ -759,16 +765,16 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
       textCapitalization: TextCapitalization.sentences,
       textInputAction: TextInputAction.newline,
       spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
-      cursorColor: AppColors.primaryContainer,
-      style: AppTypography.bodyMd,
+      cursorColor: context.colors.primaryContainer,
+      style: context.typography.bodyMd,
       strutStyle: const StrutStyle(forceStrutHeight: false),
       decoration: InputDecoration(
         hintText: context.l10n.quickTaskExample,
-        hintStyle: AppTypography.bodySm.copyWith(
-          color: AppColors.onSurfaceVariant.withValues(alpha: .65),
+        hintStyle: context.typography.bodySm.copyWith(
+          color: context.colors.onSurfaceVariant.withValues(alpha: .65),
         ),
         filled: true,
-        fillColor: AppColors.surfaceContainerLow,
+        fillColor: context.colors.surfaceContainerLow,
         contentPadding: const EdgeInsets.all(AppSpacing.md),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -786,7 +792,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
           )
         : const Icon(Icons.arrow_forward_rounded, size: 22);
     return GlassPanel(
-      color: AppColors.surfaceGlass,
+      color: context.colors.surfaceGlass,
       hasBlur: false,
       borderRadius: AppRadius.xl,
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -809,7 +815,7 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
                   child: FilledButton(
                     key: const ValueKey('pulse.quick-task.save'),
                     onPressed: enabled ? _save : null,
-                    style: AppButtonStyles.saveButton.copyWith(
+                    style: context.buttons.saveButton.copyWith(
                       minimumSize: const WidgetStatePropertyAll(Size(52, 112)),
                       padding: const WidgetStatePropertyAll(EdgeInsets.all(12)),
                     ),
@@ -828,13 +834,13 @@ class _QuickTaskNoteState extends State<_QuickTaskNote> {
             children: [
               Text(
                 context.l10n.quickTaskInputHelp,
-                style: AppTypography.bodySm.copyWith(fontSize: 12),
+                style: context.typography.bodySm.copyWith(fontSize: 12),
               ),
               if (!floating)
                 FilledButton.icon(
                   key: const ValueKey('pulse.quick-task.save'),
                   onPressed: enabled ? _save : null,
-                  style: AppButtonStyles.saveButton,
+                  style: context.buttons.saveButton,
                   icon: icon,
                   label: Text(label),
                 ),
@@ -1030,21 +1036,21 @@ class _InlineQuickParameter extends StatelessWidget {
       ),
     };
     final accent = field == QuickTaskField.title
-        ? AppColors.primaryContainer
-        : AppColors.primary;
+        ? context.colors.primaryContainer
+        : context.colors.primary;
     return Semantics(
       hint: hint,
       child: ActionChip(
         onPressed: onPressed == null ? null : () => onPressed!(context),
-        backgroundColor: AppColors.primaryContainer.withValues(alpha: .16),
-        side: BorderSide(color: AppColors.primary.withValues(alpha: .42)),
+        backgroundColor: context.colors.accentFill.withValues(alpha: .16),
+        side: BorderSide(color: context.colors.primary.withValues(alpha: .42)),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
         labelPadding: const EdgeInsets.only(left: 5, right: 1),
-        labelStyle: AppTypography.bodySm.copyWith(
-          color: AppColors.onSurface,
+        labelStyle: context.typography.bodySm.copyWith(
+          color: context.colors.onSurface,
           fontWeight: FontWeight.w600,
           height: 1.2,
         ),
@@ -1060,10 +1066,10 @@ class _InlineQuickParameter extends StatelessWidget {
             Flexible(
               child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
             ),
-            const Icon(
+            Icon(
               Icons.keyboard_arrow_down_rounded,
               size: 16,
-              color: AppColors.primary,
+              color: context.colors.primary,
             ),
           ],
         ),
@@ -1153,16 +1159,16 @@ class _QuickTaskPreview extends StatelessWidget {
       borderRadius: AppRadius.lg,
       borderColor: draft.issues.isEmpty && projectIssue == null
           ? null
-          : AppColors.tertiary.withValues(alpha: .45),
+          : context.colors.tertiary.withValues(alpha: .45),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             spacing: AppSpacing.sm,
             children: [
-              const Icon(
+              Icon(
                 Icons.task_alt_outlined,
-                color: AppColors.primaryContainer,
+                color: context.colors.primaryContainer,
                 size: 20,
               ),
               Expanded(
@@ -1170,7 +1176,7 @@ class _QuickTaskPreview extends StatelessWidget {
                   draft.title.isEmpty
                       ? context.l10n.quickTaskUntitled
                       : draft.title,
-                  style: AppTypography.bodyMd.copyWith(
+                  style: context.typography.bodyMd.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1237,7 +1243,9 @@ class _QuickTaskPreview extends StatelessWidget {
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Text(
                 issue,
-                style: AppTypography.bodySm.copyWith(color: AppColors.tertiary),
+                style: context.typography.bodySm.copyWith(
+                  color: context.colors.tertiary,
+                ),
               ),
             ),
         ],
@@ -1247,17 +1255,19 @@ class _QuickTaskPreview extends StatelessWidget {
 
   Widget _chip(QuickTaskField field, IconData icon, String label) => Builder(
     builder: (context) => ActionChip(
-      avatar: Icon(icon, size: 16, color: AppColors.primary),
+      avatar: Icon(icon, size: 16, color: context.colors.primary),
       label: Text(label, overflow: TextOverflow.ellipsis),
-      labelStyle: AppTypography.codeLabel.copyWith(
+      labelStyle: context.typography.codeLabel.copyWith(
         letterSpacing: 0,
         height: 1.2,
       ),
-      backgroundColor: AppColors.surfaceContainerHigh.withValues(alpha: .45),
+      backgroundColor: context.colors.surfaceContainerHigh.withValues(
+        alpha: .45,
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
-      side: BorderSide(color: AppColors.borderGlass),
+      side: BorderSide(color: context.colors.borderGlass),
       onPressed: edit == null ? null : () => edit!(field, context),
     ),
   );

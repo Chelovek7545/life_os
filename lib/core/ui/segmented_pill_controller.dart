@@ -1,6 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 
 class SegmentedPillControl extends StatelessWidget {
   final List<String> tabs;
@@ -29,9 +28,9 @@ class SegmentedPillControl extends StatelessWidget {
       width: 550,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainer,
+        color: context.colors.surfaceContainer,
         borderRadius: BorderRadius.circular(9999),
-        border: Border.all(color: AppColors.borderGlass),
+        border: Border.all(color: context.colors.borderGlass),
       ),
       child: Stack(
         children: [
@@ -46,7 +45,7 @@ class SegmentedPillControl extends StatelessWidget {
                 widthFactor: 1 / totalTabs, // Занимает ровно одну вкладку
                 child: Container(
                   decoration: BoxDecoration(
-                    color: AppColors.primaryContainer,
+                    color: context.colors.primaryContainer,
                     borderRadius: BorderRadius.circular(9999),
                   ),
                 ),
@@ -78,10 +77,10 @@ class SegmentedPillControl extends StatelessWidget {
                     // Плавно меняем цвет текста при смене вкладки
                     child: AnimatedDefaultTextStyle(
                       duration: const Duration(milliseconds: 200),
-                      style: AppTypography.headlineLg.copyWith(
+                      style: context.typography.headlineLg.copyWith(
                         color: isSelected
-                            ? Colors.white
-                            : AppColors.onSurfaceVariant,
+                            ? context.colors.neutralInk
+                            : context.colors.onSurfaceVariant,
                         //fontWeight: FontWeight.w100,
                         fontFamily: compact ? 'Inter' : null,
                         fontSize: compact ? 14 : 16,

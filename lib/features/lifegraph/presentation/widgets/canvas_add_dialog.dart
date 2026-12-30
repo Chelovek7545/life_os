@@ -1,9 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_ui/graph_ui.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 
 import 'canvas_visuals.dart';
 
@@ -79,8 +78,8 @@ class CanvasAddPanel extends StatelessWidget {
                         header: true,
                         child: Text(
                           context.l10n.addToCanvas,
-                          style: AppTypography.headlineLgMobile.copyWith(
-                            color: AppColors.onSurface,
+                          style: context.typography.headlineLgMobile.copyWith(
+                            color: context.colors.onSurface,
                             fontFamilyFallback: const ['Inter'],
                           ),
                         ),
@@ -91,8 +90,8 @@ class CanvasAddPanel extends StatelessWidget {
                       tooltip: context.l10n.close,
                       onPressed: onClose,
                       style: IconButton.styleFrom(
-                        backgroundColor: AppColors.surfaceBright,
-                        foregroundColor: AppColors.onSurfaceVariant,
+                        backgroundColor: context.colors.surfaceBright,
+                        foregroundColor: context.colors.onSurfaceVariant,
                         minimumSize: const Size.square(44),
                         tapTargetSize: MaterialTapTargetSize.padded,
                         shape: const CircleBorder(),
@@ -171,21 +170,21 @@ class _CanvasAddOption extends StatelessWidget {
       side: WidgetStateProperty.resolveWith(
         (states) => BorderSide(
           color: states.contains(WidgetState.focused)
-              ? AppColors.primaryContainer
+              ? context.colors.primaryContainer
               : states.contains(WidgetState.hovered)
-              ? AppColors.primary.withValues(alpha: .34)
-              : AppColors.borderGlass,
+              ? context.colors.primary.withValues(alpha: .34)
+              : context.colors.borderGlass,
         ),
       ),
       backgroundColor: WidgetStateProperty.resolveWith(
         (states) =>
             states.contains(WidgetState.hovered) ||
                 states.contains(WidgetState.focused)
-            ? AppColors.surfaceBright
-            : AppColors.surfaceContainerLow,
+            ? context.colors.surfaceBright
+            : context.colors.surfaceContainerLow,
       ),
       overlayColor: WidgetStatePropertyAll(
-        AppColors.primary.withValues(alpha: .08),
+        context.colors.primary.withValues(alpha: .08),
       ),
       animationDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -202,24 +201,24 @@ class _CanvasAddOption extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: AppTypography.bodyMd.copyWith(
-                  color: AppColors.onSurface,
+                style: context.typography.bodyMd.copyWith(
+                  color: context.colors.onSurface,
                   fontWeight: FontWeight.w600,
                   height: 1.3,
                 ),
               ),
               if (detail case final description?) ...[
                 const SizedBox(height: AppSpacing.xs),
-                Text(description, style: AppTypography.bodySm),
+                Text(description, style: context.typography.bodySm),
               ],
             ],
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
-        const Icon(
+        Icon(
           Icons.chevron_right_rounded,
           size: 18,
-          color: AppColors.onSurfaceVariant,
+          color: context.colors.onSurfaceVariant,
         ),
       ],
     ),
@@ -238,19 +237,21 @@ class _OptionIcon extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       color: accented
-          ? AppColors.primaryContainer.withValues(alpha: .12)
-          : AppColors.surfaceBright,
+          ? context.colors.primaryContainer.withValues(alpha: .12)
+          : context.colors.surfaceBright,
       border: Border.all(
         color: accented
-            ? AppColors.primaryContainer.withValues(alpha: .22)
-            : AppColors.borderGlass,
+            ? context.colors.primaryContainer.withValues(alpha: .22)
+            : context.colors.borderGlass,
       ),
       borderRadius: BorderRadius.circular(AppRadius.lg),
     ),
     child: Icon(
       icon,
       size: 21,
-      color: accented ? AppColors.primary : AppColors.onSurfaceVariant,
+      color: accented
+          ? context.colors.primary
+          : context.colors.onSurfaceVariant,
     ),
   );
 }

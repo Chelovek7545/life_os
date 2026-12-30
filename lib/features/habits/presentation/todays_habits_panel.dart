@@ -1,10 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:habits_plugin/habits_logic.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/features/habits/presentation/widgets/habit_card.dart';
 import 'package:habits_api/habits_api.dart' show formatDateKey;
 import 'package:habits_plugin/habits_panels.dart'
@@ -25,7 +23,7 @@ class TodaysHabitsPanel extends StatefulWidget {
     required this.onOpenCalendar,
     this.onEditHabits,
     this.expand = true,
-    this.backgroundColor = AppColors.surfaceDim,
+    this.backgroundColor,
     this.dashboard = false,
   });
 
@@ -35,7 +33,7 @@ class TodaysHabitsPanel extends StatefulWidget {
   final VoidCallback onOpenCalendar;
   final VoidCallback? onEditHabits;
   final bool expand;
-  final Color backgroundColor;
+  final Color? backgroundColor;
   final bool dashboard;
 
   @override
@@ -62,7 +60,9 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
 
   Widget _panel(BuildContext context, {required bool showWeek}) {
     final list = ColoredBox(
-      color: widget.dashboard ? Colors.transparent : widget.backgroundColor,
+      color: widget.dashboard
+          ? Colors.transparent
+          : widget.backgroundColor ?? context.colors.surfaceDim,
       child: StreamBuilder<HabitsScreenState>(
         stream: widget.viewModel.state,
         initialData: const HabitsLoading(),
@@ -81,8 +81,8 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
                   child: Center(
                     child: Text(
                       context.l10n.noHabitsToday,
-                      style: const TextStyle(
-                        color: Colors.white38,
+                      style: TextStyle(
+                        color: context.colors.mutedInk(0x62),
                         fontSize: 13,
                       ),
                     ),
@@ -154,15 +154,18 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
               if (widget.onEditHabits != null)
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  style: AppButtonStyles.menuButtonStyle(),
-                  icon: const Icon(Icons.edit_outlined, color: Colors.white),
+                  style: context.buttons.menuButtonStyle(),
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    color: context.colors.neutralInk,
+                  ),
                   tooltip: context.l10n.editHabits,
                   onPressed: widget.onEditHabits,
                 ),
               Expanded(
                 child: Text(
                   context.l10n.habits,
-                  style: AppTypography.headlineLg,
+                  style: context.typography.headlineLg,
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -171,8 +174,11 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
 
               IconButton(
                 visualDensity: VisualDensity.compact,
-                style: AppButtonStyles.menuButtonStyle(),
-                icon: const Icon(Icons.calendar_month, color: Colors.white),
+                style: context.buttons.menuButtonStyle(),
+                icon: Icon(
+                  Icons.calendar_month,
+                  color: context.colors.neutralInk,
+                ),
                 tooltip: context.l10n.habitMap,
                 onPressed: widget.onOpenCalendar,
               ),
@@ -209,9 +215,9 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
-                      color: PulseStyle.muted,
+                      color: context.colors.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -238,7 +244,7 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
         final progressLabel = '${(fraction * 100).round()}%';
         return Container(
           padding: const EdgeInsetsDirectional.only(start: 6),
-          decoration: PulseStyle.surface(radius: 9),
+          decoration: PulseStyle.surfaceFor(context.colors, radius: 9),
           child: Row(
             children: [
               Expanded(
@@ -302,16 +308,18 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
                             color: completed.contains(formatDateKey(day))
                                 ? const Color(0xFF608A63)
                                 : planned.contains(day)
-                                ? PulseStyle.panelRaised
+                                ? context.colors.surfaceBright
                                 : Colors.transparent,
-                            border: Border.all(color: PulseStyle.border),
+                            border: Border.all(
+                              color: context.colors.surfaceContainerHigh,
+                            ),
                             borderRadius: BorderRadius.circular(5),
                           ),
                           child: DateUtils.isSameDay(day, end) && item.isSkipped
-                              ? const Icon(
+                              ? Icon(
                                   Icons.remove,
                                   size: 12,
-                                  color: PulseStyle.muted,
+                                  color: context.colors.onSurfaceVariant,
                                 )
                               : null,
                         ),
@@ -330,8 +338,8 @@ class _TodaysHabitsPanelState extends State<TodaysHabitsPanel> {
                       child: CircularProgressIndicator(
                         value: fraction,
                         strokeWidth: 2,
-                        color: PulseStyle.accent,
-                        backgroundColor: PulseStyle.border,
+                        color: context.colors.primary,
+                        backgroundColor: context.colors.surfaceContainerHigh,
                         semanticsLabel: progressLabel,
                       ),
                     ),

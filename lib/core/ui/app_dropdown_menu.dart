@@ -1,8 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 
 class AppDropdownMenu<T> extends StatelessWidget {
   const AppDropdownMenu({
@@ -40,17 +38,17 @@ class AppDropdownMenu<T> extends StatelessWidget {
     expandedInsets: expandedInsets,
     leadingIcon: leadingIcon,
     selectOnly: selectOnly,
-    textStyle: AppTypography.bodySm,
-    trailingIcon: const Icon(
+    textStyle: context.typography.bodySm,
+    trailingIcon: Icon(
       Icons.keyboard_arrow_down_rounded,
-      color: AppColors.primary,
+      color: context.colors.primary,
     ),
-    selectedTrailingIcon: const Icon(
+    selectedTrailingIcon: Icon(
       Icons.keyboard_arrow_up_rounded,
-      color: AppColors.primary,
+      color: context.colors.primary,
     ),
     inputDecorationTheme:
-        inputDecorationTheme ?? AppButtonStyles.baseInputDecoration,
-    menuStyle: AppMenuStyles.dropdown.merge(menuStyle),
+        inputDecorationTheme ?? context.buttons.baseInputDecoration,
+    menuStyle: AppMenuStyles.dropdownFor(context.colors).merge(menuStyle),
   );
 }

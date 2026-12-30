@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_api/graph_api.dart';
@@ -5,9 +6,7 @@ import 'package:graph_components/graph_components.dart';
 import 'package:graph_ui/graph_ui.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:projects_api/projects_api.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/graph_edit_fields.dart';
 import 'package:life_os/core/ui/pill_switcher.dart';
 import 'task_status_visuals.dart';
@@ -103,7 +102,7 @@ class _TaskCanvasFields extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpacing.xs,
           children: [
-            Text(context.l10n.taskStatus, style: AppTypography.bodySm),
+            Text(context.l10n.taskStatus, style: context.typography.bodySm),
             _taskStatusSwitcher(context, attributes, onChanged),
           ],
         ),
@@ -129,8 +128,8 @@ class _TaskCanvasFields extends StatelessWidget {
           padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: Text(
             context.l10n.planning,
-            style: AppTypography.bodyMd.copyWith(
-              color: AppColors.onSurface,
+            style: context.typography.bodyMd.copyWith(
+              color: context.colors.onSurface,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -174,7 +173,10 @@ class _TaskProjectFieldState extends State<_TaskProjectField> {
     stream: _projects,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
-        return Text(context.l10n.projectLoadError, style: AppTypography.bodySm);
+        return Text(
+          context.l10n.projectLoadError,
+          style: context.typography.bodySm,
+        );
       }
       if (!snapshot.hasData) {
         return LinearProgressIndicator(
@@ -307,7 +309,7 @@ Widget _statusFields(
     const SizedBox(height: 12),
     Text(
       context.l10n.taskStatus,
-      style: const TextStyle(color: AppColors.onSurface),
+      style: TextStyle(color: context.colors.onSurface),
     ),
     const SizedBox(height: 8),
     _taskStatusSwitcher(context, attributes, onChanged),
@@ -334,8 +336,8 @@ Widget _taskStatusSwitcher(
               option.icon,
               size: 20,
               color: option == status
-                  ? AppColors.surfaceDim
-                  : AppColors.onSurface,
+                  ? context.colors.surfaceDim
+                  : context.colors.onSurface,
             ),
           ),
         ),

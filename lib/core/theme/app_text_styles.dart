@@ -1,5 +1,27 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'app_palette.dart';
+
+/// Типографика текущей палитры с прежними размерами и шрифтами.
+class PaletteTypography {
+  const PaletteTypography(this.colors);
+  final AppPalette colors;
+
+  TextStyle get displayXL =>
+      AppTypography.displayXL.copyWith(color: colors.primary);
+  TextStyle get headlineLg =>
+      AppTypography.headlineLg.copyWith(color: colors.onBackground);
+  TextStyle get headlineMd =>
+      AppTypography.headlineMd.copyWith(color: colors.onBackground);
+  TextStyle get headlineLgMobile =>
+      AppTypography.headlineLgMobile.copyWith(color: colors.primary);
+  TextStyle get bodyMd =>
+      AppTypography.bodyMd.copyWith(color: colors.onBackground);
+  TextStyle get bodySm =>
+      AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant);
+  TextStyle get codeLabel =>
+      AppTypography.codeLabel.copyWith(color: colors.onSurfaceVariant);
+}
 
 class AppTypography {
   // Space Grotesk — Для крупных заголовков и цифр
@@ -24,9 +46,9 @@ class AppTypography {
         color: Colors.white,
       );
 
-    static TextStyle headlineMd =
+  static TextStyle headlineMd =
       // GoogleFonts.spaceGrotesk(
-TextStyle(
+      TextStyle(
         fontFamily: 'SpaceGrotesk',
         fontSize: 28,
         height: 1.2,

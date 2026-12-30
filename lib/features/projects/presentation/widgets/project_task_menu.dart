@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 /// A shared task creation menu for mouse and touch gestures in Projects.
 class ProjectTaskMenu extends StatelessWidget {
@@ -24,10 +24,10 @@ class ProjectTaskMenu extends StatelessWidget {
         Rect.fromLTWH(point.dx, point.dy, 1, 1),
         Offset.zero & overlay.size,
       ),
-      color: AppColors.surfaceContainerHigh,
+      color: context.colors.surfaceContainerHigh,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.inputBorderGlass),
+        side: BorderSide(color: context.colors.inputBorderGlass),
       ),
       items: [
         PopupMenuItem(
@@ -35,10 +35,10 @@ class ProjectTaskMenu extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.add_task_rounded,
                 size: 20,
-                color: AppColors.primary,
+                color: context.colors.primary,
               ),
               const SizedBox(width: 12),
               Flexible(child: Text(label)),

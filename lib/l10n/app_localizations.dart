@@ -98,6 +98,120 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @themeSaveError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить тему. Восстановлен предыдущий сохранённый вариант.'**
+  String get themeSaveError;
+
+  /// No description provided for @appTheme.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тема оформления'**
+  String get appTheme;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In ru, this message translates to:
+  /// **'Системная'**
+  String get themeSystem;
+
+  /// No description provided for @themeSystemHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Следовать настройкам устройства'**
+  String get themeSystemHelp;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Светлая'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тёмная'**
+  String get themeDark;
+
+  /// No description provided for @accentColor.
+  ///
+  /// In ru, this message translates to:
+  /// **'Акцентный цвет'**
+  String get accentColor;
+
+  /// No description provided for @accentColorHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Цвет применяется сразу и сохраняется. Оттенки интерфейса подстраиваются для читаемости.'**
+  String get accentColorHelp;
+
+  /// No description provided for @accentCustomColor.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свой цвет'**
+  String get accentCustomColor;
+
+  /// No description provided for @accentPreview.
+  ///
+  /// In ru, this message translates to:
+  /// **'Предпросмотр'**
+  String get accentPreview;
+
+  /// No description provided for @accentReset.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернуть оранжевый'**
+  String get accentReset;
+
+  /// No description provided for @accentSaveError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить цвет. Восстановлен предыдущий сохранённый вариант.'**
+  String get accentSaveError;
+
+  /// No description provided for @accentOrange.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оранжевый'**
+  String get accentOrange;
+
+  /// No description provided for @accentBlue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Синий'**
+  String get accentBlue;
+
+  /// No description provided for @accentViolet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фиолетовый'**
+  String get accentViolet;
+
+  /// No description provided for @accentGreen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Зелёный'**
+  String get accentGreen;
+
+  /// No description provided for @accentCyan.
+  ///
+  /// In ru, this message translates to:
+  /// **'Голубой'**
+  String get accentCyan;
+
+  /// No description provided for @accentRose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Розовый'**
+  String get accentRose;
+
+  /// No description provided for @accentAmber.
+  ///
+  /// In ru, this message translates to:
+  /// **'Янтарный'**
+  String get accentAmber;
+
   /// No description provided for @noteChooseNoteLink.
   ///
   /// In ru, this message translates to:

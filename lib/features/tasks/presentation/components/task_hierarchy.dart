@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/hierarchy/build_hierarchy_tree.dart';
 import 'package:life_os/core/ui/hierarchy/heirarchy_view.dart';
 import 'package:life_os/core/ui/task_drag.dart';
@@ -86,10 +86,10 @@ class TaskHierarchy extends StatelessWidget {
             decoration: BoxDecoration(
               color: candidates.isEmpty
                   ? null
-                  : taskDropFill(Colors.transparent),
+                  : taskDropFill(context, Colors.transparent),
               border: candidates.isEmpty
                   ? null
-                  : Border.all(color: AppColors.primary),
+                  : Border.all(color: context.colors.primary),
               borderRadius: BorderRadius.circular(8),
             ),
             child: TaskDraggable(task: parent, enabled: _active, child: child),

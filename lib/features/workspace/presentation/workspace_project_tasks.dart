@@ -1,9 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/ui/task_drag.dart';
@@ -216,15 +216,15 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
 
   Widget _column(Project? project, List<Task> tasks) {
     final color = project == null
-        ? AppColors.onSurfaceVariant
+        ? context.colors.onSurfaceVariant
         : parseHexColor(project.color);
     final title = project?.name ?? context.l10n.noProject;
     return Container(
       key: ValueKey('project-tasks.column:${project?.id ?? 'unassigned'}'),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
+        color: context.colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderGlass),
+        border: Border.all(color: context.colors.borderGlass),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -251,8 +251,8 @@ class _WorkspaceProjectTasksState extends State<WorkspaceProjectTasks> {
             child: tasks.isEmpty
                 ? Center(child: Text(context.l10n.noTasks))
                 : ScrollConfiguration(
-                    behavior: const AppScrollBehavior(
-                      fadeColor: AppColors.surfaceContainerLow,
+                    behavior: AppScrollBehavior(
+                      fadeColor: context.colors.surfaceContainerLow,
                     ),
                     child: ListView.builder(
                       key: PageStorageKey('project-tasks.list:${project?.id}'),

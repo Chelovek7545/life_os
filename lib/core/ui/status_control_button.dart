@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:life_os/features/tasks/presentation/task_status_visuals.dart';
 import 'package:flutter/material.dart';
@@ -45,19 +46,27 @@ class _StatusDropdownMenuState extends State<StatusDropdownMenu> {
 
   @override
   Widget build(BuildContext context) {
-    const accentColor = Color(0xFFFF5722);
-    const darkBg = Color(0xFF16181D);
-    const cardBg = Color(0xFF22252B);
+    final accentColor = context.colors.usesOriginalDarkAccent
+        ? const Color(0xFFFF5722)
+        : context.colors.primaryContainer;
+    final darkBg = context.colors.isDark
+        ? const Color(0xFF16181D)
+        : context.colors.surfaceContainerLow;
+    final cardBg = context.colors.isDark
+        ? const Color(0xFF22252B)
+        : context.colors.surface;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         // Заголовок
-        const Text(
+        Text(
           'MISSION STATUS',
           style: TextStyle(
-            color: Color(0xFF8E929B),
+            color: (context.colors.isDark
+                ? const Color(0xFF8E929B)
+                : context.colors.onSurfaceVariant),
             fontSize: 11,
             fontWeight: FontWeight.bold,
             letterSpacing: 1.2,
@@ -79,23 +88,25 @@ class _StatusDropdownMenuState extends State<StatusDropdownMenu> {
               children: [
                 Icon(
                   widget.selectedStatus.icon,
-                  color: Colors.white,
+                  color: context.colors.neutralInk,
                   size: 20,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     widget.selectedStatus.title,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.colors.neutralInk,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
                 Icon(
-                  _isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                  color: Colors.white,
+                  _isExpanded
+                      ? Icons.keyboard_arrow_up
+                      : Icons.keyboard_arrow_down,
+                  color: context.colors.neutralInk,
                 ),
               ],
             ),
@@ -126,7 +137,7 @@ class _StatusDropdownMenuState extends State<StatusDropdownMenu> {
                           ? accentColor.withOpacity(0.08)
                           : Colors.transparent,
                       border: isSelected
-                          ? const Border(
+                          ? Border(
                               left: BorderSide(color: accentColor, width: 3),
                             )
                           : null,
@@ -141,7 +152,11 @@ class _StatusDropdownMenuState extends State<StatusDropdownMenu> {
                       children: [
                         Icon(
                           status.icon,
-                          color: isSelected ? accentColor : const Color(0xFF8E929B),
+                          color: isSelected
+                              ? accentColor
+                              : (context.colors.isDark
+                                    ? const Color(0xFF8E929B)
+                                    : context.colors.onSurfaceVariant),
                           size: 20,
                         ),
                         const SizedBox(width: 12),
@@ -162,9 +177,12 @@ class _StatusDropdownMenuState extends State<StatusDropdownMenu> {
                               style: TextStyle(
                                 color: isSelected
                                     ? accentColor.withOpacity(0.7)
-                                    : const Color(0xFF6C717B),
+                                    : (context.colors.isDark
+                                          ? const Color(0xFF6C717B)
+                                          : context.colors.onSurfaceVariant),
                                 fontSize: 11,
-                                fontFamily: 'monospace', // Футуристичный моноширинный шрифт
+                                fontFamily:
+                                    'monospace', // Футуристичный моноширинный шрифт
                               ),
                             ),
                           ],
@@ -197,7 +215,9 @@ class StatusSegmentedControl extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: const Color(0xFF16181D),
+        color: (context.colors.isDark
+            ? const Color(0xFF16181D)
+            : context.colors.surfaceContainerLow),
         borderRadius: BorderRadius.circular(30),
       ),
       child: Row(
@@ -213,12 +233,21 @@ class StatusSegmentedControl extends StatelessWidget {
                 color: isSelected ? Colors.transparent : Colors.transparent,
                 borderRadius: BorderRadius.circular(20),
                 border: isSelected
-                    ? Border.all(color: const Color(0xFFFF5722), width: 1.5)
+                    ? Border.all(
+                        color: (context.colors.usesOriginalDarkAccent
+                            ? const Color(0xFFFF5722)
+                            : context.colors.primaryContainer),
+                        width: 1.5,
+                      )
                     : null,
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: const Color(0xFFFF5722).withOpacity(0.2),
+                          color:
+                              (context.colors.usesOriginalDarkAccent
+                                      ? const Color(0xFFFF5722)
+                                      : context.colors.primaryContainer)
+                                  .withOpacity(0.2),
                           blurRadius: 8,
                           spreadRadius: 1,
                         ),
@@ -229,8 +258,12 @@ class StatusSegmentedControl extends StatelessWidget {
                 status.title.toUpperCase(),
                 style: TextStyle(
                   color: isSelected
-                      ? const Color(0xFFFF5722)
-                      : const Color(0xFF8E929B),
+                      ? (context.colors.usesOriginalDarkAccent
+                            ? const Color(0xFFFF5722)
+                            : context.colors.primaryContainer)
+                      : (context.colors.isDark
+                            ? const Color(0xFF8E929B)
+                            : context.colors.onSurfaceVariant),
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
                   letterSpacing: 0.5,

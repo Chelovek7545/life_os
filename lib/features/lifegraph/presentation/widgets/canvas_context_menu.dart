@@ -1,11 +1,11 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, SemanticsRole, clampDouble;
 
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 
 const _menuAnimation = Duration(milliseconds: 160);
@@ -25,8 +25,8 @@ class _CanvasMenuBackdrop extends StatelessWidget {
       enabled: blur,
       child: Material(
         color: blur
-            ? AppColors.surface.withValues(alpha: .60)
-            : AppColors.surfaceContainer.withValues(alpha: .90),
+            ? context.colors.surface.withValues(alpha: .60)
+            : context.colors.surfaceContainer.withValues(alpha: .90),
         child: child,
       ),
     ),
@@ -96,7 +96,7 @@ Future<T?> showCanvasContextMenu<T>(
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.xl),
-              side: BorderSide(color: AppColors.borderGlass),
+              side: BorderSide(color: context.colors.borderGlass),
             ),
             // Scroll-edge masks isolate their contents from the canvas.
             child: _CanvasMenuBackdrop(
@@ -224,8 +224,8 @@ class _CanvasMenuBody<T> extends StatelessWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.onSurface,
+                  style: context.typography.bodySm.copyWith(
+                    color: context.colors.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -235,7 +235,7 @@ class _CanvasMenuBody<T> extends StatelessWidget {
               height: 1,
               indent: AppSpacing.md,
               endIndent: AppSpacing.md,
-              color: AppColors.borderGlass,
+              color: context.colors.borderGlass,
             ),
             const SizedBox(height: AppSpacing.xs),
             if (details != null) ...[
@@ -244,7 +244,7 @@ class _CanvasMenuBody<T> extends StatelessWidget {
                 height: 1,
                 indent: AppSpacing.md,
                 endIndent: AppSpacing.md,
-                color: AppColors.borderGlass,
+                color: context.colors.borderGlass,
               ),
               const SizedBox(height: AppSpacing.xs),
             ],
@@ -265,16 +265,16 @@ class _CanvasMenuBody<T> extends StatelessWidget {
                       color: action.destructive
                           ? error
                           : action.accented
-                          ? AppColors.primary
-                          : AppColors.onSurfaceVariant,
+                          ? context.colors.primary
+                          : context.colors.onSurfaceVariant,
                     ),
                     Expanded(
                       child: Text(
                         action.label,
-                        style: AppTypography.bodySm.copyWith(
+                        style: context.typography.bodySm.copyWith(
                           color: action.destructive
                               ? error
-                              : AppColors.onSurface,
+                              : context.colors.onSurface,
                           fontWeight: action.accented ? FontWeight.w600 : null,
                         ),
                       ),
@@ -356,7 +356,7 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
             CanvasNodeAction value,
             IconData icon,
             String label, {
-            Color color = AppColors.onSurfaceVariant,
+            Color? color,
             bool enabled = true,
           }) => Expanded(
             child: Builder(
@@ -377,25 +377,27 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
                 style: ButtonStyle(
                   foregroundColor: WidgetStateProperty.resolveWith(
                     (states) => states.contains(WidgetState.disabled)
-                        ? AppColors.onSurfaceVariant.withValues(alpha: .38)
-                        : color,
+                        ? context.colors.onSurfaceVariant.withValues(alpha: .38)
+                        : color ?? context.colors.onSurfaceVariant,
                   ),
                   backgroundColor: const WidgetStatePropertyAll(
                     Colors.transparent,
                   ),
                   overlayColor: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.pressed)) {
-                      return color.withValues(alpha: .20);
+                      return (color ?? context.colors.onSurfaceVariant)
+                          .withValues(alpha: .20);
                     }
                     if (states.contains(WidgetState.hovered) ||
                         states.contains(WidgetState.focused)) {
-                      return color.withValues(alpha: .12);
+                      return (color ?? context.colors.onSurfaceVariant)
+                          .withValues(alpha: .12);
                     }
                     return Colors.transparent;
                   }),
                   side: WidgetStateProperty.resolveWith(
                     (states) => states.contains(WidgetState.focused)
-                        ? const BorderSide(color: AppColors.primaryContainer)
+                        ? BorderSide(color: context.colors.primaryContainer)
                         : BorderSide.none,
                   ),
                   shape: const WidgetStatePropertyAll(
@@ -421,8 +423,12 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
                 height: height,
                 child: CustomPaint(
                   key: const ValueKey('canvas-node-actions'),
-                  painter: _NodeMenuOutline(shape, shadow: true),
-                  foregroundPainter: _NodeMenuOutline(shape),
+                  painter: _NodeMenuOutline(
+                    context.colors,
+                    shape,
+                    shadow: true,
+                  ),
+                  foregroundPainter: _NodeMenuOutline(context.colors, shape),
                   child: ClipPath(
                     clipper: shape,
                     clipBehavior: Clip.antiAlias,
@@ -446,7 +452,7 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
                                 CanvasNodeAction.edit,
                                 Icons.edit_outlined,
                                 context.l10n.editCard,
-                                color: AppColors.primary,
+                                color: context.colors.primary,
                                 enabled: canEdit,
                               ),
                               action(
@@ -471,7 +477,7 @@ Future<CanvasNodeMenuSelection?> showCanvasNodeActions(
                                   width: 1,
                                   height: 24,
                                   child: ColoredBox(
-                                    color: AppColors.borderGlass,
+                                    color: context.colors.borderGlass,
                                   ),
                                 ),
                               ),
@@ -538,7 +544,9 @@ class _NodeMenuShape extends CustomClipper<Path> {
 }
 
 class _NodeMenuOutline extends CustomPainter {
-  const _NodeMenuOutline(this.shape, {this.shadow = false});
+  final AppPalette colors;
+
+  const _NodeMenuOutline(this.colors, this.shape, {this.shadow = false});
 
   final _NodeMenuShape shape;
   final bool shadow;
@@ -553,12 +561,14 @@ class _NodeMenuOutline extends CustomPainter {
     canvas.drawPath(
       outline,
       Paint()
-        ..color = AppColors.borderGlass
+        ..color = colors.borderGlass
         ..style = PaintingStyle.stroke,
     );
   }
 
   @override
   bool shouldRepaint(_NodeMenuOutline oldDelegate) =>
-      shadow != oldDelegate.shadow || shape.shouldReclip(oldDelegate.shape);
+      oldDelegate.colors != colors ||
+      shadow != oldDelegate.shadow ||
+      shape.shouldReclip(oldDelegate.shape);
 }

@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:goals_api/goals_api.dart';
 import 'package:life_os/core/ui/pulse_style.dart';
@@ -122,8 +123,8 @@ class _GoalChainsPanelState extends State<GoalChainsPanel> {
                   ),
                   Text(
                     l10n.goalChainCanvasCount(data.canvasIds[selected]!.length),
-                    style: const TextStyle(
-                      color: PulseStyle.muted,
+                    style: TextStyle(
+                      color: context.colors.onSurfaceVariant,
                       fontSize: 12,
                     ),
                   ),
@@ -140,7 +141,7 @@ class _GoalChainsPanelState extends State<GoalChainsPanel> {
                 child: Text(
                   l10n.noGoalChains,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: PulseStyle.muted),
+                  style: TextStyle(color: context.colors.onSurfaceVariant),
                 ),
               ),
             for (final chain in chains)
@@ -236,7 +237,7 @@ class _ChainCard extends StatelessWidget {
         ? l10n.goalChainStage(ids.indexOf(activeId) + 1, ids.length)
         : l10n.goalChainCompleted(done, ids.length);
     return DecoratedBox(
-      decoration: PulseStyle.surface(radius: 12),
+      decoration: PulseStyle.surfaceFor(context.colors, radius: 12),
       child: ExpansionTile(
         initiallyExpanded: true,
         tilePadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -246,7 +247,7 @@ class _ChainCard extends StatelessWidget {
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(
           summary,
-          style: const TextStyle(color: PulseStyle.muted),
+          style: TextStyle(color: context.colors.onSurfaceVariant),
         ),
         children: [
           Row(
@@ -327,7 +328,10 @@ class _ChainStep extends StatelessWidget {
               top: above ? 0 : 20,
               bottom: below ? 0 : null,
               height: below ? null : 20,
-              child: Container(width: 1.5, color: PulseStyle.border),
+              child: Container(
+                width: 1.5,
+                color: context.colors.surfaceContainerHigh,
+              ),
             ),
           InkWell(
             borderRadius: BorderRadius.circular(9),
@@ -343,14 +347,14 @@ class _ChainStep extends StatelessWidget {
                     height: 20,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: done ? color : PulseStyle.panel,
+                      color: done ? color : context.colors.surface,
                       border: Border.all(color: color, width: 2),
                     ),
                     child: done
-                        ? const Icon(
+                        ? Icon(
                             Icons.check,
                             size: 14,
-                            color: PulseStyle.panel,
+                            color: context.colors.surface,
                           )
                         : null,
                   ),
@@ -366,8 +370,8 @@ class _ChainStep extends StatelessWidget {
                         if (after.isNotEmpty)
                           Text(
                             context.l10n.goalChainAfter(after),
-                            style: const TextStyle(
-                              color: PulseStyle.muted,
+                            style: TextStyle(
+                              color: context.colors.onSurfaceVariant,
                               fontSize: 11,
                             ),
                           ),
@@ -375,7 +379,8 @@ class _ChainStep extends StatelessWidget {
                           LinearProgressIndicator(
                             value: fraction,
                             color: color,
-                            backgroundColor: PulseStyle.border,
+                            backgroundColor:
+                                context.colors.surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(4),
                             minHeight: 4,
                           ),
@@ -397,8 +402,8 @@ class _ChainStep extends StatelessWidget {
                   if (highlighted || fraction > 0)
                     Text(
                       '${(fraction * 100).round()}%',
-                      style: const TextStyle(
-                        color: PulseStyle.muted,
+                      style: TextStyle(
+                        color: context.colors.onSurfaceVariant,
                         fontSize: 12,
                       ),
                     ),

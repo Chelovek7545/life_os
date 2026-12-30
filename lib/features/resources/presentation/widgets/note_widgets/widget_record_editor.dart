@@ -1,6 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 import 'note_widget.dart';
@@ -43,7 +42,9 @@ class WidgetInputField extends StatelessWidget {
       ),
       child: Text(
         input.value.toString(),
-        style: AppTypography.bodyMd.copyWith(color: AppColors.onSurface),
+        style: context.typography.bodyMd.copyWith(
+          color: context.colors.onSurface,
+        ),
       ),
     ),
   );
@@ -234,8 +235,10 @@ class _WidgetRecordListState extends State<WidgetRecordList> {
             Text(
               '${field.label} · ${row[field.name]}',
               style: field == collection.fields.first
-                  ? AppTypography.bodyMd.copyWith(fontWeight: FontWeight.w600)
-                  : AppTypography.bodySm,
+                  ? context.typography.bodyMd.copyWith(
+                      fontWeight: FontWeight.w600,
+                    )
+                  : context.typography.bodySm,
             ),
     ],
   );
@@ -247,7 +250,7 @@ class _WidgetRecordListState extends State<WidgetRecordList> {
     if (rows.isEmpty && _search.text.isEmpty) {
       return Text(
         context.l10n.noteWidgetNoEntries,
-        style: AppTypography.bodySm,
+        style: context.typography.bodySm,
       );
     }
     final indices = widget.view.rows(query: _search.text, overrideSort: _sort);
@@ -266,7 +269,9 @@ class _WidgetRecordListState extends State<WidgetRecordList> {
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.borderGlass)),
+              border: Border(
+                top: BorderSide(color: context.colors.borderGlass),
+              ),
             ),
             child: Row(
               children: [

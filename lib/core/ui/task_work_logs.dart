@@ -1,9 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:tasks_api/tasks_api.dart';
-import '../theme/app_colors.dart';
 
 /// Keeps data and expansion shared by a card and its drag feedback.
 class TaskWorkLogsBuilder extends StatefulWidget {
@@ -150,9 +150,9 @@ class _WorkLogPanel extends StatelessWidget {
         ? const SizedBox.shrink()
         : Text(
             interval,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: AppColors.onSurfaceVariant,
+              color: context.colors.onSurfaceVariant,
             ),
             maxLines: 1,
           );
@@ -160,15 +160,15 @@ class _WorkLogPanel extends StatelessWidget {
       key: ValueKey(('worklog.title', log.id)),
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.surfaceGlass,
+        color: context.colors.surfaceGlass,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderGlass),
+        border: Border.all(color: context.colors.borderGlass),
       ),
       child: Text(
         log.description.isEmpty
             ? context.l10n.workLogNoDescription
             : log.description,
-        style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+        style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
@@ -213,7 +213,7 @@ class _WorkLogPanel extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 Center(
-                  child: Container(width: 1, color: AppColors.borderGlass),
+                  child: Container(width: 1, color: context.colors.borderGlass),
                 ),
                 Container(
                   width: 8,
@@ -221,8 +221,8 @@ class _WorkLogPanel extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: today
-                        ? AppColors.primary
-                        : AppColors.onSurfaceVariant.withValues(alpha: .4),
+                        ? context.colors.primary
+                        : context.colors.onSurfaceVariant.withValues(alpha: .4),
                   ),
                 ),
               ],
@@ -289,17 +289,14 @@ class _WorkLogPanel extends StatelessWidget {
         label: timed ? context.l10n.workLogs : null,
         child: Row(
           children: [
-            const Icon(Icons.access_time, size: 13, color: AppColors.primary),
+            Icon(Icons.access_time, size: 13, color: context.colors.primary),
             const SizedBox(width: 5),
             Expanded(
               child: Text(
                 timed
                     ? workLogDurationLabel(context, total)
                     : context.l10n.workLogCount(logs.length),
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppColors.onSurface,
-                ),
+                style: TextStyle(fontSize: 11, color: context.colors.onSurface),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -307,7 +304,7 @@ class _WorkLogPanel extends StatelessWidget {
             Icon(
               expanded ? Icons.expand_less : Icons.expand_more,
               size: 17,
-              color: AppColors.onSurfaceVariant,
+              color: context.colors.onSurfaceVariant,
             ),
           ],
         ),
@@ -354,8 +351,8 @@ class _WorkLogPanel extends StatelessWidget {
                 height: 4 + 19 * seconds / maxSeconds,
                 decoration: BoxDecoration(
                   color: seconds > 0
-                      ? AppColors.primaryContainer
-                      : AppColors.onSurfaceVariant.withValues(alpha: .2),
+                      ? context.colors.primaryContainer
+                      : context.colors.onSurfaceVariant.withValues(alpha: .2),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -366,14 +363,16 @@ class _WorkLogPanel extends StatelessWidget {
     Widget badge() => Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: .08),
+        color: context.colors.primary.withValues(alpha: .08),
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: AppColors.primary.withValues(alpha: .17)),
+        border: Border.all(
+          color: context.colors.primary.withValues(alpha: .17),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.access_time, color: AppColors.primary, size: 17),
+          Icon(Icons.access_time, color: context.colors.primary, size: 17),
           const SizedBox(width: 6),
           Text(context.l10n.workLogs, style: const TextStyle(fontSize: 12)),
         ],
@@ -389,7 +388,7 @@ class _WorkLogPanel extends StatelessWidget {
             ? context.l10n.graphDurationMinutes(0)
             : workLogDurationLabel(context, today),
       ),
-      style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+      style: TextStyle(fontSize: 11, color: context.colors.onSurfaceVariant),
     );
     Widget narrowActivity() => Row(
       children: [
@@ -427,8 +426,8 @@ class _WorkLogPanel extends StatelessWidget {
                       : const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadius.full),
-                    color: Colors.white.withValues(alpha: .05),
-                    border: Border.all(color: AppColors.borderGlass),
+                    color: context.colors.neutralInk.withValues(alpha: .05),
+                    border: Border.all(color: context.colors.borderGlass),
                   ),
                   child: dense
                       ? _compactSummary(context, timed, total)
@@ -472,7 +471,7 @@ class _WorkLogPanel extends StatelessWidget {
                                       ? Icons.expand_less
                                       : Icons.expand_more,
                                   size: 21,
-                                  color: AppColors.onSurfaceVariant,
+                                  color: context.colors.onSurfaceVariant,
                                 ),
                               ],
                             ),

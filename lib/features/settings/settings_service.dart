@@ -6,8 +6,21 @@ import 'package:notes_api/notes_api.dart';
 import 'package:lifegraph_plugin/graph_storage_settings.dart';
 
 import 'annual_focus_store.dart';
+import 'accent_color_store.dart';
+import 'theme_mode_store.dart';
+import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter/painting.dart' show Color;
 
 class SettingsService {
+  static final themeModeStore = ThemeModeStore();
+  static ValueListenable<ThemeMode> get themeMode => themeModeStore.mode;
+  static Future<void> setThemeMode(ThemeMode mode) =>
+      themeModeStore.setMode(mode);
+  static final accentColorStore = AccentColorStore();
+  static ValueListenable<Color> get accentColor => accentColorStore.color;
+  static Future<void> setAccentColor(Color value) =>
+      accentColorStore.setColor(value);
+  static Future<void> resetAccentColor() => accentColorStore.reset();
   static const String _blurKey = 'has_blur_enabled';
   static const String _localeKey = 'app_locale';
   static const String _libraryObsidianPanelKey = 'library_show_obsidian_vault';
@@ -44,6 +57,8 @@ class SettingsService {
   static final ValueNotifier<String> tgAllowedUsers = ValueNotifier<String>('');
 
   static Future<void> init() async {
+    await themeModeStore.load();
+    await accentColorStore.load();
     final prefs = await SharedPreferences.getInstance();
     _locale.value = switch (prefs.getString(_localeKey)) {
       'ru' => const Locale('ru'),

@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 
 class BaseContainer extends StatelessWidget {
@@ -11,8 +11,8 @@ class BaseContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.borderGlass, width: 1),
+        color: context.colors.surface,
+        border: Border.all(color: context.colors.borderGlass, width: 1),
         borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       padding: EdgeInsets.all(AppSpacing.xl),

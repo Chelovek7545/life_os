@@ -1,7 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/l10n/l10n.dart';
@@ -90,8 +89,10 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
   String? _error;
   LinkNote? _reference;
   bool _missingReference = false;
-  TextStyle get _bodyText =>
-      AppTypography.bodySm.copyWith(fontSize: 14, color: AppColors.onSurface);
+  TextStyle get _bodyText => context.typography.bodySm.copyWith(
+    fontSize: 14,
+    color: context.colors.onSurface,
+  );
   @override
   void initState() {
     super.initState();
@@ -304,14 +305,14 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
           width: 560,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.inputBorderGlass),
-            gradient: const LinearGradient(
+            border: Border.all(color: context.colors.inputBorderGlass),
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                AppColors.surfaceBright,
-                AppColors.surfaceContainerLow,
-                AppColors.surface,
+                context.colors.surfaceBright,
+                context.colors.surfaceContainerLow,
+                context.colors.surface,
               ],
             ),
           ),
@@ -328,8 +329,8 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
                       Expanded(
                         child: Text(
                           title,
-                          style: AppTypography.headlineLgMobile.copyWith(
-                            color: AppColors.onSurface,
+                          style: context.typography.headlineLgMobile.copyWith(
+                            color: context.colors.onSurface,
                             fontSize: compact ? 22 : 24,
                             fontWeight: FontWeight.w500,
                           ),
@@ -343,11 +344,11 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
                             ? null
                             : () => Navigator.pop(context),
                         style: IconButton.styleFrom(
-                          backgroundColor: AppColors.surfaceGlass,
-                          foregroundColor: AppColors.onSurface,
+                          backgroundColor: context.colors.surfaceGlass,
+                          foregroundColor: context.colors.onSurface,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(color: AppColors.borderGlass),
+                            side: BorderSide(color: context.colors.borderGlass),
                           ),
                         ),
                         icon: const Icon(Icons.close, size: 22),
@@ -359,7 +360,7 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
                     DecoratedBox(
                       decoration: BoxDecoration(
                         border: Border(
-                          bottom: BorderSide(color: AppColors.borderGlass),
+                          bottom: BorderSide(color: context.colors.borderGlass),
                         ),
                       ),
                       child: Row(
@@ -397,7 +398,7 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
                         _error!,
-                        style: AppTypography.bodySm.copyWith(
+                        style: context.typography.bodySm.copyWith(
                           color: Theme.of(context).colorScheme.error,
                         ),
                       ),
@@ -445,7 +446,9 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
         border: Border(
           bottom: BorderSide(
             width: 2,
-            color: selected ? AppColors.primaryContainer : Colors.transparent,
+            color: selected
+                ? context.colors.primaryContainer
+                : Colors.transparent,
           ),
         ),
       ),
@@ -454,8 +457,8 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
         onPressed: onPressed,
         style: TextButton.styleFrom(
           foregroundColor: selected
-              ? AppColors.onSurface
-              : AppColors.onSurfaceVariant.withValues(alpha: .65),
+              ? context.colors.onSurface
+              : context.colors.onSurfaceVariant.withValues(alpha: .65),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           textStyle: _bodyText.copyWith(
@@ -476,16 +479,16 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
   }) => InputDecoration(
     hintText: hint,
     hintStyle: _bodyText.copyWith(
-      color: AppColors.onSurface.withValues(alpha: .4),
+      color: context.colors.onSurface.withValues(alpha: .4),
     ),
     filled: true,
-    fillColor: AppColors.inputGlass,
+    fillColor: context.colors.inputGlass,
     prefixIcon: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Icon(
         icon,
         size: 22,
-        color: AppColors.onSurface.withValues(alpha: .7),
+        color: context.colors.onSurface.withValues(alpha: .7),
       ),
     ),
     prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
@@ -493,15 +496,15 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: AppColors.inputBorderGlass),
+      borderSide: BorderSide(color: context.colors.inputBorderGlass),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: AppColors.inputBorderGlass),
+      borderSide: BorderSide(color: context.colors.inputBorderGlass),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AppColors.primaryContainer),
+      borderSide: BorderSide(color: context.colors.primaryContainer),
     ),
     errorText: error,
   );
@@ -515,7 +518,7 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
           padding: const EdgeInsets.only(bottom: 16),
           child: Text(
             context.l10n.noteSharedLinkHint,
-            style: AppTypography.bodySm,
+            style: context.typography.bodySm,
           ),
         ),
       if (_missingReference)
@@ -523,7 +526,7 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
           padding: const EdgeInsets.only(bottom: 16),
           child: Text(
             context.l10n.noteSavedLinkUnavailable,
-            style: AppTypography.bodySm,
+            style: context.typography.bodySm,
           ),
         ),
       TextField(
@@ -590,7 +593,11 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
                     size: 20,
                   ),
                 ),
-                Container(width: 1, height: 22, color: AppColors.borderGlass),
+                Container(
+                  width: 1,
+                  height: 22,
+                  color: context.colors.borderGlass,
+                ),
                 IconButton(
                   key: const ValueKey('note-link-open'),
                   tooltip: context.l10n.linkOpen,
@@ -617,10 +624,10 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
           state.rootPath.isNotEmpty) ...[
         const SizedBox(height: 20),
         Material(
-          color: AppColors.inputGlass,
+          color: context.colors.inputGlass,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: AppColors.inputBorderGlass),
+            side: BorderSide(color: context.colors.inputBorderGlass),
           ),
           clipBehavior: Clip.antiAlias,
           child: SwitchListTile.adaptive(
@@ -633,7 +640,7 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
               _reference != null || _alreadySaved(state)
                   ? Icons.bookmark
                   : Icons.bookmark_add_outlined,
-              color: AppColors.onSurface,
+              color: context.colors.onSurface,
             ),
             title: Text(
               _reference != null || _alreadySaved(state)
@@ -641,7 +648,7 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
                   : context.l10n.noteSaveLinkToLibrary,
               style: _bodyText,
             ),
-            activeThumbColor: AppColors.primaryContainer,
+            activeThumbColor: context.colors.primaryContainer,
             value: _reference != null || _alreadySaved(state) || _bookmark,
             onChanged: _saving || _reference != null || _alreadySaved(state)
                 ? null
@@ -658,11 +665,11 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
             children: _tags
                 .map(
                   (tag) => Chip(
-                    label: Text('# $tag', style: AppTypography.bodySm),
+                    label: Text('# $tag', style: context.typography.bodySm),
                     deleteIcon: const Icon(Icons.close, size: 16),
                     onDeleted: _saving ? null : () => _toggleTag(tag),
-                    backgroundColor: AppColors.surfaceGlass,
-                    side: BorderSide(color: AppColors.borderGlass),
+                    backgroundColor: context.colors.surfaceGlass,
+                    side: BorderSide(color: context.colors.borderGlass),
                     visualDensity: VisualDensity.compact,
                   ),
                 )
@@ -716,7 +723,7 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
             .toList()
           ..sort();
     return MenuAnchor(
-      style: AppMenuStyles.dropdown,
+      style: AppMenuStyles.dropdownFor(context.colors),
       menuChildren: [
         SizedBox(
           width: 240,
@@ -725,7 +732,7 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
             child: TextField(
               key: const ValueKey('note-link-tag-input'),
               controller: _tagInput,
-              style: AppTypography.bodySm,
+              style: context.typography.bodySm,
               decoration: InputDecoration(
                 hintText: context.l10n.noteAddTags,
                 suffixIcon: IconButton(
@@ -744,7 +751,7 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
             value: _tags.contains(tag),
             closeOnActivate: false,
             onChanged: (_) => _toggleTag(tag),
-            child: Text(tag, style: AppTypography.bodySm),
+            child: Text(tag, style: context.typography.bodySm),
           ),
       ],
       builder: (context, controller, _) => OutlinedButton.icon(
@@ -772,10 +779,10 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
   }
 
   ButtonStyle get _neutralButton => OutlinedButton.styleFrom(
-    foregroundColor: AppColors.onSurface,
-    backgroundColor: AppColors.surfaceGlass,
+    foregroundColor: context.colors.onSurface,
+    backgroundColor: context.colors.surfaceGlass,
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-    side: BorderSide(color: AppColors.inputBorderGlass),
+    side: BorderSide(color: context.colors.inputBorderGlass),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     textStyle: _bodyText,
   );
@@ -792,8 +799,10 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
         key: const ValueKey('note-link-confirm'),
         onPressed: _choosing || _saving || _missingReference ? null : _save,
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primaryContainer,
-          foregroundColor: AppColors.surfaceDim,
+          backgroundColor: context.colors.accentFill,
+          foregroundColor: context.colors.isDark
+              ? context.colors.surfaceDim
+              : context.colors.onAccentFill,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -875,14 +884,14 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
         final data = link.metadata!;
         return Material(
           color: _reference?.path == link.path
-              ? AppColors.primaryContainer.withValues(alpha: .08)
-              : AppColors.inputGlass,
+              ? context.colors.primaryContainer.withValues(alpha: .08)
+              : context.colors.inputGlass,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
               color: _reference?.path == link.path
-                  ? AppColors.primary.withValues(alpha: .4)
-                  : AppColors.borderGlass,
+                  ? context.colors.primary.withValues(alpha: .4)
+                  : context.colors.borderGlass,
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -890,10 +899,10 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
             key: ValueKey(('note-saved-link', link.path)),
             leading: Icon(
               data.favorite ? Icons.star_rounded : Icons.link,
-              color: AppColors.primary,
+              color: context.colors.primary,
             ),
             trailing: _reference?.path == link.path
-                ? const Icon(Icons.check, color: AppColors.primary, size: 18)
+                ? Icon(Icons.check, color: context.colors.primary, size: 18)
                 : null,
             title: Text(
               data.title.isEmpty ? data.url : data.title,
@@ -903,8 +912,8 @@ class _MarkdownLinkDialogState extends State<_MarkdownLinkDialog> {
             ),
             subtitle: Text(
               '${data.url}\n${link.relativePath}',
-              style: AppTypography.bodySm.copyWith(
-                color: AppColors.onSurface.withValues(alpha: .55),
+              style: context.typography.bodySm.copyWith(
+                color: context.colors.onSurface.withValues(alpha: .55),
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

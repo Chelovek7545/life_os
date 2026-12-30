@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 /// Shared surface for every resource type in the library.
 class ResourceCard extends StatefulWidget {
@@ -48,16 +48,20 @@ class _ResourceCardState extends State<ResourceCard> {
       overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.titleSmall?.copyWith(
         fontWeight: FontWeight.w600,
-        color: const Color(0xFFF4F3F2),
+        color: (context.colors.isDark
+            ? const Color(0xFFF4F3F2)
+            : context.colors.onSurface),
       ),
     );
     final caption = Text(
       widget.subtitle.isEmpty ? date : widget.subtitle,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(
-        context,
-      ).textTheme.bodySmall?.copyWith(color: const Color(0xFFB5B2B2)),
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: (context.colors.isDark
+            ? const Color(0xFFB5B2B2)
+            : context.colors.onSurfaceVariant),
+      ),
     );
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -67,9 +71,11 @@ class _ResourceCardState extends State<ResourceCard> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: active ? AppColors.primaryContainer : AppColors.borderGlass,
+            color: active
+                ? context.colors.primaryContainer
+                : context.colors.borderGlass,
           ),
-          color: AppColors.surfaceContainerLow,
+          color: context.colors.surfaceContainerLow,
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -86,7 +92,11 @@ class _ResourceCardState extends State<ResourceCard> {
               child: widget.list
                   ? Row(
                       children: [
-                        Icon(widget.icon, color: AppColors.primary, size: 28),
+                        Icon(
+                          widget.icon,
+                          color: context.colors.primary,
+                          size: 28,
+                        ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
@@ -113,7 +123,7 @@ class _ResourceCardState extends State<ResourceCard> {
                                   child: Icon(
                                     widget.icon,
                                     size: 40,
-                                    color: AppColors.primary,
+                                    color: context.colors.primary,
                                   ),
                                 ),
                           ),
@@ -124,7 +134,7 @@ class _ResourceCardState extends State<ResourceCard> {
                             Icon(
                               widget.icon,
                               size: 18,
-                              color: AppColors.primary,
+                              color: context.colors.primary,
                             ),
                             const SizedBox(width: 8),
                             Expanded(child: title),

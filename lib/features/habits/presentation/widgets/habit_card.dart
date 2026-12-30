@@ -1,10 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:life_os/l10n/l10n.dart';
 import '../habit_labels.dart';
 import 'package:habits_plugin/habits_logic.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:habits_plugin/habits_panels.dart'
     show habitIconFor, habitColorFor, HabitTimePresentation;
@@ -62,10 +61,10 @@ class HabitCard extends StatelessWidget {
                 children: [
                   Text(
                     habit.title,
-                    style: AppTypography.bodyMd.copyWith(
+                    style: context.typography.bodyMd.copyWith(
                       color: item.isCompleted
-                          ? AppColors.onSurfaceVariant
-                          : AppColors.onSurface,
+                          ? context.colors.onSurfaceVariant
+                          : context.colors.onSurface,
                       fontWeight: FontWeight.w600,
                       decoration: item.isCompleted
                           ? TextDecoration.lineThrough
@@ -77,7 +76,7 @@ class HabitCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     time == null ? typeLabel : '$typeLabel · $time',
-                    style: AppTypography.codeLabel.copyWith(fontSize: 10),
+                    style: context.typography.codeLabel.copyWith(fontSize: 10),
                   ),
                   const SizedBox(height: 2),
                   Row(
@@ -87,9 +86,9 @@ class HabitCard extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
                             habitScheduleLabel(context, habit.schedule),
-                            style: AppTypography.codeLabel.copyWith(
+                            style: context.typography.codeLabel.copyWith(
                               fontSize: 10,
-                              color: AppColors.onSurfaceVariant.withValues(
+                              color: context.colors.onSurfaceVariant.withValues(
                                 alpha: 0.7,
                               ),
                             ),
@@ -105,16 +104,16 @@ class HabitCard extends StatelessWidget {
                           size: 14,
                           color: item.streak.current >= 7
                               ? const Color(0xFFFFB300)
-                              : AppColors.primaryContainer,
+                              : context.colors.primaryContainer,
                         ),
                         const SizedBox(width: 2),
                         Text(
                           '${item.streak.current}',
-                          style: AppTypography.codeLabel.copyWith(
+                          style: context.typography.codeLabel.copyWith(
                             fontSize: 12,
                             color: item.streak.current >= 7
                                 ? const Color(0xFFFFB300)
-                                : AppColors.primary,
+                                : context.colors.primary,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -133,8 +132,8 @@ class HabitCard extends StatelessWidget {
                 Icons.block_rounded,
                 size: 18,
                 color: item.isSkipped
-                    ? AppColors.onSurfaceVariant
-                    : AppColors.onSurfaceVariant.withValues(alpha: 0.5),
+                    ? context.colors.onSurfaceVariant
+                    : context.colors.onSurfaceVariant.withValues(alpha: 0.5),
               ),
             ),
             IconButton(
@@ -144,7 +143,9 @@ class HabitCard extends StatelessWidget {
                 item.isCompleted
                     ? Icons.check_circle_rounded
                     : Icons.radio_button_unchecked,
-                color: item.isCompleted ? accent : AppColors.onSurfaceVariant,
+                color: item.isCompleted
+                    ? accent
+                    : context.colors.onSurfaceVariant,
                 size: 26,
               ),
             ),

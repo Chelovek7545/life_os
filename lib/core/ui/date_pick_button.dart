@@ -1,6 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 
 Widget datePickButton(
   BuildContext context, {
@@ -13,7 +12,7 @@ Widget datePickButton(
     children: [
       Expanded(
         child: OutlinedButton(
-          style: AppButtonStyles.baseButtonStyle,
+          style: context.buttons.baseButtonStyle,
 
           onPressed: () async {
             final selected = await showDatePicker(
@@ -40,7 +39,9 @@ Widget datePickButton(
                         ).formatCompactDate(date),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.codeLabel.copyWith(color: Colors.white),
+                  style: context.typography.codeLabel.copyWith(
+                    color: context.colors.neutralInk,
+                  ),
                 ),
               ),
               const Icon(Icons.calendar_today, size: 16),
@@ -58,9 +59,13 @@ Widget datePickButton(
             ? Padding(
                 padding: EdgeInsets.only(left: 4),
                 child: IconButton(
-                  style: AppButtonStyles.activeButtonStyle,
+                  style: context.buttons.activeButtonStyle,
                   onPressed: () => onDateChange(null),
-                  icon: Icon(Icons.close, size: 14, color: Colors.white70),
+                  icon: Icon(
+                    Icons.close,
+                    size: 14,
+                    color: context.colors.mutedInk(0xB3),
+                  ),
                 ),
               )
             : SizedBox(width: 0),

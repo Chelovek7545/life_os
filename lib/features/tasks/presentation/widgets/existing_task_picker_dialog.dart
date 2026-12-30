@@ -1,4 +1,4 @@
-import 'package:life_os/core/theme/app_colors.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:life_os/features/tasks/presentation/task_status_visuals.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
@@ -6,7 +6,6 @@ import 'package:tasks_api/tasks_api.dart' show Task;
 import 'package:projects_api/projects_api.dart';
 import 'package:intl/intl.dart';
 
-const _accent = Color(0xFFFF873E);
 const _muted = Color(0xFFA8A2A0);
 
 /// Выбор задачи по ID. При наличии [onCreate] можно создать задачу по запросу.
@@ -98,12 +97,12 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
     return PopScope(
       canPop: !_saving,
       child: Dialog(
-        backgroundColor: AppColors.surfaceContainer,
+        backgroundColor: context.colors.surfaceContainer,
         surfaceTintColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: AppColors.inputBorderGlass),
+          side: BorderSide(color: context.colors.inputBorderGlass),
         ),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
@@ -121,12 +120,14 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: _accent.withValues(alpha: .12),
+                            color: context.colors.taskPickerAccent.withValues(
+                              alpha: .12,
+                            ),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.link_rounded,
-                            color: _accent,
+                            color: context.colors.taskPickerAccent,
                             size: 20,
                           ),
                         ),
@@ -134,8 +135,8 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                         Expanded(
                           child: Text(
                             widget.title ?? context.l10n.taskAttachExisting,
-                            style: const TextStyle(
-                              color: AppColors.onSurface,
+                            style: TextStyle(
+                              color: context.colors.onSurface,
                               fontSize: 19,
                               fontWeight: FontWeight.w700,
                             ),
@@ -157,8 +158,8 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                       controller: _search,
                       autofocus: true,
                       readOnly: _saving,
-                      style: const TextStyle(
-                        color: AppColors.onSurface,
+                      style: TextStyle(
+                        color: context.colors.onSurface,
                         fontSize: 14,
                       ),
                       onChanged: (v) => setState(() {
@@ -191,14 +192,14 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                                           _failed = false;
                                         });
                                       },
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.cancel_rounded,
                                   size: 18,
                                   color: _muted,
                                 ),
                               ),
                         filled: true,
-                        fillColor: AppColors.inputGlass,
+                        fillColor: context.colors.inputGlass,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 12,
@@ -206,13 +207,13 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: AppColors.inputBorderGlass,
+                            color: context.colors.inputBorderGlass,
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: _accent,
+                          borderSide: BorderSide(
+                            color: context.colors.taskPickerAccent,
                             width: 1.5,
                           ),
                         ),
@@ -255,7 +256,8 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                             children: [
                               if (showCreate) ...[
                                 Material(
-                                  color: _accent.withValues(alpha: .12),
+                                  color: context.colors.taskPickerAccent
+                                      .withValues(alpha: .12),
                                   borderRadius: BorderRadius.circular(12),
                                   clipBehavior: Clip.antiAlias,
                                   child: ListTile(
@@ -266,24 +268,24 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                                       horizontal: 12,
                                       vertical: 2,
                                     ),
-                                    leading: const Icon(
+                                    leading: Icon(
                                       Icons.add_rounded,
-                                      color: _accent,
+                                      color: context.colors.taskPickerAccent,
                                       size: 20,
                                     ),
                                     title: Text(
                                       context.l10n.taskPickerCreate(title),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: _accent,
+                                      style: TextStyle(
+                                        color: context.colors.taskPickerAccent,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    trailing: const Icon(
+                                    trailing: Icon(
                                       Icons.keyboard_return_rounded,
-                                      color: _accent,
+                                      color: context.colors.taskPickerAccent,
                                       size: 20,
                                     ),
                                     onTap: _saving
@@ -322,7 +324,7 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Divider(height: 1, color: AppColors.borderGlass),
+                    Divider(height: 1, color: context.colors.borderGlass),
                     const SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -332,7 +334,7 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                             child: TextButton.icon(
                               style: TextButton.styleFrom(
                                 foregroundColor: const Color(0xFFEF8978),
-                                textStyle: const TextStyle(fontSize: 13),
+                                textStyle: TextStyle(fontSize: 13),
                               ),
                               onPressed: _saving ? null : () => _apply(remove),
                               icon: const Icon(
@@ -348,8 +350,9 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                         Flexible(
                           child: TextButton(
                             style: TextButton.styleFrom(
-                              foregroundColor: AppColors.onSurface,
-                              backgroundColor: AppColors.surfaceContainerHigh,
+                              foregroundColor: context.colors.onSurface,
+                              backgroundColor:
+                                  context.colors.surfaceContainerHigh,
                               textStyle: const TextStyle(fontSize: 13),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -368,9 +371,11 @@ class _ExistingTaskPickerDialogState extends State<ExistingTaskPickerDialog> {
                       ],
                     ),
                     if (_saving)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 12),
-                        child: LinearProgressIndicator(color: _accent),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: LinearProgressIndicator(
+                          color: context.colors.taskPickerAccent,
+                        ),
                       ),
                   ],
                 ),
@@ -417,7 +422,7 @@ class _TaskCard extends StatelessWidget {
       color: const Color(0xFF292626),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.inputBorderGlass),
+        side: BorderSide(color: context.colors.inputBorderGlass),
       ),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
@@ -439,8 +444,8 @@ class _TaskCard extends StatelessWidget {
               task.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.onSurface,
+              style: TextStyle(
+                color: context.colors.onSurface,
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),

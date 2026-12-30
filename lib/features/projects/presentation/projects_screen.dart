@@ -1,9 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/core/utils/color_format.dart';
 import 'package:life_os/features/projects/presentation/widgets/project_card.dart';
@@ -101,7 +100,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     final viewModel = widget.viewModel;
     await showGeneralDialog<void>(
       context: context,
-      barrierColor: AppColors.surfaceDim.withValues(alpha: 0.65),
+      barrierColor: context.colors.surfaceDim.withValues(alpha: 0.65),
       transitionDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 280),
@@ -170,9 +169,9 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             child: ChoiceChip(
               showCheckmark: false,
               selected: _filter == filter,
-              selectedColor: AppColors.surfaceContainerHigh,
-              backgroundColor: AppColors.surfaceContainerLow,
-              side: BorderSide(color: AppColors.borderGlass),
+              selectedColor: context.colors.surfaceContainerHigh,
+              backgroundColor: context.colors.surfaceContainerLow,
+              side: BorderSide(color: context.colors.borderGlass),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -181,10 +180,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 children: [
                   Text(
                     filter.label(context),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 14,
-                      color: AppColors.onSurface,
+                      color: context.colors.onSurface,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -194,15 +193,15 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceGlass,
+                      color: context.colors.surfaceGlass,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       '${_tree?.projects.values.where((p) => _matches(_tree!, p, filter: filter)).length ?? 0}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
-                        color: AppColors.onSurfaceVariant,
+                        color: context.colors.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -223,9 +222,9 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   Widget _buildViewControls() => Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: AppColors.surfaceContainer,
+      color: context.colors.surfaceContainer,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppColors.borderGlass),
+      border: Border.all(color: context.colors.borderGlass),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -274,11 +273,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       maximumSize: const Size(40, 40),
       padding: const EdgeInsets.all(8),
       backgroundColor: selected
-          ? AppColors.primaryContainer.withValues(alpha: .18)
+          ? context.colors.primaryContainer.withValues(alpha: .18)
           : Colors.transparent,
       foregroundColor: selected
-          ? AppColors.primary
-          : AppColors.onSurfaceVariant,
+          ? context.colors.primary
+          : context.colors.onSurfaceVariant,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
     icon: Icon(icon, size: 20),
@@ -381,10 +380,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 ),
                 child: Column(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.folder_open_rounded,
                       size: 48,
-                      color: AppColors.primary,
+                      color: context.colors.primary,
                     ),
                     const SizedBox(height: 18),
                     Text(
@@ -402,7 +401,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                         projects.isEmpty
                             ? context.l10n.firstProjectHelp
                             : context.l10n.projectCategoryHelp,
-                        style: const TextStyle(color: Color(0xFFAAA5A2)),
+                        style: TextStyle(
+                          color: (context.colors.isDark
+                              ? const Color(0xFFAAA5A2)
+                              : context.colors.onSurfaceVariant),
+                        ),
                         textAlign: TextAlign.center,
                       ),
                   ],
@@ -476,10 +479,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        AppColors.surfaceDim,
-                        AppColors.surfaceDim.withValues(alpha: .85),
-                        AppColors.surfaceDim.withValues(alpha: .48),
-                        AppColors.surfaceDim.withValues(alpha: 0),
+                        context.colors.surfaceDim,
+                        context.colors.surfaceDim.withValues(alpha: .85),
+                        context.colors.surfaceDim.withValues(alpha: .48),
+                        context.colors.surfaceDim.withValues(alpha: 0),
                       ],
                       stops: const [0, .35, .76, 1],
                     ),
@@ -496,7 +499,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           primary: false,
           scrollBehavior: AppScrollBehavior(
             fadeExtent: 24,
-            fadeColor: AppColors.surfaceDim,
+            fadeColor: context.colors.surfaceDim,
             fadeStart: !pinHeader,
             stretchOverscroll: false,
           ),
@@ -526,15 +529,17 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     builder: (context, constraints) {
       final title = Text(
         context.l10n.projects,
-        style: AppTypography.headlineMd.copyWith(
+        style: context.typography.headlineMd.copyWith(
           fontFamilyFallback: const ['Inter'],
         ),
       );
       final create = FilledButton.icon(
         onPressed: _openProjectDialog,
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primaryContainer,
-          foregroundColor: AppColors.surfaceDim,
+          backgroundColor: context.colors.accentFill,
+          foregroundColor: context.colors.isDark
+              ? context.colors.surfaceDim
+              : context.colors.onAccentFill,
           textStyle: const TextStyle(
             fontFamily: 'Inter',
             fontSize: 14,
@@ -552,10 +557,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         tooltip: context.l10n.searchProjects,
         isSelected: _searchOpen,
         style: IconButton.styleFrom(
-          backgroundColor: AppColors.surfaceContainerLow,
+          backgroundColor: context.colors.surfaceContainerLow,
           foregroundColor: _searchOpen
-              ? AppColors.primary
-              : AppColors.onSurfaceVariant,
+              ? context.colors.primary
+              : context.colors.onSurfaceVariant,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -816,7 +821,9 @@ class _ProjectPanelResizeHandleState extends State<_ProjectPanelResizeHandle> {
               child: Container(
                 width: _active ? 3 : 1,
                 decoration: BoxDecoration(
-                  color: _active ? AppColors.primary : AppColors.borderGlass,
+                  color: _active
+                      ? context.colors.primary
+                      : context.colors.borderGlass,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),

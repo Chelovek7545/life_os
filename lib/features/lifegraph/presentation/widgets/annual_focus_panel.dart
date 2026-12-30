@@ -1,8 +1,7 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:goals_api/goals_api.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/pulse_style.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/l10n/l10n.dart';
@@ -16,14 +15,9 @@ import 'package:tasks_api/tasks_api.dart';
 import 'annual_focus_editor.dart';
 import 'goal_progress.dart';
 
-const _cardColor = AppColors.surfaceBright;
-const _borderColor = AppColors.surfaceContainerHigh;
-const _textColor = AppColors.onSurface;
-const _mutedColor = AppColors.onSurfaceVariant;
-const _accentColor = AppColors.primary;
-const _priorityColors = [
-  _accentColor,
-  AppColors.primaryContainer,
+List<Color> _priorityColors(BuildContext context) => [
+  context.colors.primary,
+  context.colors.primaryContainer,
   Color(0xFF88A981),
 ];
 
@@ -81,7 +75,7 @@ class AnnualFocusPanel extends StatelessWidget {
               title: l10n.annualFocus,
               trailing: PopupMenuButton<int>(
                 icon: const Icon(Icons.more_horiz_rounded),
-                iconColor: _mutedColor,
+                iconColor: context.colors.onSurfaceVariant,
                 style: headerButtonStyle,
                 tooltip: l10n.annualFocusSelectYear,
                 initialValue: year,
@@ -112,8 +106,8 @@ class AnnualFocusPanel extends StatelessWidget {
                                     year,
                                     selected.length,
                                   ),
-                            style: AppTypography.bodySm.copyWith(
-                              color: _mutedColor,
+                            style: context.typography.bodySm.copyWith(
+                              color: context.colors.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -130,7 +124,7 @@ class AnnualFocusPanel extends StatelessWidget {
                         else
                           IconButton(
                             icon: const Icon(Icons.edit_outlined, size: 20),
-                            color: _mutedColor,
+                            color: context.colors.onSurfaceVariant,
                             style: headerButtonStyle,
                             tooltip: l10n.edit,
                             onPressed: edit,
@@ -263,10 +257,10 @@ class _GoalCard extends StatelessWidget {
         : progress.completed / progress.total;
     final percent = '${(fraction * 100).round()}%';
     return Material(
-      color: _cardColor,
-      shape: const RoundedRectangleBorder(
+      color: context.colors.surfaceBright,
+      shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: _borderColor),
+        side: BorderSide(color: context.colors.surfaceContainerHigh),
       ),
       child: InkWell(
         borderRadius: radius,
@@ -280,8 +274,8 @@ class _GoalCard extends StatelessWidget {
                 sphere == null || sphere.isEmpty ? rank : '$rank  /  $sphere',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodySm.copyWith(
-                  color: _accentColor,
+                style: context.typography.bodySm.copyWith(
+                  color: context.colors.primary,
                   fontSize: 11,
                   height: 1.2,
                   letterSpacing: .4,
@@ -298,8 +292,8 @@ class _GoalCard extends StatelessWidget {
                       goal.name,
                       maxLines: titleLines,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodyMd.copyWith(
-                        color: _textColor,
+                      style: context.typography.bodyMd.copyWith(
+                        color: context.colors.onSurface,
                         fontSize: 15,
                         height: 1.25,
                         fontWeight: FontWeight.w600,
@@ -309,8 +303,8 @@ class _GoalCard extends StatelessWidget {
                   ExcludeSemantics(
                     child: Text(
                       percent,
-                      style: AppTypography.bodySm.copyWith(
-                        color: _accentColor,
+                      style: context.typography.bodySm.copyWith(
+                        color: context.colors.primary,
                         fontSize: 12,
                       ),
                     ),
@@ -322,8 +316,8 @@ class _GoalCard extends StatelessWidget {
                 value: fraction,
                 minHeight: 5,
                 borderRadius: BorderRadius.circular(AppRadius.full),
-                backgroundColor: _borderColor,
-                color: _priorityColors[priority - 1],
+                backgroundColor: context.colors.surfaceContainerHigh,
+                color: _priorityColors(context)[priority - 1],
                 trackGap: 0,
                 stopIndicatorRadius: 0,
                 semanticsLabel: context.l10n.graphTaskProgress(

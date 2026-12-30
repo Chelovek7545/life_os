@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/month_calendar.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
@@ -69,8 +69,8 @@ class TaskMonth extends StatelessWidget {
         final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
         return Container(
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
-            border: Border.all(color: AppColors.borderGlass),
+            color: context.colors.surfaceContainerLowest,
+            border: Border.all(color: context.colors.borderGlass),
             borderRadius: BorderRadius.circular(22),
           ),
           padding: EdgeInsets.all(compact ? 6 : 14),
@@ -87,8 +87,8 @@ class TaskMonth extends StatelessWidget {
                         ? null
                         : Text(
                             '${tasks.length}',
-                            style: const TextStyle(
-                              color: Colors.white60,
+                            style: TextStyle(
+                              color: context.colors.mutedInk(0x99),
                               fontSize: 11,
                             ),
                           );
@@ -111,16 +111,18 @@ class TaskMonth extends StatelessWidget {
                               child: Icon(
                                 Icons.circle,
                                 size: 5,
-                                color: TaskSchedule.of(item.task).color,
+                                color: TaskSchedule.of(
+                                  item.task,
+                                ).colorFor(context),
                               ),
                             ),
                         ],
                       ),
                       Text(
                         '${tasks.length}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white70,
+                          color: context.colors.mutedInk(0xB3),
                         ),
                       ),
                     ],
@@ -145,9 +147,9 @@ class TaskMonth extends StatelessWidget {
                           context.l10n.taskMoreOnDay(tasks.length - 3),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: AppColors.primary,
+                            color: context.colors.primary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -165,7 +167,7 @@ class TaskMonth extends StatelessWidget {
 
   Widget _chip(BuildContext context, DateTime day, TaskWithProject item) {
     final task = item.task;
-    final color = TaskSchedule.of(task).color;
+    final color = TaskSchedule.of(task).colorFor(context);
     final token = scheduleToken(context, task, short: true);
     return Tooltip(
       message: task.title,
@@ -200,7 +202,11 @@ class TaskMonth extends StatelessWidget {
                         token,
                         style: TextStyle(
                           fontSize: 10,
-                          color: Color.lerp(color, Colors.white, .28),
+                          color: Color.lerp(
+                            color,
+                            context.colors.neutralInk,
+                            .28,
+                          ),
                         ),
                       ),
                     ),
@@ -214,8 +220,8 @@ class TaskMonth extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       color: task.isCompleted
-                          ? Colors.white54
-                          : AppColors.onSurface,
+                          ? context.colors.mutedInk(0x8A)
+                          : context.colors.onSurface,
                       decoration: task.isCompleted
                           ? TextDecoration.lineThrough
                           : null,

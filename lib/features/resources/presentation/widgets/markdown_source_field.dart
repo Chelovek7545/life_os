@@ -1,9 +1,10 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'markdown_live_document.dart';
 import 'markdown_link_target.dart';
@@ -11,17 +12,17 @@ import 'package:notes_api/notes_api.dart';
 import 'markdown_saved_reference.dart';
 
 const _fieldPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
-const _sourceStyle = TextStyle(
+TextStyle _sourceStyle(AppPalette colors) => TextStyle(
   fontFamily: 'JetBrainsMono',
   fontSize: 16,
   fontWeight: FontWeight.w400,
   letterSpacing: 0,
   wordSpacing: 0,
   height: 1.9,
-  color: AppColors.onSurface,
+  color: colors.onSurface,
 );
 final _sourceStrut = StrutStyle.fromTextStyle(
-  _sourceStyle,
+  _sourceStyle(AppPalette.dark),
   forceStrutHeight: true,
 );
 
@@ -102,7 +103,13 @@ class MarkdownSourceController extends TextEditingController {
     required bool withComposing,
   }) {
     if (livePreview) {
-      return _liveDocument.build(text, selection, style, focused: liveFocused);
+      return _liveDocument.build(
+        text,
+        selection,
+        style,
+        focused: liveFocused,
+        palette: context.colors,
+      );
     }
     if (withComposing &&
         value.isComposingRangeValid &&
@@ -120,7 +127,7 @@ class MarkdownSourceController extends TextEditingController {
       spans.add(
         TextSpan(
           text: match.group(0),
-          style: const TextStyle(color: AppColors.primary),
+          style: TextStyle(color: context.colors.primary),
         ),
       );
       end = match.end;
@@ -288,6 +295,7 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
         painter: widget.livePreview
             ? null
             : _LineGutter(
+                colors: context.colors,
                 controller: widget.controller,
                 focus: widget.focus,
                 scroll: _scroll,
@@ -357,12 +365,14 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
               keyboardType: TextInputType.multiline,
               textAlignVertical: TextAlignVertical.top,
               style: widget.livePreview
-                  ? _sourceStyle.copyWith(fontFamily: 'Inter', height: 1.8)
-                  : _sourceStyle,
+                  ? _sourceStyle(
+                      context.colors,
+                    ).copyWith(fontFamily: 'Inter', height: 1.8)
+                  : _sourceStyle(context.colors),
               strutStyle: widget.livePreview
                   ? StrutStyle.disabled
                   : _sourceStrut,
-              cursorColor: AppColors.primaryContainer,
+              cursorColor: context.colors.primaryContainer,
               cursorWidth: 2,
               scrollPadding: widget.livePreview
                   ? EdgeInsets.fromLTRB(20, widget.headerInset + 8, 20, 8)
@@ -370,7 +380,7 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
               decoration: InputDecoration(
                 labelText: null,
                 hintText: context.l10n.markdownSourceHint,
-                hintStyle: const TextStyle(color: AppColors.onSurfaceVariant),
+                hintStyle: TextStyle(color: context.colors.onSurfaceVariant),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
@@ -406,7 +416,10 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
 }
 
 class _LineGutter extends CustomPainter {
+  final AppPalette colors;
+
   _LineGutter({
+    required this.colors,
     required this.controller,
     required this.focus,
     required this.scroll,
@@ -440,7 +453,7 @@ class _LineGutter extends CustomPainter {
       width - gutterWidth - _fieldPadding.horizontal - 3,
     );
     final textLayout = TextPainter(
-      text: TextSpan(text: text, style: _sourceStyle),
+      text: TextSpan(text: text, style: _sourceStyle(colors)),
       textDirection: textDirection,
       textScaler: scaler,
       strutStyle: _sourceStrut,
@@ -476,13 +489,13 @@ class _LineGutter extends CustomPainter {
           : _textHeight;
       canvas.drawRect(
         Rect.fromLTRB(0, top + _lines[active].y, size.width, top + end),
-        Paint()..color = AppColors.primary.withValues(alpha: .07),
+        Paint()..color = colors.primary.withValues(alpha: .07),
       );
     }
     canvas.drawLine(
       Offset(gutterWidth, 0),
       Offset(gutterWidth, size.height),
-      Paint()..color = AppColors.borderGlass,
+      Paint()..color = colors.borderGlass,
     );
     final label = TextPainter(
       textDirection: TextDirection.ltr,
@@ -494,12 +507,12 @@ class _LineGutter extends CustomPainter {
       if (y > size.height) break;
       label.text = TextSpan(
         text: '${index + 1}',
-        style: _sourceStyle.copyWith(
+        style: _sourceStyle(colors).copyWith(
           fontSize: 12,
           height: 1,
           color: index == active
-              ? AppColors.primary
-              : AppColors.onSurfaceVariant.withValues(alpha: .65),
+              ? colors.primary
+              : colors.onSurfaceVariant.withValues(alpha: .65),
         ),
       );
       label.layout();

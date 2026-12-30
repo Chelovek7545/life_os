@@ -1,10 +1,10 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/canvas_attachment_preview.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:notes_api/notes_api.dart';
@@ -240,8 +240,12 @@ class _ProjectResourcesPanelState extends State<ProjectResourcesPanel> {
   Future<void> _open(ProjectResource resource) async {
     if (resource.kind == ResourceKind.link) {
       final url = resource.externalUrl;
-      if (url == null || !LinkMetadata.validUrl(url) ||
-          !await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
+      if (url == null ||
+          !LinkMetadata.validUrl(url) ||
+          !await launchUrl(
+            Uri.parse(url),
+            mode: LaunchMode.externalApplication,
+          )) {
         throw StateError('Could not open link.');
       }
     } else if (resource.kind == ResourceKind.note) {
@@ -349,7 +353,7 @@ class _ProjectResourcesPanelState extends State<ProjectResourcesPanel> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         border: _dropping
-            ? Border.all(color: AppColors.primary, width: 2)
+            ? Border.all(color: context.colors.primary, width: 2)
             : null,
       ),
       child: ProjectResourceBrowser(

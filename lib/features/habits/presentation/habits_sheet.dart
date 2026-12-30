@@ -1,11 +1,10 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'habit_labels.dart';
 import 'package:habits_plugin/habits_logic.dart';
 import 'package:habits_api/habits_api.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:habits_plugin/habits_panels.dart'
     show habitIconFor, habitColorFor;
@@ -94,7 +93,7 @@ class _AllHabitsSheet extends StatelessWidget {
               children: [
                 Text(
                   context.l10n.habits.toUpperCase(),
-                  style: AppTypography.codeLabel,
+                  style: context.typography.codeLabel,
                 ),
                 const Spacer(),
                 IconButton(
@@ -129,7 +128,9 @@ class _AllHabitsSheet extends StatelessWidget {
                       return Center(
                         child: Text(
                           context.l10n.noHabits,
-                          style: const TextStyle(color: Colors.white38),
+                          style: TextStyle(
+                            color: context.colors.mutedInk(0x62),
+                          ),
                         ),
                       );
                     }
@@ -178,7 +179,7 @@ class _HabitListTile extends StatelessWidget {
     final accent = habitColorFor(habit.colorHex);
 
     return Material(
-      color: AppColors.surfaceContainer,
+      color: context.colors.surfaceContainer,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -206,8 +207,8 @@ class _HabitListTile extends StatelessWidget {
                       habit.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.onSurface,
+                      style: TextStyle(
+                        color: context.colors.onSurface,
                         fontSize: 14.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -217,8 +218,8 @@ class _HabitListTile extends StatelessWidget {
                       habitScheduleLabel(context, habit.schedule),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.onSurfaceVariant,
+                      style: TextStyle(
+                        color: context.colors.onSurfaceVariant,
                         fontSize: 11.5,
                       ),
                     ),
@@ -226,10 +227,10 @@ class _HabitListTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(
+              Icon(
                 Icons.edit_outlined,
                 size: 16,
-                color: AppColors.onSurfaceVariant,
+                color: context.colors.onSurfaceVariant,
               ),
             ],
           ),

@@ -247,10 +247,14 @@ class _GraphNodeCardState extends State<GraphNodeCard>
                                 ),
                               ],
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.add,
                               size: 17,
-                              color: Color(0xFF08161B),
+                              color: _palette.foregroundOnAccent(
+                                _plusHovered
+                                    ? Color.lerp(_accent, Colors.white, .18)!
+                                    : _accent,
+                              ),
                             ),
                           ),
                         ),
@@ -301,7 +305,7 @@ class _GraphNodeCardState extends State<GraphNodeCard>
                           s.collapsed ? Icons.chevron_right : Icons.expand_more,
                           size: 14,
                           color: s.collapsed
-                              ? const Color(0xFF08161B)
+                              ? _palette.foregroundOnAccent(s.accent)
                               : _palette.onSurface,
                         ),
                       ),

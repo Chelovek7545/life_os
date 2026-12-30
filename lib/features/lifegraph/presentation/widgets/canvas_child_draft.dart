@@ -1,8 +1,7 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widget_previews.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 import 'canvas_visuals.dart';
@@ -83,7 +82,7 @@ class _CanvasChildDraftCardState extends State<CanvasChildDraftCard> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = canvasKindColor(widget.kind);
+    final accent = canvasKindColor(widget.kind, context.colors);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () {
@@ -92,7 +91,7 @@ class _CanvasChildDraftCardState extends State<CanvasChildDraftCard> {
       },
       child: Material(
         key: const ValueKey('canvas-child-draft'),
-        color: AppColors.surfaceContainer,
+        color: context.colors.surfaceContainer,
         elevation: 8,
         shadowColor: accent.withValues(alpha: .2),
         shape: RoundedRectangleBorder(
@@ -115,7 +114,7 @@ class _CanvasChildDraftCardState extends State<CanvasChildDraftCard> {
                           : canvasKindLabel(context, widget.kind),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySm.copyWith(
+                      style: context.typography.bodySm.copyWith(
                         color: accent,
                         fontSize: 10,
                         height: 1.2,
@@ -135,15 +134,15 @@ class _CanvasChildDraftCardState extends State<CanvasChildDraftCard> {
                   autofocus: true,
                   enabled: !_saving,
                   textInputAction: TextInputAction.done,
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.onSurface,
+                  style: context.typography.bodySm.copyWith(
+                    color: context.colors.onSurface,
                     fontWeight: FontWeight.w600,
                     height: 1.25,
                   ),
                   decoration: InputDecoration(
                     hintText: context.l10n.name,
-                    hintStyle: AppTypography.bodySm.copyWith(
-                      color: AppColors.onSurfaceVariant,
+                    hintStyle: context.typography.bodySm.copyWith(
+                      color: context.colors.onSurfaceVariant,
                     ),
                     isDense: true,
                     filled: false,
@@ -170,7 +169,7 @@ class _CanvasChildDraftCardState extends State<CanvasChildDraftCard> {
                               _error!,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodySm.copyWith(
+                              style: context.typography.bodySm.copyWith(
                                 color: Theme.of(context).colorScheme.error,
                                 fontSize: 10,
                                 height: 1.15,
@@ -201,7 +200,7 @@ class _CanvasChildDraftCardState extends State<CanvasChildDraftCard> {
         constraints: const BoxConstraints.tightFor(width: 24, height: 24),
         padding: EdgeInsets.zero,
         style: IconButton.styleFrom(
-          foregroundColor: AppColors.onSurfaceVariant,
+          foregroundColor: context.colors.onSurfaceVariant,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         icon: Icon(icon, size: 16),

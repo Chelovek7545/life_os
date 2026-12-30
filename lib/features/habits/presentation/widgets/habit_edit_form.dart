@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -49,9 +50,6 @@ List<String> _colorLabels(BuildContext context) => [
   context.l10n.habitColorCoral,
   context.l10n.habitColorTurquoise,
 ];
-
-const _accentFill = Color(0xFFBD4D24);
-const _selectedFill = Color(0xFF543427);
 
 class HabitEditForm extends StatefulWidget {
   const HabitEditForm({
@@ -169,13 +167,13 @@ class _HabitEditFormState extends State<HabitEditForm> {
     return PopScope(
       canPop: !_busy,
       child: Material(
-        color: habitPanelBackground,
+        color: habitPanelBackgroundFor(context),
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(habitPanelRadius),
           ),
-          side: BorderSide(color: habitPanelBorder),
+          side: BorderSide(color: habitPanelBorderFor(context)),
         ),
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
@@ -246,18 +244,18 @@ class _HabitEditFormState extends State<HabitEditForm> {
     final isEditing = widget.initial != null;
     return Row(
       children: [
-        const HabitIconBadge(
+        HabitIconBadge(
           icon: Icons.layers_outlined,
-          color: habitPanelAccent,
+          color: habitPanelAccentFor(context),
         ),
         const SizedBox(width: 12),
-        Container(width: 1, height: 24, color: habitPanelBorder),
+        Container(width: 1, height: 24, color: habitPanelBorderFor(context)),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             isEditing ? context.l10n.editHabit : context.l10n.newHabit,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: context.colors.neutralInk,
               fontSize: 19,
               height: 1.15,
               fontWeight: FontWeight.w700,
@@ -269,7 +267,9 @@ class _HabitEditFormState extends State<HabitEditForm> {
           _headerButton(
             tooltip: context.l10n.deleteHabit,
             icon: Icons.delete_outline_rounded,
-            color: const Color(0xFFFF6D6D),
+            color: (context.colors.isDark
+                ? const Color(0xFFFF6D6D)
+                : Theme.of(context).colorScheme.error),
             onPressed: () => _run(widget.onDelete!),
           ),
           const SizedBox(width: 6),
@@ -277,7 +277,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
         _headerButton(
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
           icon: Icons.close_rounded,
-          color: habitPanelLabel,
+          color: habitPanelLabelFor(context),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ],
@@ -295,31 +295,35 @@ class _HabitEditFormState extends State<HabitEditForm> {
     icon: Icon(icon, size: 22),
     style: IconButton.styleFrom(
       foregroundColor: color,
-      backgroundColor: Colors.white.withValues(alpha: .05),
+      backgroundColor: context.colors.neutralInk.withValues(alpha: .05),
       minimumSize: const Size.square(42),
-      side: const BorderSide(color: habitPanelBorder),
+      side: BorderSide(color: habitPanelBorderFor(context)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
   );
 
   Widget _buildTitleField() => DecoratedBox(
-    decoration: habitPanelCard(),
+    decoration: habitPanelCard(context),
     child: TextField(
       controller: _titleController,
       enabled: !_busy,
       textCapitalization: TextCapitalization.sentences,
       textInputAction: TextInputAction.done,
-      cursorColor: habitPanelAccent,
-      style: const TextStyle(color: Colors.white, fontSize: 17),
+      cursorColor: habitPanelAccentFor(context),
+      style: TextStyle(color: context.colors.neutralInk, fontSize: 17),
       decoration: InputDecoration(
         hintText: context.l10n.habitTitle,
-        hintStyle: const TextStyle(color: Color(0xFFB9AAA5)),
+        hintStyle: TextStyle(
+          color: (context.colors.isDark
+              ? const Color(0xFFB9AAA5)
+              : context.colors.onSurfaceVariant),
+        ),
         filled: false,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: habitPanelAccent),
+          borderSide: BorderSide(color: habitPanelAccentFor(context)),
         ),
         disabledBorder: InputBorder.none,
         contentPadding: const EdgeInsets.symmetric(
@@ -359,7 +363,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
             trailing: TextButton.icon(
               onPressed: _busy ? null : _pickScheduledTime,
               style: TextButton.styleFrom(
-                foregroundColor: habitPanelLabel,
+                foregroundColor: habitPanelLabelFor(context),
                 textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 12),
               ),
               icon: const Icon(Icons.more_time, size: 18),
@@ -372,7 +376,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
         ),
         Container(
           padding: const EdgeInsets.all(7),
-          decoration: habitPanelCard(),
+          decoration: habitPanelCard(context),
           child: wide
               ? _optionRow(options)
               : Column(
@@ -405,7 +409,9 @@ class _HabitEditFormState extends State<HabitEditForm> {
       trailing: PopupMenuButton<Set<int>>(
         enabled: !_busy,
         tooltip: context.l10n.habitDaySchedule,
-        color: const Color(0xFF302828),
+        color: (context.colors.isDark
+            ? const Color(0xFF302828)
+            : context.colors.surfaceContainer),
         onSelected: (days) => setState(() => _days = days),
         itemBuilder: (context) => [
           for (final (label, days) in [
@@ -417,7 +423,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
               value: days,
               child: Text(
                 label,
-                style: const TextStyle(color: habitPanelLabel),
+                style: TextStyle(color: habitPanelLabelFor(context)),
               ),
             ),
         ],
@@ -430,10 +436,17 @@ class _HabitEditFormState extends State<HabitEditForm> {
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: habitPanelLabel, fontSize: 12),
+                  style: TextStyle(
+                    color: habitPanelLabelFor(context),
+                    fontSize: 12,
+                  ),
                 ),
               ),
-              const Icon(Icons.expand_more, size: 18, color: habitPanelLabel),
+              Icon(
+                Icons.expand_more,
+                size: 18,
+                color: habitPanelLabelFor(context),
+              ),
             ],
           ),
         ),
@@ -499,10 +512,16 @@ class _HabitEditFormState extends State<HabitEditForm> {
         onChanged: _busy
             ? null
             : (enabled) => setState(() => _reminderEnabled = enabled),
-        activeThumbColor: Colors.white,
-        activeTrackColor: const Color(0xFFDD713D),
-        inactiveThumbColor: habitPanelLabel,
-        inactiveTrackColor: const Color(0xFF322B2B),
+        activeThumbColor: context.colors.isDark ? Colors.white : null,
+        activeTrackColor: context.colors.isDark
+            ? (context.colors.usesOriginalDarkAccent
+                  ? const Color(0xFFDD713D)
+                  : context.colors.accentFill)
+            : null,
+        inactiveThumbColor: habitPanelLabelFor(context),
+        inactiveTrackColor: (context.colors.isDark
+            ? const Color(0xFF322B2B)
+            : context.colors.surfaceContainerHigh),
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     ),
@@ -573,7 +592,10 @@ class _HabitEditFormState extends State<HabitEditForm> {
                       color: habitColorFor(hex),
                       shape: BoxShape.circle,
                       border: _color == hex
-                          ? Border.all(color: Colors.white, width: 2)
+                          ? Border.all(
+                              color: context.colors.neutralInk,
+                              width: 2,
+                            )
                           : null,
                       boxShadow: _color == hex
                           ? [
@@ -587,7 +609,15 @@ class _HabitEditFormState extends State<HabitEditForm> {
                           : null,
                     ),
                     child: _color == hex
-                        ? const Icon(Icons.check, color: Colors.white, size: 22)
+                        ? Icon(
+                            Icons.check,
+                            color: context.colors.isDark
+                                ? Colors.white
+                                : context.colors.foregroundOn(
+                                    habitColorFor(hex),
+                                  ),
+                            size: 22,
+                          )
                         : null,
                   ),
                 ),
@@ -611,17 +641,21 @@ class _HabitEditFormState extends State<HabitEditForm> {
           elevation: 0,
           shadowColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
-          backgroundColor: _accentFill,
-          disabledBackgroundColor: const Color(0xFF2D2523),
-          foregroundColor: Colors.white,
-          disabledForegroundColor: Colors.white38,
+          backgroundColor: context.colors.habitAccentFill,
+          disabledBackgroundColor: (context.colors.isDark
+              ? const Color(0xFF2D2523)
+              : context.colors.surfaceContainerHigh),
+          foregroundColor: context.colors.onAccentFill,
+          disabledForegroundColor: context.colors.mutedInk(0x62),
           textStyle: const TextStyle(
             fontFamily: 'Inter',
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
           side: BorderSide(
-            color: enabled ? habitPanelAccent : habitPanelBorder,
+            color: enabled
+                ? habitPanelAccentFor(context)
+                : habitPanelBorderFor(context),
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -638,7 +672,7 @@ class _HabitEditFormState extends State<HabitEditForm> {
     Widget? trailing,
   }) => Container(
     padding: const EdgeInsets.fromLTRB(12, 9, 12, 12),
-    decoration: habitPanelCard(),
+    decoration: habitPanelCard(context),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -654,15 +688,15 @@ class _HabitEditFormState extends State<HabitEditForm> {
         constraints: const BoxConstraints(minHeight: 36),
         child: Row(
           children: [
-            Icon(icon, color: habitPanelLabel, size: 21),
+            Icon(icon, color: habitPanelLabelFor(context), size: 21),
             const SizedBox(width: 8),
             Flexible(
               fit: FlexFit.tight,
               flex: 3,
               child: Text(
                 title,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.colors.neutralInk,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -714,8 +748,10 @@ class _HabitOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = selected == true;
     final fill = active
-        ? (strong ? _accentFill : _selectedFill)
-        : Colors.white.withValues(alpha: .025);
+        ? (strong
+              ? context.colors.habitAccentFill
+              : context.colors.habitSelectedFill)
+        : context.colors.neutralInk.withValues(alpha: .025);
     final button = Semantics(
       selected: selected,
       child: OutlinedButton(
@@ -730,15 +766,19 @@ class _HabitOption extends StatelessWidget {
           backgroundColor: fill,
           disabledBackgroundColor: fill,
           foregroundColor: active && strong
-              ? Colors.white
+              ? context.colors.onAccentFill
               : active && label == null
-              ? habitPanelAccent
-              : habitPanelLabel,
-          disabledForegroundColor: Colors.white38,
+              ? habitPanelAccentFor(context)
+              : habitPanelLabelFor(context),
+          disabledForegroundColor: context.colors.mutedInk(0x62),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          side: BorderSide(color: active ? habitPanelAccent : habitPanelBorder),
+          side: BorderSide(
+            color: active
+                ? habitPanelAccentFor(context)
+                : habitPanelBorderFor(context),
+          ),
           textStyle: const TextStyle(
             fontFamily: 'Inter',
             fontSize: 12,

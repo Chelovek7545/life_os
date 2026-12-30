@@ -1,11 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:life_os/features/tasks/presentation/task_status_visuals.dart';
 import 'package:tasks_api/tasks_api.dart' show WorkLogsApi, Task, TaskStatus;
 import 'package:flutter/material.dart';
 import 'package:life_os/core/ui/month_calendar.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
-import 'package:life_os/core/theme/app_button_styles.dart';
 import 'package:life_os/core/ui/base_container.dart';
 import 'package:life_os/core/ui/app_dropdown_menu.dart';
 import 'package:life_os/core/ui/date_and_time_pick_button.dart';
@@ -417,8 +415,8 @@ class TaskFormContentState extends State<TaskFormContent> {
                   minLines: 3,
                   maxLines: 10,
                   decoration: InputDecoration(
-                    fillColor: AppColors.surface,
-                    hoverColor: AppColors.surfaceBright,
+                    fillColor: context.colors.surface,
+                    hoverColor: context.colors.surfaceBright,
                     labelText: l10n.taskDescription,
                     prefixIcon: const Icon(Icons.description),
                   ),
@@ -536,8 +534,8 @@ class TaskFormContentState extends State<TaskFormContent> {
                         children: [
                           Text(
                             l10n.taskStatus,
-                            style: AppTypography.codeLabel.copyWith(
-                              color: Colors.white,
+                            style: context.typography.codeLabel.copyWith(
+                              color: context.colors.neutralInk,
                             ),
                           ),
                           Flexible(
@@ -565,8 +563,8 @@ class TaskFormContentState extends State<TaskFormContent> {
                         children: [
                           Text(
                             l10n.projects,
-                            style: AppTypography.codeLabel.copyWith(
-                              color: Colors.white,
+                            style: context.typography.codeLabel.copyWith(
+                              color: context.colors.neutralInk,
                             ),
                           ),
                           Flexible(
@@ -586,13 +584,13 @@ class TaskFormContentState extends State<TaskFormContent> {
                                     DropdownMenuEntry<String?>(
                                       label: l10n.noProject,
                                       value: null,
-                                      style: AppButtonStyles.menuButtonStyle(),
+                                      style: context.buttons.menuButtonStyle(),
                                     ),
                                     if (projectsAsync != null)
                                       ...projectsAsync.map((project) {
                                         return DropdownMenuEntry<String?>(
-                                          style:
-                                              AppButtonStyles.menuButtonStyle(
+                                          style: context.buttons
+                                              .menuButtonStyle(
                                                 bgColor: parseHexColor(
                                                   project.color,
                                                 ),
@@ -636,8 +634,8 @@ class TaskFormContentState extends State<TaskFormContent> {
                           Expanded(
                             child: Text(
                               l10n.taskDueDate,
-                              style: AppTypography.codeLabel.copyWith(
-                                color: Colors.white,
+                              style: context.typography.codeLabel.copyWith(
+                                color: context.colors.neutralInk,
                               ),
                             ),
                           ),
@@ -645,10 +643,9 @@ class TaskFormContentState extends State<TaskFormContent> {
                             width: 160,
                             child: TextButton(
                               style: TextButton.styleFrom(
-                                backgroundColor: AppColors.primary.withValues(
-                                  alpha: 0.05,
-                                ),
-                                overlayColor: AppColors.primary,
+                                backgroundColor: context.colors.primary
+                                    .withValues(alpha: 0.05),
+                                overlayColor: context.colors.primary,
                               ),
                               onPressed: () async {
                                 final selected = await showDatePicker(
@@ -668,9 +665,10 @@ class TaskFormContentState extends State<TaskFormContent> {
                                     _dueDate == null
                                         ? l10n.choose
                                         : formatDate(_dueDate!),
-                                    style: AppTypography.codeLabel.copyWith(
-                                      color: AppColors.primary,
-                                    ),
+                                    style: context.typography.codeLabel
+                                        .copyWith(
+                                          color: context.colors.primary,
+                                        ),
                                   ),
                                   const Icon(Icons.calendar_today, size: 16),
                                   if (_dueDate != null)
@@ -681,7 +679,7 @@ class TaskFormContentState extends State<TaskFormContent> {
                                         child: Icon(
                                           Icons.close,
                                           size: 16,
-                                          color: AppColors.primary,
+                                          color: context.colors.primary,
                                         ),
                                       ),
                                     ),
@@ -726,9 +724,19 @@ class TaskFormContentState extends State<TaskFormContent> {
                       style: OutlinedButton.styleFrom(
                         alignment: AlignmentDirectional.centerStart,
                         padding: const EdgeInsets.all(AppSpacing.md),
-                        foregroundColor: const Color(0xFFFF8077),
-                        backgroundColor: const Color(0xFF2C1C1B),
-                        side: const BorderSide(color: Color(0xFF5F3331)),
+                        foregroundColor: (context.colors.isDark
+                            ? const Color(0xFFFF8077)
+                            : Theme.of(context).colorScheme.error),
+                        backgroundColor: (context.colors.isDark
+                            ? const Color(0xFF2C1C1B)
+                            : Theme.of(context).colorScheme.errorContainer),
+                        side: BorderSide(
+                          color: context.colors.isDark
+                              ? const Color(0xFF5F3331)
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.error.withValues(alpha: .3),
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppRadius.xl),
                         ),
@@ -767,16 +775,22 @@ class _QuickActionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? AppColors.primaryContainer : Colors.white70;
+    final color = isActive
+        ? context.colors.primaryContainer
+        : context.colors.mutedInk(0xB3);
     return GestureDetector(
       onTap: onPressed,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isActive ? AppColors.overdueGlow : AppColors.surfaceContainer,
+          color: isActive
+              ? context.colors.overdueGlow
+              : context.colors.surfaceContainer,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isActive ? AppColors.overdueGlow : AppColors.inputGlass,
+            color: isActive
+                ? context.colors.overdueGlow
+                : context.colors.inputGlass,
           ),
         ),
         child: Row(

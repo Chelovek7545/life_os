@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:life_os/core/utils/canvas_attachment_codec.dart';
 export 'package:life_os/core/utils/canvas_attachment_codec.dart';
 import 'dart:async';
@@ -6,8 +7,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:notes_api/notes_api.dart';
 
@@ -180,16 +179,16 @@ class InvalidCanvasData extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.insert_drive_file_outlined,
                 size: 28,
-                color: AppColors.onSurfaceVariant,
+                color: context.colors.onSurfaceVariant,
               ),
               const SizedBox(height: 8),
               Text(
                 context.l10n.invalidCanvasData,
                 textAlign: TextAlign.center,
-                style: AppTypography.bodySm,
+                style: context.typography.bodySm,
               ),
               if (path != null) ...[
                 const SizedBox(height: 8),
@@ -198,8 +197,8 @@ class InvalidCanvasData extends StatelessWidget {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.onSurfaceVariant,
+                  style: context.typography.bodySm.copyWith(
+                    color: context.colors.onSurfaceVariant,
                     fontSize: 11,
                   ),
                 ),
@@ -407,11 +406,11 @@ class _WorkbookPreviewState extends State<_WorkbookPreview> {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: header
-                ? AppColors.surfaceContainerHigh
-                : AppColors.surfaceContainerLow,
+                ? context.colors.surfaceContainerHigh
+                : context.colors.surfaceContainerLow,
             border: Border(
-              right: BorderSide(color: AppColors.borderGlass),
-              bottom: BorderSide(color: AppColors.borderGlass),
+              right: BorderSide(color: context.colors.borderGlass),
+              bottom: BorderSide(color: context.colors.borderGlass),
             ),
           ),
           child: Text(
@@ -421,7 +420,9 @@ class _WorkbookPreviewState extends State<_WorkbookPreview> {
             style: TextStyle(
               fontSize: 11,
               fontWeight: header ? FontWeight.w600 : FontWeight.w400,
-              color: header ? AppColors.onSurfaceVariant : AppColors.onSurface,
+              color: header
+                  ? context.colors.onSurfaceVariant
+                  : context.colors.onSurface,
             ),
           ),
         );
@@ -442,15 +443,15 @@ class _WorkbookPreviewState extends State<_WorkbookPreview> {
                         : null,
                     style: TextButton.styleFrom(
                       foregroundColor: sheet == name
-                          ? AppColors.primary
-                          : AppColors.onSurfaceVariant,
+                          ? context.colors.primary
+                          : context.colors.onSurfaceVariant,
                       disabledForegroundColor: sheet == name
-                          ? AppColors.primary
-                          : AppColors.onSurfaceVariant,
+                          ? context.colors.primary
+                          : context.colors.onSurfaceVariant,
                     ),
                     child: Text(
                       sheet,
-                      style: AppTypography.bodySm.copyWith(fontSize: 11),
+                      style: context.typography.bodySm.copyWith(fontSize: 11),
                     ),
                   ),
               ],
@@ -545,11 +546,11 @@ Future<void> showCanvasAttachment(
 }) => showDialog<void>(
   context: context,
   builder: (context) => Dialog(
-    backgroundColor: AppColors.surface,
+    backgroundColor: context.colors.surface,
     clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(24),
-      side: BorderSide(color: AppColors.borderGlass),
+      side: BorderSide(color: context.colors.borderGlass),
     ),
     child: SizedBox(
       width: 1000,

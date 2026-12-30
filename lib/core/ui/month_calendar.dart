@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 /// Monday-first month grid. Without builders it is a compact date picker.
@@ -66,10 +66,10 @@ class MonthCalendar extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       weekday.format(day).toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         letterSpacing: .8,
-                        color: Colors.white60,
+                        color: context.colors.mutedInk(0x99),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -98,19 +98,23 @@ class MonthCalendar extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     gradient: current
-                        ? const LinearGradient(
+                        ? LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              Color(0xFFFF7A27),
-                              AppColors.primaryContainer,
+                              (context.colors.usesOriginalDarkAccent
+                                  ? const Color(0xFFFF7A27)
+                                  : context.colors.accentFill),
+                              context.colors.accentFill,
                             ],
                           )
                         : null,
                     borderRadius: BorderRadius.circular(30),
                     border: selected
                         ? Border.all(
-                            color: current ? Colors.white : AppColors.primary,
+                            color: current
+                                ? context.colors.neutralInk
+                                : context.colors.primary,
                             width: 1.5,
                           )
                         : null,
@@ -123,12 +127,14 @@ class MonthCalendar extends StatelessWidget {
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: current
-                            ? Colors.black
+                            ? (context.colors.isDark
+                                  ? Colors.black
+                                  : context.colors.onAccentFill)
                             : selected
-                            ? AppColors.primary
+                            ? context.colors.primary
                             : outside
-                            ? Colors.white38
-                            : AppColors.onSurface,
+                            ? context.colors.mutedInk(0x62)
+                            : context.colors.onSurface,
                       ),
                     ),
                   ),
@@ -141,17 +147,26 @@ class MonthCalendar extends StatelessWidget {
                       borderRadius: radius,
                       side: BorderSide(
                         color: current
-                            ? AppColors.primaryContainer.withValues(alpha: .58)
-                            : AppColors.borderGlass,
+                            ? context.colors.primaryContainer.withValues(
+                                alpha: .58,
+                              )
+                            : context.colors.borderGlass,
                       ),
                     ),
                     color: current
-                        ? const Color(0xFF322017)
+                        ? (context.colors.usesOriginalDarkAccent
+                              ? const Color(0xFF322017)
+                              : Color.alphaBlend(
+                                  context.colors.primaryContainer.withValues(
+                                    alpha: .08,
+                                  ),
+                                  context.colors.surface,
+                                ))
                         : outside
                         ? Colors.transparent
                         : weekend
-                        ? AppColors.surfaceContainer
-                        : AppColors.surfaceContainerLow,
+                        ? context.colors.surfaceContainer
+                        : context.colors.surfaceContainerLow,
                     child: Semantics(
                       key: ValueKey(('month.day', day)),
                       button: true,

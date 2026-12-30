@@ -1,7 +1,7 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 // Windows Tooltip/OverlayPortal can orphan accessibility nodes inside ListView:
 // https://github.com/flutter/flutter/issues/182444
@@ -63,24 +63,24 @@ class _CalendarTaskHintState extends State<CalendarTaskHint> {
     );
     _entry = OverlayEntry(
       builder: (_) => Positioned(
-          left: left.toDouble(),
-          top: top.toDouble(),
+        left: left.toDouble(),
+        top: top.toDouble(),
         width: width,
         child: ExcludeSemantics(
           child: IgnorePointer(
             child: Material(
               elevation: 4,
               borderRadius: BorderRadius.circular(8),
-              color: AppColors.surfaceContainerHigh,
+              color: context.colors.surfaceContainerHigh,
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: Text(
                   widget.message,
                   maxLines: 5,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.onSurface,
+                    color: context.colors.onSurface,
                   ),
                 ),
               ),

@@ -1,7 +1,7 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
 import 'package:life_os/features/tasks/presentation/components/task_kanban_board.dart';
 import 'package:life_os/l10n/l10n.dart';
@@ -158,8 +158,8 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
   );
 
   // Keep the tree's separators and controls inside an untransformed viewport.
-  static const _scrollBehavior = AppScrollBehavior(
-    fadeColor: AppColors.surface,
+  AppScrollBehavior get _scrollBehavior => AppScrollBehavior(
+    fadeColor: context.colors.surface,
     stretchOverscroll: false,
   );
 
@@ -206,10 +206,10 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
         autofocus: true,
         child: Material(
           key: const ValueKey('projects.details'),
-          color: AppColors.surface,
+          color: context.colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: AppColors.borderGlass),
+            side: BorderSide(color: context.colors.borderGlass),
           ),
           clipBehavior: Clip.antiAlias,
           child: LayoutBuilder(
@@ -423,9 +423,9 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                   Material(
                     type: MaterialType.transparency,
                     child: ListTile(
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.folder_outlined,
-                        color: AppColors.primary,
+                        color: context.colors.primary,
                       ),
                       title: Text(p.name),
                       subtitle: _deadline(
@@ -524,10 +524,12 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                 height: 40,
                 child: Checkbox(
                   value: task.isCompleted,
-                  activeColor: AppColors.primary,
-                  checkColor: AppColors.surfaceDim,
+                  activeColor: context.colors.primary,
+                  checkColor: context.colors.surfaceDim,
                   side: BorderSide(
-                    color: AppColors.onSurfaceVariant.withValues(alpha: .65),
+                    color: context.colors.onSurfaceVariant.withValues(
+                      alpha: .65,
+                    ),
                     width: 1.5,
                   ),
                   onChanged: _saving.contains(task.id)
@@ -558,8 +560,8 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                                 ? FontWeight.w400
                                 : FontWeight.w500,
                             color: task.isCompleted
-                                ? AppColors.onSurface.withValues(alpha: .6)
-                                : AppColors.onSurface,
+                                ? context.colors.onSurface.withValues(alpha: .6)
+                                : context.colors.onSurface,
                             decoration: task.isCompleted
                                 ? TextDecoration.lineThrough
                                 : null,
@@ -569,9 +571,9 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                       if (subtitle != null)
                         Text(
                           subtitle,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.onSurfaceVariant,
+                            color: context.colors.onSurfaceVariant,
                           ),
                         ),
                       if (task.dueDate != null && !inlineDate)
@@ -592,17 +594,17 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceContainer,
+                    color: context.colors.surfaceContainer,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppColors.inputBorderGlass),
+                    border: Border.all(color: context.colors.inputBorderGlass),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.calendar_today_outlined,
                         size: 12,
-                        color: AppColors.onSurfaceVariant,
+                        color: context.colors.onSurfaceVariant,
                       ),
                       const SizedBox(width: 6),
                       _deadline(
@@ -684,9 +686,9 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
     height: size < 44 ? 40 : 44,
     padding: const EdgeInsets.all(2),
     decoration: BoxDecoration(
-      color: AppColors.surfaceContainer,
+      color: context.colors.surfaceContainer,
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.inputBorderGlass),
+      border: Border.all(color: context.colors.inputBorderGlass),
     ),
     child: Row(
       children: [
@@ -701,9 +703,9 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
               style: IconButton.styleFrom(
                 minimumSize: Size.zero,
                 padding: const EdgeInsets.all(4),
-                foregroundColor: AppColors.onSurfaceVariant,
+                foregroundColor: context.colors.onSurfaceVariant,
                 backgroundColor: _taskView == view
-                    ? AppColors.primary.withValues(alpha: .12)
+                    ? context.colors.primary.withValues(alpha: .12)
                     : Colors.transparent,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(9),
@@ -713,7 +715,7 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                 view == _TaskView.list
                     ? Icons.view_list_outlined
                     : Icons.view_kanban_outlined,
-                color: AppColors.primary,
+                color: context.colors.primary,
                 size: size < 44 ? 18 : 22,
               ),
               icon: Icon(
@@ -735,13 +737,13 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
         height: size < 44 ? 40 : 44,
         decoration: BoxDecoration(
           color: active
-              ? AppColors.primary.withValues(alpha: .08)
-              : AppColors.surfaceContainer,
+              ? context.colors.primary.withValues(alpha: .08)
+              : context.colors.surfaceContainer,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: active
-                ? AppColors.primary.withValues(alpha: .35)
-                : AppColors.inputBorderGlass,
+                ? context.colors.primary.withValues(alpha: .35)
+                : context.colors.inputBorderGlass,
           ),
         ),
         child: child,
@@ -753,8 +755,10 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       padding: const EdgeInsets.all(4),
       tooltip: context.l10n.projectFilters,
       icon: Badge(
-        backgroundColor: AppColors.primaryContainer,
-        textColor: AppColors.surfaceDim,
+        backgroundColor: context.colors.accentFill,
+        textColor: context.colors.isDark
+            ? context.colors.surfaceDim
+            : context.colors.onAccentFill,
         isLabelVisible: _filtered,
         label: Text(
           '${(_completion == _CompletionFilter.all ? 0 : 1) + (_deadlineFilter == _DeadlineFilter.all ? 0 : 1)}',
@@ -762,7 +766,7 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
         child: Icon(
           Icons.filter_alt_outlined,
           size: size < 44 ? 18 : 22,
-          color: _filtered ? AppColors.primary : AppColors.onSurface,
+          color: _filtered ? context.colors.primary : context.colors.onSurface,
         ),
       ),
       onSelected: _filter,
@@ -816,8 +820,8 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
         Icons.swap_vert_rounded,
         size: size < 44 ? 18 : 22,
         color: _sort == _ProjectSort.original
-            ? AppColors.onSurface
-            : AppColors.primary,
+            ? context.colors.onSurface
+            : context.colors.primary,
       ),
       onSelected: (value) => setState(() => _sort = value),
       itemBuilder: (_) => [
@@ -861,9 +865,9 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
       key: const ValueKey('projects.details.tabs'),
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: AppColors.surfaceGlass,
+        color: context.colors.surfaceGlass,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.inputBorderGlass),
+        border: Border.all(color: context.colors.inputBorderGlass),
       ),
       child: Row(
         children: [
@@ -874,24 +878,24 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                 height: 24,
                 color: _tab == index || _tab == index - 1
                     ? Colors.transparent
-                    : AppColors.inputBorderGlass,
+                    : context.colors.inputBorderGlass,
               ),
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
                   color: _tab == index
-                      ? AppColors.primaryContainer.withValues(alpha: .10)
+                      ? context.colors.primaryContainer.withValues(alpha: .10)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: _tab == index
-                        ? AppColors.primary.withValues(alpha: .18)
+                        ? context.colors.primary.withValues(alpha: .18)
                         : Colors.transparent,
                   ),
                   boxShadow: [
                     if (_tab == index)
                       BoxShadow(
-                        color: AppColors.primaryContainer.withValues(
+                        color: context.colors.primaryContainer.withValues(
                           alpha: .045,
                         ),
                         blurRadius: 16,
@@ -909,8 +913,8 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
                       vertical: compact ? 8 : 12,
                     ),
                     foregroundColor: _tab == index
-                        ? AppColors.onSurface
-                        : AppColors.onSurfaceVariant,
+                        ? context.colors.onSurface
+                        : context.colors.onSurfaceVariant,
                     textStyle: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: fontSize,
@@ -985,7 +989,9 @@ class _ProjectDetailsPanelState extends State<ProjectDetailsPanel> {
           : null,
       style: TextStyle(
         fontSize: 12,
-        color: overdue ? AppColors.primary : AppColors.onSurfaceVariant,
+        color: overdue
+            ? context.colors.primary
+            : context.colors.onSurfaceVariant,
       ),
     );
   }

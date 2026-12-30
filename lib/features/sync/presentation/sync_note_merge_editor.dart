@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,34 +10,30 @@ import 'sync_note_merge_draft.dart';
 
 export 'sync_note_merge_draft.dart';
 
-const _fg = SyncUi.text;
-const _muted = SyncUi.muted;
-const _panel = SyncUi.panel;
-const _editor = SyncUi.editor;
-const _headerSurface = SyncUi.surface;
-const _peach = SyncUi.peach;
-const _orange = SyncUi.orange;
-const _green = SyncUi.green;
-const _purple = SyncUi.purple;
-const _border = SyncUi.border;
+Color _muted(BuildContext context) => SyncUi.of(context).muted;
+
+Color _green(BuildContext context) => SyncUi.of(context).green;
+
+Color _border(BuildContext context) => SyncUi.of(context).border;
 
 final syncConflictScrollBehavior = SyncUi.scrollBehavior;
 
 TextStyle _body(
+  BuildContext context,
   double size, {
-  Color color = _fg,
+  Color? color,
   double height = 1.5,
   FontWeight? weight,
 }) => TextStyle(
   fontFamily: 'Inter',
   fontSize: size,
   height: height,
-  color: color,
+  color: color ?? context.colors.onSurface,
   fontWeight: weight ?? FontWeight.w400,
 );
 
-ButtonStyle _buttonStyle({bool primary = false}) =>
-    SyncUi.capsule(primary: primary);
+ButtonStyle _buttonStyle(BuildContext context, {bool primary = false}) =>
+    SyncUi.of(context).capsule(primary: primary);
 
 class SyncNoteMergeEditor extends StatefulWidget {
   const SyncNoteMergeEditor({
@@ -84,12 +81,15 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
       final reset = await showSyncDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          backgroundColor: _panel,
+          backgroundColor: context.colors.surface,
           title: Text(
             context.l10n.syncDiffDiscardTitle,
-            style: _body(18, weight: FontWeight.w600),
+            style: _body(context, 18, weight: FontWeight.w600),
           ),
-          content: Text(context.l10n.syncDiffDiscardBody, style: _body(14)),
+          content: Text(
+            context.l10n.syncDiffDiscardBody,
+            style: _body(context, 14),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -121,7 +121,11 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
       spans.add(
         TextSpan(
           text: text.substring(found, start),
-          style: const TextStyle(backgroundColor: Color(0x665B3A24)),
+          style: TextStyle(
+            backgroundColor: context.colors.isDark
+                ? const Color(0x665B3A24)
+                : context.colors.accentFill.withValues(alpha: .18),
+          ),
         ),
       );
       found = lower.indexOf(_query, start);
@@ -145,13 +149,18 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFF2C1C15),
+              color: (context.colors.isDark
+                  ? const Color(0xFF2C1C15)
+                  : Color.alphaBlend(
+                      context.colors.primaryContainer.withValues(alpha: .09),
+                      context.colors.surface,
+                    )),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const SyncDiffIcon(
+            child: SyncDiffIcon(
               Icons.sync_rounded,
               size: 23,
-              color: _peach,
+              color: context.colors.primary,
             ),
           ),
         Expanded(
@@ -162,6 +171,7 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
               Text(
                 context.l10n.syncDiffTitle,
                 style: _body(
+                  context,
                   compact ? 20 : 24,
                   height: 1.2,
                   weight: FontWeight.w600,
@@ -169,7 +179,7 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
               ),
               Text(
                 '${context.l10n.syncNotes} / ${widget.fileName ?? ''}',
-                style: _body(13, color: _muted),
+                style: _body(context, 13, color: _muted(context)),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -182,10 +192,10 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
           onPressed: widget.onClose,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-          icon: const SyncDiffIcon(
+          icon: SyncDiffIcon(
             Icons.close_rounded,
             size: 16,
-            color: _muted,
+            color: _muted(context),
           ),
         ),
       ],
@@ -197,7 +207,7 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
       for (final (source, name) in widget.sources.indexed)
         TextButton.icon(
           key: ValueKey('merge-all-$source'),
-          style: _buttonStyle(),
+          style: _buttonStyle(context),
           onPressed: widget.enabled
               ? () => _change(() => _draft.acceptAll(source))
               : null,
@@ -217,9 +227,9 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
         ),
       TextButton.icon(
         key: const ValueKey('merge-conflicts-filter'),
-        style: _buttonStyle().copyWith(
+        style: _buttonStyle(context).copyWith(
           foregroundColor: WidgetStatePropertyAll(
-            _onlyConflicts ? _peach : _fg,
+            _onlyConflicts ? context.colors.primary : context.colors.onSurface,
           ),
         ),
         onPressed: () => setState(() => _onlyConflicts = !_onlyConflicts),
@@ -234,18 +244,24 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
         key: const ValueKey('merge-search'),
         controller: _search,
         onChanged: (_) => setState(() {}),
-        style: _body(12),
+        style: _body(context, 12),
         decoration: InputDecoration(
           hintText: context.l10n.syncDiffSearch,
-          hintStyle: _body(12, color: const Color(0xFF77716E)),
-          prefixIcon: const SyncDiffIcon(
+          hintStyle: _body(
+            context,
+            12,
+            color: (context.colors.isDark
+                ? const Color(0xFF77716E)
+                : context.colors.onSurfaceVariant),
+          ),
+          prefixIcon: SyncDiffIcon(
             Icons.search_rounded,
             size: 15,
-            color: _muted,
+            color: _muted(context),
           ),
           prefixIconConstraints: const BoxConstraints(minWidth: 34),
           filled: true,
-          fillColor: const Color(0x05FFFFFF),
+          fillColor: context.colors.neutralInk.withAlpha(0x05),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 10,
@@ -253,15 +269,15 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: _border),
+            borderSide: BorderSide(color: _border(context)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: _border),
+            borderSide: BorderSide(color: _border(context)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: _orange),
+            borderSide: BorderSide(color: context.colors.primaryContainer),
           ),
         ),
       ),
@@ -271,10 +287,10 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
         _draft.unresolvedCount,
         _draft.conflicts.length,
       ),
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'JetBrainsMono',
         fontSize: 12,
-        color: _peach,
+        color: context.colors.primary,
       ),
     );
     return LayoutBuilder(
@@ -312,47 +328,70 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
   ) {
     if (!row.changed) {
       return (
-        background: _editor,
+        background: context.colors.surfaceContainerLow,
         stripe: Colors.transparent,
-        text: _fg,
+        text: context.colors.onSurface,
         mark: null,
       );
     }
     if (_draft.isUnresolved(row)) {
       return (
-        background: const Color(0xFF2B201A),
+        background: (context.colors.isDark
+            ? const Color(0xFF2B201A)
+            : Color.alphaBlend(
+                context.colors.primaryContainer.withValues(alpha: .09),
+                context.colors.surface,
+              )),
         stripe: const Color(0xFFA85E38),
-        text: _fg,
+        text: context.colors.onSurface,
         mark: null,
       );
     }
     final choice = _draft.choices[row.id];
     if (choice == null) {
       return (
-        background: const Color(0xFF211C29),
+        background: (context.colors.isDark
+            ? const Color(0xFF211C29)
+            : Color.alphaBlend(
+                context.colors.secondary.withValues(alpha: .09),
+                context.colors.surface,
+              )),
         stripe: const Color(0xFF7F649A),
-        text: _fg,
+        text: context.colors.onSurface,
         mark: Icons.merge_type_rounded,
       );
     }
     return choice == source
         ? (
-            background: const Color(0xFF19291F),
+            background: (context.colors.isDark
+                ? const Color(0xFF19291F)
+                : Color.alphaBlend(
+                    SyncUi.of(context).green.withValues(alpha: .09),
+                    context.colors.surface,
+                  )),
             stripe: const Color(0xFF70977C),
-            text: _fg,
+            text: context.colors.onSurface,
             mark: Icons.check_rounded,
           )
         : (
-            background: const Color(0xFF201A17),
+            background: (context.colors.isDark
+                ? const Color(0xFF201A17)
+                : Color.alphaBlend(
+                    context.colors.onSurfaceVariant.withValues(alpha: .09),
+                    context.colors.surface,
+                  )),
             stripe: const Color(0xFF574033),
-            text: const Color(0xFFA89B94),
+            text: (context.colors.isDark
+                ? const Color(0xFFA89B94)
+                : context.colors.onSurfaceVariant),
             mark: null,
           );
   }
 
   TextStyle _lineStyle(String? text, bool compact, Color color) => _body(
+    context,
     compact ? 12 : 14,
-    color: text?.startsWith('#') == true ? _peach : color,
+    color: text?.startsWith('#') == true ? context.colors.primary : color,
     height: compact ? 1.5 : 22 / 14,
     weight: text?.startsWith('#') == true ? FontWeight.w600 : FontWeight.w400,
   );
@@ -378,7 +417,7 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
         final painter = TextPainter(
           text: TextSpan(
             text: text.replaceFirst(RegExp(r'\r?\n$'), ''),
-            style: _lineStyle(text, compact, _fg),
+            style: _lineStyle(text, compact, context.colors.onSurface),
           ),
           textDirection: direction,
           textScaler: scaler,
@@ -413,9 +452,16 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                 fontFamily: 'JetBrainsMono',
                 fontSize: compact ? 10 : 12,
                 height: compact ? 1.8 : 22 / 12,
-                color: appearance.background == const Color(0xFF19291F)
-                    ? const Color(0xFF83A78D)
-                    : const Color(0xFF8E827D),
+                color:
+                    appearance.background ==
+                        (context.colors.isDark
+                            ? const Color(0xFF19291F)
+                            : Color.alphaBlend(
+                                SyncUi.of(context).green.withValues(alpha: .09),
+                                context.colors.surface,
+                              ))
+                    ? context.colors.readableAccent(const Color(0xFF83A78D))
+                    : context.colors.readableAccent(const Color(0xFF8E827D)),
               ),
             ),
           ),
@@ -434,7 +480,9 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                 : SyncDiffIcon(
                     appearance.mark!,
                     size: compact ? 12 : 14,
-                    color: _draft.choices[row.id] == null ? _purple : _green,
+                    color: _draft.choices[row.id] == null
+                        ? context.colors.secondary
+                        : _green(context),
                   ),
           ),
         ],
@@ -449,10 +497,10 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
     final merged = hasChoice && _draft.choices[row.id] == null;
     final source = _draft.choices[row.id];
     final color = pending
-        ? _peach
+        ? context.colors.primary
         : merged
-        ? _purple
-        : _green;
+        ? context.colors.secondary
+        : _green(context);
     final icon = pending
         ? Icons.error_outline_rounded
         : merged
@@ -487,10 +535,27 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(7),
                 color: pending
-                    ? const Color(0xFF352219)
+                    ? (context.colors.isDark
+                          ? const Color(0xFF352219)
+                          : Color.alphaBlend(
+                              context.colors.primaryContainer.withValues(
+                                alpha: .09,
+                              ),
+                              context.colors.surface,
+                            ))
                     : merged
-                    ? const Color(0xFF31253C)
-                    : const Color(0xFF24372A),
+                    ? (context.colors.isDark
+                          ? const Color(0xFF31253C)
+                          : Color.alphaBlend(
+                              context.colors.secondary.withValues(alpha: .09),
+                              context.colors.surface,
+                            ))
+                    : (context.colors.isDark
+                          ? const Color(0xFF24372A)
+                          : Color.alphaBlend(
+                              SyncUi.of(context).green.withValues(alpha: .09),
+                              context.colors.surface,
+                            )),
                 border: Border.all(
                   color: pending
                       ? const Color(0x40FF5C00)
@@ -503,13 +568,14 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                     blurRadius: 12,
                     spreadRadius: 0,
                     offset: Offset.zero,
-                    color: (pending ? _orange : color).withValues(
-                      alpha: pending
-                          ? .125
-                          : merged
-                          ? .13
-                          : .145,
-                    ),
+                    color: (pending ? context.colors.primaryContainer : color)
+                        .withValues(
+                          alpha: pending
+                              ? .125
+                              : merged
+                              ? .13
+                              : .145,
+                        ),
                   ),
                 ],
               ),
@@ -554,7 +620,7 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                 ? Icons.laptop_windows_outlined
                 : Icons.smartphone_outlined,
             size: 20,
-            color: _muted,
+            color: _muted(context),
           ),
         Expanded(
           child: Column(
@@ -564,11 +630,19 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                 (widget.localSources?[source] ?? source == 0)
                     ? context.l10n.syncLocalVersion
                     : context.l10n.syncRemoteVersion,
-                style: _body(compact ? 13 : 14, weight: FontWeight.w600),
+                style: _body(
+                  context,
+                  compact ? 13 : 14,
+                  weight: FontWeight.w600,
+                ),
               ),
               Text(
                 widget.sources[source],
-                style: _body(compact ? 10 : 11, color: _muted),
+                style: _body(
+                  context,
+                  compact ? 10 : 11,
+                  color: _muted(context),
+                ),
               ),
             ],
           ),
@@ -603,8 +677,8 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
       final content = Container(
         width: documentWidth,
         decoration: BoxDecoration(
-          color: _editor,
-          border: Border.all(color: _border),
+          color: context.colors.surfaceContainerLow,
+          border: Border.all(color: _border(context)),
           borderRadius: BorderRadius.circular(16),
         ),
         clipBehavior: Clip.antiAlias,
@@ -612,9 +686,9 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              decoration: const BoxDecoration(
-                color: _headerSurface,
-                border: Border(bottom: BorderSide(color: _border)),
+              decoration: BoxDecoration(
+                color: context.colors.surfaceContainer,
+                border: Border(bottom: BorderSide(color: _border(context))),
               ),
               child: IntrinsicHeight(
                 child: Row(
@@ -624,16 +698,20 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                       if (source > 0)
                         Container(
                           width: gutter,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF100F0F),
+                          decoration: BoxDecoration(
+                            color: (context.colors.isDark
+                                ? const Color(0xFF100F0F)
+                                : context.colors.surfaceDim),
                             border: Border.symmetric(
-                              vertical: BorderSide(color: _border),
+                              vertical: BorderSide(color: _border(context)),
                             ),
                           ),
-                          child: const SyncDiffIcon(
+                          child: SyncDiffIcon(
                             Icons.vertical_split_outlined,
                             size: 15,
-                            color: Color(0xFF736C68),
+                            color: (context.colors.isDark
+                                ? const Color(0xFF736C68)
+                                : context.colors.onSurfaceVariant),
                           ),
                         ),
                       Expanded(child: _fileHeader(source, compact)),
@@ -651,10 +729,12 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                         if (source > 0)
                           Container(
                             width: gutter,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF100F0F),
+                            decoration: BoxDecoration(
+                              color: (context.colors.isDark
+                                  ? const Color(0xFF100F0F)
+                                  : context.colors.surfaceDim),
                               border: Border.symmetric(
-                                vertical: BorderSide(color: _border),
+                                vertical: BorderSide(color: _border(context)),
                               ),
                             ),
                           ),
@@ -671,7 +751,7 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                           child: Center(
                             child: Text(
                               context.l10n.syncDiffNoResults,
-                              style: _body(13, color: _muted),
+                              style: _body(context, 13, color: _muted(context)),
                             ),
                           ),
                         )
@@ -749,8 +829,8 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
     );
     return Container(
       decoration: BoxDecoration(
-        color: _editor,
-        border: Border.all(color: _border),
+        color: context.colors.surfaceContainerLow,
+        border: Border.all(color: _border(context)),
         borderRadius: BorderRadius.circular(16),
       ),
       clipBehavior: Clip.antiAlias,
@@ -762,17 +842,17 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
               horizontal: compact ? 10 : 14,
               vertical: compact ? 8 : 10,
             ),
-            decoration: const BoxDecoration(
-              color: _headerSurface,
-              border: Border(bottom: BorderSide(color: _border)),
+            decoration: BoxDecoration(
+              color: context.colors.surfaceContainer,
+              border: Border(bottom: BorderSide(color: _border(context))),
             ),
             child: Row(
               spacing: 8,
               children: [
-                const SyncDiffIcon(
+                SyncDiffIcon(
                   Icons.description_outlined,
                   size: 15,
-                  color: _muted,
+                  color: _muted(context),
                 ),
                 Expanded(
                   child: Wrap(
@@ -781,11 +861,11 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                     children: [
                       Text(
                         context.l10n.syncMergeResult,
-                        style: _body(14, weight: FontWeight.w600),
+                        style: _body(context, 14, weight: FontWeight.w600),
                       ),
                       Text(
                         '· ${context.l10n.syncMergeLineCount(lines.length)}',
-                        style: _body(11, color: _muted),
+                        style: _body(context, 11, color: _muted(context)),
                       ),
                     ],
                   ),
@@ -799,10 +879,10 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                     height: 32,
                   ),
                   onPressed: widget.enabled && _draft.canApply ? _edit : null,
-                  icon: const SyncDiffIcon(
+                  icon: SyncDiffIcon(
                     Icons.edit_outlined,
                     size: 15,
-                    color: _muted,
+                    color: _muted(context),
                   ),
                 ),
               ],
@@ -831,11 +911,13 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                           child: Text(
                             '${index + 1}',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'JetBrainsMono',
                               fontSize: 12,
                               height: 22 / 12,
-                              color: Color(0xFF736C68),
+                              color: (context.colors.isDark
+                                  ? const Color(0xFF736C68)
+                                  : context.colors.onSurfaceVariant),
                             ),
                           ),
                         ),
@@ -845,6 +927,7 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                             child: _text(
                               lines[index].text,
                               _body(
+                                context,
                                 compact ? 12 : 13,
                                 height: compact ? 19 / 12 : 22 / 13,
                               ),
@@ -854,10 +937,10 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                         SizedBox(
                           width: compact ? 32 : 44,
                           child: origin == 'merge'
-                              ? const SyncDiffIcon(
+                              ? SyncDiffIcon(
                                   Icons.merge_type_rounded,
                                   size: 14,
-                                  color: _purple,
+                                  color: context.colors.secondary,
                                 )
                               : Text(
                                   origin == 'pending' ? '…' : origin ?? '',
@@ -866,8 +949,8 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                                     fontFamily: 'JetBrainsMono',
                                     fontSize: 11,
                                     color: origin == 'pending'
-                                        ? _peach
-                                        : _green,
+                                        ? context.colors.primary
+                                        : _green(context),
                                   ),
                                 ),
                         ),
@@ -911,31 +994,35 @@ class _SyncNoteMergeEditorState extends State<SyncNoteMergeEditor> {
                       child: Row(
                         spacing: 6,
                         children: [
-                          const SyncDiffIcon(
+                          SyncDiffIcon(
                             Icons.mouse_outlined,
                             size: 13,
-                            color: _muted,
+                            color: _muted(context),
                           ),
                           Expanded(
                             child: Text(
                               context.l10n.syncDiffClickHint,
-                              style: _body(compact ? 10 : 11, color: _muted),
+                              style: _body(
+                                context,
+                                compact ? 10 : 11,
+                                color: _muted(context),
+                              ),
                             ),
                           ),
-                          const SyncDiffIcon(
+                          SyncDiffIcon(
                             Icons.arrow_back_rounded,
                             size: 13,
-                            color: _muted,
+                            color: _muted(context),
                           ),
-                          const SyncDiffIcon(
+                          SyncDiffIcon(
                             Icons.arrow_forward_rounded,
                             size: 13,
-                            color: _muted,
+                            color: _muted(context),
                           ),
-                          const SyncDiffIcon(
+                          SyncDiffIcon(
                             Icons.merge_type_rounded,
                             size: 13,
-                            color: _muted,
+                            color: _muted(context),
                           ),
                         ],
                       ),
@@ -971,10 +1058,10 @@ class _NoteResultDialogState extends State<_NoteResultDialog> {
   Widget build(BuildContext context) => ScrollConfiguration(
     behavior: syncConflictScrollBehavior,
     child: AlertDialog(
-      backgroundColor: _panel,
+      backgroundColor: context.colors.surface,
       title: Text(
         context.l10n.syncMergeEditResult,
-        style: _body(18, weight: FontWeight.w600),
+        style: _body(context, 18, weight: FontWeight.w600),
       ),
       content: SizedBox(
         width: 620,
@@ -984,7 +1071,7 @@ class _NoteResultDialogState extends State<_NoteResultDialog> {
           minLines: 8,
           maxLines: 20,
           scrollPhysics: const ClampingScrollPhysics(),
-          style: _body(14),
+          style: _body(context, 14),
           decoration: const InputDecoration(border: OutlineInputBorder()),
         ),
       ),
@@ -1025,7 +1112,7 @@ class SyncNoteMergeFooter extends StatelessWidget {
           SyncDiffIcon(
             draft.canApply ? Icons.check_rounded : Icons.error_outline_rounded,
             size: 14,
-            color: draft.canApply ? _green : _peach,
+            color: draft.canApply ? _green(context) : context.colors.primary,
           ),
           Flexible(
             child: Text(
@@ -1035,7 +1122,7 @@ class SyncNoteMergeFooter extends StatelessWidget {
                       draft.conflicts.length - draft.unresolvedCount,
                       draft.conflicts.length,
                     ),
-              style: _body(12, color: _muted),
+              style: _body(context, 12, color: _muted(context)),
             ),
           ),
         ],
@@ -1049,8 +1136,8 @@ class SyncNoteMergeFooter extends StatelessWidget {
           TextButton(
             onPressed: enabled ? onCancel : null,
             style: TextButton.styleFrom(
-              foregroundColor: _muted,
-              textStyle: _body(12),
+              foregroundColor: _muted(context),
+              textStyle: _body(context, 12),
               minimumSize: const Size(0, 34),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1059,7 +1146,7 @@ class SyncNoteMergeFooter extends StatelessWidget {
           ),
           TextButton(
             key: const ValueKey('merge-save-draft'),
-            style: _buttonStyle(),
+            style: _buttonStyle(context),
             onPressed: enabled ? onDraft : null,
             child: Text(context.l10n.syncDiffDraft),
           ),
@@ -1072,7 +1159,7 @@ class SyncNoteMergeFooter extends StatelessWidget {
             ),
             child: TextButton.icon(
               key: const ValueKey('merge-apply'),
-              style: _buttonStyle(primary: true),
+              style: _buttonStyle(context, primary: true),
               onPressed: enabled && draft.canApply ? onApply : null,
               icon: const SyncDiffIcon(Icons.check_rounded, size: 14),
               label: Text(context.l10n.syncDiffApply),
@@ -1085,9 +1172,11 @@ class SyncNoteMergeFooter extends StatelessWidget {
           horizontal: constraints.maxWidth < 680 ? 12 : 24,
           vertical: 13,
         ),
-        decoration: const BoxDecoration(
-          color: Color(0xE61C1A1A),
-          border: Border(top: BorderSide(color: _border)),
+        decoration: BoxDecoration(
+          color: (context.colors.isDark
+              ? const Color(0xE61C1A1A)
+              : context.colors.surfaceContainerLow),
+          border: Border(top: BorderSide(color: _border(context))),
         ),
         child: constraints.maxWidth < 680
             ? Column(

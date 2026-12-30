@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
@@ -253,7 +254,7 @@ class _SyncSettingsPanelState extends State<SyncSettingsPanel> {
                       if (revision.entityType == 'workLog')
                         DropdownButtonFormField<String>(
                           initialValue: taskId,
-                          dropdownColor: SyncUi.surface,
+                          dropdownColor: context.colors.surfaceContainer,
                           borderRadius: BorderRadius.circular(12),
                           isExpanded: true,
                           decoration: InputDecoration(
@@ -689,10 +690,10 @@ class _SettingsSurface extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => Material(
-    color: SyncUi.surface,
+    color: context.colors.surfaceContainer,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
-      side: const BorderSide(color: SyncUi.border),
+      side: BorderSide(color: SyncUi.of(context).border),
     ),
     clipBehavior: Clip.antiAlias,
     child: Padding(padding: const EdgeInsets.all(16), child: child),

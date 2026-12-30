@@ -1,8 +1,8 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tasks_api/tasks_api.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 import 'package:life_os/core/ui/task_card.dart';
 import 'package:life_os/core/ui/task_drag.dart';
@@ -64,16 +64,19 @@ class TaskKanbanBoard extends StatelessWidget {
                           .where((item) => item.task.status == status)
                           .toList();
                       final columnColor = candidates.isEmpty
-                          ? AppColors.surfaceContainerLow
-                          : taskDropFill(AppColors.surfaceContainerLow);
+                          ? context.colors.surfaceContainerLow
+                          : taskDropFill(
+                              context,
+                              context.colors.surfaceContainerLow,
+                            );
                       return DecoratedBox(
                         decoration: BoxDecoration(
                           color: columnColor,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: candidates.isEmpty
-                                ? AppColors.borderGlass
-                                : AppColors.primary,
+                                ? context.colors.borderGlass
+                                : context.colors.primary,
                           ),
                         ),
                         child: ClipRRect(
@@ -134,7 +137,7 @@ class TaskKanbanBoard extends StatelessWidget {
                                           ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: AppColors.primary
+                                              color: context.colors.primary
                                                   .withValues(alpha: .18),
                                               blurRadius: 14,
                                               spreadRadius: 1,
@@ -149,7 +152,7 @@ class TaskKanbanBoard extends StatelessWidget {
                                               AppRadius.lg,
                                             ),
                                             border: Border.all(
-                                              color: AppColors.primary
+                                              color: context.colors.primary
                                                   .withValues(alpha: .85),
                                               width: 1.2,
                                             ),

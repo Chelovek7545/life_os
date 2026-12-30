@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/header_glass.dart';
 
 class DateTimelineCard extends StatelessWidget {
@@ -30,18 +30,23 @@ class DateTimelineCard extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           width: 64,
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainer.withValues(alpha: .76),
+            color: context.colors.surfaceContainer.withValues(alpha: .76),
             border: Border.all(
               color: isToday
-                  ? AppColors.primaryContainer
-                  : AppColors.borderGlass,
+                  ? context.colors.primaryContainer
+                  : context.colors.borderGlass,
             ),
             borderRadius: BorderRadius.circular(16),
             gradient: isSelected
-                ? const LinearGradient(
+                ? LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0xFFFF7A27), AppColors.primaryContainer],
+                    colors: [
+                      context.colors.isDark
+                          ? context.colors.primary
+                          : context.colors.accentFill,
+                      context.colors.accentFill,
+                    ],
                   )
                 : null,
           ),
@@ -54,7 +59,13 @@ class DateTimelineCard extends StatelessWidget {
                 Text(
                   weekday,
                   style: TextStyle(
-                    color: isSelected ? Colors.black87 : Colors.white60,
+                    color: isSelected
+                        ? (context.colors.isDark
+                              ? Colors.black87
+                              : context.colors.onAccentFill)
+                        : (context.colors.isDark
+                              ? context.colors.mutedInk(0x99)
+                              : context.colors.onSurfaceVariant),
                     fontWeight: FontWeight.w600,
                     fontSize: 11,
                     letterSpacing: .8,
@@ -64,7 +75,11 @@ class DateTimelineCard extends StatelessWidget {
                 Text(
                   day,
                   style: TextStyle(
-                    color: isSelected ? Colors.black : AppColors.onSurface,
+                    color: isSelected
+                        ? (context.colors.isDark
+                              ? Colors.black
+                              : context.colors.onAccentFill)
+                        : context.colors.onSurface,
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                   ),

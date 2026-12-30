@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 
 class PillSwitcher extends StatefulWidget {
@@ -54,9 +54,9 @@ class _PillSwitcherState extends State<PillSwitcher> {
     return Container(
       padding: EdgeInsets.all(widget.outerPadding ?? AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
+        color: context.colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: AppColors.borderGlass),
+        border: Border.all(color: context.colors.borderGlass),
       ),
       child: Row(
         //mainAxisSize: MainAxisSize.max,
@@ -77,8 +77,8 @@ class _PillSwitcherState extends State<PillSwitcher> {
                     color: isSelected
                         ? widget.colors != null
                               ? widget.colors![index]
-                              : AppColors.primaryContainer
-                        : AppColors.surfaceContainerLow,
+                              : context.colors.primaryContainer
+                        : context.colors.surfaceContainerLow,
                     borderRadius: radiusForIndex(
                       index,
                       Radius.circular(AppRadius.md),
@@ -89,7 +89,7 @@ class _PillSwitcherState extends State<PillSwitcher> {
                     border: Border.all(
                       color: isSelected
                           ? Colors.transparent
-                          : AppColors.inputGlass,
+                          : context.colors.inputGlass,
                     ),
                   ),
                   child: Center(child: child),

@@ -1,10 +1,10 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 import 'graph_theme.dart';
 
-const canvasToolInk = AppColors.onSurfaceVariant;
+const canvasToolInk = Color(0xFFE5BEB2);
 
 class CanvasToolSurface extends StatelessWidget {
   const CanvasToolSurface({
@@ -17,7 +17,7 @@ class CanvasToolSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AppGraphThemes.dark;
+    final theme = AppGraphThemes.of(context);
     final radius = BorderRadius.circular(100);
     final side = BorderSide(color: theme.border);
     return DecoratedBox(
@@ -68,28 +68,32 @@ class CanvasBreadcrumb extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.account_tree_outlined,
                   size: 18,
-                  color: canvasToolInk,
+                  color: context.colors.onSurfaceVariant,
                 ),
                 if (!compact) ...[
                   const SizedBox(width: 8),
                   Text(
                     context.l10n.graphSettings,
-                    style: const TextStyle(color: canvasToolInk),
+                    style: TextStyle(color: context.colors.onSurfaceVariant),
                   ),
                 ],
                 const SizedBox(width: 6),
-                const Icon(Icons.chevron_right, size: 17, color: canvasToolInk),
+                Icon(
+                  Icons.chevron_right,
+                  size: 17,
+                  color: context.colors.onSurfaceVariant,
+                ),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: canvasToolInk,
+                    style: TextStyle(
+                      color: context.colors.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

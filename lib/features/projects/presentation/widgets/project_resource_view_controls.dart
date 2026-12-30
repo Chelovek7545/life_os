@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 enum ProjectResourceSort { updated, name, type }
@@ -51,22 +51,24 @@ class ProjectResourceViewControls extends StatelessWidget {
         ProjectResourceSort.type => context.l10n.resourceSortType,
       };
 
-  Widget _square(Widget child, {bool active = false}) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: active
-          ? AppColors.primary.withValues(alpha: .10)
-          : AppColors.surfaceContainer,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(
+  Widget _square(Widget child, {bool active = false}) => Builder(
+    builder: (context) => Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
         color: active
-            ? AppColors.primary.withValues(alpha: .24)
-            : AppColors.inputBorderGlass,
+            ? context.colors.primary.withValues(alpha: .10)
+            : context.colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: active
+              ? context.colors.primary.withValues(alpha: .24)
+              : context.colors.inputBorderGlass,
+        ),
       ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
     ),
-    clipBehavior: Clip.antiAlias,
-    child: child,
   );
 
   @override
@@ -80,11 +82,11 @@ class ProjectResourceViewControls extends StatelessWidget {
             key: const ValueKey('resources.view.sort'),
             tooltip: context.l10n.resourceSort,
             onSelected: controller.setSort,
-            color: AppColors.surfaceContainer,
+            color: context.colors.surfaceContainer,
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: AppColors.borderGlass),
+              side: BorderSide(color: context.colors.borderGlass),
             ),
             itemBuilder: (_) => [
               for (final sort in ProjectResourceSort.values)
@@ -106,8 +108,8 @@ class ProjectResourceViewControls extends StatelessWidget {
                                 },
                           size: 18,
                           color: controller.sort == sort
-                              ? AppColors.primary
-                              : AppColors.onSurfaceVariant,
+                              ? context.colors.primary
+                              : context.colors.onSurfaceVariant,
                         ),
                         const SizedBox(width: 12),
                         Flexible(
@@ -127,8 +129,8 @@ class ProjectResourceViewControls extends StatelessWidget {
               Icons.sort,
               size: 20,
               color: controller.sort == ProjectResourceSort.updated
-                  ? AppColors.onSurfaceVariant
-                  : AppColors.primary,
+                  ? context.colors.onSurfaceVariant
+                  : context.colors.primary,
             ),
           ),
           active: controller.sort != ProjectResourceSort.updated,
@@ -148,7 +150,7 @@ class ProjectResourceViewControls extends StatelessWidget {
                   ? Icons.grid_view_outlined
                   : Icons.format_list_bulleted,
               size: 20,
-              color: AppColors.onSurfaceVariant,
+              color: context.colors.onSurfaceVariant,
             ),
           ),
         ),

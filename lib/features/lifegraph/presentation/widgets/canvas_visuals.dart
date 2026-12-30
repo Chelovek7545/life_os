@@ -1,3 +1,5 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,12 +7,16 @@ import 'package:life_os/l10n/l10n.dart';
 import 'package:graph_api/graph_api.dart';
 import 'package:lifegraph_plugin/canvas_board.dart';
 
-import 'package:life_os/core/theme/app_colors.dart';
 import 'graph_theme.dart';
 
 const canvasIcon = Icons.space_dashboard_outlined;
 const canvasStroke = Color(0x26FFFFFF);
 const canvasMuted = Color(0xFFB8ADAC);
+
+Color canvasStrokeFor(BuildContext context) =>
+    context.colors.isDark ? canvasStroke : context.colors.borderGlass;
+Color canvasMutedFor(BuildContext context) =>
+    context.colors.isDark ? canvasMuted : context.colors.onSurfaceVariant;
 
 String canvasKindLabel(BuildContext context, String kind) => switch (kind) {
   'sphere' => context.l10n.graphSphere,
@@ -30,14 +36,17 @@ IconData canvasKindIcon(String kind) => switch (kind) {
   _ => canvasIcon,
 };
 
-Color canvasKindColor(String kind) => switch (kind) {
-  'sphere' => const Color(0xFFFF9753),
-  'goal' => AppGraphThemes.dark.accentFor(1),
-  'project' => AppGraphThemes.dark.accentFor(2),
-  'task' || 'subTask' => AppGraphThemes.dark.accentFor(3),
-  'note' => const Color(0xFFE6BD78),
-  _ => canvasMuted,
-};
+Color canvasKindColor(String kind, [AppPalette? palette]) {
+  final color = switch (kind) {
+    'sphere' => const Color(0xFFFF9753),
+    'goal' => AppGraphThemes.dark.accentFor(1),
+    'project' => AppGraphThemes.dark.accentFor(2),
+    'task' || 'subTask' => AppGraphThemes.dark.accentFor(3),
+    'note' => const Color(0xFFE6BD78),
+    _ => canvasMuted,
+  };
+  return palette?.readableAccent(color) ?? color;
+}
 
 class CanvasBadge extends StatelessWidget {
   const CanvasBadge({super.key, this.size = 41});
@@ -48,19 +57,35 @@ class CanvasBadge extends StatelessWidget {
     width: size,
     height: size,
     decoration: BoxDecoration(
-      color: const Color(0x24FF7B20),
-      border: Border.all(color: const Color(0x38FF8E50)),
+      color: context.colors.usesOriginalDarkAccent
+          ? const Color(0x24FF7B20)
+          : context.colors.primaryContainer.withValues(alpha: .10),
+      border: Border.all(
+        color: context.colors.usesOriginalDarkAccent
+            ? const Color(0x38FF8E50)
+            : context.colors.primaryContainer.withValues(alpha: .22),
+      ),
       borderRadius: BorderRadius.circular(12),
     ),
-    child: Icon(canvasIcon, size: size * .53, color: canvasKindColor('sphere')),
+    child: Icon(
+      canvasIcon,
+      size: size * .53,
+      color: context.colors.usesOriginalDarkAccent
+          ? canvasKindColor('sphere')
+          : context.colors.primaryContainer,
+    ),
   );
 }
 
-ButtonStyle canvasPrimaryButton() => FilledButton.styleFrom(
-  backgroundColor: AppColors.primaryContainer,
-  foregroundColor: const Color(0xFF190900),
-  disabledBackgroundColor: const Color(0x33FF984C),
-  disabledForegroundColor: canvasMuted,
+ButtonStyle canvasPrimaryButton(BuildContext context) => FilledButton.styleFrom(
+  backgroundColor: context.colors.accentFill,
+  foregroundColor: context.colors.usesOriginalDarkAccent
+      ? const Color(0xFF190900)
+      : context.colors.onAccentFill,
+  disabledBackgroundColor: context.colors.usesOriginalDarkAccent
+      ? const Color(0x33FF984C)
+      : context.colors.onSurface.withValues(alpha: .12),
+  disabledForegroundColor: canvasMutedFor(context),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
 );
 
@@ -130,16 +155,25 @@ class CanvasThumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Color(0xFF151111),
+      decoration: BoxDecoration(
+        color: context.colors.isDark
+            ? const Color(0xFF151111)
+            : context.colors.surfaceContainerLow,
         gradient: LinearGradient(
-          colors: [Color(0xFF241713), Color(0xFF151111), Color(0xFF211923)],
+          colors: context.colors.isDark
+              ? const [Color(0xFF241713), Color(0xFF151111), Color(0xFF211923)]
+              : [
+                  context.colors.surfaceContainer,
+                  context.colors.surface,
+                  context.colors.surfaceContainerLow,
+                ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
       ),
       child: CustomPaint(
         painter: _CanvasPreviewPainter(
+          context.colors,
           _cards,
           edges,
           labels,
@@ -149,7 +183,7 @@ class CanvasThumbnail extends StatelessWidget {
             ? Center(
                 child: Icon(
                   canvasIcon,
-                  color: canvasMuted.withValues(alpha: .55),
+                  color: canvasMutedFor(context).withValues(alpha: .55),
                   size: 25,
                 ),
               )
@@ -160,7 +194,15 @@ class CanvasThumbnail extends StatelessWidget {
 }
 
 class _CanvasPreviewPainter extends CustomPainter {
-  _CanvasPreviewPainter(this.cards, this.edges, this.labels, this.direction);
+  final AppPalette colors;
+
+  _CanvasPreviewPainter(
+    this.colors,
+    this.cards,
+    this.edges,
+    this.labels,
+    this.direction,
+  );
   final List<_PreviewCard> cards;
   final List<(String, String)> edges;
   final bool labels;
@@ -168,7 +210,10 @@ class _CanvasPreviewPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0x32EAD1C6);
+    final paint = Paint()
+      ..color = colors.isDark
+          ? const Color(0x32EAD1C6)
+          : colors.onSurface.withAlpha(0x32);
     for (var x = 7.0; x < size.width; x += 14) {
       for (var y = 7.0; y < size.height; y += 14) {
         canvas.drawCircle(Offset(x, y), .8, paint);
@@ -195,8 +240,8 @@ class _CanvasPreviewPainter extends CustomPainter {
           card.rect.height * scale,
         ),
     };
-    final colors = {
-      for (final card in cards) card.id: canvasKindColor(card.kind),
+    final tints = {
+      for (final card in cards) card.id: canvasKindColor(card.kind, colors),
     };
     for (final (from, to) in edges) {
       final start = positions[from]?.centerRight;
@@ -210,12 +255,12 @@ class _CanvasPreviewPainter extends CustomPainter {
         path,
         paint
           ..style = PaintingStyle.stroke
-          ..color = colors[to]!.withValues(alpha: .51),
+          ..color = tints[to]!.withValues(alpha: .51),
       );
     }
     for (final card in cards) {
       final rect = positions[card.id]!;
-      final tint = colors[card.id]!;
+      final tint = tints[card.id]!;
       final box = RRect.fromRectAndRadius(rect, const Radius.circular(4));
       canvas.drawRRect(
         box,
@@ -223,7 +268,7 @@ class _CanvasPreviewPainter extends CustomPainter {
           ..style = PaintingStyle.fill
           ..color = Color.alphaBlend(
             tint.withValues(alpha: .14),
-            const Color(0xFF201B1D),
+            colors.isDark ? const Color(0xFF201B1D) : colors.surface,
           ),
       );
       canvas.drawRRect(
@@ -243,7 +288,7 @@ class _CanvasPreviewPainter extends CustomPainter {
         final title = TextPainter(
           text: TextSpan(
             text: card.title,
-            style: const TextStyle(fontSize: 9, color: AppColors.onSurface),
+            style: TextStyle(fontSize: 9, color: colors.onSurface),
           ),
           textDirection: direction,
           maxLines: 1,
@@ -266,6 +311,7 @@ class _CanvasPreviewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CanvasPreviewPainter oldDelegate) =>
+      oldDelegate.colors != colors ||
       cards != oldDelegate.cards ||
       edges != oldDelegate.edges ||
       direction != oldDelegate.direction ||
@@ -315,7 +361,7 @@ class _CanvasEntityPickerState extends State<CanvasEntityPicker> {
                         return ListTile(
                           leading: Icon(
                             canvasKindIcon(entity.kind),
-                            color: canvasKindColor(entity.kind),
+                            color: canvasKindColor(entity.kind, context.colors),
                           ),
                           title: Text(entity.title),
                           subtitle: Text(canvasKindLabel(context, entity.kind)),

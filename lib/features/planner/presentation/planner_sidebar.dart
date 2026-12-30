@@ -1,9 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/features/tasks/presentation/components/task_hierarchy.dart';
 import 'package:habits_plugin/habits_logic.dart';
 import 'package:projects_api/projects_api.dart';
 import 'package:tasks_api/tasks_api.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 
 class PlannerSidebar extends StatefulWidget {
   const PlannerSidebar({
@@ -74,18 +74,18 @@ class _PlannerSidebarState extends State<PlannerSidebar> {
           action: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: .1),
+              color: context.colors.primary.withValues(alpha: .1),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: AppColors.primary.withValues(alpha: .2),
+                color: context.colors.primary.withValues(alpha: .2),
               ),
             ),
-            child: const Text(
+            child: Text(
               'Сегодня',
               style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 10,
-                color: AppColors.primary,
+                color: context.colors.primary,
               ),
             ),
           ),
@@ -103,9 +103,9 @@ class _PlannerSidebarState extends State<PlannerSidebar> {
                   .where((item) => item.isScheduled && !item.isExpired)
                   .toList();
               if (items.isEmpty) {
-                return const Text(
+                return Text(
                   'На сегодня привычек нет',
-                  style: TextStyle(color: AppColors.onSurfaceVariant),
+                  style: TextStyle(color: context.colors.onSurfaceVariant),
                 );
               }
               return ListView.separated(
@@ -116,14 +116,14 @@ class _PlannerSidebarState extends State<PlannerSidebar> {
                   final item = items[index];
                   final color = item.isCompleted
                       ? const Color(0xFF00BF91)
-                      : AppColors.primary;
+                      : context.colors.primary;
                   return Material(
                     color: item.isCompleted
                         ? color.withValues(alpha: .04)
-                        : AppColors.surfaceBright,
+                        : context.colors.surfaceBright,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(17),
-                      side: BorderSide(color: AppColors.borderGlass),
+                      side: BorderSide(color: context.colors.borderGlass),
                     ),
                     child: InkWell(
                       key: ValueKey('planner-habit-${item.habit.id}'),
@@ -160,8 +160,8 @@ class _PlannerSidebarState extends State<PlannerSidebar> {
                                           ? TextDecoration.lineThrough
                                           : null,
                                       color: item.isCompleted
-                                          ? AppColors.onSurfaceVariant
-                                          : AppColors.onSurface,
+                                          ? context.colors.onSurfaceVariant
+                                          : context.colors.onSurface,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -219,9 +219,9 @@ class _PlannerSidebarState extends State<PlannerSidebar> {
     required Widget action,
     required Widget child,
   }) => Material(
-    color: AppColors.surfaceContainer,
+    color: context.colors.surfaceContainer,
     shape: RoundedRectangleBorder(
-      side: BorderSide(color: AppColors.borderGlass),
+      side: BorderSide(color: context.colors.borderGlass),
       borderRadius: BorderRadius.circular(22),
     ),
     child: Padding(
@@ -231,7 +231,7 @@ class _PlannerSidebarState extends State<PlannerSidebar> {
         children: [
           Row(
             children: [
-              Icon(icon, size: 22, color: AppColors.primary),
+              Icon(icon, size: 22, color: context.colors.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

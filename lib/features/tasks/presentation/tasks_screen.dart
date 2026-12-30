@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:tasks_plugin/tasks_logic.dart';
 import 'package:tasks_api/tasks_api.dart'
     show WorkLogsApi, Task, TaskCreationRequest, Wrapped;
@@ -5,10 +6,8 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/ui/empty_placeholder.dart';
 import 'components/duration_task_strip.dart';
 import 'components/duration_task_layout.dart';
@@ -58,7 +57,7 @@ Widget? _taskScheduleIndicator(
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(kind.icon, color: kind.color, size: size),
+          Icon(kind.icon, color: kind.colorFor(context), size: size),
           if (token != null && size >= 18) ...[
             const SizedBox(width: 4),
             ConstrainedBox(
@@ -69,7 +68,11 @@ Widget? _taskScheduleIndicator(
                   token,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Color.lerp(kind.color, Colors.white, .24),
+                    color: Color.lerp(
+                      kind.colorFor(context),
+                      context.colors.neutralInk,
+                      .24,
+                    ),
                   ),
                 ),
               ),
@@ -85,12 +88,16 @@ Widget? _taskScheduleIndicator(
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.date_range_outlined, size: size, color: kind.color),
+        Icon(
+          Icons.date_range_outlined,
+          size: size,
+          color: kind.colorFor(context),
+        ),
         if (showDurationLabel && kind == TaskSchedule.duration) ...[
           const SizedBox(width: 4),
           Text(
             kind.label(context),
-            style: TextStyle(fontSize: 11, color: kind.color),
+            style: TextStyle(fontSize: 11, color: kind.colorFor(context)),
           ),
         ],
       ],
@@ -181,7 +188,9 @@ class TasksScreenState extends State<TasksScreen> {
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: hovering ? Border.all(color: AppColors.primary) : null,
+                border: hovering
+                    ? Border.all(color: context.colors.primary)
+                    : null,
               ),
               child: GlassPanel(
                 padding: EdgeInsets.zero,
@@ -192,7 +201,7 @@ class TasksScreenState extends State<TasksScreen> {
                     children: [
                       ColoredBox(
                         color: hovering
-                            ? taskDropFill(Colors.transparent)
+                            ? taskDropFill(context, Colors.transparent)
                             : Colors.transparent,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -211,7 +220,9 @@ class TasksScreenState extends State<TasksScreen> {
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 16,
-                                    color: hovering ? AppColors.primary : null,
+                                    color: hovering
+                                        ? context.colors.primary
+                                        : null,
                                   ),
                                 ),
                               ),
@@ -469,11 +480,11 @@ class TasksScreenState extends State<TasksScreen> {
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceContainerHigh.withValues(
+                          color: context.colors.surfaceContainerHigh.withValues(
                             alpha: .55,
                           ),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.borderGlass),
+                          border: Border.all(color: context.colors.borderGlass),
                         ),
                         child: Column(
                           children: [
@@ -611,8 +622,8 @@ class TasksScreenState extends State<TasksScreen> {
 
   Widget _buildRefreshIconButton() => HeaderGlass(
     child: Material(
-      color: AppColors.surfaceGlass,
-      shape: StadiumBorder(side: BorderSide(color: AppColors.borderGlass)),
+      color: context.colors.surfaceGlass,
+      shape: StadiumBorder(side: BorderSide(color: context.colors.borderGlass)),
       child: IconButton(
         key: const ValueKey('tasks.refresh'),
         tooltip: context.l10n.refreshTasks,
@@ -841,7 +852,7 @@ class TasksScreenState extends State<TasksScreen> {
   }
 
   Widget _buildKanbanFilterButton() => PopupMenuTheme(
-    data: AppMenuStyles.popup,
+    data: AppMenuStyles.popupFor(context.colors),
     child: PopupMenuButton<bool>(
       key: const ValueKey('tasks.kanban-filters'),
       tooltip: context.l10n.kanbanFilters,
@@ -851,7 +862,7 @@ class TasksScreenState extends State<TasksScreen> {
       ),
       icon: Icon(
         _showKanbanUnscheduled ? Icons.filter_alt : Icons.filter_alt_outlined,
-        color: _showKanbanUnscheduled ? AppColors.primary : null,
+        color: _showKanbanUnscheduled ? context.colors.primary : null,
       ),
       onSelected: (show) => setState(() => _showKanbanUnscheduled = show),
       itemBuilder: (_) => [
@@ -945,10 +956,10 @@ class TasksScreenState extends State<TasksScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              AppColors.surfaceDim,
-              AppColors.surfaceDim.withValues(alpha: .85),
-              AppColors.surfaceDim.withValues(alpha: .48),
-              AppColors.surfaceDim.withValues(alpha: 0),
+              context.colors.surfaceDim,
+              context.colors.surfaceDim.withValues(alpha: .85),
+              context.colors.surfaceDim.withValues(alpha: .48),
+              context.colors.surfaceDim.withValues(alpha: 0),
             ],
             stops: const [0, .35, .76, 1],
           ),
@@ -1042,8 +1053,9 @@ class TasksScreenState extends State<TasksScreen> {
                                           child: _buildEventBody(week),
                                         )
                                       : ScrollConfiguration(
-                                          behavior: const AppScrollBehavior(
-                                            fadeColor: AppColors.surfaceDim,
+                                          behavior: AppScrollBehavior(
+                                            fadeColor:
+                                                context.colors.surfaceDim,
                                             fadeStart: false,
                                             stretchOverscroll: false,
                                           ),
@@ -1350,7 +1362,7 @@ class _TaskListState extends State<_TaskList>
         ),
         leftBorderColor: item.project != null
             ? parseHexColor(item.project!.color)
-            : TaskSchedule.of(item.task).color,
+            : TaskSchedule.of(item.task).colorFor(context),
         isOverdue: item.task.dueDate?.isBefore(widget.today) ?? false,
         onCheckChanged: () => widget.onToggleTask(item.task),
         onTap: () => widget.onEditTask(item),
@@ -1616,7 +1628,7 @@ class _WeekDaySection extends StatelessWidget {
               size: horizontal ? 13 : 18,
             ),
             leftBorderColor: item.project == null
-                ? TaskSchedule.of(item.task).color
+                ? TaskSchedule.of(item.task).colorFor(context)
                 : parseHexColor(item.project!.color),
             onCheckChanged: () => onToggleTask(item.task),
             onTap: () => onEditTask(item),
@@ -1643,7 +1655,10 @@ class _WeekDaySection extends StatelessWidget {
                     position: DecorationPosition.foreground,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppRadius.lg),
-                      border: Border.all(color: AppColors.primary, width: 1.2),
+                      border: Border.all(
+                        color: context.colors.primary,
+                        width: 1.2,
+                      ),
                     ),
                     child: card(),
                   ),
@@ -1670,8 +1685,8 @@ class _WeekDaySection extends StatelessWidget {
         context,
       ).formatMediumDate(date);
       final color = candidates.isNotEmpty
-          ? taskDropFill(AppColors.surfaceContainerLow)
-          : AppColors.surfaceContainerLow;
+          ? taskDropFill(context, context.colors.surfaceContainerLow)
+          : context.colors.surfaceContainerLow;
       final header = Padding(
         padding: EdgeInsets.only(
           top: horizontal ? AppSpacing.lg : AppSpacing.xl,
@@ -1684,7 +1699,7 @@ class _WeekDaySection extends StatelessWidget {
               Icon(
                 Icons.circle,
                 size: horizontal ? 6 : 8,
-                color: AppColors.primaryContainer,
+                color: context.colors.primaryContainer,
               ),
               const SizedBox(width: 8),
             ],
@@ -1694,11 +1709,11 @@ class _WeekDaySection extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   dateLabel.replaceRange(0, 1, dateLabel[0].toUpperCase()),
-                  style: AppTypography.headlineLgMobile.copyWith(
+                  style: context.typography.headlineLgMobile.copyWith(
                     fontSize: horizontal ? 16 : null,
                     color: isToday
-                        ? AppColors.primaryContainer
-                        : AppColors.primary,
+                        ? context.colors.primaryContainer
+                        : context.colors.primary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1724,8 +1739,8 @@ class _WeekDaySection extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 36, 8, 8),
         child: Text(
           context.l10n.noTasks,
-          style: AppTypography.bodySm.copyWith(
-            color: AppColors.onSurfaceVariant.withValues(alpha: .5),
+          style: context.typography.bodySm.copyWith(
+            color: context.colors.onSurfaceVariant.withValues(alpha: .5),
           ),
         ),
       );
@@ -1738,8 +1753,8 @@ class _WeekDaySection extends StatelessWidget {
           border: horizontal || candidates.isNotEmpty
               ? Border.all(
                   color: candidates.isEmpty
-                      ? AppColors.borderGlass
-                      : AppColors.primary,
+                      ? context.colors.borderGlass
+                      : context.colors.primary,
                 )
               : null,
         ),
@@ -1931,7 +1946,7 @@ class _TasksHeader extends StatelessWidget {
             visualDensity: density,
             tooltip: l10n.unscheduledTasks,
             onPressed: onToggleUnscheduled,
-            icon: const Icon(Icons.inbox_rounded, color: Colors.white),
+            icon: Icon(Icons.inbox_rounded, color: context.colors.onSurface),
           ),
         ),
         if (hasPanelToggle)
@@ -1949,7 +1964,10 @@ class _TasksHeader extends StatelessWidget {
           IconButton(
             tooltip: l10n.hierarchy,
             onPressed: onToggleHierarchy,
-            icon: const Icon(Icons.account_tree_rounded, color: Colors.white),
+            icon: Icon(
+              Icons.account_tree_rounded,
+              color: context.colors.onSurface,
+            ),
           ),
         ?extra,
       ],
@@ -1959,9 +1977,9 @@ class _TasksHeader extends StatelessWidget {
         key: const ValueKey('tasks.add-actions'),
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: AppColors.surfaceGlass,
+          color: context.colors.surfaceGlass,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.borderGlass),
+          border: Border.all(color: context.colors.borderGlass),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1994,7 +2012,7 @@ class _TasksHeader extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Text(
                             selectedCount.toString(),
-                            style: AppTypography.bodyMd,
+                            style: context.typography.bodyMd,
                           ),
                         ),
                       ],

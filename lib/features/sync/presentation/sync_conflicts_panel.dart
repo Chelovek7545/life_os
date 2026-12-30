@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -12,8 +13,6 @@ import 'sync_conflict_comparison.dart';
 import 'sync_failure_label.dart';
 import 'sync_text_difference.dart';
 import 'sync_note_merge_editor.dart';
-
-const _conflictAccent = SyncUi.peach;
 
 class SyncConflictsPanel extends StatefulWidget {
   const SyncConflictsPanel({
@@ -425,7 +424,9 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
           return ColoredBox(
             color: _noteMergeDraft == null
                 ? Colors.transparent
-                : const Color(0xFF141212),
+                : (context.colors.isDark
+                      ? const Color(0xFF141212)
+                      : context.colors.surface),
             child: LayoutBuilder(
               builder: (_, constraints) {
                 final scrollTogether = constraints.maxHeight < 390;
@@ -644,7 +645,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       Container(
         padding: EdgeInsets.fromLTRB(inset - 6, 12, inset - 6, 12),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: SyncUi.border)),
+          border: Border(bottom: BorderSide(color: SyncUi.of(context).border)),
         ),
         child: Row(
           spacing: 8,
@@ -658,12 +659,12 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: _conflictAccent.withValues(alpha: .14),
+                  color: context.colors.primary.withValues(alpha: .14),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const SyncDiffIcon(
+                child: SyncDiffIcon(
                   Icons.sync_rounded,
-                  color: _conflictAccent,
+                  color: context.colors.primary,
                   size: 22,
                 ),
               ),
@@ -697,7 +698,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                 spacing: 16,
                 children: [
                   for (final (label, color) in [
-                    (context.l10n.syncChanged, _conflictAccent),
+                    (context.l10n.syncChanged, context.colors.primary),
                     (context.l10n.syncUnchanged, const Color(0xFF83828E)),
                   ])
                     Row(
@@ -747,14 +748,14 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
             children: [
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: _conflictAccent.withValues(alpha: .10),
+                  color: context.colors.primary.withValues(alpha: .10),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: SyncDiffIcon(
                     _entityIcon(type),
-                    color: _conflictAccent,
+                    color: context.colors.primary,
                     size: 22,
                   ),
                 ),
@@ -766,12 +767,14 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                     Text(
                       syncEntityKind(context.l10n, type),
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: _conflictAccent,
+                        color: context.colors.primary,
                       ),
                     ),
                     Text(
                       _titles[_group] ?? syncEntityKind(context.l10n, type),
-                      style: SyncUi.type(18, weight: FontWeight.w600),
+                      style: SyncUi.of(
+                        context,
+                      ).type(18, weight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -792,7 +795,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                     Icons.compare_arrows_rounded,
                     size: 18,
                     color: count > 0
-                        ? _conflictAccent
+                        ? context.colors.primary
                         : theme.colorScheme.onSurfaceVariant,
                   ),
                   Text(
@@ -829,13 +832,15 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
       final type = group.value.first.entityType;
       final active = group.key == _group;
       return Material(
-        color: active ? _conflictAccent.withValues(alpha: .11) : SyncUi.surface,
+        color: active
+            ? context.colors.primary.withValues(alpha: .11)
+            : context.colors.surfaceContainer,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
             color: active
-                ? _conflictAccent.withValues(alpha: .46)
-                : SyncUi.border,
+                ? context.colors.primary.withValues(alpha: .46)
+                : SyncUi.of(context).border,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -854,7 +859,7 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                     _entityIcon(type),
                     size: 18,
                     color: active
-                        ? SyncUi.peach
+                        ? context.colors.primary
                         : theme.colorScheme.onSurfaceVariant,
                   ),
                   Expanded(
@@ -892,8 +897,10 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
         ? Container(
             width: 242,
             decoration: BoxDecoration(
-              color: SyncUi.surface,
-              border: Border(right: BorderSide(color: SyncUi.border)),
+              color: context.colors.surfaceContainer,
+              border: Border(
+                right: BorderSide(color: SyncUi.of(context).border),
+              ),
             ),
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             child: Column(
@@ -967,13 +974,13 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
             (field) => field.changed && field.path != null,
           ),
         );
-    final primaryStyle = SyncUi.capsule(primary: true);
-    final secondaryStyle = SyncUi.capsule();
+    final primaryStyle = SyncUi.of(context).capsule(primary: true);
+    final secondaryStyle = SyncUi.of(context).capsule();
     return Container(
       padding: EdgeInsets.fromLTRB(inset, 10, inset, 14),
       decoration: BoxDecoration(
-        color: SyncUi.surface,
-        border: Border(top: BorderSide(color: SyncUi.border)),
+        color: context.colors.surfaceContainer,
+        border: Border(top: BorderSide(color: SyncUi.of(context).border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -983,18 +990,18 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: _conflictAccent.withValues(alpha: .09),
+                color: context.colors.primary.withValues(alpha: .09),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: _conflictAccent.withValues(alpha: .24),
+                  color: context.colors.primary.withValues(alpha: .24),
                 ),
               ),
               child: Row(
                 spacing: 8,
                 children: [
-                  const SyncDiffIcon(
+                  SyncDiffIcon(
                     Icons.info_outline,
-                    color: _conflictAccent,
+                    color: context.colors.primary,
                     size: 18,
                   ),
                   Expanded(
@@ -1008,8 +1015,8 @@ class _SyncConflictsPanelState extends State<SyncConflictsPanel> {
                               if (changedLabels.length > 4)
                                 '+${changedLabels.length - 4}',
                             ].join(', '),
-                            style: const TextStyle(
-                              color: _conflictAccent,
+                            style: TextStyle(
+                              color: context.colors.primary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -1109,9 +1116,9 @@ class _ConflictSurface extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: SyncUi.surface,
+      color: context.colors.surfaceContainer,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: SyncUi.border),
+      border: Border.all(color: SyncUi.of(context).border),
     ),
     child: child,
   );
@@ -1140,11 +1147,11 @@ class _ComparisonRow extends StatelessWidget {
           SizedBox(
             width: 18,
             child: changed
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.only(top: 10),
                     child: SyncDiffIcon(
                       Icons.compare_arrows_rounded,
-                      color: _conflictAccent,
+                      color: context.colors.primary,
                       size: 18,
                     ),
                   )
@@ -1202,7 +1209,7 @@ class _DeviceColumnHeading extends StatelessWidget {
                 : Icons.radio_button_unchecked,
             size: 18,
             color: selected
-                ? _conflictAccent
+                ? context.colors.primary
                 : theme.colorScheme.onSurfaceVariant,
           ),
       ],
@@ -1215,12 +1222,14 @@ class _DeviceColumnHeading extends StatelessWidget {
         enabled: onPressed != null,
         selected: selected,
         child: Material(
-          color: selected ? SyncUi.selected : SyncUi.surface,
+          color: selected
+              ? SyncUi.of(context).selected
+              : context.colors.surfaceContainer,
           shape: RoundedRectangleBorder(
             side: BorderSide(
               color: selected
-                  ? SyncUi.green.withValues(alpha: .34)
-                  : SyncUi.border,
+                  ? SyncUi.of(context).green.withValues(alpha: .34)
+                  : SyncUi.of(context).border,
             ),
             borderRadius: BorderRadius.circular(14),
           ),
@@ -1269,7 +1278,7 @@ class _ConflictFieldState extends State<_ConflictField> {
       field.label,
       style: theme.textTheme.titleSmall?.copyWith(
         color: field.changed
-            ? _conflictAccent
+            ? context.colors.primary
             : theme.colorScheme.onSurfaceVariant,
       ),
     );
@@ -1342,16 +1351,16 @@ class _ConflictValue extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
         color: selected
-            ? SyncUi.selected
+            ? SyncUi.of(context).selected
             : changed
-            ? SyncUi.changed
-            : SyncUi.editor,
+            ? SyncUi.of(context).changed
+            : context.colors.surfaceContainerLow,
         border: Border.all(
           color: selected
-              ? SyncUi.green.withValues(alpha: .45)
+              ? SyncUi.of(context).green.withValues(alpha: .45)
               : changed
-              ? _conflictAccent.withValues(alpha: .25)
-              : SyncUi.border,
+              ? context.colors.primary.withValues(alpha: .25)
+              : SyncUi.of(context).border,
         ),
       ),
       child: Column(
@@ -1368,7 +1377,7 @@ class _ConflictValue extends StatelessWidget {
                         ? Icons.radio_button_checked
                         : Icons.radio_button_unchecked,
                     size: 18,
-                    color: selected ? _conflictAccent : tint,
+                    color: selected ? context.colors.primary : tint,
                   ),
                 if (showSource)
                   Expanded(
@@ -1401,10 +1410,9 @@ class _ConflictValue extends StatelessWidget {
                             : part.text,
                         style: part.changed
                             ? TextStyle(
-                                color: _conflictAccent,
-                                backgroundColor: _conflictAccent.withValues(
-                                  alpha: .17,
-                                ),
+                                color: context.colors.primary,
+                                backgroundColor: context.colors.primary
+                                    .withValues(alpha: .17),
                               )
                             : null,
                       ),

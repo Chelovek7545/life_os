@@ -1,6 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart'
@@ -119,11 +118,11 @@ class CanvasFiltersMenu extends StatelessWidget {
   );
 
   Widget _filterGroups(BuildContext context) => Material(
-    color: AppColors.surfaceGlass,
+    color: context.colors.surfaceGlass,
     clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: AppColors.borderGlass),
+      side: BorderSide(color: context.colors.borderGlass),
     ),
     child: Padding(
       padding: const EdgeInsets.all(12),
@@ -132,17 +131,17 @@ class CanvasFiltersMenu extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.filter_alt_outlined,
                 size: 18,
-                color: AppColors.onSurfaceVariant,
+                color: context.colors.onSurfaceVariant,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   context.l10n.canvasFilterGroups,
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.onSurface,
+                  style: context.typography.bodySm.copyWith(
+                    color: context.colors.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -167,12 +166,12 @@ class CanvasFiltersMenu extends StatelessWidget {
                   icon: const Icon(Icons.visibility_off_outlined, size: 19),
                   style:
                       IconButton.styleFrom(
-                        foregroundColor: AppColors.onSurfaceVariant,
+                        foregroundColor: context.colors.onSurfaceVariant,
                       ).copyWith(
                         foregroundColor: WidgetStateProperty.resolveWith(
                           (states) => states.contains(WidgetState.selected)
-                              ? AppColors.primary
-                              : AppColors.onSurfaceVariant,
+                              ? context.colors.primary
+                              : context.colors.onSurfaceVariant,
                         ),
                       ),
                 ),
@@ -185,29 +184,29 @@ class CanvasFiltersMenu extends StatelessWidget {
                         group.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodySm.copyWith(
+                        style: context.typography.bodySm.copyWith(
                           color: group.visible
-                              ? AppColors.onSurface
-                              : AppColors.onSurfaceVariant,
+                              ? context.colors.onSurface
+                              : context.colors.onSurfaceVariant,
                         ),
                       ),
                       Text(
                         context.l10n.canvasCardCount(group.length),
-                        style: AppTypography.bodySm.copyWith(fontSize: 11),
+                        style: context.typography.bodySm.copyWith(fontSize: 11),
                       ),
                     ],
                   ),
                 ),
                 Theme(
-                  data: Theme.of(
-                    context,
-                  ).copyWith(popupMenuTheme: AppMenuStyles.popup),
+                  data: Theme.of(context).copyWith(
+                    popupMenuTheme: AppMenuStyles.popupFor(context.colors),
+                  ),
                   child: PopupMenuButton<String>(
                     key: ValueKey('canvas-filter-group-more-${group.id}'),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.more_horiz_rounded,
                       size: 20,
-                      color: AppColors.onSurfaceVariant,
+                      color: context.colors.onSurfaceVariant,
                     ),
                     onSelected: (action) {
                       if (action == 'rename') onRenameGroup?.call(group);
@@ -258,11 +257,11 @@ class CanvasFiltersMenu extends StatelessWidget {
     required IconData Function(String) optionIcon,
     required ValueChanged<Set<String>> onChanged,
   }) => Material(
-    color: AppColors.surfaceGlass,
+    color: context.colors.surfaceGlass,
     clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: AppColors.borderGlass),
+      side: BorderSide(color: context.colors.borderGlass),
     ),
     child: Padding(
       padding: const EdgeInsets.all(12),
@@ -271,13 +270,13 @@ class CanvasFiltersMenu extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
+              Icon(icon, size: 18, color: context.colors.onSurfaceVariant),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title,
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.onSurface,
+                  style: context.typography.bodySm.copyWith(
+                    color: context.colors.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -285,15 +284,15 @@ class CanvasFiltersMenu extends StatelessWidget {
               if (selection.isNotEmpty)
                 Text(
                   '${selection.length}',
-                  style: AppTypography.codeLabel.copyWith(
-                    color: AppColors.primary,
+                  style: context.typography.codeLabel.copyWith(
+                    color: context.colors.primary,
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 10),
           if (options.isEmpty)
-            Text(context.l10n.nothingFound, style: AppTypography.bodySm)
+            Text(context.l10n.nothingFound, style: context.typography.bodySm)
           else
             LayoutBuilder(
               builder: (_, constraints) => Wrap(
@@ -312,11 +311,11 @@ class CanvasFiltersMenu extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        labelStyle: AppTypography.bodySm.copyWith(
+                        labelStyle: context.typography.bodySm.copyWith(
                           fontSize: 13,
                           color: selection.contains(option.key)
-                              ? AppColors.primary
-                              : AppColors.onSurface,
+                              ? context.colors.primary
+                              : context.colors.onSurface,
                         ),
                         avatar: Icon(
                           selection.contains(option.key)
@@ -324,17 +323,19 @@ class CanvasFiltersMenu extends StatelessWidget {
                               : optionIcon(option.key),
                           size: 16,
                           color: selection.contains(option.key)
-                              ? AppColors.primary
-                              : AppColors.onSurfaceVariant,
+                              ? context.colors.primary
+                              : context.colors.onSurfaceVariant,
                         ),
                         selected: selection.contains(option.key),
                         showCheckmark: false,
-                        backgroundColor: AppColors.inputGlass,
-                        selectedColor: AppColors.primary.withValues(alpha: .12),
+                        backgroundColor: context.colors.inputGlass,
+                        selectedColor: context.colors.primary.withValues(
+                          alpha: .12,
+                        ),
                         side: BorderSide(
                           color: selection.contains(option.key)
-                              ? AppColors.primary.withValues(alpha: .4)
-                              : AppColors.borderGlass,
+                              ? context.colors.primary.withValues(alpha: .4)
+                              : context.colors.borderGlass,
                         ),
                         shape: const StadiumBorder(),
                         onSelected: (selected) {

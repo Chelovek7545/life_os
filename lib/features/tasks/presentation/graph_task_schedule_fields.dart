@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/date_pick_button.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/core/utils/datetime_utils.dart';
@@ -30,7 +30,7 @@ class _GraphTaskScheduleFieldsState extends State<GraphTaskScheduleFields> {
       children: [
         Text(
           context.l10n.taskStartEnd,
-          style: TextStyle(color: AppColors.onSurface),
+          style: TextStyle(color: context.colors.onSurface),
         ),
         const SizedBox(height: 8),
         GlassPanel(
@@ -59,7 +59,10 @@ class _GraphTaskScheduleFieldsState extends State<GraphTaskScheduleFields> {
                   onCancel: _clearStartTime,
                 ),
                 const SizedBox(width: 6),
-                const Text('-', style: TextStyle(color: Colors.white70)),
+                Text(
+                  '-',
+                  style: TextStyle(color: context.colors.mutedInk(0xB3)),
+                ),
                 const SizedBox(width: 6),
                 _TimeChip(
                   icon: Icons.access_time,
@@ -77,7 +80,7 @@ class _GraphTaskScheduleFieldsState extends State<GraphTaskScheduleFields> {
         const SizedBox(height: 12),
         Text(
           context.l10n.graphTaskDeadline,
-          style: TextStyle(color: AppColors.onSurface),
+          style: TextStyle(color: context.colors.onSurface),
         ),
         const SizedBox(height: 8),
         ConstrainedBox(
@@ -210,16 +213,22 @@ class _TimeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? AppColors.primaryContainer : Colors.white70;
+    final color = isActive
+        ? context.colors.primaryContainer
+        : context.colors.mutedInk(0xB3);
     return GestureDetector(
       onTap: onPressed,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isActive ? AppColors.overdueGlow : AppColors.surfaceContainer,
+          color: isActive
+              ? context.colors.overdueGlow
+              : context.colors.surfaceContainer,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isActive ? AppColors.overdueGlow : AppColors.inputGlass,
+            color: isActive
+                ? context.colors.overdueGlow
+                : context.colors.inputGlass,
           ),
         ),
         child: Row(

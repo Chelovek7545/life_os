@@ -1,6 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 
 class VibrantGradientButton extends StatefulWidget {
   final String text;
@@ -36,11 +35,11 @@ class _VibrantGradientButtonState extends State<VibrantGradientButton> {
           height: 64, // h-16
           width: double.infinity,
           decoration: BoxDecoration(
-            gradient: AppColors.vibrantGradient,
+            gradient: context.colors.vibrantGradient,
             borderRadius: BorderRadius.circular(16), // rounded-2xl
             boxShadow: [
               BoxShadow(
-                color: AppColors.primaryContainer.withValues(alpha: 0.2),
+                color: context.colors.primaryContainer.withValues(alpha: 0.2),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
               ),
@@ -50,12 +49,14 @@ class _VibrantGradientButtonState extends State<VibrantGradientButton> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (widget.icon != null) ...[
-                Icon(widget.icon, color: Colors.white),
+                Icon(widget.icon, color: context.colors.onAccentFill),
                 const SizedBox(width: 12),
               ],
               Text(
                 widget.text,
-                style: AppTypography.bodyMd.copyWith(color: Colors.white),
+                style: context.typography.bodyMd.copyWith(
+                  color: context.colors.onAccentFill,
+                ),
               ),
             ],
           ),

@@ -1,7 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:graph_canvas/graph_canvas.dart' show GraphSelection;
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart' show CanvasFilterGroup;
 
@@ -38,16 +37,16 @@ class CanvasFilterGroupMembership extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.filter_alt_outlined,
                 size: 14,
-                color: AppColors.onSurfaceVariant,
+                color: context.colors.onSurfaceVariant,
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   context.l10n.canvasFilterGroups,
-                  style: AppTypography.bodySm.copyWith(fontSize: 12),
+                  style: context.typography.bodySm.copyWith(fontSize: 12),
                 ),
               ),
             ],
@@ -56,7 +55,7 @@ class CanvasFilterGroupMembership extends StatelessWidget {
           if (memberships.isEmpty)
             Text(
               context.l10n.canvasNoFilterGroupMembership,
-              style: AppTypography.bodySm.copyWith(fontSize: 12),
+              style: context.typography.bodySm.copyWith(fontSize: 12),
             )
           else
             Wrap(
@@ -78,8 +77,8 @@ class CanvasFilterGroupMembership extends StatelessWidget {
                         removable ? 2 : 4,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.inputGlass,
-                        border: Border.all(color: AppColors.borderGlass),
+                        color: context.colors.inputGlass,
+                        border: Border.all(color: context.colors.borderGlass),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -90,8 +89,8 @@ class CanvasFilterGroupMembership extends StatelessWidget {
                               entry.group.name,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodySm.copyWith(
-                                color: AppColors.primary,
+                              style: context.typography.bodySm.copyWith(
+                                color: context.colors.primary,
                                 fontSize: 12,
                               ),
                             ),
@@ -100,7 +99,7 @@ class CanvasFilterGroupMembership extends StatelessWidget {
                             const SizedBox(width: 6),
                             Text(
                               '${entry.count}/${selection.length}',
-                              style: AppTypography.codeLabel.copyWith(
+                              style: context.typography.codeLabel.copyWith(
                                 fontSize: 10,
                               ),
                             ),
@@ -119,7 +118,8 @@ class CanvasFilterGroupMembership extends StatelessWidget {
                                   onRemoveFromGroup!(entry.group.id),
                               icon: const Icon(Icons.close_rounded, size: 14),
                               style: IconButton.styleFrom(
-                                foregroundColor: AppColors.onSurfaceVariant,
+                                foregroundColor:
+                                    context.colors.onSurfaceVariant,
                                 padding: EdgeInsets.zero,
                                 minimumSize: const Size.square(28),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,

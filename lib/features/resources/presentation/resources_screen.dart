@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
@@ -233,9 +233,9 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         }),
         builder: (context, items, actions, trash, messages, folders) {
           final gallery = ScrollConfiguration(
-            behavior: const AppScrollBehavior(
+            behavior: AppScrollBehavior(
               fadeExtent: 56,
-              fadeColor: AppColors.surfaceDim,
+              fadeColor: context.colors.surfaceDim,
               fadeStart: false,
               stretchOverscroll: false,
             ),

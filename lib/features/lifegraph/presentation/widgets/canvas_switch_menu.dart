@@ -1,11 +1,10 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:flutter/services.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart' show CanvasSummary;
 
 import 'canvas_editor_chrome.dart' show CanvasBreadcrumb;
@@ -86,13 +85,13 @@ class CanvasSwitchMenu extends StatelessWidget {
                   autofocus: true,
                   child: Material(
                     key: const ValueKey('canvas-switch-surface'),
-                    color: AppColors.surface,
+                    color: context.colors.surface,
                     surfaceTintColor: Colors.transparent,
                     elevation: 8,
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(24),
-                      side: BorderSide(color: AppColors.borderGlass),
+                      side: BorderSide(color: context.colors.borderGlass),
                     ),
                     child: Padding(
                       padding: EdgeInsets.all(padding),
@@ -110,10 +109,10 @@ class CanvasSwitchMenu extends StatelessWidget {
                                   header: true,
                                   child: Text(
                                     context.l10n.canvases,
-                                    style: AppTypography.headlineLgMobile
+                                    style: context.typography.headlineLgMobile
                                         .copyWith(
                                           fontSize: 20,
-                                          color: AppColors.onSurface,
+                                          color: context.colors.onSurface,
                                           fontFamilyFallback: const ['Inter'],
                                         ),
                                   ),
@@ -123,8 +122,9 @@ class CanvasSwitchMenu extends StatelessWidget {
                                 tooltip: context.l10n.close,
                                 onPressed: controller.close,
                                 style: IconButton.styleFrom(
-                                  backgroundColor: AppColors.surfaceBright,
-                                  foregroundColor: AppColors.onSurfaceVariant,
+                                  backgroundColor: context.colors.surfaceBright,
+                                  foregroundColor:
+                                      context.colors.onSurfaceVariant,
                                   minimumSize: const Size.square(36),
                                   tapTargetSize: MaterialTapTargetSize.padded,
                                   shape: const CircleBorder(),
@@ -180,8 +180,8 @@ class _CanvasSwitchOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.primary.withValues(alpha: .28);
-    final detailStyle = AppTypography.bodySm.copyWith(fontSize: 12);
+    final accent = context.colors.primary.withValues(alpha: .28);
+    final detailStyle = context.typography.bodySm.copyWith(fontSize: 12);
     return Semantics(
       selected: current,
       child: OutlinedButton(
@@ -196,10 +196,10 @@ class _CanvasSwitchOption extends StatelessWidget {
           side: WidgetStateProperty.resolveWith(
             (states) => BorderSide(
               color: states.contains(WidgetState.focused)
-                  ? AppColors.primaryContainer
+                  ? context.colors.primaryContainer
                   : current || states.contains(WidgetState.hovered)
                   ? accent
-                  : AppColors.borderGlass,
+                  : context.colors.borderGlass,
             ),
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
@@ -207,11 +207,11 @@ class _CanvasSwitchOption extends StatelessWidget {
                 current ||
                     states.contains(WidgetState.hovered) ||
                     states.contains(WidgetState.focused)
-                ? AppColors.surfaceBright
-                : AppColors.surfaceContainerLow,
+                ? context.colors.surfaceBright
+                : context.colors.surfaceContainerLow,
           ),
           overlayColor: WidgetStatePropertyAll(
-            AppColors.primary.withValues(alpha: .08),
+            context.colors.primary.withValues(alpha: .08),
           ),
           animationDuration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
@@ -225,17 +225,19 @@ class _CanvasSwitchOption extends StatelessWidget {
               height: 32,
               decoration: BoxDecoration(
                 color: current
-                    ? AppColors.primaryContainer.withValues(alpha: .12)
-                    : AppColors.surfaceBright,
+                    ? context.colors.primaryContainer.withValues(alpha: .12)
+                    : context.colors.surfaceBright,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
                 border: Border.all(
-                  color: current ? accent : AppColors.borderGlass,
+                  color: current ? accent : context.colors.borderGlass,
                 ),
               ),
               child: Icon(
                 canvasKindIcon(canvas.sourceKind ?? ''),
                 size: 18,
-                color: current ? AppColors.primary : AppColors.onSurfaceVariant,
+                color: current
+                    ? context.colors.primary
+                    : context.colors.onSurfaceVariant,
               ),
             ),
             Expanded(
@@ -247,8 +249,8 @@ class _CanvasSwitchOption extends StatelessWidget {
                     canvas.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodyMd.copyWith(
-                      color: AppColors.onSurface,
+                    style: context.typography.bodyMd.copyWith(
+                      color: context.colors.onSurface,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       height: 1.3,
@@ -279,7 +281,9 @@ class _CanvasSwitchOption extends StatelessWidget {
             Icon(
               current ? Icons.check_rounded : Icons.chevron_right_rounded,
               size: 18,
-              color: current ? AppColors.primary : AppColors.onSurfaceVariant,
+              color: current
+                  ? context.colors.primary
+                  : context.colors.onSurfaceVariant,
             ),
           ],
         ),

@@ -1,3 +1,5 @@
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -5,7 +7,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/ui/scroll/scroll_tooltip_guard.dart';
 import 'package:life_os/l10n/l10n.dart';
 
@@ -228,14 +229,14 @@ class _PulseBoardState extends State<PulseBoard> {
       final l10n = context.l10n;
       final catalog = {for (final item in widget.widgets) item.id: item};
       final layouts = PopupMenuButton<Object>(
-        iconColor: PulseStyle.accent,
+        iconColor: context.colors.primary,
         tooltip: l10n.pulseBoardLayouts,
         icon: SvgPicture.asset(
           'assets/icons/layouts.svg',
           width: 24,
           height: 24,
-          colorFilter: const ColorFilter.mode(
-            PulseStyle.accent,
+          colorFilter: ColorFilter.mode(
+            context.colors.primary,
             BlendMode.srcIn,
           ),
         ),
@@ -263,7 +264,7 @@ class _PulseBoardState extends State<PulseBoard> {
       );
       final edit = TextButton.icon(
         style: TextButton.styleFrom(
-          foregroundColor: PulseStyle.accent,
+          foregroundColor: context.colors.primary,
           textStyle: PulseStyle.controlText,
           padding: const EdgeInsets.symmetric(horizontal: 13),
         ),
@@ -299,7 +300,7 @@ class _PulseBoardState extends State<PulseBoard> {
               child: Text(l10n.cancel),
             ),
             IconButton(
-              color: PulseStyle.accent,
+              color: context.colors.primary,
               tooltip: l10n.pulseWidgetLibrary,
               icon: const Icon(Icons.widgets_outlined),
               onPressed: _ready && !_saving ? () => _openLibrary(size) : null,
@@ -307,19 +308,23 @@ class _PulseBoardState extends State<PulseBoard> {
           ],
           DecoratedBox(
             key: const ValueKey('pulse.board.layout-controls'),
-            decoration: PulseStyle.surface(raised: true, radius: 12),
+            decoration: PulseStyle.surfaceFor(
+              context.colors,
+              raised: true,
+              radius: 12,
+            ),
             child: SizedBox(
               height: 48,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   edit,
-                  const VerticalDivider(
+                  VerticalDivider(
                     width: 1,
                     thickness: 1,
                     indent: 10,
                     endIndent: 10,
-                    color: PulseStyle.border,
+                    color: context.colors.surfaceContainerHigh,
                   ),
                   layouts,
                 ],
@@ -397,7 +402,7 @@ class PulseWidgetLibrary extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: AppColors.surfaceDim,
+      backgroundColor: context.colors.surfaceDim,
       appBar: AppBar(title: Text(l10n.pulseWidgetLibrary)),
       body: ListView.builder(
         padding: const EdgeInsets.all(16),
@@ -415,7 +420,7 @@ class PulseWidgetLibrary extends StatelessWidget {
           );
           return Card(
             child: ListTile(
-              leading: Icon(item.icon, color: AppColors.primary),
+              leading: Icon(item.icon, color: context.colors.primary),
               title: Text(item.title),
               subtitle: available == null
                   ? Text(
@@ -609,7 +614,10 @@ class _BoardCanvasState extends State<_BoardCanvas> {
                   if (widget.editing)
                     Positioned.fill(
                       child: CustomPaint(
-                        painter: _CellLines(Size(_cellWidth, _rowHeight)),
+                        painter: _CellLines(
+                          context.colors,
+                          Size(_cellWidth, _rowHeight),
+                        ),
                       ),
                     ),
                   for (final item in items)
@@ -655,7 +663,7 @@ class _BoardCanvasState extends State<_BoardCanvas> {
         child: DecoratedBox(
           key: ValueKey('pulse.board.surface.${item.id}'),
           decoration: showFrame
-              ? PulseStyle.surface(radius: 14)
+              ? PulseStyle.surfaceFor(context.colors, radius: 14)
               : const BoxDecoration(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -838,8 +846,8 @@ class _BoardCanvasState extends State<_BoardCanvas> {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: shared
-                    ? AppColors.primary
-                    : AppColors.onSurface.withValues(alpha: .65),
+                    ? context.colors.primary
+                    : context.colors.onSurface.withValues(alpha: .65),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -894,7 +902,7 @@ class _BoardCanvasState extends State<_BoardCanvas> {
     final drag = _drag!;
     final allowed = preview.placements != null;
     final color = allowed
-        ? AppColors.primary
+        ? context.colors.primary
         : Theme.of(context).colorScheme.error;
     final partner = preview.swapWith ?? drag.neighbor?.id;
     return [
@@ -928,7 +936,7 @@ class _BoardCanvasState extends State<_BoardCanvas> {
                 : Center(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: context.colors.surface,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Padding(
@@ -983,7 +991,7 @@ class _CompactTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (bounds.maxHeight >= 82)
-                Icon(panel.icon, color: AppColors.primary, size: 20),
+                Icon(panel.icon, color: context.colors.primary, size: 20),
               Flexible(
                 child: Text(
                   panel.title,
@@ -1003,12 +1011,14 @@ class _CompactTile extends StatelessWidget {
 }
 
 class _CellLines extends CustomPainter {
-  const _CellLines(this.cell);
+  final AppPalette colors;
+
+  const _CellLines(this.colors, this.cell);
   final Size cell;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = AppColors.borderGlass;
+    final paint = Paint()..color = colors.borderGlass;
     for (var x = cell.width; x < size.width; x += cell.width) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
     }
@@ -1018,5 +1028,6 @@ class _CellLines extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CellLines oldDelegate) => oldDelegate.cell != cell;
+  bool shouldRepaint(_CellLines oldDelegate) =>
+      oldDelegate.colors != colors || oldDelegate.cell != cell;
 }

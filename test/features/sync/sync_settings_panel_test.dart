@@ -4,6 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:life_os/core/theme/app_palette.dart';
+import 'package:life_os/core/theme/app_palette_generator.dart';
+import 'package:life_os/core/theme/app_theme.dart';
 import 'package:life_os/core/ui/glass_panel.dart';
 import 'package:life_os/features/sync/presentation/sync_completion_notice.dart';
 import 'package:life_os/features/sync/presentation/sync_conflicts_panel.dart';
@@ -15,6 +18,7 @@ import 'package:life_os/features/sync/presentation/sync_pairing_qr.dart';
 import 'package:life_os/features/sync/presentation/sync_radar.dart';
 import 'package:life_os/features/sync/presentation/sync_settings_panel.dart';
 import 'package:life_os/features/sync/presentation/sync_progress.dart';
+import 'package:life_os/features/sync/presentation/sync_ui_style.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:sync_plugin/sync_logic.dart';
 import 'package:tasks_api/tasks_api.dart';
@@ -206,6 +210,166 @@ void main() {
           home: Scaffold(body: child),
         ),
       );
+
+  Widget themedPanel(ValueNotifier<AppPalette> palette, Widget child) =>
+      ValueListenableBuilder<AppPalette>(
+        valueListenable: palette,
+        child: child,
+        builder: (_, colors, child) => MaterialApp(
+          theme: colors.isDark
+              ? AppTheme.dark(palette: colors)
+              : AppTheme.light(palette: colors),
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(body: child),
+        ),
+      );
+
+  double contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return x > y ? (x + .05) / (y + .05) : (y + .05) / (x + .05);
+  }
+
+  for (final width in [1000.0, 360.0]) {
+    testWidgets('open sync panel follows light surfaces and accent at $width', (
+      tester,
+    ) async {
+      reduceMotion(tester);
+      await tester.binding.setSurfaceSize(Size(width, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      control.state = LocalSyncState(
+        enrolled: true,
+        listening: true,
+        peers: const [
+          LocalSyncPeer(
+            id: 'phone',
+            name: 'Phone',
+            endpoint: 'https://192.168.1.3:48766/',
+            fingerprint: 'fingerprint',
+          ),
+        ],
+      );
+      final palette = ValueNotifier(AppPalette.dark);
+      addTearDown(palette.dispose);
+      await tester.pumpWidget(
+        themedPanel(palette, SyncQuickAction(control: control)),
+      );
+      await tester.tap(find.byType(IconButton).first);
+      await tester.pumpAndSettle();
+      final phone = find.text('Phone');
+      Material deviceCard() => tester.widget<Material>(
+        find.ancestor(of: phone, matching: find.byType(Material)).first,
+      );
+      expect(deviceCard().color, SyncUi.selected);
+      expect(tester.widget<Text>(phone).style!.color, Colors.white);
+      final element = tester.element(find.byType(Switch));
+      for (final seed in [
+        AppPaletteGenerator.defaultAccent,
+        const Color(0xFF3B82F6),
+        Colors.yellow,
+      ]) {
+        palette.value = AppPaletteGenerator.light(seed);
+        await tester.pumpAndSettle();
+        expect(tester.element(find.byType(Switch)), same(element));
+        final card = deviceCard().color!;
+        final ink = tester.widget<Text>(phone).style!.color!;
+        expect(card.computeLuminance(), greaterThan(.75));
+        expect(contrast(ink, card), greaterThanOrEqualTo(4.5));
+        final theme = Theme.of(tester.element(find.byType(Switch)));
+        final toggle = tester.widget<Switch>(find.byType(Switch));
+        final thumb =
+            toggle.activeThumbColor ??
+            theme.switchTheme.thumbColor!.resolve({WidgetState.selected})!;
+        final track =
+            toggle.activeTrackColor ??
+            theme.switchTheme.trackColor!.resolve({WidgetState.selected})!;
+        expect(thumb.computeLuminance(), greaterThan(.9));
+        expect(contrast(thumb, track), greaterThanOrEqualTo(3 - .000001));
+        final sync = SyncUi.of(tester.element(phone));
+        expect(contrast(sync.green, card), greaterThanOrEqualTo(4.5));
+        final l10n = AppLocalizations.of(tester.element(phone))!;
+        final action = tester.widget<Text>(find.text(l10n.syncNow));
+        expect(contrast(action.style!.color!, seed), greaterThanOrEqualTo(4.5));
+        expect(tester.takeException(), isNull);
+      }
+      palette.value = AppPalette.dark;
+      await tester.pumpAndSettle();
+      expect(deviceCard().color, SyncUi.selected);
+      expect(tester.widget<Text>(phone).style!.color, Colors.white);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'light conflict cells keep readable text through manual selection',
+    (tester) async {
+      reduceMotion(tester);
+      await tester.binding.setSurfaceSize(const Size(1240, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final task = Task.blank().copyWith(title: 'Task');
+      control.variants = {
+        task.id: [
+          for (final id in ['a', 'b'])
+            SyncRevision(
+              id: 'revision-$id',
+              deviceId: id,
+              entityId: task.id,
+              parents: [],
+              payload: TaskSyncCodec.encode(
+                task.copyWith(description: 'Description from $id'),
+              ),
+            ),
+        ],
+      };
+      control.state = LocalSyncState(
+        enrolled: true,
+        deviceId: 'a',
+        conflictCount: 1,
+      );
+      final palette = ValueNotifier(AppPalette.light);
+      addTearDown(palette.dispose);
+      await tester.pumpWidget(
+        themedPanel(
+          palette,
+          SyncConflictsPanel(
+            control: control,
+            isCurrent: () => true,
+            onBack: () {},
+            onClose: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SyncConflictsPanel)),
+      )!;
+      final remote = find.text('Description from b', findRichText: true);
+      Color cellColor() => tester
+          .widgetList<Container>(
+            find.ancestor(of: remote, matching: find.byType(Container)),
+          )
+          .map((widget) => widget.decoration)
+          .whereType<BoxDecoration>()
+          .firstWhere((decoration) => decoration.color != null)
+          .color!;
+      expect(cellColor().computeLuminance(), greaterThan(.75));
+      final ink = DefaultTextStyle.of(
+        tester.element(remote.first),
+      ).style.color!;
+      expect(contrast(ink, cellColor()), greaterThanOrEqualTo(4.5));
+      await tester.tap(find.text(l10n.syncMergeManually));
+      await tester.pumpAndSettle();
+      await tester.tap(remote.first);
+      await tester.pumpAndSettle();
+      expect(cellColor().computeLuminance(), greaterThan(.75));
+      palette.value = AppPaletteGenerator.light(const Color(0xFF8B5CF6));
+      await tester.pumpAndSettle();
+      expect(cellColor().computeLuminance(), greaterThan(.75));
+      expect(find.text(l10n.syncSaveMerge), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('sync keeps every stage visible with sparse and empty progress', (
     tester,

@@ -81,6 +81,10 @@ class GraphViewTheme {
 
   Color accentFor(int depth) => depthRamp[depth % depthRamp.length];
 
+  Color foregroundOnAccent(Color accent) => canvas.computeLuminance() < .5
+      ? const Color(0xFF08161B)
+      : (accent.computeLuminance() > .179 ? Colors.black : Colors.white);
+
   static const deep = GraphViewTheme(
     depthRamp: [
       Color(0xFFFFB454),
@@ -3525,10 +3529,14 @@ class _DefaultNodeCardState extends State<DefaultNodeCard> {
                           ),
                         ],
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.add,
                         size: 17,
-                        color: Color(0xFF08161B),
+                        color: t.foregroundOnAccent(
+                          _plusHovered
+                              ? Color.lerp(s.accent, Colors.white, .18)!
+                              : s.accent,
+                        ),
                       ),
                     ),
                   ),
@@ -3570,7 +3578,7 @@ class _DefaultNodeCardState extends State<DefaultNodeCard> {
                         s.collapsed ? Icons.chevron_right : Icons.expand_more,
                         size: 14,
                         color: s.collapsed
-                            ? const Color(0xFF08161B)
+                            ? t.foregroundOnAccent(s.accent)
                             : t.textDim,
                       ),
                     ),

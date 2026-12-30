@@ -1,9 +1,9 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:lifegraph_plugin/lifegraph_plugin.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 
 import '../life_graph_screen.dart';
@@ -161,7 +161,7 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                         Icon(
                           canvasIcon,
                           size: 29,
-                          color: canvasKindColor('sphere'),
+                          color: canvasKindColor('sphere', context.colors),
                         ),
                         const SizedBox(height: 9),
                         Text(
@@ -177,9 +177,9 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                               ? context.l10n.noCanvasesHelp
                               : context.l10n.noMatchingCanvasesHelp,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: canvasMuted,
+                            color: canvasMutedFor(context),
                           ),
                         ),
                       ],
@@ -222,8 +222,8 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
             );
           }
           final headerBackground = widget.dashboard
-              ? PulseStyle.panel
-              : AppColors.surfaceDim;
+              ? context.colors.surface
+              : context.colors.surfaceDim;
           final catalog = Stack(
             children: [
               Positioned.fill(child: cards),
@@ -275,8 +275,10 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: PulseStyle.text,
-                    side: const BorderSide(color: PulseStyle.border),
+                    foregroundColor: context.colors.onSurface,
+                    side: BorderSide(
+                      color: context.colors.surfaceContainerHigh,
+                    ),
                   ),
                   onPressed: () => showDialog<void>(
                     context: context,
@@ -315,13 +317,13 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
         width < (widget.dashboard ? 320 : 390) ||
         MediaQuery.textScalerOf(context).scale(14) > 18;
     final primary = widget.dashboard
-        ? canvasPrimaryButton().copyWith(
-            backgroundColor: const WidgetStatePropertyAll(PulseStyle.orange),
-            foregroundColor: const WidgetStatePropertyAll(
-              PulseStyle.background,
+        ? canvasPrimaryButton(context).copyWith(
+            backgroundColor: WidgetStatePropertyAll(
+              context.colors.primaryContainer,
             ),
+            foregroundColor: WidgetStatePropertyAll(context.colors.surfaceDim),
           )
-        : canvasPrimaryButton();
+        : canvasPrimaryButton(context);
     void create() => showCreateCanvas(context, widget.model);
     return Row(
       children: [
@@ -394,7 +396,9 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
         tooltip: context.l10n.canvasFilterTooltip(_filter.label(context)),
         icon: Icon(
           Icons.filter_alt_outlined,
-          color: _filter == _CanvasFilter.all ? canvasMuted : AppColors.primary,
+          color: _filter == _CanvasFilter.all
+              ? canvasMutedFor(context)
+              : context.colors.primary,
         ),
         initialValue: _filter,
         onSelected: (value) => setState(() => _filter = value),
@@ -405,7 +409,7 @@ class _CanvasesPanelState extends State<CanvasesPanel> {
       ),
       PopupMenuButton<_CanvasSort>(
         tooltip: context.l10n.canvasSortTooltip(_sort.label(context)),
-        icon: const Icon(Icons.sort, color: canvasMuted),
+        icon: Icon(Icons.sort, color: canvasMutedFor(context)),
         initialValue: _sort,
         onSelected: (value) => setState(() => _sort = value),
         itemBuilder: (_) => [
@@ -437,9 +441,9 @@ class _CanvasTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: canvasStroke),
+        side: BorderSide(color: canvasStrokeFor(context)),
       ),
-      color: AppColors.surfaceContainer,
+      color: context.colors.surfaceContainer,
       child: InkWell(
         onTap: onOpen,
         child: Column(
@@ -448,7 +452,7 @@ class _CanvasTile extends StatelessWidget {
             Expanded(
               child: Ink(child: CanvasThumbnail.document(canvas.preview)),
             ),
-            const Divider(height: 1, color: canvasStroke),
+            Divider(height: 1, color: canvasStrokeFor(context)),
             SizedBox(
               height: labelHeight,
               child: Row(
@@ -474,7 +478,7 @@ class _CanvasTile extends StatelessWidget {
                           children: [
                             Icon(
                               canvasKindIcon(kind),
-                              color: canvasKindColor(kind),
+                              color: canvasKindColor(kind, context.colors),
                               size: 14,
                             ),
                             const SizedBox(width: 6),
@@ -489,10 +493,10 @@ class _CanvasTile extends StatelessWidget {
                                       context,
                                     ).formatCompactDate(date.toLocal()),
                                 ].join(' · '),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   height: 1.12,
-                                  color: canvasMuted,
+                                  color: canvasMutedFor(context),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -505,10 +509,10 @@ class _CanvasTile extends StatelessWidget {
                   ),
                   PopupMenuButton<_CanvasAction>(
                     tooltip: context.l10n.canvasActions,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.more_horiz,
                       size: 19,
-                      color: canvasMuted,
+                      color: canvasMutedFor(context),
                     ),
                     onSelected: (action) => switch (action) {
                       _CanvasAction.open => onOpen(),

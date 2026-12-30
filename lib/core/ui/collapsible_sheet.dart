@@ -1,5 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
 import 'package:life_os/core/theme/app_spacing.dart';
 
 /// Коллапсируемая шторка: зона перетаскивания, «прилипание» к снаппоинтам
@@ -175,13 +175,17 @@ class _CollapsibleSheetState extends State<CollapsibleSheet> {
         child: Container(
           decoration: BoxDecoration(
             border: Border.all(
-              color: AppColors.borderGlass,
+              color: context.colors.borderGlass,
               strokeAlign: BorderSide.strokeAlignOutside,
             ),
             // Динамический цвет: становится темнее при полном раскрытии
             color:
                 widget.backgroundColor ??
-                Color.lerp(AppColors.surface, AppColors.surfaceDim, progress),
+                Color.lerp(
+                  context.colors.surface,
+                  context.colors.surfaceDim,
+                  progress,
+                ),
             borderRadius: BorderRadius.vertical(
               top: Radius.circular(AppSpacing.xxl),
             ),
@@ -237,10 +241,10 @@ class _CollapsibleSheetState extends State<CollapsibleSheet> {
     return Container(
       decoration: BoxDecoration(
         border: Border.all(
-          color: AppColors.borderGlass,
+          color: context.colors.borderGlass,
           strokeAlign: BorderSide.strokeAlignOutside,
         ),
-        color: widget.backgroundColor ?? AppColors.surfaceDim,
+        color: widget.backgroundColor ?? context.colors.surfaceDim,
       ),
       child: Column(
         children: [

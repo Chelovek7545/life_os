@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/core/theme/app_menu_styles.dart';
@@ -179,7 +180,7 @@ class _GraphFoldersFormState extends State<GraphFoldersForm> {
           if (widget.saveTarget != null) ...[
             DropdownButtonFormField<GraphStorageMode>(
               isExpanded: true,
-              dropdownColor: AppMenuStyles.surface,
+              dropdownColor: context.colors.surfaceContainerHigh,
               borderRadius: AppMenuStyles.radius,
               key: const ValueKey('graph-storage-mode'),
               initialValue: _mode,

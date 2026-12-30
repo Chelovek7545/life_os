@@ -1,6 +1,5 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
-import 'package:life_os/core/theme/app_colors.dart';
-import 'package:life_os/core/theme/app_text_styles.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 Future<void> showCanvasFilterGroupDialog(
@@ -55,11 +54,11 @@ class _FilterGroupDialogState extends State<_FilterGroupDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
     child: Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.colors.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: AppColors.borderGlass),
+        side: BorderSide(color: context.colors.borderGlass),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
@@ -71,9 +70,9 @@ class _FilterGroupDialogState extends State<_FilterGroupDialog> {
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.filter_alt_outlined,
-                    color: AppColors.primary,
+                    color: context.colors.primary,
                     size: 22,
                   ),
                   const SizedBox(width: 12),
@@ -82,8 +81,8 @@ class _FilterGroupDialogState extends State<_FilterGroupDialog> {
                       widget.initialName == null
                           ? context.l10n.createCanvasFilterGroup
                           : context.l10n.rename,
-                      style: AppTypography.headlineLgMobile.copyWith(
-                        color: AppColors.onSurface,
+                      style: context.typography.headlineLgMobile.copyWith(
+                        color: context.colors.onSurface,
                         fontSize: 20,
                       ),
                     ),
@@ -93,7 +92,7 @@ class _FilterGroupDialogState extends State<_FilterGroupDialog> {
               const SizedBox(height: 12),
               Text(
                 context.l10n.canvasFilterGroupHelp,
-                style: AppTypography.bodySm,
+                style: context.typography.bodySm,
               ),
               const SizedBox(height: 20),
               TextField(
@@ -107,15 +106,17 @@ class _FilterGroupDialogState extends State<_FilterGroupDialog> {
                 decoration: InputDecoration(
                   labelText: context.l10n.canvasFilterGroupName,
                   filled: true,
-                  fillColor: AppColors.inputGlass,
+                  fillColor: context.colors.inputGlass,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: AppColors.inputBorderGlass),
+                    borderSide: BorderSide(
+                      color: context.colors.inputBorderGlass,
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: AppColors.primaryContainer,
+                    borderSide: BorderSide(
+                      color: context.colors.primaryContainer,
                     ),
                   ),
                   errorText: _error,

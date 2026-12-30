@@ -508,13 +508,26 @@ class _ColorChoices extends StatelessWidget {
                 color: graphColor(hex),
                 shape: BoxShape.circle,
                 border: selected == hex
-                    ? Border.all(color: Colors.white, width: 2)
+                    ? Border.all(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : GraphComponentPalette.of(context).onSurface,
+                        width: 2,
+                      )
                     : null,
               ),
               child: SizedBox.square(
                 dimension: 32,
                 child: selected == hex
-                    ? const Icon(Icons.check, color: Colors.white, size: 18)
+                    ? Icon(
+                        Icons.check,
+                        color: GraphComponentPalette.of(context)
+                            .foregroundOnAccent(
+                              graphColor(hex),
+                              dark: Colors.white,
+                            ),
+                        size: 18,
+                      )
                     : null,
               ),
             ),

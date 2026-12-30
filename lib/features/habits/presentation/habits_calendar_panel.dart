@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:habits_api/habits_api.dart';
@@ -43,7 +44,9 @@ class HabitsCalendarPanel extends StatelessWidget {
                         return Center(
                           child: Text(
                             context.l10n.noHabits,
-                            style: const TextStyle(color: habitPanelLabel),
+                            style: TextStyle(
+                              color: habitPanelLabelFor(context),
+                            ),
                           ),
                         );
                       }
@@ -62,8 +65,8 @@ class HabitsCalendarPanel extends StatelessWidget {
                                   context.l10n.habitMapHelp,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: habitPanelLabel,
+                                  style: TextStyle(
+                                    color: habitPanelLabelFor(context),
                                     fontSize: 13,
                                   ),
                                 ),
@@ -72,7 +75,9 @@ class HabitsCalendarPanel extends StatelessWidget {
                             ],
                             DecoratedBox(
                               decoration: BoxDecoration(
-                                border: Border.all(color: habitPanelBorder),
+                                border: Border.all(
+                                  color: habitPanelBorderFor(context),
+                                ),
                                 borderRadius: BorderRadius.circular(18),
                               ),
                               child: TabBar(
@@ -82,8 +87,13 @@ class HabitsCalendarPanel extends StatelessWidget {
                                 labelPadding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                 ),
-                                labelColor: const Color(0xFFFFBEA1),
-                                unselectedLabelColor: habitPanelLabel,
+                                labelColor:
+                                    (context.colors.usesOriginalDarkAccent
+                                    ? const Color(0xFFFFBEA1)
+                                    : context.colors.primaryContainer),
+                                unselectedLabelColor: habitPanelLabelFor(
+                                  context,
+                                ),
                                 labelStyle: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -93,8 +103,11 @@ class HabitsCalendarPanel extends StatelessWidget {
                                   fontWeight: FontWeight.w400,
                                 ),
                                 indicatorSize: TabBarIndicatorSize.tab,
-                                indicator: const BoxDecoration(
-                                  color: Color(0x29FFB59C),
+                                indicator: BoxDecoration(
+                                  color: (context.colors.usesOriginalDarkAccent
+                                      ? const Color(0x29FFB59C)
+                                      : context.colors.primaryContainer
+                                            .withAlpha(0x29)),
                                   borderRadius: BorderRadius.all(
                                     Radius.circular(18),
                                   ),
@@ -193,13 +206,15 @@ class _HabitTab extends StatelessWidget {
               ),
             ),
             if (controller.index == index)
-              const Positioned(
+              Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Color(0xFFFFBEA1),
+                    color: (context.colors.usesOriginalDarkAccent
+                        ? const Color(0xFFFFBEA1)
+                        : context.colors.primaryContainer),
                     borderRadius: BorderRadius.vertical(
                       top: Radius.circular(4),
                     ),
@@ -232,7 +247,7 @@ class HabitsMapHeader extends StatelessWidget {
             IconButton(
               tooltip: context.l10n.closeHabitMap,
               onPressed: onClose,
-              color: habitPanelLabel,
+              color: habitPanelLabelFor(context),
               icon: const Icon(Icons.close_rounded, size: 22),
             ),
             const SizedBox(width: 4),
@@ -242,16 +257,18 @@ class HabitsMapHeader extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Color(0xFFFFC5AF),
+                  color: (context.colors.usesOriginalDarkAccent
+                      ? const Color(0xFFFFC5AF)
+                      : context.colors.primaryContainer),
                   fontSize: 14,
                   letterSpacing: 2,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               Icons.drag_handle_rounded,
-              color: Colors.white38,
+              color: context.colors.mutedInk(0x62),
               size: 20,
             ),
             const SizedBox(width: 8),
@@ -316,7 +333,7 @@ class HabitsMapOverlay extends StatelessWidget {
                 child: CollapsibleSheet(
                   snapPoints: [headerHeight, if (height > 164) 164, height],
                   initialHeight: height,
-                  backgroundColor: habitPanelBackground,
+                  backgroundColor: habitPanelBackgroundFor(context),
                   scrollableBody: false,
                   header: HabitsMapHeader(onClose: onClose),
                   bodyBuilder: (progress, _) => HabitsCalendarPanel(

@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:goals_api/goals_api.dart';
@@ -26,12 +27,26 @@ class AnnualFocusEditor extends StatefulWidget {
 }
 
 class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
-  static const _backgroundColor = Color(0xFF101010);
-  static const _cardColor = Color(0xFF262222);
-  static const _selectedColor = Color(0xFF3B261E);
-  static const _borderColor = Color(0xFF80716A);
-  static const _textColor = Color(0xFFFFF8F4);
-  static const _secondaryColor = Color(0xFFE4D9D3);
+  Color get _backgroundColor => context.colors.isDark
+      ? const Color(0xFF101010)
+      : context.colors.surfaceDim;
+  Color get _cardColor =>
+      context.colors.isDark ? const Color(0xFF262222) : context.colors.surface;
+  Color get _selectedColor => context.colors.usesOriginalDarkAccent
+      ? const Color(0xFF3B261E)
+      : Color.alphaBlend(
+          context.colors.primaryContainer.withValues(alpha: .10),
+          context.colors.surface,
+        );
+  Color get _borderColor => context.colors.isDark
+      ? const Color(0xFF80716A)
+      : context.colors.inputBorderGlass;
+  Color get _textColor => context.colors.isDark
+      ? const Color(0xFFFFF8F4)
+      : context.colors.onSurface;
+  Color get _secondaryColor => context.colors.isDark
+      ? const Color(0xFFE4D9D3)
+      : context.colors.onSurfaceVariant;
 
   late List<String> _draft = List.of(widget.goalIds);
   final _searchController = TextEditingController();
@@ -106,7 +121,7 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: _borderColor),
+          side: BorderSide(color: _borderColor),
         ),
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         child: SizedBox(
@@ -143,7 +158,7 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
                                       limit,
                                     ),
                                     style: PulseStyle.controlText.copyWith(
-                                      color: PulseStyle.accent,
+                                      color: context.colors.primary,
                                     ),
                                   ),
                                 ),
@@ -158,7 +173,7 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
                                         child: DecoratedBox(
                                           decoration: BoxDecoration(
                                             color: index < selected.length
-                                                ? PulseStyle.accent
+                                                ? context.colors.primary
                                                 : _borderColor,
                                             borderRadius: BorderRadius.circular(
                                               2,
@@ -223,7 +238,7 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
                                 goal: goal,
                                 sphereNames: sphereNames,
                                 enabled: enabled,
-                                leading: const Icon(
+                                leading: Icon(
                                   Icons.flag_outlined,
                                   size: 20,
                                   color: _secondaryColor,
@@ -232,7 +247,7 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
                                   Icons.add_circle_outline_rounded,
                                   size: 22,
                                   color: enabled
-                                      ? PulseStyle.accent
+                                      ? context.colors.primary
                                       : _borderColor,
                                 ),
                                 onTap: enabled
@@ -258,7 +273,7 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
                         ),
                       ),
                     ),
-                  const Divider(height: 1, color: _borderColor),
+                  Divider(height: 1, color: _borderColor),
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: OverflowBar(
@@ -280,19 +295,23 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
                         FilledButton.icon(
                           onPressed: _saving ? null : () => _save(selected),
                           style: FilledButton.styleFrom(
-                            backgroundColor: PulseStyle.orange,
-                            foregroundColor: _backgroundColor,
+                            backgroundColor: context.colors.accentFill,
+                            foregroundColor: context.colors.isDark
+                                ? _backgroundColor
+                                : context.colors.onAccentFill,
                             textStyle: PulseStyle.controlText.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
                             minimumSize: const Size(140, 44),
                           ),
                           icon: _saving
-                              ? const SizedBox.square(
+                              ? SizedBox.square(
                                   dimension: 16,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: _backgroundColor,
+                                    color: context.colors.isDark
+                                        ? _backgroundColor
+                                        : context.colors.onAccentFill,
                                   ),
                                 )
                               : const Icon(Icons.check_rounded, size: 18),
@@ -314,7 +333,7 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
     final l10n = context.l10n;
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: _borderColor),
+      borderSide: BorderSide(color: _borderColor),
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
@@ -331,9 +350,9 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
                   border: Border.all(color: _borderColor),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.track_changes_rounded,
-                  color: PulseStyle.accent,
+                  color: context.colors.primary,
                   size: 24,
                 ),
               ),
@@ -343,13 +362,17 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
                   header: true,
                   child: Text(
                     l10n.annualFocus,
-                    style: PulseStyle.heading.copyWith(color: _textColor),
+                    style: PulseStyle.headingFor(
+                      context.colors,
+                    ).copyWith(color: _textColor),
                   ),
                 ),
               ),
               Text(
                 '${widget.year}',
-                style: PulseStyle.heading.copyWith(color: PulseStyle.accent),
+                style: PulseStyle.headingFor(
+                  context.colors,
+                ).copyWith(color: context.colors.primary),
               ),
             ],
           ),
@@ -389,10 +412,7 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
               border: border,
               enabledBorder: border,
               focusedBorder: border.copyWith(
-                borderSide: const BorderSide(
-                  color: PulseStyle.accent,
-                  width: 2,
-                ),
+                borderSide: BorderSide(color: context.colors.primary, width: 2),
               ),
             ),
           ),
@@ -455,7 +475,7 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
       leading: Text(
         '${index + 1}'.padLeft(2, '0'),
         style: PulseStyle.controlText.copyWith(
-          color: PulseStyle.accent,
+          color: context.colors.primary,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -519,7 +539,7 @@ class _AnnualFocusEditorState extends State<AnnualFocusEditor> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-            color: selected ? PulseStyle.accent : _borderColor,
+            color: selected ? context.colors.primary : _borderColor,
             width: selected ? 1.5 : 1,
           ),
         ),

@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -57,16 +58,18 @@ class SyncPairCode extends StatelessWidget {
       for (final group in code.split(' '))
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: SyncUi.card(
-            color: SyncUi.editor,
-          ).copyWith(borderRadius: BorderRadius.circular(10)),
+          decoration: SyncUi.of(context)
+              .card(color: context.colors.surfaceContainerLow)
+              .copyWith(borderRadius: BorderRadius.circular(10)),
           child: Text(
             group,
-            style: SyncUi.type(
-              18,
-              color: SyncUi.peach,
-              weight: FontWeight.w500,
-            ).copyWith(fontFamily: 'JetBrainsMono'),
+            style: SyncUi.of(context)
+                .type(
+                  18,
+                  color: context.colors.primary,
+                  weight: FontWeight.w500,
+                )
+                .copyWith(fontFamily: 'JetBrainsMono'),
           ),
         ),
     ],
