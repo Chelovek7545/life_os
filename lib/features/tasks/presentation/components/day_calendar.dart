@@ -30,25 +30,25 @@ class DateTimelineCard extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           width: 64,
           decoration: BoxDecoration(
-            color: context.colors.surfaceContainer.withValues(alpha: .76),
+            color: !isSelected ? context.colors.surfaceContainer.withValues(alpha: .76) : context.colors.primaryContainer,
             border: Border.all(
               color: isToday
                   ? context.colors.primaryContainer
                   : context.colors.borderGlass,
             ),
             borderRadius: BorderRadius.circular(16),
-            gradient: isSelected
-                ? LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      context.colors.isDark
-                          ? context.colors.primary
-                          : context.colors.accentFill,
-                      context.colors.accentFill,
-                    ],
-                  )
-                : null,
+            // gradient: isSelected
+            //     ? LinearGradient(
+            //         begin: Alignment.topCenter,
+            //         end: Alignment.bottomCenter,
+            //         colors: [
+            //           context.colors.isDark
+            //               ? context.colors.primaryContainer
+            //               : context.colors.accentFill,
+            //           context.colors.primaryContainer,
+            //         ],
+            //       )
+            //     : null,
           ),
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: FittedBox(

@@ -85,6 +85,12 @@ void main() {
       );
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
+      final canvasSurface = tester.widget<Container>(
+        find.byKey(const ValueKey('pulse.board.surface.canvases')),
+      );
+      final frame = canvasSurface.foregroundDecoration! as BoxDecoration;
+      expect(frame.border, isA<Border>());
+      expect(frame.borderRadius, BorderRadius.circular(14));
       expect(find.byTooltip('Библиотека виджетов'), findsNothing);
       final controls = find.byKey(
         const ValueKey('pulse.board.layout-controls'),

@@ -660,11 +660,19 @@ class _BoardCanvasState extends State<_BoardCanvas> {
       rect: rect,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
-        child: DecoratedBox(
+        child: Container(
           key: ValueKey('pulse.board.surface.${item.id}'),
           decoration: showFrame
-              ? PulseStyle.surfaceFor(context.colors, radius: 14)
+              ? BoxDecoration(color: context.colors.surface)
               : const BoxDecoration(),
+          foregroundDecoration: showFrame
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: context.colors.surfaceContainerHigh,
+                  ),
+                )
+              : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
