@@ -85,10 +85,11 @@ void main() {
         final firstGoal = _inFocus('Yearly goal 0 with a long title');
         final goalTop = tester.getTopLeft(firstGoal).dy;
         final boardOffset = board.pixels;
-        final decoration =
-            tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
+        final container = tester.widget<Container>(surface);
+        final decoration = container.decoration! as BoxDecoration;
+        final frame = container.foregroundDecoration! as BoxDecoration;
         expect(decoration.color, PulseStyle.panel);
-        expect(decoration.border, isNotNull);
+        expect(frame.border, isNotNull);
         expect(position.maxScrollExtent, greaterThan(0));
         await tester.drag(contentScroll, const Offset(0, -160));
         await tester.pumpAndSettle();
@@ -340,12 +341,11 @@ void main() {
 
       await tester.tap(_inFocus(language.name));
       await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
       expect(
         find.textContaining(language.description, findRichText: true),
-        findsOneWidget,
+        findsNothing,
       );
-      await tester.tap(find.text('Закрыть'));
-      await tester.pumpAndSettle();
 
       await _chooseYear(tester, year + 1);
       expect(_inFocus(language.name), findsNothing);

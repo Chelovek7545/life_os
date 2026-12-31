@@ -202,10 +202,9 @@ class _PulseBoardState extends State<PulseBoard> {
   Future<void> _openLibrary(PulseBoardSize size) async {
     final layout = _draft ?? _active;
     final grid = PulseGrid(size, layout.forSize(size));
-    final placement = await Navigator.of(context).push<PulsePlacement>(
-      MaterialPageRoute(
-        builder: (_) => PulseWidgetLibrary(widgets: widget.widgets, grid: grid),
-      ),
+    final placement = await showDialog<PulsePlacement>(
+      context: context,
+      builder: (_) => PulseWidgetLibrary(widgets: widget.widgets, grid: grid),
     );
     if (!mounted || placement == null) return;
     setState(() {
@@ -401,44 +400,71 @@ class PulseWidgetLibrary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
+    return Dialog(
       backgroundColor: context.colors.surfaceDim,
-      appBar: AppBar(title: Text(l10n.pulseWidgetLibrary)),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: widgets.length,
-        itemBuilder: (context, index) {
-          final item = widgets[index];
-          final added = grid.placements.any(
-            (placement) => placement.id == item.id,
-          );
-          final wide = grid.size == PulseBoardSize.wide;
-          final available = grid.availableSpace(
-            item.id,
-            wide ? 6 : 16,
-            wide ? 4 : 5,
-          );
-          return Card(
-            child: ListTile(
-              leading: Icon(item.icon, color: context.colors.primary),
-              title: Text(item.title),
-              subtitle: available == null
-                  ? Text(
-                      added
-                          ? l10n.pulseBoardAlreadyAdded
-                          : l10n.pulseBoardNoSpace,
-                    )
-                  : Text('${available.cells.w} × ${available.cells.h}'),
-              trailing: IconButton(
-                tooltip: l10n.pulseBoardAddWidget,
-                icon: Icon(added ? Icons.check : Icons.add),
-                onPressed: available == null
-                    ? null
-                    : () => Navigator.pop(context, available),
-              ),
+      clipBehavior: Clip.antiAlias,
+      constraints: const BoxConstraints(maxWidth: 560, maxHeight: 600),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 12, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.pulseWidgetLibrary,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.close,
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
             ),
-          );
-        },
+          ),
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(16),
+              itemCount: widgets.length,
+              itemBuilder: (context, index) {
+                final item = widgets[index];
+                final added = grid.placements.any(
+                  (placement) => placement.id == item.id,
+                );
+                final wide = grid.size == PulseBoardSize.wide;
+                final available = grid.availableSpace(
+                  item.id,
+                  wide ? 6 : 16,
+                  wide ? 4 : 5,
+                );
+                return Card(
+                  child: ListTile(
+                    leading: Icon(item.icon, color: context.colors.primary),
+                    title: Text(item.title),
+                    subtitle: available == null
+                        ? Text(
+                            added
+                                ? l10n.pulseBoardAlreadyAdded
+                                : l10n.pulseBoardNoSpace,
+                          )
+                        : Text('${available.cells.w} × ${available.cells.h}'),
+                    trailing: IconButton(
+                      tooltip: l10n.pulseBoardAddWidget,
+                      icon: Icon(added ? Icons.check : Icons.add),
+                      onPressed: available == null
+                          ? null
+                          : () => Navigator.pop(context, available),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

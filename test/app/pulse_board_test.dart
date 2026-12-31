@@ -1,6 +1,7 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/features/lifegraph/data/pulse_board_layout_store.dart';
 import 'package:life_os/features/lifegraph/presentation/pulse_board_layout.dart';
@@ -179,6 +180,34 @@ void main() {
       await tester.tap(find.byTooltip('Библиотека виджетов'));
       await tester.pumpAndSettle();
       expect(find.byType(PulseWidgetLibrary), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(statistics, findsOneWidget);
+      final dialogContent = find.byWidget(
+        tester.widget<Dialog>(find.byType(Dialog)).child!,
+      );
+      expect(tester.getSize(dialogContent).width, lessThanOrEqualTo(560));
+      expect(tester.getSize(dialogContent).height, lessThanOrEqualTo(600));
+      tester.view.physicalSize = const Size(360, 700);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.7;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(dialogContent).left, greaterThan(0));
+      expect(tester.getRect(dialogContent).right, lessThan(360));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Закрыть'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PulseWidgetLibrary), findsNothing);
+      tester.view.physicalSize = const Size(1280, 860);
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      await tester.pumpAndSettle();
+      expect(canvases, findsNothing);
+      await tester.tap(find.byTooltip('Библиотека виджетов'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(PulseWidgetLibrary), findsNothing);
+      await tester.tap(find.byTooltip('Библиотека виджетов'));
+      await tester.pumpAndSettle();
       final available = find.widgetWithText(ListTile, 'Boards');
       await tester.tap(
         find.descendant(

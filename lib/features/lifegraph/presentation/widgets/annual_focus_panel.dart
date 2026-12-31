@@ -262,97 +262,69 @@ class _GoalCard extends StatelessWidget {
         borderRadius: radius,
         side: BorderSide(color: context.colors.surfaceContainerHigh),
       ),
-      child: InkWell(
-        borderRadius: radius,
-        onTap: () => _showGoal(context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                sphere == null || sphere.isEmpty ? rank : '$rank  /  $sphere',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.typography.bodySm.copyWith(
-                  color: context.colors.primary,
-                  fontSize: 11,
-                  height: 1.2,
-                  letterSpacing: .4,
-                ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              sphere == null || sphere.isEmpty ? rank : '$rank  /  $sphere',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.typography.bodySm.copyWith(
+                color: context.colors.primary,
+                fontSize: 11,
+                height: 1.2,
+                letterSpacing: .4,
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                spacing: AppSpacing.sm,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(
-                    child: Text(
-                      goal.name,
-                      maxLines: titleLines,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.typography.bodyMd.copyWith(
-                        color: context.colors.onSurface,
-                        fontSize: 15,
-                        height: 1.25,
-                        fontWeight: FontWeight.w600,
-                      ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              spacing: AppSpacing.sm,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: Text(
+                    goal.name,
+                    maxLines: titleLines,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.typography.bodyMd.copyWith(
+                      color: context.colors.onSurface,
+                      fontSize: 15,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  ExcludeSemantics(
-                    child: Text(
-                      percent,
-                      style: context.typography.bodySm.copyWith(
-                        color: context.colors.primary,
-                        fontSize: 12,
-                      ),
+                ),
+                ExcludeSemantics(
+                  child: Text(
+                    percent,
+                    style: context.typography.bodySm.copyWith(
+                      color: context.colors.primary,
+                      fontSize: 12,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              LinearProgressIndicator(
-                value: fraction,
-                minHeight: 5,
-                borderRadius: BorderRadius.circular(AppRadius.full),
-                backgroundColor: context.colors.surfaceContainerHigh,
-                color: _priorityColors(context)[priority - 1],
-                trackGap: 0,
-                stopIndicatorRadius: 0,
-                semanticsLabel: context.l10n.graphTaskProgress(
-                  progress.completed,
-                  progress.total,
                 ),
-                semanticsValue: percent,
+              ],
+            ),
+            const SizedBox(height: 6),
+            LinearProgressIndicator(
+              value: fraction,
+              minHeight: 5,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+              backgroundColor: context.colors.surfaceContainerHigh,
+              color: _priorityColors(context)[priority - 1],
+              trackGap: 0,
+              stopIndicatorRadius: 0,
+              semanticsLabel: context.l10n.graphTaskProgress(
+                progress.completed,
+                progress.total,
               ),
-            ],
-          ),
+              semanticsValue: percent,
+            ),
+          ],
         ),
-      ),
-    );
-  }
-
-  void _showGoal(BuildContext context) {
-    final due = goal.dueDate;
-    final details = [
-      if (sphereName case final String sphere) sphere,
-      if (due != null)
-        context.l10n.dueBefore(context.dateFormat('yMMMd').format(due)),
-      if (goal.description.trim().isNotEmpty) goal.description,
-    ];
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(goal.name),
-        scrollable: true,
-        content: details.isEmpty ? null : SelectableText(details.join('\n\n')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.l10n.close),
-          ),
-        ],
       ),
     );
   }
