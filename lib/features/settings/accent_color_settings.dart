@@ -34,15 +34,6 @@ class _AccentColorSettingsState extends State<AccentColorSettings> {
     valueListenable: SettingsService.accentColor,
     builder: (context, selected, _) {
       final l10n = context.l10n;
-      final presets = [
-        (AccentColorStore.defaultColor, l10n.accentOrange),
-        (const Color(0xFF3B82F6), l10n.accentBlue),
-        (const Color(0xFF8B5CF6), l10n.accentViolet),
-        (const Color(0xFF10B981), l10n.accentGreen),
-        (const Color(0xFF06B6D4), l10n.accentCyan),
-        (const Color(0xFFF43F5E), l10n.accentRose),
-        (const Color(0xFFF59E0B), l10n.accentAmber),
-      ];
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Align(
@@ -61,41 +52,7 @@ class _AccentColorSettingsState extends State<AccentColorSettings> {
                   l10n.accentColorHelp,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final (color, label) in presets)
-                      Semantics(
-                        selected: selected == color,
-                        child: IconButton(
-                          key: ValueKey('accent-preset-${color.toHex()}'),
-                          tooltip: label,
-                          onPressed: () => _change(color),
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size.square(48),
-                            padding: const EdgeInsets.all(6),
-                            side: BorderSide(
-                              color: selected == color
-                                  ? context.colors.onSurface
-                                  : Colors.transparent,
-                              width: 2,
-                            ),
-                          ),
-                          icon: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: context.colors.borderGlass,
-                              ),
-                            ),
-                            child: const SizedBox.square(dimension: 28),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                AccentPresets(selected: selected, onChanged: _change),
                 AppColorPicker(
                   key: const ValueKey('accent-custom-color'),
                   color: selected,
@@ -147,4 +104,67 @@ class _AccentColorSettingsState extends State<AccentColorSettings> {
       );
     },
   );
+}
+
+class AccentPresets extends StatelessWidget {
+  const AccentPresets({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+    this.compact = false,
+  });
+  final Color selected;
+  final ValueChanged<Color> onChanged;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final presets = [
+      (AccentColorStore.defaultColor, l10n.accentOrange),
+      (const Color(0xFF3B82F6), l10n.accentBlue),
+      (const Color(0xFF8B5CF6), l10n.accentViolet),
+      (const Color(0xFF10B981), l10n.accentGreen),
+      (const Color(0xFF06B6D4), l10n.accentCyan),
+      (const Color(0xFFF43F5E), l10n.accentRose),
+      (const Color(0xFFF59E0B), l10n.accentAmber),
+    ];
+    return Wrap(
+      alignment: compact ? WrapAlignment.spaceEvenly : WrapAlignment.start,
+      spacing: compact ? 0 : 6,
+      runSpacing: 6,
+      children: [
+        for (final (color, label) in presets)
+          Semantics(
+            selected: selected == color,
+            child: IconButton(
+              key: ValueKey('accent-preset-${color.toHex()}'),
+              tooltip: label,
+              onPressed: () => onChanged(color),
+              style: IconButton.styleFrom(
+                minimumSize: Size.square(compact ? 44 : 48),
+                tapTargetSize: compact
+                    ? MaterialTapTargetSize.shrinkWrap
+                    : null,
+                padding: const EdgeInsets.all(6),
+                side: BorderSide(
+                  color: selected == color
+                      ? context.colors.onSurface
+                      : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              icon: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: context.colors.borderGlass),
+                ),
+                child: const SizedBox.square(dimension: 28),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

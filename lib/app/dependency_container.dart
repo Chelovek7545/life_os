@@ -71,6 +71,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/features/lifegraph/data/android_graph_files.dart';
 import 'package:life_os/features/settings/settings_service.dart';
 import 'package:life_os/features/settings/settings_screen.dart';
+import 'package:life_os/features/settings/welcome_screen.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:life_os/l10n/l10n.dart';
 import 'package:life_os/features/projects/data/projects_dao.dart';
@@ -245,7 +246,6 @@ class DependencyContainer {
             keepChildren: request.keepChildren,
           ),
     );
-    final pulseLayouts = PulseBoardLayoutStore();
     lifeGraphPlugin = createLifeGraphPlugin(
       spheres: spheresRepository,
       goals: goalsRepository,
@@ -517,6 +517,13 @@ class DependencyContainer {
       registerUiModule(
         UiModuleSpec(
           id: 'settings.navigation',
+          panels: [
+            PluginPanelContribution(
+              id: 'settings.personalization',
+              slot: 'settings.general',
+              builder: (_, _) => PersonalizationTile(layouts: pulseLayouts),
+            ),
+          ],
           actions: [
             PluginActionContribution(
               id: 'navigation-rail:settings',
@@ -531,6 +538,7 @@ class DependencyContainer {
   }
 
   final AppDatabase database;
+  final pulseLayouts = PulseBoardLayoutStore();
   final String? experimentalSyncDatasetId;
   final bool enableSync;
   late final LanSyncService? syncPlugin;

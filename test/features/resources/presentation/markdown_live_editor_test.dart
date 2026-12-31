@@ -11,6 +11,56 @@ import 'package:life_os/features/resources/presentation/widgets/markdown_source_
 import 'package:life_os/l10n/app_localizations.dart';
 
 void main() {
+  for (final live in [false, true]) {
+    testWidgets('last word selection hugs the text, live $live', (
+      tester,
+    ) async {
+      const text =
+          '- Последнее слово\n- Следующая строка заметно длиннее первой';
+      final controller = MarkdownSourceController(text: text);
+      final focus = FocusNode();
+      final scroll = ScrollController();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MarkdownSourceField(
+              controller: controller,
+              scrollController: scroll,
+              focus: focus,
+              enabled: true,
+              onChanged: (_) {},
+              livePreview: live,
+            ),
+          ),
+        ),
+      );
+      focus.requestFocus();
+      await tester.pumpAndSettle();
+      final render = tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .renderEditable;
+      final start = text.indexOf('слово');
+      final position = render.localToGlobal(
+        render.getLocalRectForCaret(TextPosition(offset: start + 2)).center,
+      );
+      await tester.tapAt(position, kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(position, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(controller.selection.textInside(text), 'слово');
+      final end = render.getLocalRectForCaret(TextPosition(offset: start + 5));
+      final boxes = render.getBoxesForSelection(controller.selection);
+      expect(boxes, isNotEmpty);
+      for (final box in boxes) {
+        expect(box.right, lessThanOrEqualTo(end.left + 1));
+      }
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+      focus.dispose();
+      scroll.dispose();
+    });
+  }
+
   for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
     for (final scale in [1.0, 1.5]) {
       testWidgets('caret aligns with live text on $platform at $scale', (

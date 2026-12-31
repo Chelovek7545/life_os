@@ -241,7 +241,38 @@
   "pulseBoardRemoveWidget": "Убрать виджет с доски",
   "pulseBoardSwap": "Обмен местами",
   "pulseBoardBlocked": "Пересечение запрещено",
-  "pulseGreeting": "Добрый день",
+  "pulseMorning": "Доброе утро!",
+  "pulseMorningWithName": "Доброе утро, {name}!",
+  "@pulseMorningWithName": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "pulseGreeting": "Добрый день!",
+  "pulseGreetingWithName": "Добрый день, {name}!",
+  "@pulseGreetingWithName": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "pulseEvening": "Добрый вечер!",
+  "pulseEveningWithName": "Добрый вечер, {name}!",
+  "@pulseEveningWithName": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "pulseNight": "Доброй ночи!",
+  "pulseNightWithName": "Доброй ночи, {name}!",
+  "@pulseNightWithName": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "personalization": "Персонализация",
+  "welcomeSkip": "Пропустить",
+  "welcomeStart": "Начать",
+  "welcomeName": "Как к вам обращаться?",
+  "welcomeNameHint": "Имя или псевдоним",
+  "welcomeHelp": "Всё можно изменить в настройках",
+  "welcomeLayout": "Макет Pulse",
+  "welcomeCurrent": "Текущий",
+  "welcomeReplace": "Заменить текущий макет?",
+  "welcomeReplaceHelp": "Расположение виджетов изменится на всех размерах экрана. Сохранённые копии останутся доступны.",
+  "welcomeReplaceAction": "Заменить",
+  "welcomeSaveError": "Не удалось сохранить настройки. Попробуйте ещё раз.",
   "pulseFocusNow": "Фокус сейчас",
   "pulseFocusEmpty": "Нет задачи в фокусе",
   "pulseWeek": "7 дней",

@@ -59,6 +59,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // --- СЕКЦИЯ: ВНЕШНИЙ ВИД И УВЕДОМЛЕНИЯ ---
           _buildSectionHeader(context, l10n.generalSettings),
 
+          if (PluginUiScope.maybeOf(context) case final registry?)
+            PluginPanelSlot(registry: registry, slot: 'settings.general'),
+
           const AccentColorSettings(),
 
           _themeSelector(),

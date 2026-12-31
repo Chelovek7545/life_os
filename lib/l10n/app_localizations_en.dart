@@ -731,7 +731,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pulseBoardBlocked => 'Widgets cannot overlap';
 
   @override
-  String get pulseGreeting => 'Good day';
+  String get pulseMorning => 'Good Morning!';
+
+  @override
+  String pulseMorningWithName(String name) {
+    return 'Good Morning, $name!';
+  }
+
+  @override
+  String get pulseGreeting => 'Good Day!';
+
+  @override
+  String pulseGreetingWithName(String name) {
+    return 'Good Day, $name!';
+  }
+
+  @override
+  String get pulseEvening => 'Good Evening!';
+
+  @override
+  String pulseEveningWithName(String name) {
+    return 'Good Evening, $name!';
+  }
+
+  @override
+  String get pulseNight => 'Good Night!';
+
+  @override
+  String pulseNightWithName(String name) {
+    return 'Good Night, $name!';
+  }
+
+  @override
+  String get personalization => 'Personalization';
+
+  @override
+  String get welcomeSkip => 'Skip';
+
+  @override
+  String get welcomeStart => 'Get started';
+
+  @override
+  String get welcomeName => 'What should we call you?';
+
+  @override
+  String get welcomeNameHint => 'Name or nickname';
+
+  @override
+  String get welcomeHelp => 'You can change everything in Settings';
+
+  @override
+  String get welcomeLayout => 'Pulse layout';
+
+  @override
+  String get welcomeCurrent => 'Current';
+
+  @override
+  String get welcomeReplace => 'Replace the current layout?';
+
+  @override
+  String get welcomeReplaceHelp =>
+      'The widget positions will change for all screen sizes. Saved copies will still be available.';
+
+  @override
+  String get welcomeReplaceAction => 'Replace';
+
+  @override
+  String get welcomeSaveError =>
+      'Could not save your settings. Please try again.';
 
   @override
   String get pulseFocusNow => 'Focus now';

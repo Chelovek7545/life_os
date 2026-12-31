@@ -19,7 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:life_os/l10n/l10n.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   final DependencyContainer container;
   try {
@@ -28,7 +28,9 @@ Future<void> main() async {
     runApp(_StartupFailure(error: error));
     return;
   }
-  runApp(MyApp(diContainer: container));
+  runApp(
+    MyApp(diContainer: container, showWelcome: arguments.contains('--welcome')),
+  );
 }
 
 bool get _canChooseDatabase =>

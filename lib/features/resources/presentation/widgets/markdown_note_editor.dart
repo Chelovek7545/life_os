@@ -537,10 +537,28 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
     }
   }
 
+  bool get _canSave =>
+      _editable && !_saving && !_renaming && _dirty && _validTitle;
+
+  void _saveChanges() {
+    if (_canSave) unawaited(_save(closeAfterSave: !widget.embedded));
+  }
+
   @override
   Widget build(BuildContext context) => UpdateBlocker(
     blocked: _dirty || _saving || _renaming || _newDocument,
-    child: _buildEditor(context),
+    child: CallbackShortcuts(
+      bindings: {
+        for (final meta in [false, true])
+          SingleActivator(
+            LogicalKeyboardKey.keyS,
+            control: !meta,
+            meta: meta,
+            includeRepeats: false,
+          ): _saveChanges,
+      },
+      child: _buildEditor(context),
+    ),
   );
 
   Widget _buildEditor(BuildContext context) {
@@ -596,7 +614,7 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
               },
             ),
           },
-          child: Focus(
+          child: FocusScope(
             autofocus: true,
             child: OverlayPortal(
               controller: _fullScreenOverlay,
@@ -920,12 +938,9 @@ class MarkdownNoteEditorState extends State<MarkdownNoteEditor> {
   }
 
   Widget _saveButton() {
-    final dirty = _dirty;
     return FilledButton.icon(
       key: const ValueKey('resource-note-save'),
-      onPressed: _saving || _renaming || !dirty || !_validTitle
-          ? null
-          : () => _save(closeAfterSave: !widget.embedded),
+      onPressed: _canSave ? _saveChanges : null,
       style: FilledButton.styleFrom(
         backgroundColor: context.colors.accentFill,
         foregroundColor: context.colors.isDark

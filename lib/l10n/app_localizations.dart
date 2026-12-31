@@ -1478,11 +1478,125 @@ abstract class AppLocalizations {
   /// **'Пересечение запрещено'**
   String get pulseBoardBlocked;
 
+  /// No description provided for @pulseMorning.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доброе утро!'**
+  String get pulseMorning;
+
+  /// No description provided for @pulseMorningWithName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доброе утро, {name}!'**
+  String pulseMorningWithName(String name);
+
   /// No description provided for @pulseGreeting.
   ///
   /// In ru, this message translates to:
-  /// **'Добрый день'**
+  /// **'Добрый день!'**
   String get pulseGreeting;
+
+  /// No description provided for @pulseGreetingWithName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добрый день, {name}!'**
+  String pulseGreetingWithName(String name);
+
+  /// No description provided for @pulseEvening.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добрый вечер!'**
+  String get pulseEvening;
+
+  /// No description provided for @pulseEveningWithName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добрый вечер, {name}!'**
+  String pulseEveningWithName(String name);
+
+  /// No description provided for @pulseNight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доброй ночи!'**
+  String get pulseNight;
+
+  /// No description provided for @pulseNightWithName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доброй ночи, {name}!'**
+  String pulseNightWithName(String name);
+
+  /// No description provided for @personalization.
+  ///
+  /// In ru, this message translates to:
+  /// **'Персонализация'**
+  String get personalization;
+
+  /// No description provided for @welcomeSkip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пропустить'**
+  String get welcomeSkip;
+
+  /// No description provided for @welcomeStart.
+  ///
+  /// In ru, this message translates to:
+  /// **'Начать'**
+  String get welcomeStart;
+
+  /// No description provided for @welcomeName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Как к вам обращаться?'**
+  String get welcomeName;
+
+  /// No description provided for @welcomeNameHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Имя или псевдоним'**
+  String get welcomeNameHint;
+
+  /// No description provided for @welcomeHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всё можно изменить в настройках'**
+  String get welcomeHelp;
+
+  /// No description provided for @welcomeLayout.
+  ///
+  /// In ru, this message translates to:
+  /// **'Макет Pulse'**
+  String get welcomeLayout;
+
+  /// No description provided for @welcomeCurrent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текущий'**
+  String get welcomeCurrent;
+
+  /// No description provided for @welcomeReplace.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменить текущий макет?'**
+  String get welcomeReplace;
+
+  /// No description provided for @welcomeReplaceHelp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Расположение виджетов изменится на всех размерах экрана. Сохранённые копии останутся доступны.'**
+  String get welcomeReplaceHelp;
+
+  /// No description provided for @welcomeReplaceAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменить'**
+  String get welcomeReplaceAction;
+
+  /// No description provided for @welcomeSaveError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить настройки. Попробуйте ещё раз.'**
+  String get welcomeSaveError;
 
   /// No description provided for @pulseFocusNow.
   ///

@@ -737,7 +737,74 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pulseBoardBlocked => 'Пересечение запрещено';
 
   @override
-  String get pulseGreeting => 'Добрый день';
+  String get pulseMorning => 'Доброе утро!';
+
+  @override
+  String pulseMorningWithName(String name) {
+    return 'Доброе утро, $name!';
+  }
+
+  @override
+  String get pulseGreeting => 'Добрый день!';
+
+  @override
+  String pulseGreetingWithName(String name) {
+    return 'Добрый день, $name!';
+  }
+
+  @override
+  String get pulseEvening => 'Добрый вечер!';
+
+  @override
+  String pulseEveningWithName(String name) {
+    return 'Добрый вечер, $name!';
+  }
+
+  @override
+  String get pulseNight => 'Доброй ночи!';
+
+  @override
+  String pulseNightWithName(String name) {
+    return 'Доброй ночи, $name!';
+  }
+
+  @override
+  String get personalization => 'Персонализация';
+
+  @override
+  String get welcomeSkip => 'Пропустить';
+
+  @override
+  String get welcomeStart => 'Начать';
+
+  @override
+  String get welcomeName => 'Как к вам обращаться?';
+
+  @override
+  String get welcomeNameHint => 'Имя или псевдоним';
+
+  @override
+  String get welcomeHelp => 'Всё можно изменить в настройках';
+
+  @override
+  String get welcomeLayout => 'Макет Pulse';
+
+  @override
+  String get welcomeCurrent => 'Текущий';
+
+  @override
+  String get welcomeReplace => 'Заменить текущий макет?';
+
+  @override
+  String get welcomeReplaceHelp =>
+      'Расположение виджетов изменится на всех размерах экрана. Сохранённые копии останутся доступны.';
+
+  @override
+  String get welcomeReplaceAction => 'Заменить';
+
+  @override
+  String get welcomeSaveError =>
+      'Не удалось сохранить настройки. Попробуйте ещё раз.';
 
   @override
   String get pulseFocusNow => 'Фокус сейчас';

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:plugin_ui/plugin_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/app/dependency_container.dart';
@@ -5,7 +7,9 @@ import 'package:life_os/core/theme/app_theme.dart';
 import 'package:life_os/core/theme/app_palette_generator.dart';
 import 'package:life_os/main_screen.dart';
 import 'package:life_os/core/ui/scroll/app_scroll_behavior.dart';
+import 'package:life_os/core/ui/pulse_intro.dart';
 import 'package:life_os/features/settings/settings_service.dart';
+import 'package:life_os/features/settings/welcome_screen.dart';
 import 'package:life_os/l10n/app_localizations.dart';
 import 'package:life_os/l10n/graph_ui_delegate.dart';
 import 'package:life_os/l10n/l10n.dart';
@@ -14,8 +18,9 @@ import 'package:life_os/core/updates/app_update_service.dart';
 
 class MyApp extends StatefulWidget {
   final DependencyContainer diContainer;
+  final bool showWelcome;
 
-  const MyApp({super.key, required this.diContainer});
+  const MyApp({super.key, required this.diContainer, this.showWelcome = false});
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -47,6 +52,7 @@ class _UpdateRoutes extends NavigatorObserver {
 }
 
 class _MyAppState extends State<MyApp> {
+  late bool _showWelcome = widget.showWelcome || SettingsService.needsWelcome;
   final _appearance = Listenable.merge([
     SettingsService.locale,
     SettingsService.accentColor,
@@ -157,13 +163,37 @@ class _MyAppState extends State<MyApp> {
   @override
   void dispose() {
     _updates.dispose();
+    // The first-run route can be closed before MainScreen ever mounts.
+    unawaited(
+      diContainer.dispose().catchError((Object error, StackTrace stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(exception: error, stack: stack),
+        );
+      }),
+    );
     super.dispose();
+  }
+
+  void _finishWelcome(bool animate) {
+    if (!animate) {
+      setState(() => _showWelcome = false);
+      return;
+    }
+    _navigator.currentState!.pushReplacement<void, void>(
+      PulseIntro.route(MainScreen(diContainer: diContainer)),
+    );
+    _showWelcome = false;
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _appearance,
-    child: MainScreen(diContainer: diContainer),
+    child: _showWelcome
+        ? WelcomeScreen(
+            layouts: diContainer.pulseLayouts,
+            onFinished: _finishWelcome,
+          )
+        : MainScreen(diContainer: diContainer),
     builder: (context, home) => MaterialApp(
       navigatorKey: _navigator,
       navigatorObservers: [_routes],

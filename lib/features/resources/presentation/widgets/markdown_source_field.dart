@@ -1,6 +1,7 @@
 import 'package:life_os/core/theme/app_palette.dart';
 import 'package:life_os/core/theme/theme_extensions.dart';
 import 'dart:math' as math;
+import 'dart:ui' as ui show BoxWidthStyle;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -362,6 +363,7 @@ class _MarkdownSourceFieldState extends State<MarkdownSourceField> {
               expands: !widget.livePreview,
               maxLines: null,
               minLines: null,
+              selectionWidthStyle: ui.BoxWidthStyle.tight,
               keyboardType: TextInputType.multiline,
               textAlignVertical: TextAlignVertical.top,
               style: widget.livePreview

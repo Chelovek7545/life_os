@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:life_os/core/ui/scroll/scroll_tooltip_guard.dart';
+import 'package:life_os/core/ui/pulse_intro.dart';
 import 'package:life_os/l10n/l10n.dart';
 
 import '../../data/pulse_board_layout_store.dart';
@@ -676,94 +677,101 @@ class _BoardCanvasState extends State<_BoardCanvas> {
 
   Widget _tile(PulsePlacement item, PulseBoardWidget panel) {
     final rect = _rect(item.cells);
+    return Positioned.fromRect(
+      key: ValueKey('pulse.board.tile.${item.id}'),
+      rect: rect,
+      child: PulseIntro.tile(
+        context,
+        row: item.cells.y,
+        column: item.cells.x,
+        child: _tileSurface(item, panel, rect),
+      ),
+    );
+  }
+
+  Widget _tileSurface(PulsePlacement item, PulseBoardWidget panel, Rect rect) {
     final showFrame =
         widget.editing ||
         !panel.ownsSurface ||
         rect.width < 220 ||
         rect.height < panel.minHeight;
-    return Positioned.fromRect(
-      key: ValueKey('pulse.board.tile.${item.id}'),
-      rect: rect,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          key: ValueKey('pulse.board.surface.${item.id}'),
-          decoration: showFrame
-              ? BoxDecoration(color: context.colors.surface)
-              : const BoxDecoration(),
-          foregroundDecoration: showFrame
-              ? BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: context.colors.surfaceContainerHigh,
-                  ),
-                )
-              : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.editing)
-                Row(
-                  children: [
-                    Expanded(
-                      child: _dragSurface(
-                        key: ValueKey('pulse.board.move.${item.id}'),
-                        item: item,
-                        cursor: SystemMouseCursors.move,
-                        child: SizedBox(
-                          height: 44,
-                          child: Row(
-                            children: [
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 6),
-                                child: Icon(
-                                  Icons.drag_indicator_rounded,
-                                  size: 16,
-                                ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        key: ValueKey('pulse.board.surface.${item.id}'),
+        decoration: showFrame
+            ? BoxDecoration(color: context.colors.surface)
+            : const BoxDecoration(),
+        foregroundDecoration: showFrame
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: context.colors.surfaceContainerHigh),
+              )
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.editing)
+              Row(
+                children: [
+                  Expanded(
+                    child: _dragSurface(
+                      key: ValueKey('pulse.board.move.${item.id}'),
+                      item: item,
+                      cursor: SystemMouseCursors.move,
+                      child: SizedBox(
+                        height: 44,
+                        child: Row(
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 6),
+                              child: Icon(
+                                Icons.drag_indicator_rounded,
+                                size: 16,
                               ),
-                              Expanded(
-                                child: Text(
-                                  panel.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                panel.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: context.l10n.pulseBoardRemoveWidget,
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: () => widget.onChange(
-                        widget.grid.placements
-                            .where((placement) => placement.id != item.id)
-                            .toList(),
-                      ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: context.l10n.pulseBoardRemoveWidget,
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: () => widget.onChange(
+                      widget.grid.placements
+                          .where((placement) => placement.id != item.id)
+                          .toList(),
                     ),
-                  ],
-                ),
-              Expanded(
-                child: IgnorePointer(
-                  ignoring: widget.editing,
-                  child: ExcludeSemantics(
-                    excluding: widget.editing,
-                    child: LayoutBuilder(
-                      builder: (context, bounds) {
-                        if (bounds.maxWidth < 220 ||
-                            bounds.maxHeight < panel.minHeight) {
-                          return _CompactTile(panel: panel);
-                        }
-                        return panel.builder(context);
-                      },
-                    ),
+                  ),
+                ],
+              ),
+            Expanded(
+              child: IgnorePointer(
+                ignoring: widget.editing,
+                child: ExcludeSemantics(
+                  excluding: widget.editing,
+                  child: LayoutBuilder(
+                    builder: (context, bounds) {
+                      if (bounds.maxWidth < 220 ||
+                          bounds.maxHeight < panel.minHeight) {
+                        return _CompactTile(panel: panel);
+                      }
+                      return panel.builder(context);
+                    },
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

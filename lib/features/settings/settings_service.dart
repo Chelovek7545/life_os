@@ -23,6 +23,12 @@ class SettingsService {
   static Future<void> resetAccentColor() => accentColorStore.reset();
   static const String _blurKey = 'has_blur_enabled';
   static const String _localeKey = 'app_locale';
+  // An empty value means the user skipped setup or cleared their name.
+  static const displayNameKey = 'pulse_display_name';
+  static final _displayName = ValueNotifier('');
+  static ValueListenable<String> get displayName => _displayName;
+  static bool _needsWelcome = false;
+  static bool get needsWelcome => _needsWelcome;
   static const String _libraryObsidianPanelKey = 'library_show_obsidian_vault';
   static const String _canvasFocusZoomKey = 'canvas_focus_zoom';
   static final annualFocusStore = AnnualFocusStore();
@@ -60,6 +66,9 @@ class SettingsService {
     await themeModeStore.load();
     await accentColorStore.load();
     final prefs = await SharedPreferences.getInstance();
+    final name = prefs.get(displayNameKey);
+    _needsWelcome = name is! String;
+    _displayName.value = name is String ? name.trim() : '';
     _locale.value = switch (prefs.getString(_localeKey)) {
       'ru' => const Locale('ru'),
       'en' => const Locale('en'),
@@ -88,6 +97,16 @@ class SettingsService {
           );
     tgToken.value = prefs.getString(_tgTokenKey) ?? '';
     tgAllowedUsers.value = prefs.getString(_tgAllowedUsersKey) ?? '';
+  }
+
+  static Future<void> setDisplayName(String value) async {
+    final name = value.trim();
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setString(displayNameKey, name)) {
+      throw StateError('Could not persist the display name.');
+    }
+    _needsWelcome = false;
+    _displayName.value = name;
   }
 
   static Future<void> setLocale(Locale? value) async {

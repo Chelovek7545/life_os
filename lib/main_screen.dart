@@ -33,13 +33,6 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     unawaited(_notices?.cancel());
-    unawaited(
-      widget.diContainer.dispose().catchError((Object error, StackTrace stack) {
-        FlutterError.reportError(
-          FlutterErrorDetails(exception: error, stack: stack),
-        );
-      }),
-    );
     super.dispose();
   }
 

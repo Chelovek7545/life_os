@@ -1,6 +1,9 @@
 import 'package:life_os/core/theme/theme_extensions.dart';
+import 'package:life_os/core/ui/pulse_greeting.dart';
+import 'package:life_os/core/ui/pulse_intro.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/l10n/l10n.dart';
+import 'package:life_os/features/settings/settings_service.dart';
 
 import 'package:life_os/core/ui/pulse_style.dart';
 
@@ -68,12 +71,21 @@ class PulseDashboardHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final greeting = Text(
-            key: const ValueKey('pulse.header.greeting'),
-            l10n.pulseGreeting,
-            style: PulseStyle.headingFor(context.colors).copyWith(fontSize: 24),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          final greeting = ValueListenableBuilder<String>(
+            valueListenable: SettingsService.displayName,
+            builder: (context, name, _) {
+              final text = PulseGreetingText(
+                textKey: const ValueKey('pulse.header.greeting'),
+                name: name,
+                style: PulseStyle.headingFor(
+                  context.colors,
+                ).copyWith(fontSize: 24),
+              );
+              return context.dependOnInheritedWidgetOfExactType<PulseIntro>() ==
+                      null
+                  ? text
+                  : PulseIntro.greeting(text);
+            },
           );
           final controls = KeyedSubtree(
             key: const ValueKey('pulse.header.controls'),
@@ -90,7 +102,12 @@ class PulseDashboardHeader extends StatelessWidget {
               children: [
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: greeting,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: constraints.maxWidth * .31,
+                    ),
+                    child: greeting,
+                  ),
                 ),
                 calendar,
                 Align(

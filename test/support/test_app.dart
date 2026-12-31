@@ -8,11 +8,13 @@ import 'package:drift/native.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:life_os/core/database/database.dart';
 import 'package:life_os/app/dependency_container.dart';
+import 'package:life_os/features/settings/settings_service.dart';
 import 'package:plugin_runtime/plugin_runtime.dart';
 import 'package:life_os/app/plugins/today_plugin_adapter.dart';
 import 'package:life_os/app/plugins/planner_plugin_adapter.dart';
 
 Future<DependencyContainer> createTestApp({
+  bool firstLaunch = false,
   bool enableTelegram = false,
   bool enableObsidian = true,
   bool enableMcp = false,
@@ -23,7 +25,9 @@ Future<DependencyContainer> createTestApp({
   Iterable<GraphModule> graphModules = const [],
   Iterable<UiModuleSpec> uiModules = const [],
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({
+    if (!firstLaunch) SettingsService.displayNameKey: '',
+  });
   late final DependencyContainer container;
   container = DependencyContainer(
     database: AppDatabase(NativeDatabase.memory()),
